@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+.ruff_cache/
+
+# Node
+node_modules/
+.next/
+.next-dev/
+npm-debug.log*
+
+# Environment files
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Generated assets
+services/backend/staticfiles/
+services/backend/media/
+services/backend/.pytest_cache/
+services/frontend/node_modules/
+services/frontend/.next/
+services/frontend/.next-dev/
+
+# OS
+.DS_Store

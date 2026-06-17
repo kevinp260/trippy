@@ -1,0 +1,96 @@
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: tripline_dev_db
+    restart: unless-stopped
+    env_file:
+      - ./.env.dev
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - tripline_dev_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - tripline_dev
+
+  backend:
+    build:
+      context: ./services/backend
+      dockerfile: Dockerfile
+    container_name: tripline_dev_backend
+    restart: unless-stopped
+    env_file:
+      - ./.env.dev
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - ./services/backend:/app
+      - tripline_dev_backend_media:/app/media
+      - tripline_dev_backend_static:/app/staticfiles
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/')",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - tripline_dev
+
+  frontend:
+    build:
+      context: ./services/frontend
+      dockerfile: Dockerfile
+      target: dev
+    container_name: tripline_dev_frontend
+    restart: unless-stopped
+    env_file:
+      - ./.env.dev
+    command:
+      ["/bin/sh", "/app/dev-entrypoint.sh", "npm", "run", "dev", "--", "--hostname", "0.0.0.0"]
+    volumes:
+      - ./services/frontend:/app
+      - /app/node_modules
+    ports:
+      - "${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - tripline_dev
+
+volumes:
+  tripline_dev_postgres_data:
+  tripline_dev_backend_media:
+  tripline_dev_backend_static:
+
+networks:
+  tripline_dev:
+    name: tripline_dev
