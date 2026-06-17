@@ -1,7 +1,7 @@
 services:
   db:
     image: postgres:17-alpine
-    container_name: tripline_prod_db
+    container_name: trippy_prod_db
     restart: unless-stopped
     env_file:
       - ./.env.prod
@@ -10,27 +10,27 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
-      - tripline_prod_postgres_data:/var/lib/postgresql/data
+      - trippy_prod_postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
     networks:
-      - tripline_prod
+      - trippy_prod
 
   backend:
     build:
       context: ./services/backend
       dockerfile: Dockerfile
-    container_name: tripline_prod_backend
+    container_name: trippy_prod_backend
     restart: unless-stopped
     env_file:
       - ./.env.prod
     command: gunicorn config.wsgi:application -c /app/gunicorn.conf.py
     volumes:
-      - tripline_prod_backend_media:/app/media
-      - tripline_prod_backend_static:/app/staticfiles
+      - trippy_prod_backend_media:/app/media
+      - trippy_prod_backend_static:/app/staticfiles
     ports:
       - "127.0.0.1:${BACKEND_HOST_PORT:-8000}:8000"
     depends_on:
@@ -48,14 +48,14 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - tripline_prod
+      - trippy_prod
 
   frontend:
     build:
       context: ./services/frontend
       dockerfile: Dockerfile
       target: prod
-    container_name: tripline_prod_frontend
+    container_name: trippy_prod_frontend
     restart: unless-stopped
     env_file:
       - ./.env.prod
@@ -76,13 +76,13 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - tripline_prod
+      - trippy_prod
 
 volumes:
-  tripline_prod_postgres_data:
-  tripline_prod_backend_media:
-  tripline_prod_backend_static:
+  trippy_prod_postgres_data:
+  trippy_prod_backend_media:
+  trippy_prod_backend_static:
 
 networks:
-  tripline_prod:
-    name: tripline_prod
+  trippy_prod:
+    name: trippy_prod
