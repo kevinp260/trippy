@@ -1,7 +1,7 @@
 services:
   db:
     image: postgres:17-alpine
-    container_name: tripline_staging_db
+    container_name: trippy_staging_db
     restart: unless-stopped
     env_file:
       - ./.env.staging
@@ -10,27 +10,27 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
-      - tripline_staging_postgres_data:/var/lib/postgresql/data
+      - trippy_staging_postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
     networks:
-      - tripline_staging
+      - trippy_staging
 
   backend:
     build:
       context: ./services/backend
       dockerfile: Dockerfile
-    container_name: tripline_staging_backend
+    container_name: trippy_staging_backend
     restart: unless-stopped
     env_file:
       - ./.env.staging
     command: gunicorn config.wsgi:application -c /app/gunicorn.conf.py
     volumes:
-      - tripline_staging_backend_media:/app/media
-      - tripline_staging_backend_static:/app/staticfiles
+      - trippy_staging_backend_media:/app/media
+      - trippy_staging_backend_static:/app/staticfiles
     ports:
       - "127.0.0.1:${BACKEND_HOST_PORT:-8100}:8000"
     depends_on:
@@ -48,14 +48,14 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - tripline_staging
+      - trippy_staging
 
   frontend:
     build:
       context: ./services/frontend
       dockerfile: Dockerfile
       target: prod
-    container_name: tripline_staging_frontend
+    container_name: trippy_staging_frontend
     restart: unless-stopped
     env_file:
       - ./.env.staging
@@ -76,13 +76,13 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - tripline_staging
+      - trippy_staging
 
 volumes:
-  tripline_staging_postgres_data:
-  tripline_staging_backend_media:
-  tripline_staging_backend_static:
+  trippy_staging_postgres_data:
+  trippy_staging_backend_media:
+  trippy_staging_backend_static:
 
 networks:
-  tripline_staging:
-    name: tripline_staging
+  trippy_staging:
+    name: trippy_staging
