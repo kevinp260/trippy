@@ -1,0 +1,216 @@
+"use client";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+
+import { ApiError, appRequest } from "../../lib/api/client";
+import type { User } from "../../types";
+
+type RegisterPayload = {
+  username: string;
+  email: string;
+  password: string;
+};
+
+type LoginPayload = {
+  login: string;
+  password: string;
+};
+
+type AuthState = {
+  user: User | null;
+  verificationRequired: boolean;
+  verificationEmail: string | null;
+  ready: boolean;
+  hasSession: boolean;
+};
+
+type RegisterResult = {
+  detail: string;
+  autoLoggedIn: boolean;
+  requiresVerification: boolean;
+};
+
+type AuthContextValue = {
+  user: User | null;
+  verificationRequired: boolean;
+  verificationEmail: string | null;
+  ready: boolean;
+  isAuthenticated: boolean;
+  login: (payload: LoginPayload) => Promise<void>;
+  register: (payload: RegisterPayload) => Promise<RegisterResult>;
+  logout: () => Promise<void>;
+  authorizedRequest: <T>(path: string, options?: RequestInit) => Promise<T>;
+  refreshProfile: () => Promise<void>;
+  resendVerificationEmail: (login?: string) => Promise<string>;
+};
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+type LoginResponse = {
+  user: User;
+};
+
+type RegisterResponse = RegisterResult & {
+  user?: User | null;
+};
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [authState, setAuthState] = useState<AuthState>({
+    user: null,
+    verificationRequired: false,
+    verificationEmail: null,
+    ready: false,
+    hasSession: false,
+  });
+
+  const applySignedInState = useCallback((user: User | null) => {
+    setAuthState({
+      user,
+      verificationRequired: false,
+      verificationEmail: null,
+      ready: true,
+      hasSession: true,
+    });
+  }, []);
+
+  const applySignedOutState = useCallback(() => {
+    setAuthState({
+      user: null,
+      verificationRequired: false,
+      verificationEmail: null,
+      ready: true,
+      hasSession: false,
+    });
+  }, []);
+
+  const applyVerificationRequiredState = useCallback((email?: string | null) => {
+    setAuthState((current) => ({
+      user: current.user,
+      verificationRequired: true,
+      verificationEmail: email ?? current.user?.email ?? current.verificationEmail,
+      ready: true,
+      hasSession: true,
+    }));
+  }, []);
+
+  const refreshProfile = useCallback(async () => {
+    try {
+      const user = await appRequest<User>("/api/auth/me");
+      applySignedInState(user);
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "email_verification_required") {
+        applyVerificationRequiredState(error.email);
+        return;
+      }
+      applySignedOutState();
+      throw error;
+    }
+  }, [applySignedInState, applySignedOutState, applyVerificationRequiredState]);
+
+  useEffect(() => {
+    void refreshProfile().catch(() => {
+      // Unauthenticated state is already applied in refreshProfile.
+    });
+  }, [refreshProfile]);
+
+  const login = useCallback(async (payload: LoginPayload) => {
+    const response = await appRequest<LoginResponse>("/api/auth/login", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    applySignedInState(response.user);
+  }, [applySignedInState]);
+
+  const register = useCallback(async (payload: RegisterPayload) => {
+    const response = await appRequest<RegisterResponse>("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+
+    if (response.autoLoggedIn && response.user) {
+      applySignedInState(response.user);
+    }
+
+    return {
+      detail: response.detail,
+      autoLoggedIn: response.autoLoggedIn,
+      requiresVerification: response.requiresVerification,
+    };
+  }, [applySignedInState]);
+
+  const logout = useCallback(async () => {
+    try {
+      await appRequest("/api/auth/logout", {
+        method: "POST",
+      });
+    } finally {
+      applySignedOutState();
+    }
+  }, [applySignedOutState]);
+
+  const resendVerificationEmail = useCallback(async (login?: string) => {
+    const response = await appRequest<{ detail: string }>("/api/auth/resend-verification", {
+      method: "POST",
+      body: JSON.stringify(login ? { login } : {}),
+    });
+    return response.detail;
+  }, []);
+
+  const authorizedRequest = useCallback(async <T,>(path: string, options: RequestInit = {}) => {
+    try {
+      return await appRequest<T>(`/api/proxy${path}`, options);
+    } catch (error) {
+      if (error instanceof ApiError && error.code === "email_verification_required") {
+        applyVerificationRequiredState(error.email);
+      }
+      if (error instanceof ApiError && error.status === 401) {
+        applySignedOutState();
+      }
+      throw error;
+    }
+  }, [applySignedOutState, applyVerificationRequiredState]);
+
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      user: authState.user,
+      verificationRequired: authState.verificationRequired,
+      verificationEmail: authState.verificationEmail,
+      ready: authState.ready,
+      isAuthenticated: authState.hasSession,
+      login,
+      register,
+      logout,
+      authorizedRequest,
+      refreshProfile,
+      resendVerificationEmail,
+    }),
+    [
+      authState,
+      authorizedRequest,
+      login,
+      logout,
+      refreshProfile,
+      register,
+      resendVerificationEmail,
+    ],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() {
+  const context = useContext(AuthContext);
+
+  if (!context) {
+    throw new Error("useAuth must be used within an AuthProvider.");
+  }
+
+  return context;
+}

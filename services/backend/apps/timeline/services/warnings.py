@@ -1,0 +1,81 @@
+from collections import Counter
+
+from django.utils import timezone
+
+
+def build_trip_summary(trip, items):
+    now = timezone.now()
+    next_item = None
+    tight_gap_warnings = []
+    missing_information = []
+    counts_by_type = Counter()
+    status_counts = Counter()
+
+    ordered_items = list(items)
+    for index, item in enumerate(ordered_items):
+        counts_by_type[item.type] += 1
+        status_counts[item.status] += 1
+
+        anchor = item.be_there_at or item.start_at or item.end_at
+        if next_item is None and anchor and anchor >= now:
+            next_item = item
+
+        if not item.start_at and not item.be_there_at and not item.end_at:
+            missing_information.append(
+                f"{item.title} has no date or time yet."
+            )
+        if not item.location_name and not item.address:
+            missing_information.append(f"{item.title} is missing a location.")
+
+        if index < len(ordered_items) - 1:
+            current_end = item.end_at or item.start_at or item.be_there_at
+            next_start = (
+                ordered_items[index + 1].be_there_at
+                or ordered_items[index + 1].start_at
+                or ordered_items[index + 1].end_at
+            )
+            if current_end and next_start:
+                minutes = int((next_start - current_end).total_seconds() // 60)
+                if 0 <= minutes < 60:
+                    tight_gap_warnings.append(
+                        {
+                            "item_id": str(item.id),
+                            "next_item_id": str(ordered_items[index + 1].id),
+                            "minutes": minutes,
+                            "text": f"{minutes}m gap between {item.title} and {ordered_items[index + 1].title}.",
+                        }
+                    )
+
+    summary = {
+        "trip": {
+            "id": str(trip.id),
+            "title": trip.title,
+        },
+        "next_upcoming_item": None,
+        "missing_information": missing_information,
+        "tight_gap_warnings": tight_gap_warnings,
+        "totals": {
+            "items": len(ordered_items),
+            "planned": status_counts.get("planned", 0),
+            "booked": status_counts.get("booked", 0),
+            "completed": status_counts.get("completed", 0),
+            "cancelled": status_counts.get("cancelled", 0),
+        },
+        "date_range": {
+            "start_date": trip.start_date,
+            "end_date": trip.end_date,
+        },
+        "item_counts_by_type": counts_by_type,
+    }
+
+    if next_item is not None:
+        summary["next_upcoming_item"] = {
+            "id": str(next_item.id),
+            "title": next_item.title,
+            "type": next_item.type,
+            "start_at": next_item.start_at,
+            "end_at": next_item.end_at,
+            "be_there_at": next_item.be_there_at,
+        }
+
+    return summary

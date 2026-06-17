@@ -1,0 +1,77 @@
+# Tripline
+
+Tripline is a web-first app for storing and navigating personal trip timelines, tickets, links, maps, checklists, and the gaps between travel events.
+
+This repository now includes the phase 01 bootstrap skeleton:
+
+- Django + Django REST Framework backend in `services/backend/`
+- Next.js App Router frontend in `services/frontend/`
+- PostgreSQL-backed Docker Compose environments at the repository root
+- Local environment files at the repository root
+
+## Project structure
+
+```txt
+tripio/
+  services/
+    backend/
+    frontend/
+  compose.dev.yml
+  compose.staging.yml
+  compose.prod.yml
+  .env.dev
+  .env.staging
+  .env.prod
+  config/
+    nginx/
+  docs/
+  tasks/
+```
+
+## Run locally
+
+Development runs entirely through Docker Compose:
+
+```bash
+docker compose --env-file ./.env.dev -f ./compose.dev.yml up --build
+```
+
+Once the stack is up, these endpoints should be available:
+
+- Frontend: `http://localhost:3000`
+- Backend health: `http://localhost:8000/api/v1/health/`
+- PostgreSQL: `localhost:5432`
+
+## Environment files
+
+Local env files live in:
+
+- `.env.dev`
+- `.env.staging`
+- `.env.prod`
+
+These files are ignored by Git and should stay local to your machine or deployment target.
+
+## Backend notes
+
+- Settings are split across `config/settings/base.py`, `dev.py`, `staging.py`, and `prod.py`.
+- The first API endpoint is `GET /api/v1/health/`, returning `{ "status": "ok" }`.
+- Static and media roots are env-driven and mounted through Docker volumes.
+- Auth endpoints are available under `/api/v1/auth/`.
+- Trip CRUD, nested timeline creation/listing, timeline item detail updates, checklist items, links, attachments, and trip summaries are available under `/api/v1/`.
+
+## Frontend notes
+
+- The frontend uses Next.js App Router with TypeScript.
+- The landing page reads `NEXT_PUBLIC_API_BASE_URL` and checks backend health in the browser.
+- A local frontend health route is available at `GET /api/health`.
+- Browser auth is handled through Next.js route handlers and HttpOnly cookies, with authenticated app requests proxied through same-origin `/api/...` routes.
+
+## Staging and production
+
+Compose files are kept separate as required:
+
+- `compose.staging.yml`
+- `compose.prod.yml`
+
+They are designed to run behind host-level Nginx using the configs in `config/nginx/`.

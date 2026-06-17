@@ -1,0 +1,88 @@
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: tripline_staging_db
+    restart: unless-stopped
+    env_file:
+      - ./.env.staging
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - tripline_staging_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - tripline_staging
+
+  backend:
+    build:
+      context: ./services/backend
+      dockerfile: Dockerfile
+    container_name: tripline_staging_backend
+    restart: unless-stopped
+    env_file:
+      - ./.env.staging
+    command: gunicorn config.wsgi:application -c /app/gunicorn.conf.py
+    volumes:
+      - tripline_staging_backend_media:/app/media
+      - tripline_staging_backend_static:/app/staticfiles
+    ports:
+      - "127.0.0.1:${BACKEND_HOST_PORT:-8100}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/')",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - tripline_staging
+
+  frontend:
+    build:
+      context: ./services/frontend
+      dockerfile: Dockerfile
+      target: prod
+    container_name: tripline_staging_frontend
+    restart: unless-stopped
+    env_file:
+      - ./.env.staging
+    ports:
+      - "127.0.0.1:${FRONTEND_HOST_PORT:-3100}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - tripline_staging
+
+volumes:
+  tripline_staging_postgres_data:
+  tripline_staging_backend_media:
+  tripline_staging_backend_static:
+
+networks:
+  tripline_staging:
+    name: tripline_staging

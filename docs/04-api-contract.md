@@ -1,0 +1,193 @@
+# 04 — API Contract
+
+Base path:
+
+```txt
+/api/v1/
+```
+
+## Auth
+
+```txt
+POST /auth/register/
+POST /auth/login/
+POST /auth/resend-verification/
+POST /auth/refresh/
+POST /auth/logout/
+GET  /auth/me/
+```
+
+## Trips
+
+```txt
+GET    /trips/
+POST   /trips/
+GET    /trips/{trip_id}/
+PATCH  /trips/{trip_id}/
+DELETE /trips/{trip_id}/
+```
+
+Trip list filters:
+
+```txt
+?status=upcoming|past|draft
+?search=spain
+?ordering=start_date|-start_date|created_at|-created_at
+```
+
+## Timeline
+
+```txt
+GET    /trips/{trip_id}/timeline/
+POST   /trips/{trip_id}/timeline/
+POST   /trips/{trip_id}/timeline/reorder/
+GET    /trips/{trip_id}/calendar/
+GET    /timeline-items/today/
+GET    /timeline-items/{item_id}/
+PATCH  /timeline-items/{item_id}/
+DELETE /timeline-items/{item_id}/
+```
+
+Timeline list should return sorted items plus computed gap metadata.
+
+Timeline query options:
+
+```txt
+?q=madrid
+?type=flight|train|bus|hotel|event|activity|restaurant|transport|reminder|custom
+?status=planned|booked|completed|cancelled
+?view=chronological|manual
+?has_links=true|false
+?has_attachments=true|false
+?has_open_checklist=true|false
+```
+
+Manual reorder expects the full current trip item list:
+
+```json
+{
+  "item_ids": ["uuid-1", "uuid-2", "uuid-3"]
+}
+```
+
+Today mode supports an explicit browser date/timezone:
+
+```txt
+?date=2026-06-16&timezone=Europe/Madrid
+```
+
+Example response shape:
+
+```json
+{
+  "trip": {
+    "id": "uuid",
+    "title": "Spain Trip"
+  },
+  "items": [
+    {
+      "id": "uuid",
+      "trip": "uuid",
+      "trip_title": "Spain Trip",
+      "trip_timezone": "Europe/Madrid",
+      "type": "train",
+      "title": "Valencia to Madrid train",
+      "start_at": "2026-06-19T18:00:00Z",
+      "end_at": "2026-06-19T20:00:00Z",
+      "be_there_at": "2026-06-19T17:30:00Z",
+      "location_name": "Valencia Joaquín Sorolla",
+      "maps_url": "https://maps.example",
+      "provider_name": "Renfe",
+      "reference_code": "ABC123",
+      "links_count": 1,
+      "attachments_count": 1,
+      "checklist_open_count": 2,
+      "gap_after": {
+        "minutes": 300,
+        "label": "free_time",
+        "text": "5h until next item"
+      }
+    }
+  ]
+}
+```
+
+## Attachments
+
+```txt
+POST   /timeline-items/{item_id}/attachments/
+GET    /attachments/{attachment_id}/download/
+DELETE /attachments/{attachment_id}/
+```
+
+Attachment download must enforce permissions. Do not expose private media files directly through public Nginx paths.
+
+## Links
+
+```txt
+POST   /timeline-items/{item_id}/links/
+PATCH  /links/{link_id}/
+DELETE /links/{link_id}/
+```
+
+## Checklist
+
+```txt
+POST   /timeline-items/{item_id}/checklist/
+PATCH  /checklist/{checklist_id}/
+DELETE /checklist/{checklist_id}/
+```
+
+## Summary endpoint
+
+```txt
+GET /trips/{trip_id}/summary/
+```
+
+Return:
+
+- next upcoming item
+- missing-information suggestions
+- tight gap warnings
+- total planned/booked/completed items
+- date range
+- item counts by type
+
+## Sharing
+
+```txt
+POST   /trips/{trip_id}/share-links/
+GET    /trips/{trip_id}/share-links/
+GET    /trips/{trip_id}/members/
+PATCH  /trips/{trip_id}/members/{membership_id}/
+DELETE /trips/{trip_id}/members/{membership_id}/
+POST   /share/{token}/join/
+DELETE /share-links/{share_link_id}/
+```
+
+Owners stay owners.
+Joined users can be `reader` or `editor`.
+Share links assign the role when a signed-in user joins the trip.
+Invite links expire after 24 hours.
+`POST /trips/{trip_id}/share-links/` may return the current active link for the requested role instead of creating a duplicate.
+
+## Practical exports
+
+```txt
+GET /trips/{trip_id}/calendar/
+```
+
+Calendar export returns an `.ics` attachment containing every dated trip item.
+
+## Error format
+
+Use consistent validation errors:
+
+```json
+{
+  "detail": "Validation failed.",
+  "errors": {
+    "title": ["This field is required."]
+  }
+}
+```

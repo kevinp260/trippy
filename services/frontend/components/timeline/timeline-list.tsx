@@ -1,0 +1,128 @@
+import { useEffect, useState } from "react";
+
+import type { TimelineItem } from "../../types";
+import { EmptyState } from "../ui/empty-state";
+import { TimelineCard } from "./timeline-card";
+import { TimelineGap } from "./timeline-gap";
+
+export function TimelineList({
+  tripId,
+  items,
+  canCreate = true,
+  draggable = false,
+  reorderSaving = false,
+  showTripTitle = false,
+  onReorder,
+  emptyStateDescription = "Start by adding your first flight, train, hotel, or event.",
+  highlightedItemId = null,
+}: {
+  tripId?: string;
+  items: TimelineItem[];
+  canCreate?: boolean;
+  draggable?: boolean;
+  reorderSaving?: boolean;
+  showTripTitle?: boolean;
+  onReorder?: (nextIds: string[]) => Promise<boolean> | boolean;
+  emptyStateDescription?: string;
+  highlightedItemId?: string | null;
+}) {
+  const [displayItems, setDisplayItems] = useState(items);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const allowReorder = draggable && Boolean(onReorder);
+  const renderedItems = allowReorder ? displayItems : items;
+
+  useEffect(() => {
+    setDisplayItems(items);
+  }, [items]);
+
+  useEffect(() => {
+    const interval = window.setInterval(() => setNow(Date.now()), 60000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  if (!items.length) {
+    return (
+      <EmptyState
+        title="No timeline items yet"
+        description={emptyStateDescription}
+        actionLabel={canCreate && tripId ? "Add timeline item" : undefined}
+        actionHref={canCreate && tripId ? `/trips/${tripId}/timeline/new` : undefined}
+      />
+    );
+  }
+
+  async function moveItem(fromId: string, toId: string) {
+    if (!allowReorder || !onReorder || fromId === toId) {
+      return;
+    }
+
+    const fromIndex = displayItems.findIndex((item) => item.id === fromId);
+    const toIndex = displayItems.findIndex((item) => item.id === toId);
+    if (fromIndex < 0 || toIndex < 0) {
+      return;
+    }
+
+    const nextItems = [...displayItems];
+    const [movedItem] = nextItems.splice(fromIndex, 1);
+    nextItems.splice(toIndex, 0, movedItem);
+    setDisplayItems(nextItems);
+    const accepted = await onReorder(nextItems.map((item) => item.id));
+    if (accepted === false) {
+      setDisplayItems(items);
+    }
+  }
+
+  const nextItemIndex = renderedItems.findIndex((item) => {
+    const anchor = item.be_there_at || item.start_at || item.end_at;
+    return anchor ? new Date(anchor).getTime() > now : false;
+  });
+
+  function isPastItem(item: TimelineItem) {
+    const anchor = item.end_at || item.start_at || item.be_there_at;
+    return anchor ? new Date(anchor).getTime() < now : false;
+  }
+
+  return (
+    <div className="timeline-list">
+      {renderedItems.map((item, index) => (
+        <div
+          className={`timeline-list-item ${allowReorder ? "draggable" : ""}`}
+          draggable={allowReorder && !reorderSaving}
+          id={`timeline-item-${item.id}`}
+          key={item.id}
+          onDragEnd={() => setDraggingId(null)}
+          onDragOver={(event) => {
+            if (!allowReorder || reorderSaving || !draggingId) {
+              return;
+            }
+            event.preventDefault();
+          }}
+          onDragStart={() => setDraggingId(item.id)}
+          onDrop={(event) => {
+            event.preventDefault();
+            if (!draggingId || reorderSaving) {
+              return;
+            }
+            void moveItem(draggingId, item.id);
+            setDraggingId(null);
+          }}
+        >
+          {nextItemIndex === index ? <div className="timeline-now-marker">Now</div> : null}
+          <TimelineCard
+            draggable={allowReorder}
+            highlighted={highlightedItemId === item.id}
+            item={item}
+            past={isPastItem(item)}
+            showTripTitle={showTripTitle}
+            tripId={tripId}
+          />
+          {!allowReorder && item.gap_after ? (
+            <TimelineGap label={item.gap_after.label} text={item.gap_after.text} />
+          ) : null}
+        </div>
+      ))}
+      {nextItemIndex === -1 ? <div className="timeline-now-marker timeline-now-marker-tail">Now</div> : null}
+    </div>
+  );
+}
