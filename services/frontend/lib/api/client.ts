@@ -5,12 +5,12 @@ const apiBaseUrl =
 
 export class ApiError extends Error {
   status: number;
-  errors?: Record<string, string[]>;
+  errors?: Record<string, unknown>;
   code?: string;
   email?: string | null;
   canResend?: boolean;
 
-  constructor(message: string, status: number, errors?: Record<string, string[]>, options?: {
+  constructor(message: string, status: number, errors?: Record<string, unknown>, options?: {
     code?: string;
     email?: string | null;
     can_resend?: boolean;
@@ -28,6 +28,52 @@ export class ApiError extends Error {
 type RequestOptions = RequestInit & {
   accessToken?: string | null;
 };
+
+function humanizeFieldName(field: string) {
+  return field
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function collectErrorMessages(value: unknown, field?: string): string[] {
+  if (value == null) {
+    return [];
+  }
+
+  if (typeof value === "string") {
+    return field ? [`${humanizeFieldName(field)}: ${value}`] : [value];
+  }
+
+  if (Array.isArray(value)) {
+    return value.flatMap((entry) => collectErrorMessages(entry, field));
+  }
+
+  if (typeof value === "object") {
+    return Object.entries(value as Record<string, unknown>).flatMap(([key, nestedValue]) =>
+      collectErrorMessages(nestedValue, key === "non_field_errors" ? field : key),
+    );
+  }
+
+  return field ? [`${humanizeFieldName(field)}: ${String(value)}`] : [String(value)];
+}
+
+function buildApiErrorMessage(detail?: string, errors?: Record<string, unknown>) {
+  const flattenedErrors = errors
+    ? Object.entries(errors).flatMap(([field, value]) =>
+        collectErrorMessages(value, field === "non_field_errors" ? undefined : field),
+      )
+    : [];
+
+  if (flattenedErrors.length === 0) {
+    return detail ?? "Request failed.";
+  }
+
+  if (!detail || detail === "Validation failed.") {
+    return flattenedErrors.join(" ");
+  }
+
+  return `${detail} ${flattenedErrors.join(" ")}`;
+}
 
 function buildHeaders(options: RequestOptions) {
   const headers = new Headers(options.headers);
@@ -71,7 +117,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     }
 
     throw new ApiError(
-      data?.detail ?? `Request failed with status ${response.status}.`,
+      buildApiErrorMessage(data?.detail, data?.errors) ?? `Request failed with status ${response.status}.`,
       response.status,
       data?.errors,
       {
@@ -105,7 +151,7 @@ export async function appRequest<T>(path: string, options: RequestInit = {}): Pr
     }
 
     throw new ApiError(
-      data?.detail ?? `Request failed with status ${response.status}.`,
+      buildApiErrorMessage(data?.detail, data?.errors) ?? `Request failed with status ${response.status}.`,
       response.status,
       data?.errors,
       {

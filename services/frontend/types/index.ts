@@ -303,7 +303,7 @@ export interface PaginatedResponse<T> {
 
 export interface ApiErrorShape {
   detail?: string;
-  errors?: Record<string, string[]>;
+  errors?: Record<string, unknown>;
   code?: string;
   email?: string | null;
   can_resend?: boolean;
