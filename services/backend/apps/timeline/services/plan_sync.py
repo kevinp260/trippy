@@ -172,7 +172,7 @@ def _sync_single_plan(plan: TimelinePlan) -> None:
         kind=kind,
         sequence=0,
         title="",
-        title_override=None,
+        title_override=plan.title_override,
         start_at=plan.start_at,
         end_at=plan.end_at,
         be_there_at=plan.be_there_at,

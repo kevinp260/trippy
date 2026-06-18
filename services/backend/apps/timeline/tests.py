@@ -247,6 +247,29 @@ def test_hotel_plan_generates_check_in_and_check_out_points_only():
 
 
 @pytest.mark.django_db
+def test_single_occurrence_plan_uses_custom_title_in_timeline():
+    user = User.objects.create_user(username="event-title", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Madrid")
+    client = auth_client(user)
+
+    response = client.post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "event",
+            "title_override": "Prado visit",
+            "location_name": "Museo del Prado",
+        },
+        format="json",
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["display_title"] == "Prado visit"
+    assert len(body["timeline_items"]) == 1
+    assert body["timeline_items"][0]["display_title"] == "Prado visit"
+
+
+@pytest.mark.django_db
 def test_hotel_plan_exposes_window_metadata_on_occurrences():
     user = User.objects.create_user(username="stay-window", password="Password123!")
     trip = Trip.objects.create(owner=user, title="Madrid")
