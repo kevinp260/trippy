@@ -2,6 +2,8 @@ from collections import Counter
 
 from django.utils import timezone
 
+from .hotel_windows import item_current_anchor, item_next_anchor, hotel_fallback_anchor
+
 
 def build_trip_summary(trip, items):
     now = timezone.now()
@@ -20,7 +22,12 @@ def build_trip_summary(trip, items):
         if next_item is None and anchor and anchor >= now:
             next_item = item
 
-        if not item.start_at and not item.be_there_at and not item.end_at:
+        if (
+            not item.start_at
+            and not item.be_there_at
+            and not item.end_at
+            and not hotel_fallback_anchor(item)
+        ):
             missing_information.append(
                 f"{item.title} has no date or time yet."
             )
@@ -28,13 +35,21 @@ def build_trip_summary(trip, items):
             missing_information.append(f"{item.title} is missing a location.")
 
         if index < len(ordered_items) - 1:
-            current_end = item.end_at or item.start_at or item.be_there_at
-            next_start = (
-                ordered_items[index + 1].be_there_at
-                or ordered_items[index + 1].start_at
-                or ordered_items[index + 1].end_at
+            current_end = item_current_anchor(item)
+            next_start = item_next_anchor(ordered_items[index + 1])
+            current_uses_fallback = (
+                current_end is not None
+                and not (item.end_at or item.start_at or item.be_there_at)
             )
-            if current_end and next_start:
+            next_uses_fallback = (
+                next_start is not None
+                and not (
+                    ordered_items[index + 1].be_there_at
+                    or ordered_items[index + 1].start_at
+                    or ordered_items[index + 1].end_at
+                )
+            )
+            if current_end and next_start and not current_uses_fallback and not next_uses_fallback:
                 minutes = int((next_start - current_end).total_seconds() // 60)
                 if 0 <= minutes < 60:
                     tight_gap_warnings.append(

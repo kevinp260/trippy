@@ -22,6 +22,8 @@ class TimelineItemAttachmentSerializer(serializers.ModelSerializer):
         model = TimelineItemAttachment
         fields = (
             "id",
+            "timeline_item",
+            "plan",
             "file",
             "original_filename",
             "content_type",
@@ -29,7 +31,15 @@ class TimelineItemAttachmentSerializer(serializers.ModelSerializer):
             "attachment_type",
             "created_at",
         )
-        read_only_fields = ("id", "original_filename", "content_type", "size_bytes", "created_at")
+        read_only_fields = (
+            "id",
+            "timeline_item",
+            "plan",
+            "original_filename",
+            "content_type",
+            "size_bytes",
+            "created_at",
+        )
 
     def validate_file(self, value):
         ext = os.path.splitext(value.name)[1].lower()

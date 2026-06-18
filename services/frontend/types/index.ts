@@ -14,6 +14,17 @@ export type TimelineItemType =
 
 export type TimelinePaymentStatus = "unpaid" | "paid" | "partial" | "unknown";
 export type TimelineStatus = "planned" | "booked" | "cancelled" | "completed";
+export type TimelinePlacementMode = "auto" | "pin_after" | "pin_before";
+export type TimelineOccurrenceKind =
+  | "legacy"
+  | "placeholder"
+  | "departure"
+  | "arrival"
+  | "check_in"
+  | "check_out"
+  | "event"
+  | "transfer"
+  | "reminder";
 export type LinkType = "ticket" | "map" | "app_link" | "booking" | "website" | "other";
 export type AttachmentType = "ticket" | "booking" | "passport_copy" | "map" | "other";
 
@@ -98,6 +109,8 @@ export interface TimelineLink {
 
 export interface TimelineAttachment {
   id: string;
+  timeline_item?: string | null;
+  plan?: string | null;
   original_filename: string;
   content_type: string;
   size_bytes: number;
@@ -111,21 +124,48 @@ export interface GapAfter {
   text: string;
 }
 
+export interface TimelineOccurrencePlacement {
+  id: string | null;
+  occurrence_kind: TimelineOccurrenceKind;
+  sequence: number;
+  mode: TimelinePlacementMode;
+  anchor_item: string | null;
+  anchor_item_title: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
 export interface TimelineItem {
   id: string;
   trip: string;
   trip_title: string;
   trip_timezone: string;
+  plan: string | null;
+  plan_title: string | null;
+  occurrence_kind: TimelineOccurrenceKind;
+  sequence: number;
   type: TimelineItemType;
   title: string;
+  title_override: string | null;
+  display_title: string;
   description: string | null;
   start_at: string | null;
   end_at: string | null;
   be_there_at: string | null;
+  check_in_opens_at: string | null;
+  check_in_until_at: string | null;
+  check_out_by_at: string | null;
+  placement_mode: TimelinePlacementMode;
+  placement_anchor_item: string | null;
+  placement_anchor_title: string | null;
+  placement_is_active: boolean;
+  placement_note: string | null;
   timezone: string | null;
   location_name: string | null;
   address: string | null;
   maps_url: string | null;
+  origin_name: string | null;
+  destination_name: string | null;
   provider_name: string | null;
   reference_code: string | null;
   cost_amount: string | null;
@@ -137,10 +177,71 @@ export interface TimelineItem {
   attachments_count: number;
   checklist_open_count: number;
   trip_access_role: TripAccessRole;
+  primary_ticket_url: string | null;
+  primary_ticket_attachment: TimelineAttachment | null;
   links: TimelineLink[];
+  plan_links: TimelineLink[];
   checklist_items: ChecklistItem[];
   attachments: TimelineAttachment[];
+  plan_attachments: TimelineAttachment[];
   gap_after?: GapAfter | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TravelLeg {
+  id?: string;
+  sequence: number;
+  origin_name: string | null;
+  destination_name: string | null;
+  depart_at: string | null;
+  arrive_at: string | null;
+  be_there_at: string | null;
+  depart_location_name: string | null;
+  arrive_location_name: string | null;
+  maps_url: string | null;
+  provider_name: string | null;
+  reference_code: string | null;
+  timezone: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface TimelinePlan {
+  id: string;
+  trip: string;
+  trip_title: string;
+  trip_timezone: string;
+  type: TimelineItemType;
+  title_override: string | null;
+  display_title: string;
+  generated_title: string;
+  description: string | null;
+  start_at: string | null;
+  end_at: string | null;
+  be_there_at: string | null;
+  check_in_opens_at: string | null;
+  check_in_until_at: string | null;
+  check_out_by_at: string | null;
+  timezone: string | null;
+  location_name: string | null;
+  address: string | null;
+  maps_url: string | null;
+  origin_name: string | null;
+  destination_name: string | null;
+  provider_name: string | null;
+  reference_code: string | null;
+  cost_amount: string | null;
+  cost_currency: string | null;
+  payment_status: TimelinePaymentStatus;
+  status: TimelineStatus;
+  manual_order: number;
+  legs: TravelLeg[];
+  placements: TimelineOccurrencePlacement[];
+  links: TimelineLink[];
+  attachments: TimelineAttachment[];
+  timeline_items: TimelineItem[];
+  trip_access_role: TripAccessRole;
   created_at: string;
   updated_at: string;
 }

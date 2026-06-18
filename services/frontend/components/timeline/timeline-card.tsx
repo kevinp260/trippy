@@ -13,6 +13,7 @@ import {
 import { useState } from "react";
 
 import type { TimelineItem, TimelineStatus } from "../../types";
+import { buildTimelineActionRows, buildTimelineWindowNote } from "../../lib/timeline-action-language";
 import { timelineTypeIcons, timelineTypeLabels } from "./timeline-meta";
 
 const dateFormatter = new Intl.DateTimeFormat("en", {
@@ -48,16 +49,6 @@ function statusIcon(status: TimelineStatus) {
   return Clock3;
 }
 
-function timelineTimeToneClass(label: string | null) {
-  if (label === "Be there") {
-    return "warning-tone";
-  }
-  if (label === "Starts at") {
-    return "accent";
-  }
-  return "";
-}
-
 export function TimelineCard({
   item,
   tripId,
@@ -77,33 +68,16 @@ export function TimelineCard({
   const itemTypeLabel = timelineTypeLabels[item.type] ?? "Timeline item";
   const StatusIcon = statusIcon(item.status);
   const [typeTooltipOpen, setTypeTooltipOpen] = useState(false);
-  const ticketUrl = item.links.find((entry) => entry.link_type === "ticket")?.url;
+  const ticketUrl = item.primary_ticket_url ?? item.links.find((entry) => entry.link_type === "ticket")?.url;
+  const ticketAttachment = item.primary_ticket_attachment;
   const detailsHref = `/trips/${tripId ?? item.trip}/timeline/${item.id}`;
   const tripHref = `/trips/${item.trip}`;
   const actualDateTime = item.start_at || item.end_at;
-  const primaryDateTime = item.be_there_at || actualDateTime;
+  const timelineTimes = buildTimelineActionRows(item, (value) => timeFormatter.format(new Date(value)));
+  const primaryDateTime = item.be_there_at || actualDateTime || timelineTimes[0]?.timestamp;
   const dateLabel = primaryDateTime ? dateFormatter.format(new Date(primaryDateTime)) : "Open";
-  const beThereTime = item.be_there_at ? timeFormatter.format(new Date(item.be_there_at)) : null;
-  const startTime = item.start_at ? timeFormatter.format(new Date(item.start_at)) : null;
-  const endTime = item.end_at ? timeFormatter.format(new Date(item.end_at)) : null;
-  const hasTimelineTimes = Boolean(beThereTime || startTime || endTime);
-  const primaryTimeLabel = beThereTime ? "Be there" : startTime ? "Starts at" : endTime ? "Ends at" : null;
-  const primaryTimeValue = beThereTime ?? startTime ?? endTime;
-  const secondaryTimeLabel = beThereTime ? (startTime ? "Starts at" : endTime ? "Ends at" : null) : startTime && endTime ? "Ends at" : null;
-  const secondaryTimeValue = beThereTime ? (startTime ?? endTime) : startTime && endTime ? endTime : null;
-  const tertiaryTimeLabel = beThereTime && startTime && endTime ? "Ends at" : null;
-  const tertiaryTimeValue = beThereTime && startTime && endTime ? endTime : null;
-  const timelineTimes = [
-    primaryTimeLabel && primaryTimeValue
-      ? { label: primaryTimeLabel, value: primaryTimeValue, toneClass: timelineTimeToneClass(primaryTimeLabel) }
-      : null,
-    secondaryTimeLabel && secondaryTimeValue
-      ? { label: secondaryTimeLabel, value: secondaryTimeValue, toneClass: timelineTimeToneClass(secondaryTimeLabel) }
-      : null,
-    tertiaryTimeLabel && tertiaryTimeValue
-      ? { label: tertiaryTimeLabel, value: tertiaryTimeValue, toneClass: timelineTimeToneClass(tertiaryTimeLabel) }
-      : null,
-  ].filter(Boolean) as Array<{ label: string; value: string; toneClass: string }>;
+  const hasTimelineTimes = timelineTimes.length > 0;
+  const hotelWindowNote = buildTimelineWindowNote(item, (value) => timeFormatter.format(new Date(value)));
   const mapTarget = item.maps_url
     ? item.maps_url
     : item.location_name
@@ -111,7 +85,7 @@ export function TimelineCard({
       : null;
 
   return (
-    <article className={`timeline-card ${highlighted ? "is-highlighted" : ""} ${past ? "is-past" : ""}`}>
+    <article className={`timeline-card timeline-type-${item.type} ${highlighted ? "is-highlighted" : ""} ${past ? "is-past" : ""}`}>
       <div className="timeline-rail">
         <div className="timeline-marker-date">{dateLabel}</div>
         <button
@@ -150,7 +124,7 @@ export function TimelineCard({
         <div className="timeline-card-top">
           <div className="timeline-card-copy">
             <div className="timeline-title-row">
-              <h3>{item.title}</h3>
+              <h3>{item.display_title || item.title}</h3>
               <span className={`timeline-status-icon tone-${statusTone(item.status)}`} title={item.status}>
                 <StatusIcon size={15} />
               </span>
@@ -167,6 +141,17 @@ export function TimelineCard({
                 aria-label="Open ticket"
                 className="timeline-icon-action"
                 href={ticketUrl}
+                rel="noreferrer"
+                target="_blank"
+                title="Ticket"
+              >
+                <Ticket size={16} />
+              </a>
+            ) : ticketAttachment ? (
+              <a
+                aria-label="Open ticket"
+                className="timeline-icon-action"
+                href={`/api/proxy/attachments/${ticketAttachment.id}/download/?inline=true`}
                 rel="noreferrer"
                 target="_blank"
                 title="Ticket"
@@ -192,6 +177,8 @@ export function TimelineCard({
               <span>{item.location_name || "Open map"}</span>
             </a>
           ) : null}
+          {item.placement_note ? <span className="timeline-inline-meta">{item.placement_note}</span> : null}
+          {hotelWindowNote ? <span className="timeline-inline-meta">{hotelWindowNote}</span> : null}
           {item.checklist_open_count ? (
             <span className="timeline-inline-meta">{item.checklist_open_count} open</span>
           ) : null}

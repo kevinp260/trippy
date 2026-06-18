@@ -8,9 +8,14 @@ from apps.common.models import UUIDTimeStampedModel
 
 def attachment_upload_to(instance, filename):
     ext = os.path.splitext(filename)[1]
+    if instance.timeline_item_id:
+        return (
+            f"trips/{instance.timeline_item.trip_id}/timeline/"
+            f"{instance.timeline_item_id}/{instance.id}{ext}"
+        )
     return (
-        f"trips/{instance.timeline_item.trip_id}/timeline/"
-        f"{instance.timeline_item_id}/{instance.id}{ext}"
+        f"trips/{instance.plan.trip_id}/plans/"
+        f"{instance.plan_id}/{instance.id}{ext}"
     )
 
 
@@ -26,6 +31,15 @@ class TimelineItemAttachment(UUIDTimeStampedModel):
         "timeline.TimelineItem",
         on_delete=models.CASCADE,
         related_name="attachments",
+        blank=True,
+        null=True,
+    )
+    plan = models.ForeignKey(
+        "timeline.TimelinePlan",
+        on_delete=models.CASCADE,
+        related_name="attachments",
+        blank=True,
+        null=True,
     )
     file = models.FileField(upload_to=attachment_upload_to, max_length=255)
     original_filename = models.CharField(max_length=255)

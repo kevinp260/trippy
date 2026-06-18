@@ -1,6 +1,7 @@
 from django.urls import path
 
 from .views import (
+    TimelinePlanAttachmentCreateView,
     TimelineItemAttachmentCreateView,
     TimelineItemAttachmentDeleteView,
     TimelineItemAttachmentDownloadView,
@@ -11,6 +12,11 @@ urlpatterns = [
         "timeline-items/<uuid:item_id>/attachments/",
         TimelineItemAttachmentCreateView.as_view(),
         name="attachment-create",
+    ),
+    path(
+        "timeline-plans/<uuid:plan_id>/attachments/",
+        TimelinePlanAttachmentCreateView.as_view(),
+        name="plan-attachment-create",
     ),
     path(
         "attachments/<uuid:attachment_id>/download/",

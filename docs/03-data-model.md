@@ -6,9 +6,16 @@
 User
  └── Trip
       ├── TripParticipant
+      ├── TimelinePlan
+      │    ├── TravelLeg
+      │    ├── TimelinePlanAttachment
+      │    ├── TimelinePlanLink
+      │    └── TimelineItem
+      │         ├── TimelineItemAttachment
+      │         ├── TimelineItemLink
+      │         └── ChecklistItem
       ├── TimelineItem
-      │    ├── TimelineItemAttachment
-      │    ├── TimelineItemLink
+      │    ├── legacy single-occurrence items
       │    └── ChecklistItem
       └── TripShareLink
 ```
@@ -55,6 +62,44 @@ created_at: datetime
 
 MVP can skip invitations and only support owner access plus read-only share tokens.
 
+## TimelinePlan
+
+Fields:
+
+```txt
+id: UUID
+trip: FK Trip
+type: flight/train/bus/hotel/event/activity/restaurant/transport/reminder/custom
+title_override: string nullable
+description: text nullable
+start_at: datetime nullable
+end_at: datetime nullable
+be_there_at: datetime nullable
+timezone: string nullable
+location_name: string nullable
+address: text nullable
+maps_url: URL nullable
+provider_name: string nullable
+reference_code: string nullable
+cost_amount: decimal nullable
+cost_currency: string nullable
+payment_status: unpaid/paid/partial/unknown
+status: planned/booked/cancelled/completed
+check_in_opens_at: datetime nullable (hotel only)
+check_in_until_at: datetime nullable (hotel only)
+check_out_by_at: datetime nullable (hotel only)
+created_at: datetime
+updated_at: datetime
+```
+
+Hotel timing rules:
+
+- `start_at` is the planned actual check-in time.
+- `end_at` is the planned actual check-out time.
+- `be_there_at` is optional prep timing before check-in.
+- `check_in_opens_at`, `check_in_until_at`, and `check_out_by_at` are soft hotel windows.
+- Hotel windows help with ordering and display when an exact planned time is missing, but they must not create false overlap or tight-gap warnings.
+
 ## TimelineItem
 
 Fields:
@@ -62,6 +107,7 @@ Fields:
 ```txt
 id: UUID
 trip: FK Trip
+plan: FK TimelinePlan nullable
 type: flight/train/bus/hotel/event/activity/restaurant/transport/reminder/custom
 title: string
 description: text nullable
@@ -91,11 +137,26 @@ Required fields:
 
 Do not require dates/times.
 
+Occurrence notes:
+
+- `TimelineItem` is the timeline-visible occurrence.
+- A plan can generate multiple occurrences, such as travel departures/arrivals or hotel check-in/check-out points.
+- Hotel stays should render as check-in/check-out points only, not as a blocking span across the entire stay.
+
 Sorting logic:
 
 ```txt
 sort_key = be_there_at or start_at or end_at or manual_order or created_at
 ```
+
+Hotel fallback ordering:
+
+```txt
+hotel check-in fallback = check_in_opens_at
+hotel check-out fallback = check_out_by_at
+```
+
+These fallback anchors are order-only and should not be treated as exact committed moments.
 
 ## TimelineItemAttachment
 

@@ -4,13 +4,13 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 
-import { TimelineItemForm } from "../../../../../components/forms/timeline-item-form";
+import { TimelinePlanForm } from "../../../../../components/forms/timeline-plan-form";
 import { AuthGuard } from "../../../../../components/layout/auth-guard";
 import { AppShell } from "../../../../../components/layout/app-shell";
 import { useAuth } from "../../../../../components/layout/auth-provider";
 import { FormMessage } from "../../../../../components/ui/form-message";
 import { LoadingCard } from "../../../../../components/ui/loading-card";
-import type { TimelineItem, Trip } from "../../../../../types";
+import type { TimelinePlan, Trip } from "../../../../../types";
 
 export default function NewTimelineItemPage() {
   const params = useParams<{ tripId: string }>();
@@ -52,12 +52,13 @@ export default function NewTimelineItemPage() {
     router.prefetch(`/trips/${params.tripId}`);
   }, [params.tripId, router]);
 
-  async function handleCreate(payload: Record<string, string | number | null>) {
-    const item = await authorizedRequest<TimelineItem>(`/trips/${params.tripId}/timeline/`, {
+  async function handleCreate(payload: Record<string, unknown>) {
+    const plan = await authorizedRequest<TimelinePlan>(`/trips/${params.tripId}/plans/`, {
       method: "POST",
       body: JSON.stringify(payload),
     });
-    router.push(`/trips/${params.tripId}/timeline/${item.id}`);
+    const firstItemId = plan.timeline_items[0]?.id;
+    router.push(firstItemId ? `/trips/${params.tripId}/timeline/${firstItemId}` : `/trips/${params.tripId}`);
   }
 
   return (
@@ -74,8 +75,9 @@ export default function NewTimelineItemPage() {
         {loading ? <LoadingCard message="Loading trip defaults..." /> : null}
         {error ? <FormMessage>{error}</FormMessage> : null}
         {!loading && !error ? (
-          <TimelineItemForm
-            submitLabel="Create timeline item"
+          <TimelinePlanForm
+            tripId={params.tripId}
+            submitLabel="Create plan"
             tripTimezone={trip?.timezone}
             onSubmit={handleCreate}
           />

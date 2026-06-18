@@ -1,3 +1,4 @@
+from django.db import models
 from django.db.models import Count, Q
 from django.utils import timezone
 from rest_framework import generics, status, viewsets
@@ -9,9 +10,10 @@ from rest_framework.response import Response
 from apps.common.permissions import TripResourcePermission
 from apps.sharing.services import accessible_trips_queryset, can_edit_trip
 
-from .models import ChecklistItem, TimelineItem, TimelineItemLink
+from .models import ChecklistItem, TimelineItem, TimelineItemLink, TimelinePlan
 from .serializers import (
     ChecklistItemSerializer,
+    TimelinePlanSerializer,
     TimelineTodayQuerySerializer,
     TimelineItemLinkSerializer,
     TimelineItemReadSerializer,
@@ -35,8 +37,15 @@ class TimelineItemViewSet(viewsets.GenericViewSet):
                     distinct=True,
                 ),
             )
-            .select_related("trip")
-            .prefetch_related("links", "checklist_items", "attachments")
+            .select_related("trip", "plan")
+            .prefetch_related(
+                "links",
+                "checklist_items",
+                "attachments",
+                "plan__links",
+                "plan__attachments",
+                "plan__placements__anchor_item",
+            )
         )
 
     def retrieve(self, request, pk=None):
@@ -87,6 +96,74 @@ class TimelineItemViewSet(viewsets.GenericViewSet):
         )
 
 
+class TimelinePlanViewSet(viewsets.ModelViewSet):
+    serializer_class = TimelinePlanSerializer
+    permission_classes = [IsAuthenticated, TripResourcePermission]
+
+    def get_queryset(self):
+        return (
+            TimelinePlan.objects.filter(trip__in=accessible_trips_queryset(self.request.user))
+            .select_related("trip")
+            .prefetch_related(
+                "legs",
+                "placements__anchor_item",
+                "links",
+                "attachments",
+                "timeline_items__links",
+                "timeline_items__attachments",
+                "timeline_items__checklist_items",
+                "timeline_items__plan__placements__anchor_item",
+            )
+        )
+
+
+class TripTimelinePlanListCreateView(generics.ListCreateAPIView):
+    serializer_class = TimelinePlanSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_trip(self):
+        from apps.trips.models import Trip
+
+        return generics.get_object_or_404(
+            Trip.objects.filter(
+                id=self.kwargs["trip_id"],
+                id__in=accessible_trips_queryset(self.request.user).values("id"),
+            ),
+            id=self.kwargs["trip_id"],
+        )
+
+    def get_queryset(self):
+        return (
+            TimelinePlan.objects.filter(
+                trip_id=self.kwargs["trip_id"],
+                trip__in=accessible_trips_queryset(self.request.user),
+            )
+            .select_related("trip")
+            .prefetch_related(
+                "legs",
+                "placements__anchor_item",
+                "links",
+                "attachments",
+                "timeline_items__links",
+                "timeline_items__attachments",
+                "timeline_items__checklist_items",
+                "timeline_items__plan__placements__anchor_item",
+            )
+        )
+
+    def perform_create(self, serializer):
+        trip = self.get_trip()
+        if not can_edit_trip(self.request.user, trip):
+            raise PermissionDenied("You do not have permission to edit this trip.")
+        manual_order = serializer.validated_data.get("manual_order")
+        if manual_order is None:
+            highest_manual_order = trip.timeline_plans.aggregate(
+                max_manual_order=models.Max("manual_order")
+            )["max_manual_order"]
+            manual_order = 0 if highest_manual_order is None else highest_manual_order + 1
+        serializer.save(trip=trip, manual_order=manual_order)
+
+
 class TimelineItemLinkCreateView(generics.CreateAPIView):
     serializer_class = TimelineItemLinkSerializer
     permission_classes = [IsAuthenticated]
@@ -102,6 +179,21 @@ class TimelineItemLinkCreateView(generics.CreateAPIView):
         serializer.save(timeline_item=item)
 
 
+class TimelinePlanLinkCreateView(generics.CreateAPIView):
+    serializer_class = TimelineItemLinkSerializer
+    permission_classes = [IsAuthenticated]
+
+    def perform_create(self, serializer):
+        plan = generics.get_object_or_404(
+            TimelinePlan.objects.select_related("trip"),
+            id=self.kwargs["plan_id"],
+            trip__in=accessible_trips_queryset(self.request.user),
+        )
+        if not can_edit_trip(self.request.user, plan.trip):
+            raise PermissionDenied("You do not have permission to edit this trip.")
+        serializer.save(plan=plan)
+
+
 class TimelineItemLinkDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = TimelineItemLinkSerializer
     permission_classes = [IsAuthenticated, TripResourcePermission]
@@ -109,8 +201,9 @@ class TimelineItemLinkDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     def get_queryset(self):
         return TimelineItemLink.objects.filter(
-            timeline_item__trip__in=accessible_trips_queryset(self.request.user)
-        ).select_related("timeline_item__trip")
+            Q(timeline_item__trip__in=accessible_trips_queryset(self.request.user))
+            | Q(plan__trip__in=accessible_trips_queryset(self.request.user))
+        ).select_related("timeline_item__trip", "plan__trip")
 
 
 class ChecklistItemCreateView(generics.CreateAPIView):

@@ -9,7 +9,9 @@ def resolve_trip_from_object(obj):
         return obj
     if hasattr(obj, "trip"):
         return obj.trip
-    if hasattr(obj, "timeline_item"):
+    if hasattr(obj, "plan") and obj.plan is not None:
+        return obj.plan.trip
+    if hasattr(obj, "timeline_item") and obj.timeline_item is not None:
         return obj.timeline_item.trip
     return None
 

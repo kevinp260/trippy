@@ -7,8 +7,21 @@ import {
   writeAuthCookies,
 } from "./auth-cookies";
 
-const apiBaseUrl =
+const publicApiBaseUrl =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1";
+
+const apiBaseUrl =
+  process.env.INTERNAL_API_BASE_URL ??
+  (publicApiBaseUrl.includes("://localhost:8000")
+    ? publicApiBaseUrl.replace("://localhost:8000", "://backend:8000")
+    : publicApiBaseUrl);
+
+type AuthTokens = { access: string; refresh?: string };
+
+// Refresh tokens rotate on every refresh, so concurrent requests must share a
+// single refresh attempt or the losing request can accidentally use a token
+// that has just been blacklisted by the winning one.
+const inFlightRefreshes = new Map<string, Promise<AuthTokens | null>>();
 
 function buildBackendUrl(path: string, search: string) {
   return `${apiBaseUrl}${path}${search}`;
@@ -44,7 +57,7 @@ async function parseRefreshResponse(response: Response) {
   }
 
   try {
-    return (await response.json()) as { access: string; refresh?: string };
+    return (await response.json()) as AuthTokens;
   } catch {
     return null;
   }
@@ -62,6 +75,20 @@ async function refreshAccessToken(refreshToken: string) {
       cache: "no-store",
     }),
   );
+}
+
+async function getSharedRefreshResult(refreshToken: string) {
+  const existing = inFlightRefreshes.get(refreshToken);
+  if (existing) {
+    return existing;
+  }
+
+  const refreshPromise = refreshAccessToken(refreshToken).finally(() => {
+    inFlightRefreshes.delete(refreshToken);
+  });
+
+  inFlightRefreshes.set(refreshToken, refreshPromise);
+  return refreshPromise;
 }
 
 async function forwardToBackend(
@@ -111,17 +138,17 @@ export async function handleAuthenticatedProxy(
       : await request.arrayBuffer();
 
   let accessToken = access;
-  let rotatedTokens: { access: string; refresh?: string } | null = null;
+  let rotatedTokens: AuthTokens | null = null;
 
   if (!accessToken && refresh) {
-    rotatedTokens = await refreshAccessToken(refresh);
+    rotatedTokens = await getSharedRefreshResult(refresh);
     accessToken = rotatedTokens?.access ?? null;
   }
 
   let backendResponse = await forwardToBackend(request, backendPath, accessToken, bodyBuffer);
 
   if (backendResponse.status === 401 && refresh) {
-    rotatedTokens = await refreshAccessToken(refresh);
+    rotatedTokens = await getSharedRefreshResult(refresh);
     accessToken = rotatedTokens?.access ?? null;
 
     if (accessToken) {

@@ -4,7 +4,7 @@ from rest_framework import serializers
 from apps.timeline.models import TimelineItem
 from apps.timeline.serializers import TimelineItemReadSerializer
 from apps.timeline.services.gap_calculator import add_gap_metadata
-from apps.timeline.services.timeline_ordering import get_timeline_queryset
+from apps.timeline.services.timeline_ordering import get_timeline_items
 from apps.timeline.services.warnings import build_trip_summary
 from apps.sharing.services import trip_role_for_user
 
@@ -95,8 +95,15 @@ def _build_timeline_base_queryset(trip: Trip):
                 distinct=True,
             ),
         )
-        .select_related("trip")
-        .prefetch_related("links", "checklist_items", "attachments")
+        .select_related("trip", "plan")
+        .prefetch_related(
+            "links",
+            "checklist_items",
+            "attachments",
+            "plan__links",
+            "plan__attachments",
+            "plan__placements__anchor_item",
+        )
     )
 
 
@@ -143,14 +150,13 @@ def build_timeline_response(
     timeline_filters: dict | None = None,
     view_mode: str = "chronological",
 ) -> dict:
-    queryset = get_timeline_queryset(
+    items = get_timeline_items(
         _apply_timeline_filters(
             _build_timeline_base_queryset(trip),
             timeline_filters=timeline_filters,
         ),
         view_mode=view_mode,
     )
-    items = list(queryset)
     data = TimelineItemReadSerializer(
         items,
         many=True,
@@ -163,7 +169,11 @@ def build_timeline_response(
 
 
 def build_summary_response(trip: Trip) -> dict:
-    items = list(get_timeline_queryset(TimelineItem.objects.filter(trip=trip)))
+    items = get_timeline_items(
+        TimelineItem.objects.filter(trip=trip)
+        .select_related("trip", "plan")
+        .prefetch_related("plan__placements__anchor_item")
+    )
     return build_trip_summary(trip, items)
 
 

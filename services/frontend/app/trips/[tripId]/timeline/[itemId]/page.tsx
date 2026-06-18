@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { Download, Link2, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Download, Link2, Plus, Trash2 } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { SelectInput, TextInput } from "../../../../../components/forms/field-controls";
-import { TimelineItemForm } from "../../../../../components/forms/timeline-item-form";
+import { TimelinePlanForm } from "../../../../../components/forms/timeline-plan-form";
 import { AuthGuard } from "../../../../../components/layout/auth-guard";
 import { AppShell } from "../../../../../components/layout/app-shell";
 import { useAuth } from "../../../../../components/layout/auth-provider";
@@ -14,19 +14,23 @@ import { FormMessage } from "../../../../../components/ui/form-message";
 import { LoadingCard } from "../../../../../components/ui/loading-card";
 import { StatusBadge } from "../../../../../components/ui/status-badge";
 import { formatDateTime } from "../../../../../lib/formatters";
-import type { ChecklistItem, TimelineAttachment, TimelineItem, TimelineLink } from "../../../../../types";
+import type { ChecklistItem, TimelineAttachment, TimelineItem, TimelineLink, TimelinePlan } from "../../../../../types";
 
 export default function TimelineItemDetailPage() {
   const params = useParams<{ tripId: string; itemId: string }>();
   const router = useRouter();
   const { authorizedRequest } = useAuth();
   const [item, setItem] = useState<TimelineItem | null>(null);
+  const [plan, setPlan] = useState<TimelinePlan | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [linkDraft, setLinkDraft] = useState({ label: "", url: "", link_type: "ticket" });
   const [checklistDraft, setChecklistDraft] = useState("");
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
-  const canEdit = item ? item.trip_access_role !== "reader" : false;
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const canEdit = plan ? plan.trip_access_role !== "reader" : item ? item.trip_access_role !== "reader" : false;
 
   async function loadItem() {
     setLoading(true);
@@ -34,6 +38,12 @@ export default function TimelineItemDetailPage() {
     try {
       const response = await authorizedRequest<TimelineItem>(`/timeline-items/${params.itemId}/`);
       setItem(response);
+      if (response.plan) {
+        const planResponse = await authorizedRequest<TimelinePlan>(`/timeline-plans/${response.plan}/`);
+        setPlan(planResponse);
+      } else {
+        setPlan(null);
+      }
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Unable to load this timeline item.");
     } finally {
@@ -49,17 +59,27 @@ export default function TimelineItemDetailPage() {
     router.prefetch(`/trips/${params.tripId}`);
   }, [params.tripId, router]);
 
-  async function handleUpdate(payload: Record<string, string | number | null>) {
-    const updated = await authorizedRequest<TimelineItem>(`/timeline-items/${params.itemId}/`, {
+  async function handleUpdate(payload: Record<string, unknown>) {
+    if (!plan) {
+      return;
+    }
+    const updated = await authorizedRequest<TimelinePlan>(`/timeline-plans/${plan.id}/`, {
       method: "PATCH",
       body: JSON.stringify(payload),
     });
-    setItem(updated);
+    setPlan(updated);
+    const currentOccurrence = updated.timeline_items.find((entry) => entry.id === params.itemId) ?? updated.timeline_items[0];
+    if (currentOccurrence) {
+      setItem(currentOccurrence);
+    }
   }
 
   async function createLink(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await authorizedRequest<TimelineLink>(`/timeline-items/${params.itemId}/links/`, {
+    if (!plan) {
+      return;
+    }
+    await authorizedRequest<TimelineLink>(`/timeline-plans/${plan.id}/links/`, {
       method: "POST",
       body: JSON.stringify(linkDraft),
     });
@@ -101,13 +121,17 @@ export default function TimelineItemDetailPage() {
       return;
     }
 
+    if (!plan) {
+      return;
+    }
+
     const formData = new FormData();
     formData.append("file", file);
     formData.append("attachment_type", "ticket");
     setAttachmentError(null);
 
     try {
-      await authorizedRequest<TimelineAttachment>(`/timeline-items/${params.itemId}/attachments/`, {
+      await authorizedRequest<TimelineAttachment>(`/timeline-plans/${plan.id}/attachments/`, {
         method: "POST",
         body: formData,
       });
@@ -124,27 +148,39 @@ export default function TimelineItemDetailPage() {
     await loadItem();
   }
 
-  async function downloadAttachment(attachment: TimelineAttachment) {
-    const response = await fetch(`/api/proxy/attachments/${attachment.id}/download/`);
+  function openAttachment(attachment: TimelineAttachment) {
+    window.open(`/api/proxy/attachments/${attachment.id}/download/?inline=true`, "_blank", "noopener,noreferrer");
+  }
 
-    const blob = await response.blob();
-    const url = window.URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = attachment.original_filename;
-    link.click();
-    window.URL.revokeObjectURL(url);
+  async function deleteTimelineItem() {
+    setDeleting(true);
+    setDeleteError(null);
+
+    try {
+      if (plan) {
+        await authorizedRequest<void>(`/timeline-plans/${plan.id}/`, { method: "DELETE" });
+      } else {
+        await authorizedRequest<void>(`/timeline-items/${params.itemId}/`, { method: "DELETE" });
+      }
+      router.replace(`/trips/${params.tripId}`);
+    } catch (removeError) {
+      setDeleteError(removeError instanceof Error ? removeError.message : "Unable to delete this timeline item.");
+      setDeleting(false);
+    }
   }
 
   return (
     <AuthGuard>
       <AppShell
-        title={item?.title ?? "Timeline item"}
-        subtitle="Adjust one item and keep its links, files, and prep tasks close by."
+        title={plan?.display_title ?? item?.display_title ?? item?.title ?? "Timeline item"}
+        subtitle="Manage the booking once while the timeline stays split into useful moments."
         action={
-          <Link className="button button-secondary" href={`/trips/${params.tripId}`}>
-            Timeline
-          </Link>
+          <div className="page-action-row">
+            <Link className="button button-secondary" href={`/trips/${params.tripId}`}>
+              <ArrowLeft size={16} />
+              <span className="button-mobile-label">Timeline</span>
+            </Link>
+          </div>
         }
       >
         {loading ? <LoadingCard message="Loading timeline item..." /> : null}
@@ -152,17 +188,31 @@ export default function TimelineItemDetailPage() {
         {!loading && item ? (
           <section className="two-column-layout">
             <div className="stack-column">
-              {canEdit ? (
-                <TimelineItemForm
-                  item={item}
-                  submitLabel="Update timeline item"
-                  tripTimezone={item.trip_timezone}
+              {canEdit && plan ? (
+                <TimelinePlanForm
+                  plan={plan}
+                  tripId={params.tripId}
+                  submitLabel="Update plan"
+                  tripTimezone={plan.trip_timezone}
+                  footerAction={
+                    <button
+                      className="button button-danger"
+                      onClick={() => {
+                        setDeleteError(null);
+                        setDeleteConfirmOpen(true);
+                      }}
+                      type="button"
+                    >
+                      <Trash2 size={16} />
+                      Delete
+                    </button>
+                  }
                   onSubmit={handleUpdate}
                 />
               ) : (
                 <div className="surface-card detail-panel">
                   <div className="section-heading compact">
-                    <h2>Read-only item</h2>
+                    <h2>Read-only plan</h2>
                     <StatusBadge tone="neutral">{item.trip_access_role}</StatusBadge>
                   </div>
                   <p className="muted-copy">
@@ -175,18 +225,19 @@ export default function TimelineItemDetailPage() {
               <div className="surface-card detail-panel">
                 <h2>At a glance</h2>
                 <div className="badge-row">
-                  <StatusBadge tone="neutral">{item.type}</StatusBadge>
-                  <StatusBadge tone="accent">{item.status}</StatusBadge>
+                  <StatusBadge tone="neutral">{plan?.type ?? item.type}</StatusBadge>
+                  <StatusBadge tone="accent">{plan?.status ?? item.status}</StatusBadge>
                 </div>
                 <p className="muted-copy">
                   {item.be_there_at ? `Be there ${formatDateTime(item.be_there_at)}` : formatDateTime(item.start_at || item.end_at)}
                 </p>
+                {item.placement_note ? <p className="timeline-inline-meta">{item.placement_note}</p> : null}
               </div>
 
               <div className="surface-card detail-panel">
                 <div className="section-heading compact">
                   <h2>Links</h2>
-                  <StatusBadge tone="accent">{item.links.length}</StatusBadge>
+                  <StatusBadge tone="accent">{plan?.links.length ?? item.links.length}</StatusBadge>
                 </div>
                 {canEdit ? (
                   <form className="stack-form" onSubmit={createLink}>
@@ -222,7 +273,7 @@ export default function TimelineItemDetailPage() {
                   </form>
                 ) : null}
                 <div className="stack-list">
-                  {item.links.map((link) => (
+                  {(plan?.links ?? item.links).map((link) => (
                     <div className="list-row" key={link.id}>
                       <a href={link.url} rel="noreferrer" target="_blank">
                         <Link2 size={16} />
@@ -276,7 +327,7 @@ export default function TimelineItemDetailPage() {
               <div className="surface-card detail-panel">
                 <div className="section-heading compact">
                   <h2>Attachments</h2>
-                  <StatusBadge tone="accent">{item.attachments.length}</StatusBadge>
+                  <StatusBadge tone="accent">{plan?.attachments.length ?? item.attachments.length}</StatusBadge>
                 </div>
                 {canEdit ? (
                   <label className="button button-secondary file-picker">
@@ -286,9 +337,9 @@ export default function TimelineItemDetailPage() {
                 ) : null}
                 {attachmentError ? <FormMessage>{attachmentError}</FormMessage> : null}
                 <div className="stack-list">
-                  {item.attachments.map((attachment) => (
+                  {(plan?.attachments ?? item.attachments).map((attachment) => (
                     <div className="list-row" key={attachment.id}>
-                      <button className="link-button" onClick={() => downloadAttachment(attachment)} type="button">
+                      <button className="link-button" onClick={() => openAttachment(attachment)} type="button">
                         <Download size={16} />
                         {attachment.original_filename}
                       </button>
@@ -303,6 +354,41 @@ export default function TimelineItemDetailPage() {
               </div>
             </aside>
           </section>
+        ) : null}
+        {deleteConfirmOpen ? (
+          <div
+            aria-label="Delete timeline item"
+            aria-modal="true"
+            className="confirm-modal-overlay"
+            role="dialog"
+          >
+            <div className="confirm-modal-card surface-card">
+              <h3>Delete this timeline item?</h3>
+              <p>
+                This removes the editable plan and its timeline moments, including linked legs such as departures
+                and arrivals.
+              </p>
+              {deleteError ? <FormMessage>{deleteError}</FormMessage> : null}
+              <div className="confirm-modal-actions">
+                <button
+                  className="button button-secondary"
+                  disabled={deleting}
+                  onClick={() => setDeleteConfirmOpen(false)}
+                  type="button"
+                >
+                  Cancel
+                </button>
+                <button
+                  className="button button-danger"
+                  disabled={deleting}
+                  onClick={() => void deleteTimelineItem()}
+                  type="button"
+                >
+                  {deleting ? "Deleting..." : "Delete item"}
+                </button>
+              </div>
+            </div>
+          </div>
         ) : null}
       </AppShell>
     </AuthGuard>
