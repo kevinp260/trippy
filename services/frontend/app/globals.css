@@ -1204,6 +1204,7 @@ textarea {
 .timeline-list-item:hover .timeline-card-body,
 .timeline-list-item:focus-within .timeline-card-body {
   background: transparent;
+  border-bottom-color: color-mix(in srgb, var(--primary) 42%, white);
 }
 
 .timeline-list-item:hover .timeline-marker-dot,

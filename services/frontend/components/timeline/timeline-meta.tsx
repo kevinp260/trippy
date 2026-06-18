@@ -7,7 +7,6 @@ import {
   BellRing,
   Bus,
   CalendarDays,
-  CarFront,
   Check,
   Circle,
   Clock3,
@@ -15,6 +14,7 @@ import {
   Footprints,
   HelpCircle,
   Plane,
+  Route,
   TrainFront,
   UtensilsCrossed,
 } from "lucide-react";
@@ -29,7 +29,7 @@ export const timelineTypeIcons: Record<TimelineItemType, LucideIcon> = {
   event: CalendarDays,
   activity: Footprints,
   restaurant: UtensilsCrossed,
-  transport: CarFront,
+  transport: Route,
   reminder: BellRing,
   custom: Circle,
 };

@@ -77,7 +77,10 @@ export function TimelineCard({
   const primaryDateTime = item.be_there_at || actualDateTime || timelineTimes[0]?.timestamp;
   const dateLabel = primaryDateTime ? dateFormatter.format(new Date(primaryDateTime)) : "Open";
   const hasTimelineTimes = timelineTimes.length > 0;
-  const hotelWindowNote = buildTimelineWindowNote(item, (value) => timeFormatter.format(new Date(value)));
+  const hotelWindowNote =
+    item.occurrence_kind === "check_out"
+      ? null
+      : buildTimelineWindowNote(item, (value) => timeFormatter.format(new Date(value)));
   const mapTarget = item.maps_url
     ? item.maps_url
     : item.location_name
@@ -183,7 +186,6 @@ export function TimelineCard({
         </div>
 
         <div className="timeline-card-bottom">
-          {item.placement_note ? <span className="timeline-inline-meta">{item.placement_note}</span> : null}
           {hotelWindowNote ? <span className="timeline-inline-meta">{hotelWindowNote}</span> : null}
           {item.checklist_open_count ? (
             <span className="timeline-inline-meta">{item.checklist_open_count} open</span>
