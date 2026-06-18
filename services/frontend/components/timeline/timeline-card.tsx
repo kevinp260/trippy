@@ -159,6 +159,18 @@ export function TimelineCard({
                 <Ticket size={16} />
               </a>
             ) : null}
+            {mapTarget ? (
+              <a
+                aria-label="Open map"
+                className="timeline-icon-action"
+                href={mapTarget}
+                rel="noreferrer"
+                target="_blank"
+                title="Map"
+              >
+                <MapPinned size={16} />
+              </a>
+            ) : null}
             <Link aria-label="Open details" className="timeline-icon-action muted" href={detailsHref} title="Details">
               <ExternalLink size={16} />
             </Link>
@@ -171,12 +183,6 @@ export function TimelineCard({
         </div>
 
         <div className="timeline-card-bottom">
-          {mapTarget ? (
-            <a className="timeline-location-button" href={mapTarget} rel="noreferrer" target="_blank">
-              <MapPinned size={15} />
-              <span>{item.location_name || "Open map"}</span>
-            </a>
-          ) : null}
           {item.placement_note ? <span className="timeline-inline-meta">{item.placement_note}</span> : null}
           {hotelWindowNote ? <span className="timeline-inline-meta">{hotelWindowNote}</span> : null}
           {item.checklist_open_count ? (

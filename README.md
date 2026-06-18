@@ -36,6 +36,22 @@ Development runs entirely through Docker Compose:
 docker compose --env-file ./.env.dev -f ./compose.dev.yml up --build
 ```
 
+Or use the root `Makefile` shortcuts:
+
+```bash
+make dev-up
+make dev-logs
+make dev-migrate
+make dev-test
+```
+
+Environment-specific commands are available for all three environments:
+
+- Development: `make dev-up`, `make dev-down`, `make dev-test`
+- Staging: `make staging-up`, `make staging-logs`, `make staging-migrate`
+- Production: `make prod-up`, `make prod-logs`, `make prod-migrate`
+- Full list: `make help`
+
 `--env-file` matters here because Docker Compose only auto-loads a file literally named `.env`. It does not automatically load `.env.dev`, `.env.staging`, or `.env.prod` for `${...}` substitution inside the compose files.
 
 Once the stack is up, these endpoints should be available:
