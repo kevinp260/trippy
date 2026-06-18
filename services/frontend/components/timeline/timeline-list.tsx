@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import type { TimelineItem } from "../../types";
 import { EmptyState } from "../ui/empty-state";
 import { TimelineCard } from "./timeline-card";
+import { TravelConnector } from "./travel-connector";
+import { buildLinkedTravelPair } from "./travel-pairs";
 import { TimelineGap } from "./timeline-gap";
 
 export function TimelineList({
@@ -15,6 +17,7 @@ export function TimelineList({
   onReorder,
   emptyStateDescription = "Start by adding your first flight, train, hotel, or event.",
   highlightedItemId = null,
+  enableTravelPairs = false,
 }: {
   tripId?: string;
   items: TimelineItem[];
@@ -25,6 +28,7 @@ export function TimelineList({
   onReorder?: (nextIds: string[]) => Promise<boolean> | boolean;
   emptyStateDescription?: string;
   highlightedItemId?: string | null;
+  enableTravelPairs?: boolean;
 }) {
   const [displayItems, setDisplayItems] = useState(items);
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -86,41 +90,53 @@ export function TimelineList({
   return (
     <div className="timeline-list">
       {renderedItems.map((item, index) => (
-        <div
-          className={`timeline-list-item ${allowReorder ? "draggable" : ""}`}
-          draggable={allowReorder && !reorderSaving}
-          id={`timeline-item-${item.id}`}
-          key={item.id}
-          onDragEnd={() => setDraggingId(null)}
-          onDragOver={(event) => {
-            if (!allowReorder || reorderSaving || !draggingId) {
-              return;
-            }
-            event.preventDefault();
-          }}
-          onDragStart={() => setDraggingId(item.id)}
-          onDrop={(event) => {
-            event.preventDefault();
-            if (!draggingId || reorderSaving) {
-              return;
-            }
-            void moveItem(draggingId, item.id);
-            setDraggingId(null);
-          }}
-        >
-          {nextItemIndex === index ? <div className="timeline-now-marker">Now</div> : null}
-          <TimelineCard
-            draggable={allowReorder}
-            highlighted={highlightedItemId === item.id}
-            item={item}
-            past={isPastItem(item)}
-            showTripTitle={showTripTitle}
-            tripId={tripId}
-          />
-          {!allowReorder && item.gap_after ? (
-            <TimelineGap label={item.gap_after.label} text={item.gap_after.text} />
-          ) : null}
-        </div>
+        (() => {
+          const linkedTravelPair =
+            enableTravelPairs && index < renderedItems.length - 1
+              ? buildLinkedTravelPair(item, renderedItems[index + 1])
+              : null;
+
+          return (
+            <div
+              className={`timeline-list-item ${allowReorder ? "draggable" : ""}`}
+              draggable={allowReorder && !reorderSaving}
+              id={`timeline-item-${item.id}`}
+              key={item.id}
+              onDragEnd={() => setDraggingId(null)}
+              onDragOver={(event) => {
+                if (!allowReorder || reorderSaving || !draggingId) {
+                  return;
+                }
+                event.preventDefault();
+              }}
+              onDragStart={() => setDraggingId(item.id)}
+              onDrop={(event) => {
+                event.preventDefault();
+                if (!draggingId || reorderSaving) {
+                  return;
+                }
+                void moveItem(draggingId, item.id);
+                setDraggingId(null);
+              }}
+            >
+              {nextItemIndex === index ? <div className="timeline-now-marker">Now</div> : null}
+              <TimelineCard
+                draggable={allowReorder}
+                highlighted={highlightedItemId === item.id}
+                item={item}
+                past={isPastItem(item)}
+                showTripTitle={showTripTitle}
+                tripId={tripId}
+              />
+              {!allowReorder && linkedTravelPair ? (
+                <TravelConnector text={linkedTravelPair.durationText} />
+              ) : null}
+              {!allowReorder && !linkedTravelPair && item.gap_after ? (
+                <TimelineGap label={item.gap_after.label} text={item.gap_after.text} />
+              ) : null}
+            </div>
+          );
+        })()
       ))}
       {nextItemIndex === -1 ? <div className="timeline-now-marker timeline-now-marker-tail">Now</div> : null}
     </div>

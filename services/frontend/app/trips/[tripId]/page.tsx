@@ -467,6 +467,7 @@ export default function TripDetailPage() {
                 }
                 items={timeline}
                 highlightedItemId={highlightedItemId}
+                enableTravelPairs={viewMode === "chronological"}
                 onReorder={handleReorder}
                 reorderSaving={reorderSaving}
                 tripId={params.tripId}

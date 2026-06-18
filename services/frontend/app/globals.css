@@ -1372,6 +1372,29 @@ textarea {
   padding: 14px 0;
 }
 
+.travel-connector {
+  display: flex;
+  justify-content: center;
+  padding: 10px 0 12px;
+}
+
+.travel-connector-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 999px;
+  background: rgba(248, 250, 252, 0.9);
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  line-height: 1;
+}
+
+.travel-connector-pill strong {
+  font-weight: 700;
+}
+
 .field {
   display: grid;
   gap: 8px;
