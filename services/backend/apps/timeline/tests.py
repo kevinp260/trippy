@@ -706,6 +706,68 @@ def test_sticky_placement_validation_rejects_invalid_anchors():
 
 
 @pytest.mark.django_db
+def test_hotel_check_out_can_pin_after_its_own_check_in():
+    user = User.objects.create_user(username="stay-own-anchor", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Own Anchor")
+    client = auth_client(user)
+
+    response = client.post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "hotel",
+            "location_name": "Pinned Stay",
+            "placements": [
+                {
+                    "occurrence_kind": "check_in",
+                    "sequence": 0,
+                    "mode": "auto",
+                    "anchor_item": None,
+                },
+                {
+                    "occurrence_kind": "check_out",
+                    "sequence": 1,
+                    "mode": "auto",
+                    "anchor_item": None,
+                },
+            ],
+        },
+        format="json",
+    )
+    assert response.status_code == 201
+
+    plan_id = response.json()["id"]
+    check_in_id = response.json()["timeline_items"][0]["id"]
+
+    patch_response = client.patch(
+        f"/api/v1/timeline-plans/{plan_id}/",
+        {
+            "placements": [
+                {
+                    "occurrence_kind": "check_in",
+                    "sequence": 0,
+                    "mode": "auto",
+                    "anchor_item": "",
+                },
+                {
+                    "occurrence_kind": "check_out",
+                    "sequence": 1,
+                    "mode": "pin_after",
+                    "anchor_item": check_in_id,
+                },
+            ]
+        },
+        format="json",
+    )
+
+    assert patch_response.status_code == 200
+    placement = next(
+        entry for entry in patch_response.json()["placements"] if entry["occurrence_kind"] == "check_out"
+    )
+    assert placement["mode"] == "pin_after"
+    assert placement["anchor_item"] == check_in_id
+
+
+@pytest.mark.django_db
 def test_plan_ticket_link_is_available_from_timeline_occurrence():
     user = User.objects.create_user(username="ticket", password="Password123!")
     trip = Trip.objects.create(owner=user, title="Tickets")

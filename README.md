@@ -87,6 +87,7 @@ The `env_file:` entries inside the compose files pass variables into the contain
 - A local frontend health route is available at `GET /api/health`.
 - Browser auth is handled through Next.js route handlers and HttpOnly cookies, with authenticated app requests proxied through same-origin `/api/...` routes.
 - Next.js server routes use `INTERNAL_API_BASE_URL` to reach the backend container from inside Docker.
+- Frontend image builds use the lockfile-driven `npm ci` path, and the frontend Docker build context ignores local build output like `.next/` and `.next-dev/` to keep staging/prod rebuilds leaner.
 
 ## Staging and production
 

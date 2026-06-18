@@ -379,6 +379,10 @@ export function TimelinePlanForm({
   const isReminder = values.type === "reminder";
   const isTransport = values.type === "transport";
   const isSimple = !isTravel && !isStay;
+  const checkInOccurrenceId =
+    plan?.timeline_items.find((item) => item.occurrence_kind === "check_in")?.id ?? null;
+  const checkOutOccurrenceId =
+    plan?.timeline_items.find((item) => item.occurrence_kind === "check_out")?.id ?? null;
 
   useEffect(() => {
     setValues(planToValues(plan, tripTimezone));
@@ -401,9 +405,7 @@ export function TimelinePlanForm({
       try {
         const response = await authorizedRequest<TimelineResponse>(`/trips/${tripId}/timeline/`);
         if (!cancelled) {
-          setPlacementCandidates(
-            response.items.filter((item) => !plan?.id || item.plan !== plan.id),
-          );
+          setPlacementCandidates(response.items);
         }
       } catch {
         if (!cancelled) {
@@ -447,6 +449,28 @@ export function TimelinePlanForm({
       }),
     ]);
   }
+
+  const checkInPlacementCandidates = useMemo(
+    () =>
+      placementCandidates.filter(
+        (item) => item.id !== checkInOccurrenceId && item.plan !== plan?.id,
+      ),
+    [checkInOccurrenceId, placementCandidates, plan?.id],
+  );
+
+  const checkOutPlacementCandidates = useMemo(
+    () =>
+      placementCandidates.filter((item) => {
+        if (item.id === checkOutOccurrenceId) {
+          return false;
+        }
+        if (item.plan !== plan?.id) {
+          return true;
+        }
+        return item.occurrence_kind === "check_in";
+      }),
+    [checkOutOccurrenceId, placementCandidates, plan?.id],
+  );
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -683,7 +707,7 @@ export function TimelinePlanForm({
               }
               placement={checkInPlacement}
               onPlacementChange={setCheckInPlacement}
-              candidates={placementCandidates}
+              candidates={checkInPlacementCandidates}
             />
             <Field
               label="Planned check out"
@@ -710,7 +734,7 @@ export function TimelinePlanForm({
               }
               placement={checkOutPlacement}
               onPlacementChange={setCheckOutPlacement}
-              candidates={placementCandidates}
+              candidates={checkOutPlacementCandidates}
             />
             <Field label="Be there at">
               <DateTimeInput
