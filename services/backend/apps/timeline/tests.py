@@ -7,8 +7,9 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.trips.models import Trip
+from apps.sharing.models import TripMembership
 
-from .models import TimelineItem
+from .models import TimelineItem, TimelinePlan
 
 
 User = get_user_model()
@@ -163,3 +164,643 @@ def test_today_endpoint_returns_items_for_requested_local_date():
     assert body["date"] == "2026-06-16"
     assert [item["title"] for item in body["items"]] == ["Tonight concert"]
     assert str(tomorrow_item.id) not in {item["id"] for item in body["items"]}
+
+
+@pytest.mark.django_db
+def test_user_can_create_multi_leg_travel_plan_with_timeline_occurrences():
+    user = User.objects.create_user(username="multi", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Spain")
+    client = auth_client(user)
+    base = timezone.now().replace(minute=0, second=0, microsecond=0)
+
+    response = client.post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "flight",
+            "status": "booked",
+            "payment_status": "paid",
+            "legs": [
+                {
+                    "sequence": 0,
+                    "origin_name": "Tirana",
+                    "destination_name": "Madrid",
+                    "be_there_at": (base + timedelta(hours=1)).isoformat(),
+                    "depart_at": (base + timedelta(hours=2)).isoformat(),
+                    "arrive_at": (base + timedelta(hours=5)).isoformat(),
+                    "depart_location_name": "Tirana International Airport",
+                    "arrive_location_name": "Madrid-Barajas",
+                },
+                {
+                    "sequence": 1,
+                    "origin_name": "Madrid",
+                    "destination_name": "Tirana",
+                    "depart_at": (base + timedelta(days=4, hours=8)).isoformat(),
+                    "arrive_at": (base + timedelta(days=4, hours=11)).isoformat(),
+                },
+            ],
+        },
+        format="json",
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["display_title"] == "Flight"
+    assert len(body["legs"]) == 2
+    assert [item["occurrence_kind"] for item in body["timeline_items"]] == [
+        "departure",
+        "arrival",
+        "departure",
+        "arrival",
+    ]
+    assert body["timeline_items"][0]["display_title"] == "Tirana to Madrid flight"
+    assert body["timeline_items"][1]["display_title"] == "Arrive in Madrid"
+    assert TimelineItem.objects.filter(plan_id=body["id"]).count() == 4
+
+
+@pytest.mark.django_db
+def test_hotel_plan_generates_check_in_and_check_out_points_only():
+    user = User.objects.create_user(username="stay", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Madrid")
+    client = auth_client(user)
+    check_in = timezone.now().replace(minute=0, second=0, microsecond=0)
+    check_out = check_in + timedelta(days=3)
+
+    response = client.post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "hotel",
+            "location_name": "Atocha Stay",
+            "start_at": check_in.isoformat(),
+            "end_at": check_out.isoformat(),
+            "status": "booked",
+        },
+        format="json",
+    )
+
+    assert response.status_code == 201
+    items = response.json()["timeline_items"]
+    assert [item["occurrence_kind"] for item in items] == ["check_in", "check_out"]
+    assert items[0]["display_title"] == "Check in at Atocha Stay"
+    assert items[1]["display_title"] == "Check out from Atocha Stay"
+    assert items[0]["end_at"] is None
+    assert items[1]["start_at"] == check_out.isoformat().replace("+00:00", "Z")
+
+
+@pytest.mark.django_db
+def test_hotel_plan_exposes_window_metadata_on_occurrences():
+    user = User.objects.create_user(username="stay-window", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Madrid")
+    client = auth_client(user)
+    check_in = timezone.now().replace(minute=0, second=0, microsecond=0)
+    check_out = check_in + timedelta(days=2, hours=18)
+    check_in_until = check_in + timedelta(hours=9)
+    check_out_by = check_out + timedelta(hours=3)
+
+    response = client.post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "hotel",
+            "location_name": "Atocha Stay",
+            "start_at": check_in.isoformat(),
+            "end_at": check_out.isoformat(),
+            "check_in_opens_at": check_in.isoformat(),
+            "check_in_until_at": check_in_until.isoformat(),
+            "check_out_by_at": check_out_by.isoformat(),
+        },
+        format="json",
+    )
+
+    assert response.status_code == 201
+    items = response.json()["timeline_items"]
+    assert items[0]["check_in_opens_at"] == check_in.isoformat().replace("+00:00", "Z")
+    assert items[0]["check_in_until_at"] == check_in_until.isoformat().replace("+00:00", "Z")
+    assert items[0]["check_out_by_at"] == check_out_by.isoformat().replace("+00:00", "Z")
+    assert items[1]["check_out_by_at"] == check_out_by.isoformat().replace("+00:00", "Z")
+
+
+@pytest.mark.django_db
+def test_hotel_window_fallback_orders_items_without_gap_warnings():
+    user = User.objects.create_user(username="stay-fallback", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Rome")
+    client = auth_client(user)
+    base = timezone.now().replace(minute=0, second=0, microsecond=0)
+
+    first_event = TimelineItem.objects.create(
+        trip=trip,
+        type="event",
+        title="Lunch",
+        start_at=base + timedelta(hours=1),
+    )
+    plan = TimelinePlan.objects.create(
+        trip=trip,
+        type="hotel",
+        location_name="Late Check-in Hotel",
+        check_in_opens_at=base + timedelta(hours=2),
+        check_in_until_at=base + timedelta(hours=11),
+    )
+    TimelineItem.objects.create(
+        trip=trip,
+        plan=plan,
+        type="hotel",
+        title="Check in at Late Check-in Hotel",
+        occurrence_kind="check_in",
+        sequence=0,
+        location_name="Late Check-in Hotel",
+    )
+    second_event = TimelineItem.objects.create(
+        trip=trip,
+        type="event",
+        title="Dinner",
+        start_at=base + timedelta(hours=5),
+    )
+
+    response = client.get(f"/api/v1/trips/{trip.id}/timeline/")
+
+    assert response.status_code == 200
+    items = response.json()["items"]
+    assert [item["id"] for item in items] == [
+        str(first_event.id),
+        str(plan.timeline_items.get(occurrence_kind="check_in").id),
+        str(second_event.id),
+    ]
+    assert items[0]["gap_after"] is None
+    assert items[1]["gap_after"] is None
+
+
+@pytest.mark.django_db
+def test_hotel_actual_times_override_window_fallback_for_sorting():
+    user = User.objects.create_user(username="stay-anchor", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Barcelona")
+    client = auth_client(user)
+    base = timezone.now().replace(minute=0, second=0, microsecond=0)
+
+    afternoon_event = TimelineItem.objects.create(
+        trip=trip,
+        type="activity",
+        title="Museum",
+        start_at=base + timedelta(hours=4),
+    )
+    create_response = client.post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "hotel",
+            "location_name": "Late Stay",
+            "start_at": (base + timedelta(hours=10, minutes=30)).isoformat(),
+            "end_at": (base + timedelta(days=1, hours=9, minutes=30)).isoformat(),
+            "check_in_opens_at": (base + timedelta(hours=3)).isoformat(),
+            "check_in_until_at": (base + timedelta(hours=12)).isoformat(),
+            "check_out_by_at": (base + timedelta(days=1, hours=12)).isoformat(),
+        },
+        format="json",
+    )
+
+    assert create_response.status_code == 201
+    response = client.get(f"/api/v1/trips/{trip.id}/timeline/")
+
+    assert response.status_code == 200
+    items = response.json()["items"]
+    assert items[0]["id"] == str(afternoon_event.id)
+    assert items[1]["occurrence_kind"] == "check_in"
+    assert items[1]["start_at"] == (base + timedelta(hours=10, minutes=30)).isoformat().replace("+00:00", "Z")
+
+
+@pytest.mark.django_db
+def test_today_endpoint_includes_hotel_window_fallback_without_exact_time():
+    user = User.objects.create_user(username="stay-today", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Lisbon", timezone="Europe/Lisbon")
+    plan = TimelinePlan.objects.create(
+        trip=trip,
+        type="hotel",
+        location_name="Lisbon Stay",
+        check_in_opens_at=datetime(2026, 6, 16, 15, 0, tzinfo=dt_timezone.utc),
+        check_in_until_at=datetime(2026, 6, 17, 0, 0, tzinfo=dt_timezone.utc),
+    )
+    TimelineItem.objects.create(
+        trip=trip,
+        plan=plan,
+        type="hotel",
+        title="Check in at Lisbon Stay",
+        occurrence_kind="check_in",
+        sequence=0,
+        location_name="Lisbon Stay",
+    )
+
+    response = auth_client(user).get(
+        "/api/v1/timeline-items/today/?date=2026-06-16&timezone=Europe/Lisbon"
+    )
+
+    assert response.status_code == 200
+    assert len(response.json()["items"]) == 1
+    assert response.json()["items"][0]["occurrence_kind"] == "check_in"
+
+
+@pytest.mark.django_db
+def test_hotel_check_in_can_be_pinned_after_arrival_across_surfaces():
+    user = User.objects.create_user(username="stay-pin-after", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Pinned Stay", timezone="Europe/Tirane")
+    client = auth_client(user)
+    base = timezone.now().replace(minute=0, second=0, microsecond=0) + timedelta(hours=2)
+
+    flight_response = client.post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "flight",
+            "status": "booked",
+            "legs": [
+                {
+                    "sequence": 0,
+                    "origin_name": "Tirana",
+                    "destination_name": "Madrid",
+                    "depart_at": base.isoformat(),
+                    "arrive_at": (base + timedelta(hours=3)).isoformat(),
+                }
+            ],
+        },
+        format="json",
+    )
+    assert flight_response.status_code == 201
+    arrival_id = flight_response.json()["timeline_items"][1]["id"]
+    departure_id = flight_response.json()["timeline_items"][0]["id"]
+
+    hotel_response = client.post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "hotel",
+            "location_name": "Atocha Stay",
+            "check_in_opens_at": (base - timedelta(hours=3)).isoformat(),
+            "check_in_until_at": (base + timedelta(hours=8)).isoformat(),
+            "placements": [
+                {
+                    "occurrence_kind": "check_in",
+                    "sequence": 0,
+                    "mode": "pin_after",
+                    "anchor_item": arrival_id,
+                },
+                {
+                    "occurrence_kind": "check_out",
+                    "sequence": 1,
+                    "mode": "auto",
+                    "anchor_item": None,
+                },
+            ],
+        },
+        format="json",
+    )
+
+    assert hotel_response.status_code == 201
+    check_in_id = hotel_response.json()["timeline_items"][0]["id"]
+
+    timeline_response = client.get(f"/api/v1/trips/{trip.id}/timeline/")
+    overview_response = client.get(f"/api/v1/trips/{trip.id}/overview/")
+    today_response = client.get(
+        f"/api/v1/timeline-items/today/?date={timezone.localdate().isoformat()}&timezone=Europe/Tirane"
+    )
+
+    assert timeline_response.status_code == 200
+    assert overview_response.status_code == 200
+    assert today_response.status_code == 200
+
+    timeline_items = timeline_response.json()["items"]
+    overview_items = overview_response.json()["items"]
+    today_items = today_response.json()["items"]
+
+    assert [item["id"] for item in timeline_items[:3]] == [
+        departure_id,
+        arrival_id,
+        check_in_id,
+    ]
+    assert timeline_items[1]["gap_after"] is None
+    assert [item["id"] for item in overview_items[:3]] == [
+        departure_id,
+        arrival_id,
+        check_in_id,
+    ]
+    assert [item["id"] for item in today_items[:3]] == [
+        departure_id,
+        arrival_id,
+        check_in_id,
+    ]
+    assert overview_response.json()["summary"]["next_upcoming_item"]["id"] == departure_id
+
+
+@pytest.mark.django_db
+def test_hotel_check_out_can_be_pinned_before_departure():
+    user = User.objects.create_user(username="stay-pin-before", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Pinned Checkout")
+    client = auth_client(user)
+    base = timezone.now().replace(minute=0, second=0, microsecond=0) + timedelta(days=1)
+
+    departure_response = client.post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "train",
+            "legs": [
+                {
+                    "sequence": 0,
+                    "origin_name": "Madrid",
+                    "destination_name": "Valencia",
+                    "depart_at": (base + timedelta(hours=8)).isoformat(),
+                    "arrive_at": (base + timedelta(hours=10)).isoformat(),
+                }
+            ],
+        },
+        format="json",
+    )
+    assert departure_response.status_code == 201
+    departure_id = departure_response.json()["timeline_items"][0]["id"]
+
+    hotel_response = client.post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "hotel",
+            "location_name": "Central Stay",
+            "check_in_opens_at": (base - timedelta(days=1)).isoformat(),
+            "check_out_by_at": (base + timedelta(hours=12)).isoformat(),
+            "placements": [
+                {
+                    "occurrence_kind": "check_in",
+                    "sequence": 0,
+                    "mode": "auto",
+                    "anchor_item": None,
+                },
+                {
+                    "occurrence_kind": "check_out",
+                    "sequence": 1,
+                    "mode": "pin_before",
+                    "anchor_item": departure_id,
+                },
+            ],
+        },
+        format="json",
+    )
+    assert hotel_response.status_code == 201
+    check_out_id = hotel_response.json()["timeline_items"][1]["id"]
+
+    response = client.get(f"/api/v1/trips/{trip.id}/timeline/")
+
+    assert response.status_code == 200
+    ordered_ids = [item["id"] for item in response.json()["items"]]
+    assert ordered_ids.index(check_out_id) < ordered_ids.index(departure_id)
+
+
+@pytest.mark.django_db
+def test_hotel_exact_time_ignores_sticky_placement():
+    user = User.objects.create_user(username="stay-exact-placement", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Exact wins")
+    client = auth_client(user)
+    base = timezone.now().replace(minute=0, second=0, microsecond=0) + timedelta(days=2)
+
+    later_event = TimelineItem.objects.create(
+        trip=trip,
+        type="event",
+        title="Dinner",
+        start_at=base + timedelta(hours=8),
+    )
+
+    response = client.post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "hotel",
+            "location_name": "Late Stay",
+            "start_at": (base + timedelta(hours=2)).isoformat(),
+            "check_in_opens_at": base.isoformat(),
+            "check_in_until_at": (base + timedelta(hours=10)).isoformat(),
+            "placements": [
+                {
+                    "occurrence_kind": "check_in",
+                    "sequence": 0,
+                    "mode": "pin_after",
+                    "anchor_item": str(later_event.id),
+                },
+                {
+                    "occurrence_kind": "check_out",
+                    "sequence": 1,
+                    "mode": "auto",
+                    "anchor_item": None,
+                },
+            ],
+        },
+        format="json",
+    )
+
+    assert response.status_code == 201
+    check_in_id = response.json()["timeline_items"][0]["id"]
+
+    timeline_response = client.get(f"/api/v1/trips/{trip.id}/timeline/")
+
+    assert timeline_response.status_code == 200
+    ordered_ids = [item["id"] for item in timeline_response.json()["items"]]
+    assert ordered_ids.index(check_in_id) < ordered_ids.index(str(later_event.id))
+
+
+@pytest.mark.django_db
+def test_deleting_anchor_item_resets_hotel_placement_to_auto():
+    user = User.objects.create_user(username="stay-reset", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Reset placement")
+    client = auth_client(user)
+    base = timezone.now().replace(minute=0, second=0, microsecond=0) + timedelta(hours=3)
+
+    anchor = TimelineItem.objects.create(
+        trip=trip,
+        type="event",
+        title="Landing transfer",
+        start_at=base,
+    )
+    hotel_response = client.post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "hotel",
+            "location_name": "Pinned Stay",
+            "check_in_opens_at": (base - timedelta(hours=5)).isoformat(),
+            "placements": [
+                {
+                    "occurrence_kind": "check_in",
+                    "sequence": 0,
+                    "mode": "pin_after",
+                    "anchor_item": str(anchor.id),
+                },
+                {
+                    "occurrence_kind": "check_out",
+                    "sequence": 1,
+                    "mode": "auto",
+                    "anchor_item": None,
+                },
+            ],
+        },
+        format="json",
+    )
+    assert hotel_response.status_code == 201
+    plan_id = hotel_response.json()["id"]
+    check_in_id = hotel_response.json()["timeline_items"][0]["id"]
+
+    delete_response = client.delete(f"/api/v1/timeline-items/{anchor.id}/")
+    assert delete_response.status_code == 204
+
+    plan_response = client.get(f"/api/v1/timeline-plans/{plan_id}/")
+    item_response = client.get(f"/api/v1/timeline-items/{check_in_id}/")
+
+    assert plan_response.status_code == 200
+    assert item_response.status_code == 200
+    assert plan_response.json()["placements"][0]["mode"] == "auto"
+    assert plan_response.json()["placements"][0]["anchor_item"] is None
+    assert item_response.json()["placement_mode"] == "auto"
+    assert item_response.json()["placement_anchor_item"] is None
+    assert item_response.json()["placement_note"] is None
+
+
+@pytest.mark.django_db
+def test_sticky_placement_validation_rejects_invalid_anchors():
+    user = User.objects.create_user(username="stay-placement-validation", password="Password123!")
+    other_user = User.objects.create_user(username="stay-placement-other", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Validation")
+    other_trip = Trip.objects.create(owner=other_user, title="Other")
+    client = auth_client(user)
+    same_plan_response = client.post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "hotel",
+            "location_name": "Validation Stay",
+        },
+        format="json",
+    )
+    assert same_plan_response.status_code == 201
+    plan_id = same_plan_response.json()["id"]
+    own_check_out_id = same_plan_response.json()["timeline_items"][1]["id"]
+    foreign_anchor = TimelineItem.objects.create(
+        trip=other_trip,
+        type="event",
+        title="Foreign",
+    )
+
+    same_plan_patch = client.patch(
+        f"/api/v1/timeline-plans/{plan_id}/",
+        {
+            "placements": [
+                {
+                    "occurrence_kind": "check_in",
+                    "sequence": 0,
+                    "mode": "pin_after",
+                    "anchor_item": own_check_out_id,
+                }
+            ]
+        },
+        format="json",
+    )
+    foreign_trip_patch = client.patch(
+        f"/api/v1/timeline-plans/{plan_id}/",
+        {
+            "placements": [
+                {
+                    "occurrence_kind": "check_in",
+                    "sequence": 0,
+                    "mode": "pin_after",
+                    "anchor_item": str(foreign_anchor.id),
+                }
+            ]
+        },
+        format="json",
+    )
+
+    assert same_plan_patch.status_code == 400
+    assert foreign_trip_patch.status_code == 400
+
+
+@pytest.mark.django_db
+def test_plan_ticket_link_is_available_from_timeline_occurrence():
+    user = User.objects.create_user(username="ticket", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Tickets")
+    client = auth_client(user)
+
+    create_response = client.post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "train",
+            "legs": [
+                {
+                    "sequence": 0,
+                    "origin_name": "Valencia",
+                    "destination_name": "Madrid",
+                }
+            ],
+        },
+        format="json",
+    )
+    plan_id = create_response.json()["id"]
+    link_response = client.post(
+        f"/api/v1/timeline-plans/{plan_id}/links/",
+        {"label": "Renfe ticket", "url": "https://example.com/ticket", "link_type": "ticket"},
+        format="json",
+    )
+    timeline_response = client.get(f"/api/v1/trips/{trip.id}/timeline/")
+
+    assert link_response.status_code == 201
+    assert timeline_response.status_code == 200
+    assert timeline_response.json()["items"][0]["primary_ticket_url"] == "https://example.com/ticket"
+
+
+@pytest.mark.django_db
+def test_owner_can_delete_timeline_plan_and_generated_occurrences():
+    user = User.objects.create_user(username="delete-plan", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Delete")
+    client = auth_client(user)
+
+    create_response = client.post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "flight",
+            "legs": [
+                {
+                    "sequence": 0,
+                    "origin_name": "Tirana",
+                    "destination_name": "Madrid",
+                }
+            ],
+        },
+        format="json",
+    )
+    plan_id = create_response.json()["id"]
+
+    response = client.delete(f"/api/v1/timeline-plans/{plan_id}/")
+
+    assert response.status_code == 204
+    assert TimelinePlan.objects.filter(id=plan_id).count() == 0
+    assert TimelineItem.objects.filter(plan_id=plan_id).count() == 0
+
+
+@pytest.mark.django_db
+def test_plan_level_link_can_be_deleted_from_detail_endpoint():
+    user = User.objects.create_user(username="delete-plan-link", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Links")
+    plan = TimelinePlan.objects.create(trip=trip, type="event", title_override="Museum")
+    link = plan.links.create(
+        label="Ticket",
+        url="https://example.com/ticket",
+        link_type="ticket",
+    )
+
+    response = auth_client(user).delete(f"/api/v1/links/{link.id}/")
+
+    assert response.status_code == 204
+    assert plan.links.count() == 0
+
+
+@pytest.mark.django_db
+def test_reader_cannot_mutate_timeline_plan():
+    owner = User.objects.create_user(username="plan-owner", password="Password123!")
+    reader = User.objects.create_user(username="plan-reader", password="Password123!")
+    trip = Trip.objects.create(owner=owner, title="Shared")
+    plan = TimelinePlan.objects.create(trip=trip, type="event", title_override="Museum")
+    TripMembership.objects.create(
+        trip=trip,
+        user=reader,
+        role=TripMembership.Role.READER,
+        invited_by=owner,
+    )
+
+    response = auth_client(reader).patch(
+        f"/api/v1/timeline-plans/{plan.id}/",
+        {"title_override": "Changed"},
+        format="json",
+    )
+
+    assert response.status_code == 403

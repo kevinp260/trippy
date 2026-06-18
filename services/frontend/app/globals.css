@@ -253,6 +253,57 @@ textarea {
   gap: 16px;
 }
 
+.timeline-plan-form {
+  align-content: start;
+}
+
+.plan-form-actions {
+  justify-content: flex-end;
+}
+
+.plan-form-actions.with-secondary-action {
+  justify-content: space-between;
+  align-items: center;
+}
+
+.plan-form-secondary-action {
+  display: flex;
+}
+
+.plan-leg-list {
+  display: grid;
+  gap: 14px;
+}
+
+.plan-leg-card {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-muted);
+}
+
+.compact-grid {
+  gap: 14px;
+}
+
+.inline-actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.timeline-type-flight .timeline-marker-dot,
+.timeline-type-train .timeline-marker-dot,
+.timeline-type-bus .timeline-marker-dot,
+.timeline-type-transport .timeline-marker-dot {
+  border-color: var(--primary-soft);
+}
+
+.timeline-type-hotel .timeline-marker-dot {
+  border-color: var(--accent-soft);
+}
+
 .preview-row {
   align-items: flex-start;
 }
@@ -306,6 +357,16 @@ textarea {
 .button-primary {
   background: var(--primary);
   color: white;
+}
+
+.button-danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-color: rgba(220, 38, 38, 0.18);
+}
+
+.button-danger:hover {
+  background: #fecaca;
 }
 
 .button-secondary,
@@ -1338,6 +1399,89 @@ textarea {
   gap: 20px;
 }
 
+.hotel-placement-card {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: rgba(241, 245, 249, 0.48);
+}
+
+.hotel-placement-heading {
+  display: grid;
+  gap: 6px;
+}
+
+.hotel-placement-heading h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.hotel-placement-heading p,
+.placement-anchor-empty,
+.placement-loading-note,
+.placement-selected-anchor span,
+.placement-anchor-option span {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.placement-anchor-picker,
+.placement-anchor-results {
+  display: grid;
+  gap: 10px;
+}
+
+.placement-selected-anchor {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.placement-selected-anchor > div {
+  display: grid;
+  gap: 4px;
+}
+
+.placement-selected-anchor strong,
+.placement-anchor-option strong {
+  font-size: 0.95rem;
+}
+
+.placement-anchor-option {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  text-align: left;
+}
+
+.placement-anchor-option.is-selected {
+  border-color: rgba(37, 99, 235, 0.4);
+  background: var(--primary-soft);
+}
+
+.placement-clear-button {
+  flex-shrink: 0;
+}
+
+.placement-loading-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .field-control {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -2056,6 +2200,47 @@ textarea {
   margin: 8px 0 0;
 }
 
+.print-action-stack {
+  display: grid;
+  gap: 4px;
+}
+
+.print-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+  line-height: 1.2;
+}
+
+.print-action-label {
+  font-weight: 700;
+}
+
+.print-action-value {
+  font-weight: 600;
+}
+
+.print-action-row.accent,
+.print-action-label.accent,
+.print-action-value.accent {
+  color: var(--accent);
+}
+
+.print-action-row.warning-tone,
+.print-action-label.warning-tone,
+.print-action-value.warning-tone {
+  color: var(--warning);
+}
+
+.print-window-note {
+  margin: 6px 0 0;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+}
+
 .print-list,
 .print-meta-grid {
   display: grid;
@@ -2184,6 +2369,17 @@ textarea {
   .share-member-actions {
     width: 100%;
     justify-content: space-between;
+  }
+
+  .plan-form-actions.with-secondary-action {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .plan-form-actions.with-secondary-action .button,
+  .plan-form-secondary-action,
+  .plan-form-secondary-action .button {
+    width: 100%;
   }
 }
 

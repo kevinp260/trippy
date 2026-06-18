@@ -8,6 +8,11 @@ import { AuthGuard } from "../../../../components/layout/auth-guard";
 import { useAuth } from "../../../../components/layout/auth-provider";
 import { FormMessage } from "../../../../components/ui/form-message";
 import { LoadingCard } from "../../../../components/ui/loading-card";
+import {
+  buildPrimaryTimelineAction,
+  buildTimelineActionRows,
+  buildTimelineWindowNote,
+} from "../../../../lib/timeline-action-language";
 import { StatusBadge } from "../../../../components/ui/status-badge";
 import { formatDate, formatDateTime, formatMoney } from "../../../../lib/formatters";
 import type { TimelineItem, Trip, TripOverviewResponse, TripSummary } from "../../../../types";
@@ -107,74 +112,99 @@ export default function TripPrintPage() {
 
             {summary?.next_upcoming_item ? (
               <section className="print-callout">
-                <strong>Next up</strong>
-                <p>
-                  {summary.next_upcoming_item.title} at{" "}
-                  {formatDateTime(
-                    summary.next_upcoming_item.be_there_at ||
-                      summary.next_upcoming_item.start_at ||
-                      summary.next_upcoming_item.end_at,
-                  )}
-                </p>
+                {(() => {
+                  const nextAction = buildPrimaryTimelineAction(
+                    summary.next_upcoming_item,
+                    formatDateTime,
+                  );
+
+                  return (
+                    <>
+                      <strong>Next up</strong>
+                      <p>
+                        {summary.next_upcoming_item.title}
+                        {nextAction ? ` · ${nextAction.label} ${nextAction.value}` : ""}
+                      </p>
+                    </>
+                  );
+                })()}
               </section>
             ) : null}
 
             <section className="print-list">
               {timeline.map((item) => (
                 <article className="print-item" key={item.id}>
-                  <div className="print-item-head">
-                    <div>
-                      <p className="timeline-time">
-                        {item.be_there_at
-                          ? `Be there ${formatDateTime(item.be_there_at)}`
-                          : formatDateTime(item.start_at || item.end_at)}
-                      </p>
-                      <h2>{item.title}</h2>
-                    </div>
-                    <div className="badge-row">
-                      <StatusBadge tone="neutral">{item.type}</StatusBadge>
-                      <StatusBadge
-                        tone={
-                          item.status === "completed"
-                            ? "success"
-                            : item.status === "cancelled"
-                              ? "danger"
-                              : "accent"
-                        }
-                      >
-                        {item.status}
-                      </StatusBadge>
-                    </div>
-                  </div>
+                  {(() => {
+                    const actionRows = buildTimelineActionRows(item, formatDateTime);
+                    const hotelWindowNote = buildTimelineWindowNote(item, formatDateTime);
 
-                  <div className="print-meta-grid">
-                    {item.location_name ? (
-                      <div>
-                        <span>Location</span>
-                        <strong>{item.location_name}</strong>
-                      </div>
-                    ) : null}
-                    {item.provider_name ? (
-                      <div>
-                        <span>Provider</span>
-                        <strong>{item.provider_name}</strong>
-                      </div>
-                    ) : null}
-                    {item.reference_code ? (
-                      <div>
-                        <span>Reference</span>
-                        <strong>{item.reference_code}</strong>
-                      </div>
-                    ) : null}
-                    {formatMoney(item.cost_amount, item.cost_currency) ? (
-                      <div>
-                        <span>Cost</span>
-                        <strong>{formatMoney(item.cost_amount, item.cost_currency)}</strong>
-                      </div>
-                    ) : null}
-                  </div>
+                    return (
+                      <>
+                        <div className="print-item-head">
+                          <div>
+                            {actionRows.length ? (
+                              <div className="print-action-stack">
+                                {actionRows.map((action) => (
+                                  <p className={`print-action-row ${action.toneClass}`} key={`${item.id}-${action.label}`}>
+                                    <span className={`print-action-label ${action.toneClass}`}>{action.label}</span>
+                                    <span className={`print-action-value ${action.toneClass}`}>{action.value}</span>
+                                  </p>
+                                ))}
+                              </div>
+                            ) : (
+                              <p className="timeline-time">TBD</p>
+                            )}
+                            <h2>{item.display_title || item.title}</h2>
+                            {item.placement_note ? <p className="print-window-note">{item.placement_note}</p> : null}
+                            {hotelWindowNote ? <p className="print-window-note">{hotelWindowNote}</p> : null}
+                          </div>
+                          <div className="badge-row">
+                            <StatusBadge tone="neutral">{item.type}</StatusBadge>
+                            <StatusBadge
+                              tone={
+                                item.status === "completed"
+                                  ? "success"
+                                  : item.status === "cancelled"
+                                    ? "danger"
+                                    : "accent"
+                              }
+                            >
+                              {item.status}
+                            </StatusBadge>
+                          </div>
+                        </div>
 
-                  {item.description ? <p className="timeline-notes">{item.description}</p> : null}
+                        <div className="print-meta-grid">
+                          {item.location_name ? (
+                            <div>
+                              <span>Location</span>
+                              <strong>{item.location_name}</strong>
+                            </div>
+                          ) : null}
+                          {item.provider_name ? (
+                            <div>
+                              <span>Provider</span>
+                              <strong>{item.provider_name}</strong>
+                            </div>
+                          ) : null}
+                          {item.reference_code ? (
+                            <div>
+                              <span>Reference</span>
+                              <strong>{item.reference_code}</strong>
+                            </div>
+                          ) : null}
+                          {formatMoney(item.cost_amount, item.cost_currency) ? (
+                            <div>
+                              <span>Cost</span>
+                              <strong>{formatMoney(item.cost_amount, item.cost_currency)}</strong>
+                            </div>
+                          ) : null}
+                        </div>
+
+                        {item.description ? <p className="timeline-notes">{item.description}</p> : null}
+                      </>
+                    );
+                  })()}
                 </article>
               ))}
             </section>

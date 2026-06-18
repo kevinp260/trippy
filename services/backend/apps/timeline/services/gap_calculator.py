@@ -1,17 +1,13 @@
 from datetime import datetime
 
-
-def _next_anchor(item):
-    return item.get("be_there_at") or item.get("start_at") or item.get("end_at")
-
-
-def _current_anchor(item):
-    return item.get("end_at") or item.get("start_at") or item.get("be_there_at")
+from .hotel_windows import dict_current_anchor, dict_next_anchor
 
 
 def _parse_datetime(value):
     if not value:
         return None
+    if isinstance(value, datetime):
+        return value
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
@@ -35,10 +31,17 @@ def add_gap_metadata(items: list[dict]) -> list[dict]:
             item["gap_after"] = None
             continue
 
-        current_anchor = _parse_datetime(_current_anchor(item))
-        next_anchor = _parse_datetime(_next_anchor(items[index + 1]))
+        current_anchor_value, current_is_fallback = dict_current_anchor(item)
+        next_anchor_value, next_is_fallback = dict_next_anchor(items[index + 1])
+        current_anchor = _parse_datetime(current_anchor_value)
+        next_anchor = _parse_datetime(next_anchor_value)
 
-        if current_anchor is None or next_anchor is None:
+        if (
+            current_anchor is None
+            or next_anchor is None
+            or current_is_fallback
+            or next_is_fallback
+        ):
             item["gap_after"] = None
             continue
 

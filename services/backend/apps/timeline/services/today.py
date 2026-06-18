@@ -3,7 +3,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.utils import timezone
 
-from .timeline_ordering import get_timeline_queryset
+from .hotel_windows import hotel_fallback_anchor
+from .timeline_ordering import get_timeline_items
 
 
 def resolve_display_timezone(timezone_name):
@@ -27,11 +28,15 @@ def item_occurs_on_local_date(item, target_date: date, display_timezone) -> bool
         if candidate and timezone.localtime(candidate, display_timezone).date() == target_date:
             return True
 
+    fallback = hotel_fallback_anchor(item)
+    if fallback and timezone.localtime(fallback, display_timezone).date() == target_date:
+        return True
+
     return False
 
 
 def build_today_queryset(queryset, target_date: date, display_timezone):
-    ordered_items = get_timeline_queryset(queryset)
+    ordered_items = get_timeline_items(queryset)
     return [
         item
         for item in ordered_items

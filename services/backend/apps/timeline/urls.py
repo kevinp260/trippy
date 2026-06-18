@@ -4,6 +4,9 @@ from rest_framework.routers import DefaultRouter
 from .views import (
     ChecklistItemCreateView,
     ChecklistItemDetailView,
+    TimelinePlanLinkCreateView,
+    TimelinePlanViewSet,
+    TripTimelinePlanListCreateView,
     TimelineItemLinkCreateView,
     TimelineItemLinkDetailView,
     TimelineItemViewSet,
@@ -11,6 +14,7 @@ from .views import (
 
 router = DefaultRouter()
 router.register("timeline-items", TimelineItemViewSet, basename="timeline-item")
+router.register("timeline-plans", TimelinePlanViewSet, basename="timeline-plan")
 
 urlpatterns = [
     *router.urls,
@@ -18,6 +22,16 @@ urlpatterns = [
         "timeline-items/<uuid:item_id>/links/",
         TimelineItemLinkCreateView.as_view(),
         name="timeline-item-link-create",
+    ),
+    path(
+        "timeline-plans/<uuid:plan_id>/links/",
+        TimelinePlanLinkCreateView.as_view(),
+        name="timeline-plan-link-create",
+    ),
+    path(
+        "trips/<uuid:trip_id>/plans/",
+        TripTimelinePlanListCreateView.as_view(),
+        name="trip-timeline-plan-list-create",
     ),
     path("links/<uuid:link_id>/", TimelineItemLinkDetailView.as_view(), name="link-detail"),
     path(

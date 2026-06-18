@@ -1,0 +1,194 @@
+from __future__ import annotations
+
+from apps.timeline.models import TimelineItem, TimelinePlan
+
+
+TRAVEL_TYPES = {
+    TimelinePlan.ItemType.FLIGHT,
+    TimelinePlan.ItemType.TRAIN,
+    TimelinePlan.ItemType.BUS,
+}
+
+
+def _apply_common_fields(item: TimelineItem, plan: TimelinePlan) -> None:
+    item.trip = plan.trip
+    item.type = plan.type
+    item.description = plan.description
+    item.timezone = plan.timezone
+    item.address = plan.address
+    item.provider_name = plan.provider_name
+    item.reference_code = plan.reference_code
+    item.cost_amount = plan.cost_amount
+    item.cost_currency = plan.cost_currency
+    item.payment_status = plan.payment_status
+    item.status = plan.status
+
+
+def _save_occurrence(plan: TimelinePlan, *, kind: str, sequence: int, **values) -> TimelineItem:
+    item, _ = TimelineItem.objects.get_or_create(
+        plan=plan,
+        occurrence_kind=kind,
+        sequence=sequence,
+        defaults={
+            "trip": plan.trip,
+            "type": plan.type,
+            "title": plan.display_title,
+            "manual_order": plan.manual_order + sequence,
+        },
+    )
+    _apply_common_fields(item, plan)
+    item.manual_order = plan.manual_order + sequence
+    for key, value in values.items():
+        setattr(item, key, value)
+    item.title = item.title_override or item.generated_title or plan.display_title
+    item.save()
+    return item
+
+
+def _delete_missing_occurrences(plan: TimelinePlan, wanted: set[tuple[str, int]]) -> None:
+    for item in plan.timeline_items.all():
+        key = (item.occurrence_kind, item.sequence)
+        if key not in wanted:
+            item.delete()
+
+
+def _sync_travel_plan(plan: TimelinePlan) -> None:
+    legs = list(plan.legs.all())
+    wanted = set()
+
+    if not legs:
+        key = (TimelineItem.OccurrenceKind.PLACEHOLDER, 0)
+        wanted.add(key)
+        _save_occurrence(
+            plan,
+            kind=key[0],
+            sequence=key[1],
+            title=plan.display_title,
+            title_override=None,
+            start_at=plan.start_at,
+            end_at=plan.end_at,
+            be_there_at=plan.be_there_at,
+            location_name=plan.location_name,
+            maps_url=plan.maps_url,
+            origin_name=plan.origin_name,
+            destination_name=plan.destination_name,
+        )
+        _delete_missing_occurrences(plan, wanted)
+        return
+
+    for index, leg in enumerate(legs):
+        departure_sequence = index * 2
+        arrival_sequence = departure_sequence + 1
+        departure_key = (TimelineItem.OccurrenceKind.DEPARTURE, departure_sequence)
+        arrival_key = (TimelineItem.OccurrenceKind.ARRIVAL, arrival_sequence)
+        wanted.update({departure_key, arrival_key})
+
+        shared = {
+            "origin_name": leg.origin_name,
+            "destination_name": leg.destination_name,
+            "provider_name": leg.provider_name or plan.provider_name,
+            "reference_code": leg.reference_code or plan.reference_code,
+            "timezone": leg.timezone or plan.timezone,
+        }
+        _save_occurrence(
+            plan,
+            kind=departure_key[0],
+            sequence=departure_key[1],
+            title="",
+            title_override=None,
+            start_at=leg.depart_at,
+            end_at=None,
+            be_there_at=leg.be_there_at,
+            location_name=leg.depart_location_name or leg.origin_name,
+            maps_url=leg.maps_url or plan.maps_url,
+            **shared,
+        )
+        _save_occurrence(
+            plan,
+            kind=arrival_key[0],
+            sequence=arrival_key[1],
+            title="",
+            title_override=None,
+            start_at=leg.arrive_at,
+            end_at=None,
+            be_there_at=None,
+            location_name=leg.arrive_location_name or leg.destination_name,
+            maps_url=leg.maps_url or plan.maps_url,
+            **shared,
+        )
+
+    _delete_missing_occurrences(plan, wanted)
+
+
+def _sync_hotel_plan(plan: TimelinePlan) -> None:
+    wanted = {
+        (TimelineItem.OccurrenceKind.CHECK_IN, 0),
+        (TimelineItem.OccurrenceKind.CHECK_OUT, 1),
+    }
+    _save_occurrence(
+        plan,
+        kind=TimelineItem.OccurrenceKind.CHECK_IN,
+        sequence=0,
+        title="",
+        title_override=None,
+        start_at=plan.start_at,
+        end_at=None,
+        be_there_at=plan.be_there_at,
+        location_name=plan.location_name,
+        maps_url=plan.maps_url,
+        origin_name=None,
+        destination_name=plan.location_name,
+    )
+    _save_occurrence(
+        plan,
+        kind=TimelineItem.OccurrenceKind.CHECK_OUT,
+        sequence=1,
+        title="",
+        title_override=None,
+        start_at=plan.end_at,
+        end_at=None,
+        be_there_at=None,
+        location_name=plan.location_name,
+        maps_url=plan.maps_url,
+        origin_name=plan.location_name,
+        destination_name=None,
+    )
+    _delete_missing_occurrences(plan, wanted)
+
+
+def _single_occurrence_kind(plan: TimelinePlan) -> str:
+    if plan.type == TimelinePlan.ItemType.TRANSPORT:
+        return TimelineItem.OccurrenceKind.TRANSFER
+    if plan.type == TimelinePlan.ItemType.REMINDER:
+        return TimelineItem.OccurrenceKind.REMINDER
+    return TimelineItem.OccurrenceKind.EVENT
+
+
+def _sync_single_plan(plan: TimelinePlan) -> None:
+    kind = _single_occurrence_kind(plan)
+    wanted = {(kind, 0)}
+    _save_occurrence(
+        plan,
+        kind=kind,
+        sequence=0,
+        title="",
+        title_override=None,
+        start_at=plan.start_at,
+        end_at=plan.end_at,
+        be_there_at=plan.be_there_at,
+        location_name=plan.location_name,
+        maps_url=plan.maps_url,
+        origin_name=plan.origin_name,
+        destination_name=plan.destination_name,
+    )
+    _delete_missing_occurrences(plan, wanted)
+
+
+def sync_plan_occurrences(plan: TimelinePlan) -> None:
+    plan = TimelinePlan.objects.prefetch_related("legs", "timeline_items").get(id=plan.id)
+    if plan.type in TRAVEL_TYPES:
+        _sync_travel_plan(plan)
+    elif plan.type == TimelinePlan.ItemType.HOTEL:
+        _sync_hotel_plan(plan)
+    else:
+        _sync_single_plan(plan)

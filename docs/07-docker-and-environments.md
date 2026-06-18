@@ -86,6 +86,10 @@ Production:
 docker compose --env-file ./.env.prod -f ./compose.prod.yml up -d --build
 ```
 
+Use `--env-file` with these commands. Docker Compose only auto-loads a file named `.env`, so `.env.dev`, `.env.staging`, and `.env.prod` must be passed explicitly unless you export the variables in your shell first.
+
+The `env_file:` setting inside each service is still useful because it passes the same variables into the running containers. It does not handle compose-time `${...}` interpolation on its own.
+
 ## Service naming
 
 Use simple service names:

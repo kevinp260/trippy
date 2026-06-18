@@ -20,6 +20,7 @@ import { EmptyState } from "../../../components/ui/empty-state";
 import { FormMessage } from "../../../components/ui/form-message";
 import { LoadingCard } from "../../../components/ui/loading-card";
 import { formatDate, formatDateTime } from "../../../lib/formatters";
+import { buildPrimaryTimelineAction } from "../../../lib/timeline-action-language";
 import type {
   TimelineItem,
   TimelineResponse,
@@ -337,12 +338,14 @@ export default function TripDetailPage() {
                       >
                         <span>Next</span>
                         <strong>
-                          {summary.next_upcoming_item.title} ·{" "}
-                          {formatDateTime(
-                            summary.next_upcoming_item.be_there_at ||
-                              summary.next_upcoming_item.start_at ||
-                              summary.next_upcoming_item.end_at,
-                          )}
+                          {summary.next_upcoming_item.title}
+                          {(() => {
+                            const nextAction = buildPrimaryTimelineAction(
+                              summary.next_upcoming_item!,
+                              formatDateTime,
+                            );
+                            return nextAction ? ` · ${nextAction.label} ${nextAction.value}` : "";
+                          })()}
                         </strong>
                       </button>
                     ) : null}

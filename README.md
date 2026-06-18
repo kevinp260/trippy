@@ -36,6 +36,8 @@ Development runs entirely through Docker Compose:
 docker compose --env-file ./.env.dev -f ./compose.dev.yml up --build
 ```
 
+`--env-file` matters here because Docker Compose only auto-loads a file literally named `.env`. It does not automatically load `.env.dev`, `.env.staging`, or `.env.prod` for `${...}` substitution inside the compose files.
+
 Once the stack is up, these endpoints should be available:
 
 - Frontend: `http://localhost:3000`
@@ -52,6 +54,8 @@ Local env files live in:
 
 These files are ignored by Git and should stay local to your machine or deployment target.
 
+The `env_file:` entries inside the compose files pass variables into the containers. They do not replace `docker compose --env-file ...` when the compose YAML itself contains `${...}` values such as port bindings.
+
 ## Backend notes
 
 - Settings are split across `config/settings/base.py`, `dev.py`, `staging.py`, and `prod.py`.
@@ -66,6 +70,7 @@ These files are ignored by Git and should stay local to your machine or deployme
 - The landing page reads `NEXT_PUBLIC_API_BASE_URL` and checks backend health in the browser.
 - A local frontend health route is available at `GET /api/health`.
 - Browser auth is handled through Next.js route handlers and HttpOnly cookies, with authenticated app requests proxied through same-origin `/api/...` routes.
+- Next.js server routes use `INTERNAL_API_BASE_URL` to reach the backend container from inside Docker.
 
 ## Staging and production
 
