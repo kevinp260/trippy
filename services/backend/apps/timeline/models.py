@@ -256,6 +256,18 @@ class TimelineItem(UUIDTimeStampedModel):
 
     @property
     def display_title(self) -> str:
+        if (
+            self.plan_id
+            and self.plan
+            and self.plan.title_override
+            and self.occurrence_kind
+            in {
+                self.OccurrenceKind.EVENT,
+                self.OccurrenceKind.TRANSFER,
+                self.OccurrenceKind.REMINDER,
+            }
+        ):
+            return self.title_override or self.plan.title_override
         return self.title_override or self.generated_title
 
 

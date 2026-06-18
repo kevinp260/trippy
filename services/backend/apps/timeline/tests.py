@@ -270,6 +270,28 @@ def test_single_occurrence_plan_uses_custom_title_in_timeline():
 
 
 @pytest.mark.django_db
+def test_single_occurrence_item_inherits_plan_custom_title_without_backfill():
+    user = User.objects.create_user(username="event-title-existing", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Madrid")
+    plan = TimelinePlan.objects.create(
+        trip=trip,
+        type="event",
+        title_override="Prado visit",
+        location_name="Museo del Prado",
+    )
+    item = TimelineItem.objects.create(
+        trip=trip,
+        plan=plan,
+        type="event",
+        occurrence_kind="event",
+        title="Event at Museo del Prado",
+        location_name="Museo del Prado",
+    )
+
+    assert item.display_title == "Prado visit"
+
+
+@pytest.mark.django_db
 def test_hotel_plan_exposes_window_metadata_on_occurrences():
     user = User.objects.create_user(username="stay-window", password="Password123!")
     trip = Trip.objects.create(owner=user, title="Madrid")
