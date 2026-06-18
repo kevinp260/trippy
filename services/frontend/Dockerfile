@@ -3,7 +3,7 @@ WORKDIR /app
 
 FROM base AS deps
 COPY package*.json ./
-RUN npm install
+RUN npm ci --no-audit --no-fund
 RUN sha256sum package.json | awk '{print $1}' > /app/node_modules/.package-json.sha256
 
 FROM base AS dev

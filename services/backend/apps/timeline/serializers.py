@@ -383,10 +383,15 @@ class TimelineOccurrencePlacementSerializer(serializers.ModelSerializer):
         )
         read_only_fields = ("id", "anchor_item_title", "created_at", "updated_at")
 
+    def to_internal_value(self, data):
+        normalized = dict(data)
+        if normalized.get("anchor_item") in {"", None}:
+            normalized["anchor_item"] = None
+        return super().to_internal_value(normalized)
+
     def to_representation(self, instance):
         data = super().to_representation(instance)
-        if data["anchor_item"] is not None:
-            data["anchor_item"] = str(data["anchor_item"])
+        data["anchor_item"] = str(instance.anchor_item_id) if instance.anchor_item_id else None
         return data
 
 
@@ -638,6 +643,22 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
                 )
 
             if anchor_item.plan_id == plan.id:
+                allow_same_plan_check_out_anchor = (
+                    current_occurrence is not None
+                    and current_occurrence.occurrence_kind == TimelineItem.OccurrenceKind.CHECK_OUT
+                    and anchor_item.occurrence_kind == TimelineItem.OccurrenceKind.CHECK_IN
+                )
+                if allow_same_plan_check_out_anchor:
+                    replacements.append(
+                        TimelineOccurrencePlacement(
+                            plan=plan,
+                            occurrence_kind=occurrence_kind,
+                            sequence=sequence,
+                            mode=mode,
+                            anchor_item=anchor_item,
+                        )
+                    )
+                    continue
                 raise serializers.ValidationError(
                     {
                         "placements": [

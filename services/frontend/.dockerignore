@@ -1,3 +1,8 @@
 node_modules/
 .next/
+.next-dev/
 npm-debug.log*
+.git
+.DS_Store
+coverage/
+*.log
