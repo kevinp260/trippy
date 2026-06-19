@@ -379,6 +379,11 @@ export function TimelinePlanForm({
   const isReminder = values.type === "reminder";
   const isTransport = values.type === "transport";
   const isSimple = !isTravel && !isStay;
+  const showSharedMaps = !isTravel && !isReminder && !isStay;
+  const showSharedProviderReference = !isTravel && !isReminder && !isStay;
+  const showSharedAddress = !isTravel && !isReminder;
+  const showSharedLocation = !isTravel && !isTransport;
+  const showCostDetails = !isReminder;
   const checkInOccurrenceId =
     plan?.timeline_items.find((item) => item.occurrence_kind === "check_in")?.id ?? null;
   const checkOutOccurrenceId =
@@ -567,6 +572,10 @@ export function TimelinePlanForm({
 
         {isTravel ? (
           <div className="field-full plan-leg-list">
+            <div className="form-section-intro">
+              <strong>Leg details</strong>
+              <p>Route, provider, and reference live inside each leg. Shared notes, payment, and status stay below.</p>
+            </div>
             {legs.map((leg, index) => (
               <section className="plan-leg-card" key={index}>
                 <div className="section-heading compact">
@@ -636,18 +645,20 @@ export function TimelinePlanForm({
                       onChange={(event) => updateLeg(index, "maps_url", event.target.value)}
                     />
                   </Field>
-                  <Field label="Provider">
-                    <TextInput
-                      value={leg.provider_name}
-                      onChange={(event) => updateLeg(index, "provider_name", event.target.value)}
-                    />
-                  </Field>
-                  <Field label="Reference code">
-                    <TextInput
-                      value={leg.reference_code}
-                      onChange={(event) => updateLeg(index, "reference_code", event.target.value)}
-                    />
-                  </Field>
+                  <div className="field-pair-row field-full">
+                    <Field label="Provider">
+                      <TextInput
+                        value={leg.provider_name}
+                        onChange={(event) => updateLeg(index, "provider_name", event.target.value)}
+                      />
+                    </Field>
+                    <Field label="Reference code">
+                      <TextInput
+                        value={leg.reference_code}
+                        onChange={(event) => updateLeg(index, "reference_code", event.target.value)}
+                      />
+                    </Field>
+                  </div>
                 </div>
               </section>
             ))}
@@ -674,6 +685,12 @@ export function TimelinePlanForm({
               <TextInput
                 value={values.location_name}
                 onChange={(event) => updateField("location_name", event.target.value)}
+              />
+            </Field>
+            <Field label="Maps URL">
+              <TextInput
+                value={values.maps_url}
+                onChange={(event) => updateField("maps_url", event.target.value)}
               />
             </Field>
             <Field
@@ -742,6 +759,20 @@ export function TimelinePlanForm({
                 onChange={(value) => updateField("be_there_at", value)}
               />
             </Field>
+            <div className="field-pair-row field-full">
+              <Field label="Provider">
+                <TextInput
+                  value={values.provider_name}
+                  onChange={(event) => updateField("provider_name", event.target.value)}
+                />
+              </Field>
+              <Field label="Reference code">
+                <TextInput
+                  value={values.reference_code}
+                  onChange={(event) => updateField("reference_code", event.target.value)}
+                />
+              </Field>
+            </div>
             {placementLoading ? (
               <div className="field-full placement-loading-note">
                 <Search size={14} />
@@ -785,12 +816,22 @@ export function TimelinePlanForm({
                 />
               </Field>
             ) : null}
-            <Field label={values.type === "restaurant" ? "Place" : "Location"}>
-              <TextInput
-                value={values.location_name}
-                onChange={(event) => updateField("location_name", event.target.value)}
-              />
-            </Field>
+            {showSharedLocation ? (
+              <Field label={values.type === "restaurant" ? "Place" : "Location"}>
+                <TextInput
+                  value={values.location_name}
+                  onChange={(event) => updateField("location_name", event.target.value)}
+                />
+              </Field>
+            ) : null}
+            {showSharedMaps ? (
+              <Field label="Maps URL">
+                <TextInput
+                  value={values.maps_url}
+                  onChange={(event) => updateField("maps_url", event.target.value)}
+                />
+              </Field>
+            ) : null}
           </>
         ) : null}
 
@@ -806,25 +847,23 @@ export function TimelinePlanForm({
               : "Use the local timezone shown on the ticket."
           }
         />
-        <Field label="Maps URL">
-          <TextInput
-            value={values.maps_url}
-            onChange={(event) => updateField("maps_url", event.target.value)}
-          />
-        </Field>
-        <Field label="Provider">
-          <TextInput
-            value={values.provider_name}
-            onChange={(event) => updateField("provider_name", event.target.value)}
-          />
-        </Field>
-        <Field label="Reference code">
-          <TextInput
-            value={values.reference_code}
-            onChange={(event) => updateField("reference_code", event.target.value)}
-          />
-        </Field>
-        {!isReminder ? (
+        {showSharedProviderReference ? (
+          <div className="field-pair-row field-full">
+            <Field label="Provider">
+              <TextInput
+                value={values.provider_name}
+                onChange={(event) => updateField("provider_name", event.target.value)}
+              />
+            </Field>
+            <Field label="Reference code">
+              <TextInput
+                value={values.reference_code}
+                onChange={(event) => updateField("reference_code", event.target.value)}
+              />
+            </Field>
+          </div>
+        ) : null}
+        {showCostDetails ? (
           <div className="field-pair-row field-full">
             <Field label="Cost amount">
               <TextInput
@@ -840,7 +879,7 @@ export function TimelinePlanForm({
             </Field>
           </div>
         ) : null}
-        {!isReminder ? (
+        {showCostDetails ? (
           <Field label="Payment status">
             <SelectInput
               ariaLabel="Payment status"
@@ -880,13 +919,15 @@ export function TimelinePlanForm({
             placeholder="Auto"
           />
         </Field>
-        <Field fullWidth label="Address">
-          <TextareaInput
-            rows={3}
-            value={values.address}
-            onChange={(event) => updateField("address", event.target.value)}
-          />
-        </Field>
+        {showSharedAddress ? (
+          <Field fullWidth label="Address">
+            <TextareaInput
+              rows={3}
+              value={values.address}
+              onChange={(event) => updateField("address", event.target.value)}
+            />
+          </Field>
+        ) : null}
         <Field fullWidth label="Notes">
           <TextareaInput
             rows={4}
