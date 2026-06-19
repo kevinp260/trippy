@@ -5,6 +5,18 @@ from django.utils import timezone
 from .hotel_windows import item_current_anchor, item_next_anchor, hotel_fallback_anchor
 
 
+def item_has_location_context(item) -> bool:
+    if item.type == "transport":
+        return bool(
+            item.location_name
+            or item.address
+            or item.origin_name
+            or item.destination_name
+            or item.maps_url
+        )
+    return bool(item.location_name or item.address)
+
+
 def build_trip_summary(trip, items):
     now = timezone.now()
     next_item = None
@@ -31,7 +43,7 @@ def build_trip_summary(trip, items):
             missing_information.append(
                 f"{item.title} has no date or time yet."
             )
-        if not item.location_name and not item.address:
+        if not item_has_location_context(item):
             missing_information.append(f"{item.title} is missing a location.")
 
         if index < len(ordered_items) - 1:

@@ -128,3 +128,23 @@ def test_trip_overview_returns_trip_summary_and_items():
     assert data["summary"]["totals"]["items"] == 1
     assert len(data["items"]) == 1
     assert data["items"][0]["id"] == str(item.id)
+
+
+@pytest.mark.django_db
+def test_trip_overview_does_not_flag_transfer_with_route_fields_as_missing_location():
+    user = User.objects.create_user(username="transfer-overview", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Valencia")
+    TimelineItem.objects.create(
+        trip=trip,
+        type="transport",
+        title="Hotel to station",
+        origin_name="Travelodge Valencia Aeropuerto Hotel",
+        destination_name="Joaquin Sorolla Train Station",
+        maps_url="https://maps.example/route",
+        start_at=datetime(2026, 6, 20, 8, 30, tzinfo=dt_timezone.utc),
+    )
+
+    response = auth_client(user).get(f"/api/v1/trips/{trip.id}/overview/")
+
+    assert response.status_code == 200
+    assert response.json()["summary"]["missing_information"] == []
