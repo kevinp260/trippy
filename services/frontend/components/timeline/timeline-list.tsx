@@ -91,14 +91,23 @@ export function TimelineList({
     <div className="timeline-list">
       {renderedItems.map((item, index) => (
         (() => {
+          const linkedTravelWithPrevious =
+            enableTravelPairs && index > 0
+              ? buildLinkedTravelPair(renderedItems[index - 1], item)
+              : null;
           const linkedTravelPair =
             enableTravelPairs && index < renderedItems.length - 1
               ? buildLinkedTravelPair(item, renderedItems[index + 1])
               : null;
+          const linkedTravelRole = linkedTravelWithPrevious
+            ? "arrival"
+            : linkedTravelPair
+              ? "departure"
+              : null;
 
           return (
             <div
-              className={`timeline-list-item ${allowReorder ? "draggable" : ""}`}
+              className={`timeline-list-item ${allowReorder ? "draggable" : ""} ${linkedTravelRole === "arrival" ? "is-linked-travel-arrival-item" : ""}`}
               draggable={allowReorder && !reorderSaving}
               id={`timeline-item-${item.id}`}
               key={item.id}
@@ -125,6 +134,7 @@ export function TimelineList({
                 highlighted={highlightedItemId === item.id}
                 item={item}
                 linkedToNext={Boolean(linkedTravelPair)}
+                linkedTravelRole={linkedTravelRole}
                 past={isPastItem(item)}
                 showTripTitle={showTripTitle}
                 tripId={tripId}
