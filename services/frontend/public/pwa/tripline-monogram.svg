@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="512" height="512" viewBox="0 0 420 520" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <title>Tripline Monogram</title>
+  <desc>Tripline monogram icon with itinerary timeline markers.</desc>
+  <defs>
+    <linearGradient id="triplineMonogramGradient" x1="35" y1="120" x2="315" y2="472" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1478FF"/>
+      <stop offset="0.58" stop-color="#15D0A5"/>
+      <stop offset="1" stop-color="#6D4DFF"/>
+    </linearGradient>
+  </defs>
+
+  <g transform="translate(35 14)">
+    <path d="M35 120
+             H315
+             C347 120 347 190 315 190
+             H160
+             C132 190 112 211 112 240
+             V398
+             C112 439 145 472 186 472
+             C227 472 260 439 260 398
+             V285"
+          stroke="url(#triplineMonogramGradient)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
+
+    <path d="M186 276 V408" stroke="#17C8C6" stroke-width="10" stroke-linecap="round"/>
+    <circle cx="186" cy="276" r="20" fill="#1478FF"/>
+    <circle cx="186" cy="342" r="20" fill="#15D0A5"/>
+    <circle cx="186" cy="408" r="20" fill="#7A55FF"/>
+  </g>
+</svg>
