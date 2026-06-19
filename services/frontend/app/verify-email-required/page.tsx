@@ -105,7 +105,7 @@ export default function VerifyEmailRequiredPage() {
   return (
     <main className="page-shell auth-page">
       <section className="auth-card surface-card">
-        <span className="eyebrow">Tripline</span>
+        <span className="eyebrow">Trippy</span>
         <h1>Verify your email to continue</h1>
         <p className="muted-copy">
           Email verification is now required for account access. We&apos;ll keep the process here so it doesn&apos;t feel like a broken session.

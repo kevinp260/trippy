@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg width="512" height="512" viewBox="0 0 420 520" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <title>Tripline Monogram</title>
-  <desc>Tripline monogram icon with itinerary timeline markers.</desc>
+  <title>Trippy Monogram</title>
+  <desc>Trippy monogram icon with itinerary timeline markers.</desc>
   <defs>
     <linearGradient id="triplineMonogramGradient" x1="35" y1="120" x2="315" y2="472" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#1478FF"/>

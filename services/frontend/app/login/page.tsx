@@ -82,7 +82,7 @@ export default function LoginPage() {
   return (
     <main className="page-shell auth-page">
       <section className="auth-card surface-card">
-        <span className="eyebrow">Tripline</span>
+        <span className="eyebrow">Trippy</span>
         <h1>Log in to your trip timeline</h1>
         <p className="muted-copy">Keep what is next, the ticket link, and the travel gap in one place.</p>
         <form className="form-card auth-form" onSubmit={handleSubmit}>
