@@ -63,7 +63,7 @@ export function AppShell({
       <header className="app-header">
         <div className="app-header-inner">
           <Link className="brand-mark" href="/trips">
-            Tripline
+            Trippy
           </Link>
           <nav className="top-nav">
             {navigation.map((item) => (

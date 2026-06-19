@@ -27,7 +27,7 @@ export default function VerifyEmailPage() {
   return (
     <main className="page-shell auth-page">
       <section className="auth-card surface-card">
-        <span className="eyebrow">Tripline</span>
+        <span className="eyebrow">Trippy</span>
         <h1>Verify email</h1>
         <p className="muted-copy">{message}</p>
       </section>

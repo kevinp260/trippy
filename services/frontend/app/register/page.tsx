@@ -45,7 +45,7 @@ export default function RegisterPage() {
   return (
     <main className="page-shell auth-page">
       <section className="auth-card surface-card">
-        <span className="eyebrow">Tripline</span>
+        <span className="eyebrow">Trippy</span>
         <h1>Create your trip workspace</h1>
         <p className="muted-copy">Start with one real trip and keep the timeline flexible while details come together.</p>
         <form className="form-card auth-form" onSubmit={handleSubmit}>

@@ -3,14 +3,14 @@ import "./globals.css";
 import { Providers } from "./providers";
 
 export const metadata: Metadata = {
-  title: "Tripline",
+  title: "Trippy",
   description: "Timeline-first travel planning for your personal trips.",
-  applicationName: "Tripline",
+  applicationName: "Trippy",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Tripline",
+    title: "Trippy",
   },
   icons: {
     icon: [

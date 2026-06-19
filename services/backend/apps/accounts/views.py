@@ -54,7 +54,7 @@ class RegisterView(APIView):
                 "Verification email sent. Confirm your email before logging in."
             )
         else:
-            response_data["detail"] = "Account created. You can start using Tripline now."
+            response_data["detail"] = "Account created. You can start using Trippy now."
             response_data.update(issue_auth_tokens(user))
 
         return Response(response_data, status=status.HTTP_201_CREATED)

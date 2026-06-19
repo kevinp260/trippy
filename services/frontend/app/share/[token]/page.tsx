@@ -63,7 +63,7 @@ export default function ShareJoinPage() {
     return (
       <main className="page-shell auth-page">
         <section className="auth-card surface-card">
-          <span className="eyebrow">Tripline</span>
+          <span className="eyebrow">Trippy</span>
           <h1>Sign in to join this trip</h1>
           <p className="muted-copy">
             Trip invites attach to your account, so sign in first and we&apos;ll finish the join step right after.
@@ -84,7 +84,7 @@ export default function ShareJoinPage() {
   return (
     <main className="page-shell auth-page">
       <section className="auth-card surface-card">
-        <span className="eyebrow">Tripline</span>
+        <span className="eyebrow">Trippy</span>
         <h1>Joining trip</h1>
         <p className="muted-copy">Bringing this shared trip into your workspace now.</p>
         {error ? <FormMessage>{error}</FormMessage> : <LoadingCard message="Applying your invite..." />}

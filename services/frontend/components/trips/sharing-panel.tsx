@@ -64,7 +64,7 @@ export function SharingPanel({
         body: JSON.stringify({ role: shareRole }),
       });
       const shareLabel = shareRole === "editor" ? "editor" : "reader";
-      const shareTitle = `${trip.title} on Tripline`;
+      const shareTitle = `${trip.title} on Trippy`;
       const shareText = `Join "${trip.title}" as a ${shareLabel}. This invite stays active for 24 hours.`;
 
       if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
