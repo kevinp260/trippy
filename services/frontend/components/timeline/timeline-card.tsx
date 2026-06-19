@@ -49,6 +49,33 @@ function statusIcon(status: TimelineStatus) {
   return Clock3;
 }
 
+function normalizeText(value: string | null | undefined) {
+  return (value ?? "").trim().toLowerCase();
+}
+
+function buildSecondaryMeta(item: TimelineItem, includeTripTitle: boolean) {
+  const titleText = normalizeText(item.display_title || item.title);
+  const values: Array<{ key: string; kind: "text" | "trip"; value: string }> = [];
+
+  if (includeTripTitle && item.trip_title) {
+    values.push({ key: "trip", kind: "trip", value: item.trip_title });
+  }
+
+  if (item.location_name && !titleText.includes(normalizeText(item.location_name))) {
+    values.push({ key: "location", kind: "text", value: item.location_name });
+  }
+
+  if (item.provider_name && !titleText.includes(normalizeText(item.provider_name))) {
+    values.push({ key: "provider", kind: "text", value: item.provider_name });
+  }
+
+  if (item.reference_code) {
+    values.push({ key: "reference", kind: "text", value: item.reference_code });
+  }
+
+  return values;
+}
+
 export function TimelineCard({
   item,
   tripId,
@@ -56,6 +83,7 @@ export function TimelineCard({
   draggable = false,
   highlighted = false,
   past = false,
+  linkedToNext = false,
 }: {
   item: TimelineItem;
   tripId?: string;
@@ -63,6 +91,7 @@ export function TimelineCard({
   draggable?: boolean;
   highlighted?: boolean;
   past?: boolean;
+  linkedToNext?: boolean;
 }) {
   const ItemIcon = timelineTypeIcons[item.type];
   const itemTypeLabel = timelineTypeLabels[item.type] ?? "Timeline item";
@@ -86,9 +115,12 @@ export function TimelineCard({
     : item.location_name
       ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.location_name)}`
       : null;
+  const secondaryMeta = buildSecondaryMeta(item, showTripTitle);
 
   return (
-    <article className={`timeline-card timeline-type-${item.type} ${highlighted ? "is-highlighted" : ""} ${past ? "is-past" : ""}`}>
+    <article
+      className={`timeline-card timeline-type-${item.type} ${highlighted ? "is-highlighted" : ""} ${past ? "is-past" : ""} ${linkedToNext ? "is-linked-to-next" : ""}`}
+    >
       <div className="timeline-rail">
         <div className="timeline-marker-date">{dateLabel}</div>
         <button
@@ -132,10 +164,21 @@ export function TimelineCard({
                 <StatusIcon size={15} />
               </span>
             </div>
-            {showTripTitle ? (
-              <Link className="timeline-context-link" href={tripHref}>
-                {item.trip_title}
-              </Link>
+            {secondaryMeta.length ? (
+              <div className="timeline-meta-line">
+                {secondaryMeta.map((entry, index) => (
+                  <span className="timeline-meta-fragment" key={`${item.id}-${entry.key}`}>
+                    {index > 0 ? <span className="timeline-meta-separator">·</span> : null}
+                    {entry.kind === "trip" ? (
+                      <Link className="timeline-context-link inline" href={tripHref}>
+                        {entry.value}
+                      </Link>
+                    ) : (
+                      <span className="timeline-secondary-meta">{entry.value}</span>
+                    )}
+                  </span>
+                ))}
+              </div>
             ) : null}
           </div>
           <div className="timeline-card-actions compact">
@@ -185,12 +228,14 @@ export function TimelineCard({
           </div>
         </div>
 
-        <div className="timeline-card-bottom">
-          {hotelWindowNote ? <span className="timeline-inline-meta">{hotelWindowNote}</span> : null}
-          {item.checklist_open_count ? (
-            <span className="timeline-inline-meta">{item.checklist_open_count} open</span>
-          ) : null}
-        </div>
+        {hotelWindowNote || item.checklist_open_count ? (
+          <div className="timeline-card-bottom">
+            {hotelWindowNote ? <span className="timeline-inline-meta">{hotelWindowNote}</span> : null}
+            {item.checklist_open_count ? (
+              <span className="timeline-inline-meta">{item.checklist_open_count} open</span>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     </article>
   );

@@ -275,6 +275,18 @@ textarea {
   gap: 14px;
 }
 
+.form-section-intro {
+  display: grid;
+  gap: 4px;
+}
+
+.form-section-intro p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
 .plan-leg-card {
   display: grid;
   gap: 16px;
@@ -989,6 +1001,10 @@ textarea {
   font-weight: 700;
 }
 
+.timeline-context-link.inline {
+  margin-top: 0;
+}
+
 .timeline-time {
   margin: 0;
   color: var(--text-secondary);
@@ -1197,14 +1213,23 @@ textarea {
   display: grid;
   gap: 10px;
   padding: 4px 0 0;
-  border-bottom: 1px solid rgba(226, 232, 240, 0.7);
+  border-bottom: 1px solid color-mix(in srgb, var(--primary) 42%, white);
   border-radius: 18px;
+}
+
+.timeline-card.is-linked-to-next .timeline-card-body {
+  border-bottom-color: transparent;
 }
 
 .timeline-list-item:hover .timeline-card-body,
 .timeline-list-item:focus-within .timeline-card-body {
   background: transparent;
   border-bottom-color: color-mix(in srgb, var(--primary) 42%, white);
+}
+
+.timeline-list-item:hover .timeline-card.is-linked-to-next .timeline-card-body,
+.timeline-list-item:focus-within .timeline-card.is-linked-to-next .timeline-card-body {
+  border-bottom-color: transparent;
 }
 
 .timeline-list-item:hover .timeline-marker-dot,
@@ -1267,6 +1292,29 @@ textarea {
   display: grid;
   gap: 4px;
   min-width: 0;
+}
+
+.timeline-meta-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.timeline-meta-fragment {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.timeline-meta-separator,
+.timeline-secondary-meta {
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.2;
 }
 
 .timeline-title-row {

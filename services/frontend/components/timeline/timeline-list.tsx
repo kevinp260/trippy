@@ -124,6 +124,7 @@ export function TimelineList({
                 draggable={allowReorder}
                 highlighted={highlightedItemId === item.id}
                 item={item}
+                linkedToNext={Boolean(linkedTravelPair)}
                 past={isPastItem(item)}
                 showTripTitle={showTripTitle}
                 tripId={tripId}
