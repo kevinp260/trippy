@@ -4,6 +4,8 @@ import Link from "next/link";
 import {
   Ban,
   Check,
+  ChevronDown,
+  ChevronUp,
   Clock3,
   ExternalLink,
   GripVertical,
@@ -76,6 +78,28 @@ function buildSecondaryMeta(item: TimelineItem, includeTripTitle: boolean) {
   return values;
 }
 
+function buildExpandedDetails(item: TimelineItem) {
+  const details: Array<{ key: string; label: string; value: string }> = [];
+
+  if (item.provider_name) {
+    details.push({ key: "provider", label: "Provider", value: item.provider_name });
+  }
+
+  if (item.reference_code) {
+    details.push({ key: "reference", label: "Reference", value: item.reference_code });
+  }
+
+  if (item.address) {
+    details.push({ key: "address", label: "Address", value: item.address });
+  }
+
+  if (item.description) {
+    details.push({ key: "notes", label: "Notes", value: item.description });
+  }
+
+  return details;
+}
+
 type LinkedTravelRole = "departure" | "arrival" | null;
 
 export function TimelineCard({
@@ -87,6 +111,8 @@ export function TimelineCard({
   past = false,
   linkedToNext = false,
   linkedTravelRole = null,
+  expanded = false,
+  onToggleExpand,
 }: {
   item: TimelineItem;
   tripId?: string;
@@ -96,6 +122,8 @@ export function TimelineCard({
   past?: boolean;
   linkedToNext?: boolean;
   linkedTravelRole?: LinkedTravelRole;
+  expanded?: boolean;
+  onToggleExpand?: () => void;
 }) {
   const ItemIcon = timelineTypeIcons[item.type];
   const itemTypeLabel = timelineTypeLabels[item.type] ?? "Timeline item";
@@ -123,7 +151,12 @@ export function TimelineCard({
     linkedTravelRole === "arrival" ? entry.key === "trip" || entry.key === "location" : true,
   );
   const showTicketAction = linkedTravelRole !== "arrival" && Boolean(ticketUrl || ticketAttachment);
+  const showMapAction = linkedTravelRole !== "arrival" ? Boolean(mapTarget) : Boolean(mapTarget);
   const showDetailsAction = linkedTravelRole !== "arrival";
+  const expandedDetails = buildExpandedDetails(item);
+  const checklistPreview = item.checklist_items.slice(0, 3);
+  const hiddenChecklistCount = Math.max(item.checklist_items.length - checklistPreview.length, 0);
+  const hasExpandableDetails = Boolean(expandedDetails.length || checklistPreview.length);
 
   return (
     <article
@@ -213,7 +246,7 @@ export function TimelineCard({
                 <Ticket size={16} />
               </a>
             ) : null}
-            {mapTarget ? (
+            {showMapAction && mapTarget ? (
               <a
                 aria-label="Open map"
                 className="timeline-icon-action"
@@ -243,6 +276,66 @@ export function TimelineCard({
             {hotelWindowNote ? <span className="timeline-inline-meta">{hotelWindowNote}</span> : null}
             {item.checklist_open_count ? (
               <span className="timeline-inline-meta">{item.checklist_open_count} open</span>
+            ) : null}
+            {hasExpandableDetails ? (
+              <button
+                aria-expanded={expanded}
+                className="timeline-expand-button"
+                onClick={() => onToggleExpand?.()}
+                type="button"
+              >
+                {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                {expanded ? "Less details" : "More details"}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+        {!hotelWindowNote && !item.checklist_open_count && hasExpandableDetails ? (
+          <div className="timeline-card-bottom timeline-card-bottom-details-only">
+            <button
+              aria-expanded={expanded}
+              className="timeline-expand-button"
+              onClick={() => onToggleExpand?.()}
+              type="button"
+            >
+              {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+              {expanded ? "Less details" : "More details"}
+            </button>
+          </div>
+        ) : null}
+        {expanded && hasExpandableDetails ? (
+          <div className="timeline-expand-panel">
+            {expandedDetails.length ? (
+              <div className="timeline-expand-grid">
+                {expandedDetails.map((detail) => (
+                  <div
+                    className={`timeline-expand-item ${detail.key === "address" || detail.key === "notes" ? "is-full" : ""}`}
+                    key={`${item.id}-${detail.key}`}
+                  >
+                    <span className="timeline-expand-label">{detail.label}</span>
+                    <p className="timeline-expand-value">{detail.value}</p>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            {checklistPreview.length ? (
+              <div className="timeline-checklist-preview">
+                <span className="timeline-expand-label">Checklist</span>
+                <div className="timeline-checklist-items">
+                  {checklistPreview.map((entry) => (
+                    <div
+                      className={`timeline-checklist-item ${entry.is_done ? "is-done" : ""}`}
+                      key={entry.id}
+                    >
+                      <span className="timeline-checklist-marker">{entry.is_done ? <Check size={12} /> : null}</span>
+                      <span>{entry.text}</span>
+                    </div>
+                  ))}
+                </div>
+                {hiddenChecklistCount ? (
+                  <span className="timeline-inline-meta">+{hiddenChecklistCount} more in details</span>
+                ) : null}
+              </div>
             ) : null}
           </div>
         ) : null}

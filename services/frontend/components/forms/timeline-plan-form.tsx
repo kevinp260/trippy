@@ -4,6 +4,11 @@ import { Plus, RotateCcw, Search, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { formatDateTime, formatDateTimeInput, parseDateTimeInput } from "../../lib/formatters";
+import type {
+  TimelinePlanFormContextHints,
+  TimelinePlanFormInitialPlacements,
+  TimelinePlanFormInitialValues,
+} from "../../lib/quick-add-templates";
 import { buildPrimaryTimelineAction } from "../../lib/timeline-action-language";
 import type {
   TimelineItem,
@@ -101,7 +106,11 @@ type PlacementValues = {
   search: string;
 };
 
-function planToValues(plan?: TimelinePlan | null, tripTimezone?: string | null): PlanFormValues {
+function planToValues(
+  plan?: TimelinePlan | null,
+  tripTimezone?: string | null,
+  initialValues?: TimelinePlanFormInitialValues,
+): PlanFormValues {
   return {
     type: plan?.type ?? "flight",
     title_override: plan?.title_override ?? "",
@@ -125,18 +134,20 @@ function planToValues(plan?: TimelinePlan | null, tripTimezone?: string | null):
     payment_status: plan?.payment_status ?? "unknown",
     status: plan?.status ?? "planned",
     manual_order: plan ? String(plan.manual_order) : "",
+    ...initialValues,
   };
 }
 
 function placementValueFor(
   plan: TimelinePlan | null | undefined,
   occurrenceKind: TimelineOccurrencePlacement["occurrence_kind"],
+  initialPlacement?: TimelinePlanFormInitialPlacements[keyof TimelinePlanFormInitialPlacements],
 ) {
   const placement = plan?.placements.find((entry) => entry.occurrence_kind === occurrenceKind);
   return {
-    mode: placement?.mode ?? "auto",
-    anchor_item: placement?.anchor_item ?? "",
-    search: placement?.anchor_item_title ?? "",
+    mode: placement?.mode ?? initialPlacement?.mode ?? "auto",
+    anchor_item: placement?.anchor_item ?? initialPlacement?.anchor_item ?? "",
+    search: placement?.anchor_item_title ?? initialPlacement?.search ?? "",
   } satisfies PlacementValues;
 }
 
@@ -306,7 +317,7 @@ function PlacementSection({
   candidates,
 }: {
   title: string;
-  helperText: string;
+  helperText?: string;
   placement: PlacementValues;
   onPlacementChange: (nextValue: PlacementValues) => void;
   candidates: TimelineItem[];
@@ -315,7 +326,7 @@ function PlacementSection({
     <div className="field-full hotel-placement-card">
       <div className="hotel-placement-heading">
         <h3>{title}</h3>
-        <p>{helperText}</p>
+        {helperText ? <p>{helperText}</p> : null}
       </div>
       <Field label="Placement" fullWidth>
         <SelectInput
@@ -349,6 +360,11 @@ export function TimelinePlanForm({
   tripTimezone,
   submitLabel,
   footerAction,
+  initialValues,
+  initialPlacements,
+  contextHints,
+  resetKey,
+  onDirtyChange,
   onSubmit,
 }: {
   plan?: TimelinePlan | null;
@@ -356,22 +372,28 @@ export function TimelinePlanForm({
   tripTimezone?: string | null;
   submitLabel: string;
   footerAction?: React.ReactNode;
+  initialValues?: TimelinePlanFormInitialValues;
+  initialPlacements?: TimelinePlanFormInitialPlacements;
+  contextHints?: TimelinePlanFormContextHints;
+  resetKey?: string | number;
+  onDirtyChange?: (dirty: boolean) => void;
   onSubmit: (payload: Record<string, unknown>) => Promise<void>;
 }) {
   const { authorizedRequest } = useAuth();
-  const [values, setValues] = useState<PlanFormValues>(() => planToValues(plan, tripTimezone));
+  const [values, setValues] = useState<PlanFormValues>(() => planToValues(plan, tripTimezone, initialValues));
   const [legs, setLegs] = useState<LegValues[]>(() =>
     plan?.legs.length ? plan.legs.map(legToValues) : [blankLeg(0)],
   );
   const [checkInPlacement, setCheckInPlacement] = useState<PlacementValues>(() =>
-    placementValueFor(plan, "check_in"),
+    placementValueFor(plan, "check_in", initialPlacements?.checkIn),
   );
   const [checkOutPlacement, setCheckOutPlacement] = useState<PlacementValues>(() =>
-    placementValueFor(plan, "check_out"),
+    placementValueFor(plan, "check_out", initialPlacements?.checkOut),
   );
   const [placementCandidates, setPlacementCandidates] = useState<TimelineItem[]>([]);
   const [placementLoading, setPlacementLoading] = useState(false);
   const [timezoneInherited, setTimezoneInherited] = useState(Boolean(!plan?.timezone && tripTimezone));
+  const [dirty, setDirty] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isTravel = TRAVEL_TYPES.includes(values.type);
@@ -390,12 +412,17 @@ export function TimelinePlanForm({
     plan?.timeline_items.find((item) => item.occurrence_kind === "check_out")?.id ?? null;
 
   useEffect(() => {
-    setValues(planToValues(plan, tripTimezone));
+    setValues(planToValues(plan, tripTimezone, initialValues));
     setLegs(plan?.legs.length ? plan.legs.map(legToValues) : [blankLeg(0)]);
-    setCheckInPlacement(placementValueFor(plan, "check_in"));
-    setCheckOutPlacement(placementValueFor(plan, "check_out"));
+    setCheckInPlacement(placementValueFor(plan, "check_in", initialPlacements?.checkIn));
+    setCheckOutPlacement(placementValueFor(plan, "check_out", initialPlacements?.checkOut));
     setTimezoneInherited(Boolean(!plan?.timezone && tripTimezone));
-  }, [plan, tripTimezone]);
+    setDirty(false);
+  }, [initialPlacements?.checkIn, initialPlacements?.checkOut, initialValues, plan, resetKey, tripTimezone]);
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   useEffect(() => {
     if (!tripId || !isStay) {
@@ -430,16 +457,19 @@ export function TimelinePlanForm({
   }, [authorizedRequest, isStay, plan?.id, tripId]);
 
   function updateField(key: keyof PlanFormValues, value: string) {
+    setDirty(true);
     setValues((current) => ({ ...current, [key]: value }));
   }
 
   function updateLeg(index: number, key: keyof LegValues, value: string) {
+    setDirty(true);
     setLegs((current) =>
       current.map((leg, legIndex) => (legIndex === index ? { ...leg, [key]: value } : leg)),
     );
   }
 
   function addReturnLeg() {
+    setDirty(true);
     const lastLeg = legs[legs.length - 1];
     setLegs((current) => [
       ...current,
@@ -537,6 +567,7 @@ export function TimelinePlanForm({
       }
 
       await onSubmit(payload);
+      setDirty(false);
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "Unable to save this plan.");
     } finally {
@@ -584,9 +615,10 @@ export function TimelinePlanForm({
                     <button
                       className="icon-button"
                       type="button"
-                      onClick={() =>
-                        setLegs((current) => current.filter((_, legIndex) => legIndex !== index))
-                      }
+                      onClick={() => {
+                        setDirty(true);
+                        setLegs((current) => current.filter((_, legIndex) => legIndex !== index));
+                      }}
                     >
                       <Trash2 size={16} />
                     </button>
@@ -666,7 +698,10 @@ export function TimelinePlanForm({
               <button
                 className="button button-secondary"
                 type="button"
-                onClick={() => setLegs((current) => [...current, blankLeg(current.length)])}
+                onClick={() => {
+                  setDirty(true);
+                  setLegs((current) => [...current, blankLeg(current.length)]);
+                }}
               >
                 <Plus size={16} />
                 Add leg
@@ -717,14 +752,17 @@ export function TimelinePlanForm({
             </Field>
             <PlacementSection
               title="Check-in placement"
+              placement={checkInPlacement}
+              onPlacementChange={(nextValue) => {
+                setDirty(true);
+                setCheckInPlacement(nextValue);
+              }}
+              candidates={checkInPlacementCandidates}
               helperText={
                 values.start_at
                   ? "Exact time controls chronology."
-                  : "Use placement to keep this stay in the right spot."
+                  : contextHints?.checkInPlacement ?? "Use placement to keep this stay in the right spot."
               }
-              placement={checkInPlacement}
-              onPlacementChange={setCheckInPlacement}
-              candidates={checkInPlacementCandidates}
             />
             <Field
               label="Planned check out"
@@ -744,14 +782,17 @@ export function TimelinePlanForm({
             </Field>
             <PlacementSection
               title="Check-out placement"
+              placement={checkOutPlacement}
+              onPlacementChange={(nextValue) => {
+                setDirty(true);
+                setCheckOutPlacement(nextValue);
+              }}
+              candidates={checkOutPlacementCandidates}
               helperText={
                 values.end_at
                   ? "Exact time controls chronology."
-                  : "Use placement to keep this stay in the right spot."
+                  : contextHints?.checkOutPlacement ?? "Use placement to keep this stay in the right spot."
               }
-              placement={checkOutPlacement}
-              onPlacementChange={setCheckOutPlacement}
-              candidates={checkOutPlacementCandidates}
             />
             <Field label="Be there at">
               <DateTimeInput
@@ -786,13 +827,19 @@ export function TimelinePlanForm({
           <>
             {isTransport ? (
               <>
-                <Field label="From">
+                <Field
+                  label="From"
+                  helpText={contextHints?.transportFrom}
+                >
                   <TextInput
                     value={values.origin_name}
                     onChange={(event) => updateField("origin_name", event.target.value)}
                   />
                 </Field>
-                <Field label="To">
+                <Field
+                  label="To"
+                  helpText={contextHints?.transportTo}
+                >
                   <TextInput
                     value={values.destination_name}
                     onChange={(event) => updateField("destination_name", event.target.value)}

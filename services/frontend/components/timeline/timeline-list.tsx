@@ -32,12 +32,14 @@ export function TimelineList({
 }) {
   const [displayItems, setDisplayItems] = useState(items);
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const allowReorder = draggable && Boolean(onReorder);
   const renderedItems = allowReorder ? displayItems : items;
 
   useEffect(() => {
     setDisplayItems(items);
+    setExpandedItemId((current) => (items.some((item) => item.id === current) ? current : null));
   }, [items]);
 
   useEffect(() => {
@@ -131,10 +133,14 @@ export function TimelineList({
               {nextItemIndex === index ? <div className="timeline-now-marker">Now</div> : null}
               <TimelineCard
                 draggable={allowReorder}
+                expanded={expandedItemId === item.id}
                 highlighted={highlightedItemId === item.id}
                 item={item}
                 linkedToNext={Boolean(linkedTravelPair)}
                 linkedTravelRole={linkedTravelRole}
+                onToggleExpand={() =>
+                  setExpandedItemId((current) => (current === item.id ? null : item.id))
+                }
                 past={isPastItem(item)}
                 showTripTitle={showTripTitle}
                 tripId={tripId}
