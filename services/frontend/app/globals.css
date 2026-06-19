@@ -1212,13 +1212,17 @@ textarea {
 .timeline-card-body {
   display: grid;
   gap: 10px;
-  padding: 4px 0 0;
+  padding: 4px 0 8px;
   border-bottom: 1px solid color-mix(in srgb, var(--primary) 42%, white);
-  border-radius: 18px;
+  border-radius: 12px;
 }
 
 .timeline-card.is-linked-to-next .timeline-card-body {
   border-bottom-color: transparent;
+}
+
+.timeline-card.is-linked-travel-arrival {
+  padding-top: 0;
 }
 
 .timeline-list-item:hover .timeline-card-body,
@@ -1347,6 +1351,10 @@ textarea {
   gap: 8px;
 }
 
+.timeline-card.is-linked-travel-arrival .timeline-card-actions.compact {
+  gap: 8px;
+}
+
 .timeline-icon-action {
   display: inline-flex;
   align-items: center;
@@ -1368,7 +1376,7 @@ textarea {
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  padding-bottom: 14px;
+  padding-bottom: 0;
 }
 
 .timeline-location-button {
@@ -1423,7 +1431,7 @@ textarea {
 .travel-connector {
   display: flex;
   justify-content: center;
-  padding: 10px 0 12px;
+  padding: 4px 0 6px;
 }
 
 .travel-connector-pill {

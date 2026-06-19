@@ -76,6 +76,8 @@ function buildSecondaryMeta(item: TimelineItem, includeTripTitle: boolean) {
   return values;
 }
 
+type LinkedTravelRole = "departure" | "arrival" | null;
+
 export function TimelineCard({
   item,
   tripId,
@@ -84,6 +86,7 @@ export function TimelineCard({
   highlighted = false,
   past = false,
   linkedToNext = false,
+  linkedTravelRole = null,
 }: {
   item: TimelineItem;
   tripId?: string;
@@ -92,6 +95,7 @@ export function TimelineCard({
   highlighted?: boolean;
   past?: boolean;
   linkedToNext?: boolean;
+  linkedTravelRole?: LinkedTravelRole;
 }) {
   const ItemIcon = timelineTypeIcons[item.type];
   const itemTypeLabel = timelineTypeLabels[item.type] ?? "Timeline item";
@@ -115,11 +119,15 @@ export function TimelineCard({
     : item.location_name
       ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.location_name)}`
       : null;
-  const secondaryMeta = buildSecondaryMeta(item, showTripTitle);
+  const secondaryMeta = buildSecondaryMeta(item, showTripTitle).filter((entry) =>
+    linkedTravelRole === "arrival" ? entry.key === "trip" || entry.key === "location" : true,
+  );
+  const showTicketAction = linkedTravelRole !== "arrival" && Boolean(ticketUrl || ticketAttachment);
+  const showDetailsAction = linkedTravelRole !== "arrival";
 
   return (
     <article
-      className={`timeline-card timeline-type-${item.type} ${highlighted ? "is-highlighted" : ""} ${past ? "is-past" : ""} ${linkedToNext ? "is-linked-to-next" : ""}`}
+      className={`timeline-card timeline-type-${item.type} ${highlighted ? "is-highlighted" : ""} ${past ? "is-past" : ""} ${linkedToNext ? "is-linked-to-next" : ""} ${linkedTravelRole ? `is-linked-travel-${linkedTravelRole}` : ""}`}
     >
       <div className="timeline-rail">
         <div className="timeline-marker-date">{dateLabel}</div>
@@ -182,7 +190,7 @@ export function TimelineCard({
             ) : null}
           </div>
           <div className="timeline-card-actions compact">
-            {ticketUrl ? (
+            {showTicketAction && ticketUrl ? (
               <a
                 aria-label="Open ticket"
                 className="timeline-icon-action"
@@ -193,7 +201,7 @@ export function TimelineCard({
               >
                 <Ticket size={16} />
               </a>
-            ) : ticketAttachment ? (
+            ) : showTicketAction && ticketAttachment ? (
               <a
                 aria-label="Open ticket"
                 className="timeline-icon-action"
@@ -217,9 +225,11 @@ export function TimelineCard({
                 <MapPinned size={16} />
               </a>
             ) : null}
-            <Link aria-label="Open details" className="timeline-icon-action muted" href={detailsHref} title="Details">
-              <ExternalLink size={16} />
-            </Link>
+            {showDetailsAction ? (
+              <Link aria-label="Open details" className="timeline-icon-action muted" href={detailsHref} title="Details">
+                <ExternalLink size={16} />
+              </Link>
+            ) : null}
             {draggable ? (
               <span className="drag-handle compact" title="Drag to reorder">
                 <GripVertical size={16} />
