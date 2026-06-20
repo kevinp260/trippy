@@ -27,7 +27,9 @@ class TimelineItemViewSet(viewsets.GenericViewSet):
 
     def get_queryset(self):
         return (
-            TimelineItem.objects.filter(trip__in=accessible_trips_queryset(self.request.user))
+            TimelineItem.objects.filter(
+                trip__in=accessible_trips_queryset(self.request.user)
+            )
             .annotate(
                 links_count=Count("links", distinct=True),
                 attachments_count=Count("attachments", distinct=True),
@@ -49,7 +51,9 @@ class TimelineItemViewSet(viewsets.GenericViewSet):
         )
 
     def retrieve(self, request, pk=None):
-        serializer = TimelineItemReadSerializer(self.get_object(), context={"request": request})
+        serializer = TimelineItemReadSerializer(
+            self.get_object(), context={"request": request}
+        )
         return Response(serializer.data)
 
     def partial_update(self, request, pk=None):
@@ -102,7 +106,9 @@ class TimelinePlanViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         return (
-            TimelinePlan.objects.filter(trip__in=accessible_trips_queryset(self.request.user))
+            TimelinePlan.objects.filter(
+                trip__in=accessible_trips_queryset(self.request.user)
+            )
             .select_related("trip")
             .prefetch_related(
                 "legs",
@@ -120,6 +126,11 @@ class TimelinePlanViewSet(viewsets.ModelViewSet):
 class TripTimelinePlanListCreateView(generics.ListCreateAPIView):
     serializer_class = TimelinePlanSerializer
     permission_classes = [IsAuthenticated]
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context["trip"] = self.get_trip()
+        return context
 
     def get_trip(self):
         from apps.trips.models import Trip
@@ -160,7 +171,9 @@ class TripTimelinePlanListCreateView(generics.ListCreateAPIView):
             highest_manual_order = trip.timeline_plans.aggregate(
                 max_manual_order=models.Max("manual_order")
             )["max_manual_order"]
-            manual_order = 0 if highest_manual_order is None else highest_manual_order + 1
+            manual_order = (
+                0 if highest_manual_order is None else highest_manual_order + 1
+            )
         serializer.save(trip=trip, manual_order=manual_order)
 
 

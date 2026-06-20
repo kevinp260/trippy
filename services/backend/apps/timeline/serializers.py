@@ -16,7 +16,7 @@ from .models import (
     TravelLeg,
     timeline_location_category,
 )
-from .services.maps import parse_maps_url_coordinates
+from .services.maps import build_google_maps_directions_url, parse_maps_url_coordinates
 from .services.placement import placement_for_item, placement_is_active, placement_note
 from .services.plan_sync import sync_plan_occurrences
 
@@ -24,7 +24,15 @@ from .services.plan_sync import sync_plan_occurrences
 class TimelineItemLinkSerializer(serializers.ModelSerializer):
     class Meta:
         model = TimelineItemLink
-        fields = ("id", "timeline_item", "plan", "label", "url", "link_type", "created_at")
+        fields = (
+            "id",
+            "timeline_item",
+            "plan",
+            "label",
+            "url",
+            "link_type",
+            "created_at",
+        )
         read_only_fields = ("id", "created_at")
 
     def validate_url(self, value):
@@ -39,7 +47,15 @@ class TimelineItemLinkSerializer(serializers.ModelSerializer):
 class ChecklistItemSerializer(serializers.ModelSerializer):
     class Meta:
         model = ChecklistItem
-        fields = ("id", "text", "is_done", "due_at", "order", "created_at", "updated_at")
+        fields = (
+            "id",
+            "text",
+            "is_done",
+            "due_at",
+            "order",
+            "created_at",
+            "updated_at",
+        )
         read_only_fields = ("id", "created_at", "updated_at")
 
 
@@ -60,13 +76,19 @@ class TimelineAttachmentSerializer(serializers.ModelSerializer):
 class TimelineItemReadSerializer(serializers.ModelSerializer):
     trip_title = serializers.CharField(source="trip.title", read_only=True)
     trip_timezone = serializers.CharField(source="trip.timezone", read_only=True)
-    plan_title = serializers.CharField(source="plan.display_title", read_only=True, allow_null=True)
+    plan_title = serializers.CharField(
+        source="plan.display_title", read_only=True, allow_null=True
+    )
     display_title = serializers.CharField(read_only=True)
     links = TimelineItemLinkSerializer(many=True, read_only=True)
     checklist_items = ChecklistItemSerializer(many=True, read_only=True)
     attachments = TimelineAttachmentSerializer(many=True, read_only=True)
-    plan_links = TimelineItemLinkSerializer(source="plan.links", many=True, read_only=True)
-    plan_attachments = TimelineAttachmentSerializer(source="plan.attachments", many=True, read_only=True)
+    plan_links = TimelineItemLinkSerializer(
+        source="plan.links", many=True, read_only=True
+    )
+    plan_attachments = TimelineAttachmentSerializer(
+        source="plan.attachments", many=True, read_only=True
+    )
     links_count = serializers.SerializerMethodField()
     attachments_count = serializers.SerializerMethodField()
     checklist_open_count = serializers.SerializerMethodField()
@@ -117,6 +139,8 @@ class TimelineItemReadSerializer(serializers.ModelSerializer):
             "maps_url",
             "latitude",
             "longitude",
+            "origin_item",
+            "destination_item",
             "origin_name",
             "destination_name",
             "provider_name",
@@ -162,16 +186,29 @@ class TimelineItemReadSerializer(serializers.ModelSerializer):
         return trip_role_for_user(request.user, obj.trip) or "owner"
 
     def get_primary_ticket_url(self, obj):
-        item_ticket = next((link.url for link in obj.links.all() if link.link_type == "ticket"), None)
+        item_ticket = next(
+            (link.url for link in obj.links.all() if link.link_type == "ticket"), None
+        )
         if item_ticket:
             return item_ticket
         if obj.plan_id:
-            return next((link.url for link in obj.plan.links.all() if link.link_type == "ticket"), None)
+            return next(
+                (
+                    link.url
+                    for link in obj.plan.links.all()
+                    if link.link_type == "ticket"
+                ),
+                None,
+            )
         return None
 
     def get_primary_ticket_attachment(self, obj):
         item_ticket = next(
-            (attachment for attachment in obj.attachments.all() if attachment.attachment_type == "ticket"),
+            (
+                attachment
+                for attachment in obj.attachments.all()
+                if attachment.attachment_type == "ticket"
+            ),
             None,
         )
         if item_ticket:
@@ -212,7 +249,11 @@ class TimelineItemReadSerializer(serializers.ModelSerializer):
 
     def get_placement_anchor_item(self, obj):
         placement = placement_for_item(obj)
-        return str(placement.anchor_item_id) if placement and placement.anchor_item_id else None
+        return (
+            str(placement.anchor_item_id)
+            if placement and placement.anchor_item_id
+            else None
+        )
 
     def get_placement_anchor_title(self, obj):
         placement = placement_for_item(obj)
@@ -230,6 +271,56 @@ class TimelineItemReadSerializer(serializers.ModelSerializer):
         return timeline_location_category(obj.type)
 
 
+def _item_label(item):
+    return (
+        item.location_name
+        or item.destination_name
+        or item.origin_name
+        or item.display_title
+        or item.title
+    )
+
+
+def _validate_transfer_endpoint_trip(attrs, instance, field_name, trip=None):
+    item = attrs.get(field_name, empty)
+    if item is empty:
+        return
+    if item is None:
+        return
+    trip = trip or attrs.get("trip") or getattr(instance, "trip", None)
+    if trip is not None and item.trip_id != trip.id:
+        raise serializers.ValidationError(
+            {field_name: ["Selected place must belong to the same trip."]}
+        )
+
+
+def _fill_transfer_from_known_places(attrs):
+    origin = attrs.get("origin_item")
+    destination = attrs.get("destination_item")
+
+    if origin is not None and not attrs.get("origin_name"):
+        attrs["origin_name"] = _item_label(origin)
+    if destination is not None and not attrs.get("destination_name"):
+        attrs["destination_name"] = _item_label(destination)
+
+    if attrs.get("maps_url") or origin is None or destination is None:
+        return
+    if None in {
+        origin.latitude,
+        origin.longitude,
+        destination.latitude,
+        destination.longitude,
+    }:
+        return
+
+    attrs["maps_url"] = build_google_maps_directions_url(
+        origin.latitude,
+        origin.longitude,
+        destination.latitude,
+        destination.longitude,
+    )
+
+
 def _maps_url_changed(instance, attrs):
     if "maps_url" not in attrs:
         return False
@@ -239,7 +330,11 @@ def _maps_url_changed(instance, attrs):
 
 
 def _fill_coordinates_from_maps_url(instance, attrs):
-    if "latitude" in attrs or "longitude" in attrs or not _maps_url_changed(instance, attrs):
+    if (
+        "latitude" in attrs
+        or "longitude" in attrs
+        or not _maps_url_changed(instance, attrs)
+    ):
         return
     coordinates = parse_maps_url_coordinates(attrs.get("maps_url"))
     if coordinates is None:
@@ -269,6 +364,8 @@ class TimelineItemWriteSerializer(serializers.ModelSerializer):
             "maps_url",
             "latitude",
             "longitude",
+            "origin_item",
+            "destination_item",
             "origin_name",
             "destination_name",
             "provider_name",
@@ -286,7 +383,9 @@ class TimelineItemWriteSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         start_at = attrs.get("start_at", getattr(self.instance, "start_at", None))
         end_at = attrs.get("end_at", getattr(self.instance, "end_at", None))
-        be_there_at = attrs.get("be_there_at", getattr(self.instance, "be_there_at", None))
+        be_there_at = attrs.get(
+            "be_there_at", getattr(self.instance, "be_there_at", None)
+        )
 
         if start_at and end_at and end_at < start_at:
             raise serializers.ValidationError(
@@ -297,6 +396,13 @@ class TimelineItemWriteSerializer(serializers.ModelSerializer):
                 {"be_there_at": ["Be-there-at cannot be after the item ends."]}
             )
 
+        _validate_transfer_endpoint_trip(
+            attrs, self.instance, "origin_item", self.context.get("trip")
+        )
+        _validate_transfer_endpoint_trip(
+            attrs, self.instance, "destination_item", self.context.get("trip")
+        )
+        _fill_transfer_from_known_places(attrs)
         _fill_coordinates_from_maps_url(self.instance, attrs)
         return attrs
 
@@ -349,7 +455,9 @@ class TimelineReorderSerializer(serializers.Serializer):
 
     def validate_item_ids(self, value):
         if len(value) != len(set(value)):
-            raise serializers.ValidationError("Each timeline item can appear only once.")
+            raise serializers.ValidationError(
+                "Each timeline item can appear only once."
+            )
         return value
 
 
@@ -378,7 +486,9 @@ class TravelLegSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         depart_at = attrs.get("depart_at", getattr(self.instance, "depart_at", None))
         arrive_at = attrs.get("arrive_at", getattr(self.instance, "arrive_at", None))
-        be_there_at = attrs.get("be_there_at", getattr(self.instance, "be_there_at", None))
+        be_there_at = attrs.get(
+            "be_there_at", getattr(self.instance, "be_there_at", None)
+        )
         if depart_at and arrive_at and arrive_at < depart_at:
             raise serializers.ValidationError(
                 {"arrive_at": ["Arrival time cannot be earlier than departure time."]}
@@ -420,7 +530,9 @@ class TimelineOccurrencePlacementSerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
-        data["anchor_item"] = str(instance.anchor_item_id) if instance.anchor_item_id else None
+        data["anchor_item"] = (
+            str(instance.anchor_item_id) if instance.anchor_item_id else None
+        )
         return data
 
 
@@ -462,6 +574,8 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
             "maps_url",
             "latitude",
             "longitude",
+            "origin_item",
+            "destination_item",
             "origin_name",
             "destination_name",
             "provider_name",
@@ -502,7 +616,9 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
         item_type = attrs.get("type", getattr(self.instance, "type", None))
         start_at = attrs.get("start_at", getattr(self.instance, "start_at", None))
         end_at = attrs.get("end_at", getattr(self.instance, "end_at", None))
-        be_there_at = attrs.get("be_there_at", getattr(self.instance, "be_there_at", None))
+        be_there_at = attrs.get(
+            "be_there_at", getattr(self.instance, "be_there_at", None)
+        )
         check_in_opens_at = attrs.get(
             "check_in_opens_at",
             getattr(self.instance, "check_in_opens_at", None),
@@ -527,11 +643,7 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
             [check_in_opens_at, check_in_until_at, check_out_by_at]
         ):
             raise serializers.ValidationError(
-                {
-                    "type": [
-                        "Hotel timing windows are only available for stay items."
-                    ]
-                }
+                {"type": ["Hotel timing windows are only available for stay items."]}
             )
         if (
             check_in_opens_at
@@ -545,6 +657,13 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
                     ]
                 }
             )
+        _validate_transfer_endpoint_trip(
+            attrs, self.instance, "origin_item", self.context.get("trip")
+        )
+        _validate_transfer_endpoint_trip(
+            attrs, self.instance, "destination_item", self.context.get("trip")
+        )
+        _fill_transfer_from_known_places(attrs)
         _fill_coordinates_from_maps_url(self.instance, attrs)
         return attrs
 
@@ -616,7 +735,11 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
         if plan.type != TimelinePlan.ItemType.HOTEL:
             if placements_data:
                 raise serializers.ValidationError(
-                    {"placements": ["Sticky placement is only available for stay items."]}
+                    {
+                        "placements": [
+                            "Sticky placement is only available for stay items."
+                        ]
+                    }
                 )
             plan.placements.all().delete()
             return
@@ -645,7 +768,11 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
                 )
             if key in seen:
                 raise serializers.ValidationError(
-                    {"placements": ["Each occurrence can appear only once in placements."]}
+                    {
+                        "placements": [
+                            "Each occurrence can appear only once in placements."
+                        ]
+                    }
                 )
             seen.add(key)
 
@@ -654,7 +781,11 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
             if mode == TimelineOccurrencePlacement.Mode.AUTO:
                 if anchor_item_id is not None:
                     raise serializers.ValidationError(
-                        {"placements": ["Auto placement cannot include an anchor item."]}
+                        {
+                            "placements": [
+                                "Auto placement cannot include an anchor item."
+                            ]
+                        }
                     )
                 continue
 
@@ -672,20 +803,30 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
 
             if anchor_item.trip_id != plan.trip_id:
                 raise serializers.ValidationError(
-                    {"placements": ["Pinned placement anchor must belong to the same trip."]}
+                    {
+                        "placements": [
+                            "Pinned placement anchor must belong to the same trip."
+                        ]
+                    }
                 )
 
             current_occurrence = current_items.get(key)
             if current_occurrence and anchor_item.id == current_occurrence.id:
                 raise serializers.ValidationError(
-                    {"placements": ["An occurrence cannot be pinned relative to itself."]}
+                    {
+                        "placements": [
+                            "An occurrence cannot be pinned relative to itself."
+                        ]
+                    }
                 )
 
             if anchor_item.plan_id == plan.id:
                 allow_same_plan_check_out_anchor = (
                     current_occurrence is not None
-                    and current_occurrence.occurrence_kind == TimelineItem.OccurrenceKind.CHECK_OUT
-                    and anchor_item.occurrence_kind == TimelineItem.OccurrenceKind.CHECK_IN
+                    and current_occurrence.occurrence_kind
+                    == TimelineItem.OccurrenceKind.CHECK_OUT
+                    and anchor_item.occurrence_kind
+                    == TimelineItem.OccurrenceKind.CHECK_IN
                 )
                 if allow_same_plan_check_out_anchor:
                     replacements.append(
@@ -725,7 +866,9 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
         placements_data = self.initial_data.get("placements")
         validated_placements = None
         if placements_data is not None:
-            serializer = TimelineOccurrencePlacementSerializer(data=placements_data, many=True)
+            serializer = TimelineOccurrencePlacementSerializer(
+                data=placements_data, many=True
+            )
             serializer.is_valid(raise_exception=True)
             validated_placements = serializer.validated_data
         with transaction.atomic():
@@ -747,7 +890,9 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
             if instance.type != TimelinePlan.ItemType.HOTEL:
                 self._replace_placements(instance, [])
             elif placements_data is not empty:
-                serializer = TimelineOccurrencePlacementSerializer(data=placements_data, many=True)
+                serializer = TimelineOccurrencePlacementSerializer(
+                    data=placements_data, many=True
+                )
                 serializer.is_valid(raise_exception=True)
                 self._replace_placements(instance, serializer.validated_data)
         return instance

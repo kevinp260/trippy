@@ -149,8 +149,8 @@ function planToValues(
     payment_status: plan?.payment_status ?? "unknown",
     status: plan?.status ?? "planned",
     manual_order: plan ? String(plan.manual_order) : "",
-    origin_item_id: "",
-    destination_item_id: "",
+    origin_item_id: plan?.origin_item ?? "",
+    destination_item_id: plan?.destination_item ?? "",
     ...initialValues,
   };
 }
@@ -564,6 +564,8 @@ export function TimelinePlanForm({
         location_name: nullable(values.location_name),
         address: nullable(values.address),
         maps_url: nullable(values.maps_url),
+        origin_item: nullable(values.origin_item_id),
+        destination_item: nullable(values.destination_item_id),
         origin_name: nullable(values.origin_name),
         destination_name: nullable(values.destination_name),
         provider_name: nullable(values.provider_name),
