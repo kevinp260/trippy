@@ -14,6 +14,7 @@ from .models import (
     TimelineOccurrencePlacement,
     TimelinePlan,
     TravelLeg,
+    timeline_location_category,
 )
 from .services.placement import placement_for_item, placement_is_active, placement_note
 from .services.plan_sync import sync_plan_occurrences
@@ -79,6 +80,7 @@ class TimelineItemReadSerializer(serializers.ModelSerializer):
     placement_anchor_title = serializers.SerializerMethodField()
     placement_is_active = serializers.SerializerMethodField()
     placement_note = serializers.SerializerMethodField()
+    location_category = serializers.SerializerMethodField()
 
     class Meta:
         model = TimelineItem
@@ -92,6 +94,7 @@ class TimelineItemReadSerializer(serializers.ModelSerializer):
             "occurrence_kind",
             "sequence",
             "type",
+            "location_category",
             "title",
             "title_override",
             "display_title",
@@ -219,6 +222,9 @@ class TimelineItemReadSerializer(serializers.ModelSerializer):
 
     def get_placement_note(self, obj):
         return placement_note(obj)
+
+    def get_location_category(self, obj):
+        return timeline_location_category(obj.type)
 
 
 class TimelineItemWriteSerializer(serializers.ModelSerializer):
@@ -406,6 +412,7 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
     timeline_items = TimelineItemReadSerializer(many=True, read_only=True)
     placements = serializers.SerializerMethodField()
     trip_access_role = serializers.SerializerMethodField()
+    location_category = serializers.SerializerMethodField()
 
     class Meta:
         model = TimelinePlan
@@ -415,6 +422,7 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
             "trip_title",
             "trip_timezone",
             "type",
+            "location_category",
             "title_override",
             "display_title",
             "generated_title",
@@ -444,6 +452,7 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
             "attachments",
             "timeline_items",
             "trip_access_role",
+            "location_category",
             "created_at",
             "updated_at",
         )
@@ -459,6 +468,7 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
             "timeline_items",
             "placements",
             "trip_access_role",
+            "location_category",
             "created_at",
             "updated_at",
         )
@@ -517,6 +527,9 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
         if request is None:
             return "owner"
         return trip_role_for_user(request.user, obj.trip) or "owner"
+
+    def get_location_category(self, obj):
+        return timeline_location_category(obj.type)
 
     def get_placements(self, obj):
         placements = list(obj.placements.select_related("anchor_item").all())
