@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from apps.timeline.models import TimelineItem, TimelinePlan
 
-
 TRAVEL_TYPES = {
     TimelinePlan.ItemType.FLIGHT,
     TimelinePlan.ItemType.TRAIN,
@@ -24,9 +23,13 @@ def _apply_common_fields(item: TimelineItem, plan: TimelinePlan) -> None:
     item.status = plan.status
     item.latitude = plan.latitude
     item.longitude = plan.longitude
+    item.origin_item = plan.origin_item
+    item.destination_item = plan.destination_item
 
 
-def _save_occurrence(plan: TimelinePlan, *, kind: str, sequence: int, **values) -> TimelineItem:
+def _save_occurrence(
+    plan: TimelinePlan, *, kind: str, sequence: int, **values
+) -> TimelineItem:
     item, _ = TimelineItem.objects.get_or_create(
         plan=plan,
         occurrence_kind=kind,
@@ -47,7 +50,9 @@ def _save_occurrence(plan: TimelinePlan, *, kind: str, sequence: int, **values) 
     return item
 
 
-def _delete_missing_occurrences(plan: TimelinePlan, wanted: set[tuple[str, int]]) -> None:
+def _delete_missing_occurrences(
+    plan: TimelinePlan, wanted: set[tuple[str, int]]
+) -> None:
     for item in plan.timeline_items.all():
         key = (item.occurrence_kind, item.sequence)
         if key not in wanted:
@@ -187,7 +192,9 @@ def _sync_single_plan(plan: TimelinePlan) -> None:
 
 
 def sync_plan_occurrences(plan: TimelinePlan) -> None:
-    plan = TimelinePlan.objects.prefetch_related("legs", "timeline_items").get(id=plan.id)
+    plan = TimelinePlan.objects.prefetch_related("legs", "timeline_items").get(
+        id=plan.id
+    )
     if plan.type in TRAVEL_TYPES:
         _sync_travel_plan(plan)
     elif plan.type == TimelinePlan.ItemType.HOTEL:
