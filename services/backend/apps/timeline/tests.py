@@ -11,7 +11,6 @@ from apps.sharing.models import TripMembership
 
 from .models import TimelineItem, TimelinePlan
 
-
 User = get_user_model()
 
 
@@ -140,7 +139,9 @@ def test_timeline_query_serializer_keeps_optional_boolean_filters_absent():
 @pytest.mark.django_db
 def test_today_endpoint_returns_items_for_requested_local_date():
     user = User.objects.create_user(username="dina", password="Password123!")
-    trip = Trip.objects.create(owner=user, title="Madrid Sprint", timezone="Europe/Madrid")
+    trip = Trip.objects.create(
+        owner=user, title="Madrid Sprint", timezone="Europe/Madrid"
+    )
 
     TimelineItem.objects.create(
         trip=trip,
@@ -271,7 +272,9 @@ def test_single_occurrence_plan_uses_custom_title_in_timeline():
 
 @pytest.mark.django_db
 def test_single_occurrence_item_inherits_plan_custom_title_without_backfill():
-    user = User.objects.create_user(username="event-title-existing", password="Password123!")
+    user = User.objects.create_user(
+        username="event-title-existing", password="Password123!"
+    )
     trip = Trip.objects.create(owner=user, title="Madrid")
     plan = TimelinePlan.objects.create(
         trip=trip,
@@ -318,9 +321,15 @@ def test_hotel_plan_exposes_window_metadata_on_occurrences():
     assert response.status_code == 201
     items = response.json()["timeline_items"]
     assert items[0]["check_in_opens_at"] == check_in.isoformat().replace("+00:00", "Z")
-    assert items[0]["check_in_until_at"] == check_in_until.isoformat().replace("+00:00", "Z")
-    assert items[0]["check_out_by_at"] == check_out_by.isoformat().replace("+00:00", "Z")
-    assert items[1]["check_out_by_at"] == check_out_by.isoformat().replace("+00:00", "Z")
+    assert items[0]["check_in_until_at"] == check_in_until.isoformat().replace(
+        "+00:00", "Z"
+    )
+    assert items[0]["check_out_by_at"] == check_out_by.isoformat().replace(
+        "+00:00", "Z"
+    )
+    assert items[1]["check_out_by_at"] == check_out_by.isoformat().replace(
+        "+00:00", "Z"
+    )
 
 
 @pytest.mark.django_db
@@ -406,7 +415,9 @@ def test_hotel_actual_times_override_window_fallback_for_sorting():
     items = response.json()["items"]
     assert items[0]["id"] == str(afternoon_event.id)
     assert items[1]["occurrence_kind"] == "check_in"
-    assert items[1]["start_at"] == (base + timedelta(hours=10, minutes=30)).isoformat().replace("+00:00", "Z")
+    assert items[1]["start_at"] == (
+        base + timedelta(hours=10, minutes=30)
+    ).isoformat().replace("+00:00", "Z")
 
 
 @pytest.mark.django_db
@@ -442,9 +453,13 @@ def test_today_endpoint_includes_hotel_window_fallback_without_exact_time():
 @pytest.mark.django_db
 def test_hotel_check_in_can_be_pinned_after_arrival_across_surfaces():
     user = User.objects.create_user(username="stay-pin-after", password="Password123!")
-    trip = Trip.objects.create(owner=user, title="Pinned Stay", timezone="Europe/Tirane")
+    trip = Trip.objects.create(
+        owner=user, title="Pinned Stay", timezone="Europe/Tirane"
+    )
     client = auth_client(user)
-    base = timezone.now().replace(minute=0, second=0, microsecond=0) + timedelta(hours=2)
+    base = timezone.now().replace(minute=0, second=0, microsecond=0) + timedelta(
+        hours=2
+    )
 
     flight_response = client.post(
         f"/api/v1/trips/{trip.id}/plans/",
@@ -525,7 +540,9 @@ def test_hotel_check_in_can_be_pinned_after_arrival_across_surfaces():
         arrival_id,
         check_in_id,
     ]
-    assert overview_response.json()["summary"]["next_upcoming_item"]["id"] == departure_id
+    assert (
+        overview_response.json()["summary"]["next_upcoming_item"]["id"] == departure_id
+    )
 
 
 @pytest.mark.django_db
@@ -590,7 +607,9 @@ def test_hotel_check_out_can_be_pinned_before_departure():
 
 @pytest.mark.django_db
 def test_hotel_exact_time_ignores_sticky_placement():
-    user = User.objects.create_user(username="stay-exact-placement", password="Password123!")
+    user = User.objects.create_user(
+        username="stay-exact-placement", password="Password123!"
+    )
     trip = Trip.objects.create(owner=user, title="Exact wins")
     client = auth_client(user)
     base = timezone.now().replace(minute=0, second=0, microsecond=0) + timedelta(days=2)
@@ -643,7 +662,9 @@ def test_deleting_anchor_item_resets_hotel_placement_to_auto():
     user = User.objects.create_user(username="stay-reset", password="Password123!")
     trip = Trip.objects.create(owner=user, title="Reset placement")
     client = auth_client(user)
-    base = timezone.now().replace(minute=0, second=0, microsecond=0) + timedelta(hours=3)
+    base = timezone.now().replace(minute=0, second=0, microsecond=0) + timedelta(
+        hours=3
+    )
 
     anchor = TimelineItem.objects.create(
         trip=trip,
@@ -695,8 +716,12 @@ def test_deleting_anchor_item_resets_hotel_placement_to_auto():
 
 @pytest.mark.django_db
 def test_sticky_placement_validation_rejects_invalid_anchors():
-    user = User.objects.create_user(username="stay-placement-validation", password="Password123!")
-    other_user = User.objects.create_user(username="stay-placement-other", password="Password123!")
+    user = User.objects.create_user(
+        username="stay-placement-validation", password="Password123!"
+    )
+    other_user = User.objects.create_user(
+        username="stay-placement-other", password="Password123!"
+    )
     trip = Trip.objects.create(owner=user, title="Validation")
     other_trip = Trip.objects.create(owner=other_user, title="Other")
     client = auth_client(user)
@@ -806,7 +831,9 @@ def test_hotel_check_out_can_pin_after_its_own_check_in():
 
     assert patch_response.status_code == 200
     placement = next(
-        entry for entry in patch_response.json()["placements"] if entry["occurrence_kind"] == "check_out"
+        entry
+        for entry in patch_response.json()["placements"]
+        if entry["occurrence_kind"] == "check_out"
     )
     assert placement["mode"] == "pin_after"
     assert placement["anchor_item"] == check_in_id
@@ -835,14 +862,21 @@ def test_plan_ticket_link_is_available_from_timeline_occurrence():
     plan_id = create_response.json()["id"]
     link_response = client.post(
         f"/api/v1/timeline-plans/{plan_id}/links/",
-        {"label": "Renfe ticket", "url": "https://example.com/ticket", "link_type": "ticket"},
+        {
+            "label": "Renfe ticket",
+            "url": "https://example.com/ticket",
+            "link_type": "ticket",
+        },
         format="json",
     )
     timeline_response = client.get(f"/api/v1/trips/{trip.id}/timeline/")
 
     assert link_response.status_code == 201
     assert timeline_response.status_code == 200
-    assert timeline_response.json()["items"][0]["primary_ticket_url"] == "https://example.com/ticket"
+    assert (
+        timeline_response.json()["items"][0]["primary_ticket_url"]
+        == "https://example.com/ticket"
+    )
 
 
 @pytest.mark.django_db
@@ -876,7 +910,9 @@ def test_owner_can_delete_timeline_plan_and_generated_occurrences():
 
 @pytest.mark.django_db
 def test_plan_level_link_can_be_deleted_from_detail_endpoint():
-    user = User.objects.create_user(username="delete-plan-link", password="Password123!")
+    user = User.objects.create_user(
+        username="delete-plan-link", password="Password123!"
+    )
     trip = Trip.objects.create(owner=user, title="Links")
     plan = TimelinePlan.objects.create(trip=trip, type="event", title_override="Museum")
     link = plan.links.create(
@@ -1044,3 +1080,169 @@ def test_explicit_coordinates_are_not_overwritten_by_maps_url():
     body = response.json()
     assert body["latitude"] == "10.000000"
     assert body["longitude"] == "20.000000"
+
+
+@pytest.mark.django_db
+def test_transfer_item_generates_directions_url_from_known_places():
+    user = User.objects.create_user(
+        username="transfer-directions", password="Password123!"
+    )
+    trip = Trip.objects.create(owner=user, title="Known Places")
+    origin = TimelineItem.objects.create(
+        trip=trip,
+        type="hotel",
+        title="Hotel",
+        location_name="Central Hotel",
+        latitude="41.403380",
+        longitude="2.174030",
+    )
+    destination = TimelineItem.objects.create(
+        trip=trip,
+        type="event",
+        title="Museum",
+        location_name="City Museum",
+        latitude="41.391700",
+        longitude="2.164900",
+    )
+
+    response = auth_client(user).post(
+        f"/api/v1/trips/{trip.id}/timeline/",
+        {
+            "title": "Transfer",
+            "type": "transport",
+            "origin_item": str(origin.id),
+            "destination_item": str(destination.id),
+        },
+        format="json",
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["origin_name"] == "Central Hotel"
+    assert body["destination_name"] == "City Museum"
+    assert body["origin_item"] == str(origin.id)
+    assert body["destination_item"] == str(destination.id)
+    assert body["maps_url"] == (
+        "https://www.google.com/maps/dir/?api=1"
+        "&origin=41.403380,2.174030"
+        "&destination=41.391700,2.164900"
+    )
+
+
+@pytest.mark.django_db
+def test_transfer_item_rejects_known_place_from_another_trip():
+    user = User.objects.create_user(
+        username="transfer-cross-trip", password="Password123!"
+    )
+    trip = Trip.objects.create(owner=user, title="Trip One")
+    other_trip = Trip.objects.create(owner=user, title="Trip Two")
+    origin = TimelineItem.objects.create(
+        trip=other_trip,
+        type="hotel",
+        title="Other Hotel",
+        location_name="Other Hotel",
+        latitude="41.403380",
+        longitude="2.174030",
+    )
+
+    response = auth_client(user).post(
+        f"/api/v1/trips/{trip.id}/timeline/",
+        {
+            "title": "Transfer",
+            "type": "transport",
+            "origin_item": str(origin.id),
+            "destination_name": "Station",
+        },
+        format="json",
+    )
+
+    assert response.status_code == 400
+    assert "origin_item" in response.json()
+
+
+@pytest.mark.django_db
+def test_transfer_plan_generates_occurrence_directions_url_from_known_places():
+    user = User.objects.create_user(username="plan-directions", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Known Places")
+    origin = TimelineItem.objects.create(
+        trip=trip,
+        type="hotel",
+        title="Hotel",
+        location_name="Central Hotel",
+        latitude="41.403380",
+        longitude="2.174030",
+    )
+    destination = TimelineItem.objects.create(
+        trip=trip,
+        type="event",
+        title="Museum",
+        location_name="City Museum",
+        latitude="41.391700",
+        longitude="2.164900",
+    )
+
+    response = auth_client(user).post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "transport",
+            "title_override": "Metro to museum",
+            "origin_item": str(origin.id),
+            "destination_item": str(destination.id),
+        },
+        format="json",
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    occurrence = body["timeline_items"][0]
+    assert body["maps_url"] == (
+        "https://www.google.com/maps/dir/?api=1"
+        "&origin=41.403380,2.174030"
+        "&destination=41.391700,2.164900"
+    )
+    assert occurrence["origin_name"] == "Central Hotel"
+    assert occurrence["destination_name"] == "City Museum"
+    assert occurrence["maps_url"] == body["maps_url"]
+    assert occurrence["origin_item"] == str(origin.id)
+    assert occurrence["destination_item"] == str(destination.id)
+
+
+@pytest.mark.django_db
+def test_transfer_plan_preserves_manual_maps_url_with_known_places():
+    user = User.objects.create_user(
+        username="manual-directions", password="Password123!"
+    )
+    trip = Trip.objects.create(owner=user, title="Known Places")
+    origin = TimelineItem.objects.create(
+        trip=trip,
+        type="hotel",
+        title="Hotel",
+        location_name="Central Hotel",
+        latitude="41.403380",
+        longitude="2.174030",
+    )
+    destination = TimelineItem.objects.create(
+        trip=trip,
+        type="event",
+        title="Museum",
+        location_name="City Museum",
+        latitude="41.391700",
+        longitude="2.164900",
+    )
+    manual_url = "https://example.com/custom-directions"
+
+    response = auth_client(user).post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "transport",
+            "origin_item": str(origin.id),
+            "destination_item": str(destination.id),
+            "maps_url": manual_url,
+        },
+        format="json",
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["maps_url"] == manual_url
+    assert body["timeline_items"][0]["maps_url"] == manual_url

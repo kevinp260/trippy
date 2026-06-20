@@ -173,6 +173,8 @@ export interface TimelineItem {
   maps_url: string | null;
   latitude: string | null;
   longitude: string | null;
+  origin_item: string | null;
+  destination_item: string | null;
   origin_name: string | null;
   destination_name: string | null;
   provider_name: string | null;
@@ -239,6 +241,8 @@ export interface TimelinePlan {
   maps_url: string | null;
   latitude: string | null;
   longitude: string | null;
+  origin_item: string | null;
+  destination_item: string | null;
   origin_name: string | null;
   destination_name: string | null;
   provider_name: string | null;

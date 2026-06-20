@@ -4,7 +4,6 @@ from django.db import models
 
 from apps.common.models import UUIDTimeStampedModel
 
-
 ITEM_TYPE_CHOICES = (
     ("flight", "Flight"),
     ("train", "Train"),
@@ -37,6 +36,7 @@ def timeline_location_category(item_type: str) -> str:
     if item_type in UNKNOWN_TRANSFER_ITEM_TYPES:
         return "unknown_transfer"
     return "non_location"
+
 
 PAYMENT_STATUS_CHOICES = (
     ("unpaid", "Unpaid"),
@@ -96,8 +96,26 @@ class TimelinePlan(UUIDTimeStampedModel):
     location_name = models.CharField(max_length=255, blank=True, null=True)
     address = models.TextField(blank=True, null=True)
     maps_url = models.URLField(max_length=1000, blank=True, null=True)
-    latitude = models.DecimalField(max_digits=9, decimal_places=6, blank=True, null=True)
-    longitude = models.DecimalField(max_digits=9, decimal_places=6, blank=True, null=True)
+    latitude = models.DecimalField(
+        max_digits=9, decimal_places=6, blank=True, null=True
+    )
+    longitude = models.DecimalField(
+        max_digits=9, decimal_places=6, blank=True, null=True
+    )
+    origin_item = models.ForeignKey(
+        "timeline.TimelineItem",
+        on_delete=models.SET_NULL,
+        related_name="originating_plans",
+        blank=True,
+        null=True,
+    )
+    destination_item = models.ForeignKey(
+        "timeline.TimelineItem",
+        on_delete=models.SET_NULL,
+        related_name="destination_plans",
+        blank=True,
+        null=True,
+    )
     origin_name = models.CharField(max_length=255, blank=True, null=True)
     destination_name = models.CharField(max_length=255, blank=True, null=True)
     provider_name = models.CharField(max_length=255, blank=True, null=True)
@@ -138,7 +156,10 @@ class TimelinePlan(UUIDTimeStampedModel):
             return f"Stay at {self.location_name}"
         if self.type == self.ItemType.RESTAURANT and self.location_name:
             return f"Meal at {self.location_name}"
-        if self.type in {self.ItemType.EVENT, self.ItemType.ACTIVITY} and self.location_name:
+        if (
+            self.type in {self.ItemType.EVENT, self.ItemType.ACTIVITY}
+            and self.location_name
+        ):
             return f"{self.get_type_display()} at {self.location_name}"
         if self.location_name:
             return self.location_name
@@ -225,8 +246,26 @@ class TimelineItem(UUIDTimeStampedModel):
     location_name = models.CharField(max_length=255, blank=True, null=True)
     address = models.TextField(blank=True, null=True)
     maps_url = models.URLField(max_length=1000, blank=True, null=True)
-    latitude = models.DecimalField(max_digits=9, decimal_places=6, blank=True, null=True)
-    longitude = models.DecimalField(max_digits=9, decimal_places=6, blank=True, null=True)
+    latitude = models.DecimalField(
+        max_digits=9, decimal_places=6, blank=True, null=True
+    )
+    longitude = models.DecimalField(
+        max_digits=9, decimal_places=6, blank=True, null=True
+    )
+    origin_item = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        related_name="originating_transfers",
+        blank=True,
+        null=True,
+    )
+    destination_item = models.ForeignKey(
+        "self",
+        on_delete=models.SET_NULL,
+        related_name="destination_transfers",
+        blank=True,
+        null=True,
+    )
     origin_name = models.CharField(max_length=255, blank=True, null=True)
     destination_name = models.CharField(max_length=255, blank=True, null=True)
     provider_name = models.CharField(max_length=255, blank=True, null=True)
@@ -259,7 +298,11 @@ class TimelineItem(UUIDTimeStampedModel):
         item_type = self.get_type_display().lower()
         if self.occurrence_kind == self.OccurrenceKind.ARRIVAL:
             target = self.destination_name or self.location_name
-            return f"Arrive in {target}" if target else f"{self.get_type_display()} arrival"
+            return (
+                f"Arrive in {target}"
+                if target
+                else f"{self.get_type_display()} arrival"
+            )
         if self.occurrence_kind == self.OccurrenceKind.CHECK_IN:
             target = self.location_name or self.destination_name
             return f"Check in at {target}" if target else "Check in"
@@ -274,7 +317,10 @@ class TimelineItem(UUIDTimeStampedModel):
             return f"{self.origin_name} to {self.destination_name} {item_type}"
         if self.location_name and self.type == self.ItemType.RESTAURANT:
             return f"Meal at {self.location_name}"
-        if self.location_name and self.type in {self.ItemType.EVENT, self.ItemType.ACTIVITY}:
+        if self.location_name and self.type in {
+            self.ItemType.EVENT,
+            self.ItemType.ACTIVITY,
+        }:
             return f"{self.get_type_display()} at {self.location_name}"
         return self.title
 
