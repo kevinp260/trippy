@@ -53,6 +53,17 @@ const ITEM_TYPES: TimelineItemType[] = [
 ];
 
 const TRAVEL_TYPES: TimelineItemType[] = ["flight", "train", "bus"];
+const TRANSFER_LIKE_TYPES: TimelineItemType[] = ["transport"];
+
+type KnownPlaceOption = {
+  id: string;
+  label: string;
+  type: TimelineItemType;
+  locationName: string;
+  mapsUrl?: string | null;
+  latitude?: string | null;
+  longitude?: string | null;
+};
 
 const PLACEMENT_OPTIONS: Array<{ value: TimelinePlacementMode; label: string }> = [
   { value: "auto", label: "Auto" },
@@ -83,6 +94,8 @@ type PlanFormValues = {
   payment_status: string;
   status: string;
   manual_order: string;
+  origin_item_id: string;
+  destination_item_id: string;
 };
 
 type LegValues = {
@@ -134,6 +147,8 @@ function planToValues(
     payment_status: plan?.payment_status ?? "unknown",
     status: plan?.status ?? "planned",
     manual_order: plan ? String(plan.manual_order) : "",
+    origin_item_id: "",
+    destination_item_id: "",
     ...initialValues,
   };
 }
@@ -364,6 +379,7 @@ export function TimelinePlanForm({
   initialPlacements,
   contextHints,
   resetKey,
+  knownPlaces = [],
   onDirtyChange,
   onSubmit,
 }: {
@@ -376,6 +392,7 @@ export function TimelinePlanForm({
   initialPlacements?: TimelinePlanFormInitialPlacements;
   contextHints?: TimelinePlanFormContextHints;
   resetKey?: string | number;
+  knownPlaces?: KnownPlaceOption[];
   onDirtyChange?: (dirty: boolean) => void;
   onSubmit: (payload: Record<string, unknown>) => Promise<void>;
 }) {
@@ -400,6 +417,7 @@ export function TimelinePlanForm({
   const isStay = values.type === "hotel";
   const isReminder = values.type === "reminder";
   const isTransport = values.type === "transport";
+  const isTransferLike = TRANSFER_LIKE_TYPES.includes(values.type);
   const isSimple = !isTravel && !isStay;
   const showSharedMaps = !isTravel && !isReminder && !isStay;
   const showSharedProviderReference = !isTravel && !isReminder && !isStay;
@@ -410,6 +428,13 @@ export function TimelinePlanForm({
     plan?.timeline_items.find((item) => item.occurrence_kind === "check_in")?.id ?? null;
   const checkOutOccurrenceId =
     plan?.timeline_items.find((item) => item.occurrence_kind === "check_out")?.id ?? null;
+  const knownPlaceSelectOptions = useMemo(
+    () => [
+      { value: "", label: "Choose a known place" },
+      ...knownPlaces.map((place) => ({ value: place.id, label: place.label })),
+    ],
+    [knownPlaces],
+  );
 
   useEffect(() => {
     setValues(planToValues(plan, tripTimezone, initialValues));
@@ -459,6 +484,16 @@ export function TimelinePlanForm({
   function updateField(key: keyof PlanFormValues, value: string) {
     setDirty(true);
     setValues((current) => ({ ...current, [key]: value }));
+  }
+
+  function updateKnownPlace(kind: "origin" | "destination", placeId: string) {
+    const selectedPlace = knownPlaces.find((place) => place.id === placeId);
+    setDirty(true);
+    setValues((current) => ({
+      ...current,
+      [`${kind}_item_id`]: placeId,
+      [`${kind}_name`]: selectedPlace?.locationName ?? current[`${kind}_name` as "origin_name" | "destination_name"],
+    }));
   }
 
   function updateLeg(index: number, key: keyof LegValues, value: string) {
@@ -825,21 +860,31 @@ export function TimelinePlanForm({
 
         {isSimple ? (
           <>
-            {isTransport ? (
+            {isTransferLike ? (
               <>
-                <Field
-                  label="From"
-                  helpText={contextHints?.transportFrom}
-                >
+                <Field label="From" helpText={contextHints?.transportFrom}>
+                  <SelectInput
+                    ariaLabel="From"
+                    options={knownPlaceSelectOptions}
+                    value={values.origin_item_id}
+                    onValueChange={(value) => updateKnownPlace("origin", value)}
+                  />
+                </Field>
+                <Field label="To" helpText={contextHints?.transportTo}>
+                  <SelectInput
+                    ariaLabel="To"
+                    options={knownPlaceSelectOptions}
+                    value={values.destination_item_id}
+                    onValueChange={(value) => updateKnownPlace("destination", value)}
+                  />
+                </Field>
+                <Field label="Custom from">
                   <TextInput
                     value={values.origin_name}
                     onChange={(event) => updateField("origin_name", event.target.value)}
                   />
                 </Field>
-                <Field
-                  label="To"
-                  helpText={contextHints?.transportTo}
-                >
+                <Field label="Custom to">
                   <TextInput
                     value={values.destination_name}
                     onChange={(event) => updateField("destination_name", event.target.value)}
