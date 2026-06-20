@@ -911,3 +911,136 @@ def test_reader_cannot_mutate_timeline_plan():
     )
 
     assert response.status_code == 403
+
+
+@pytest.mark.django_db
+def test_google_maps_at_url_coordinates_are_extracted_for_timeline_item():
+    user = User.objects.create_user(username="google-at", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Maps")
+
+    response = auth_client(user).post(
+        f"/api/v1/trips/{trip.id}/timeline/",
+        {
+            "title": "Museum",
+            "type": "event",
+            "maps_url": "https://www.google.com/maps/place/Museum/@41.403380,2.174030,17z/",
+        },
+        format="json",
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["latitude"] == "41.403380"
+    assert body["longitude"] == "2.174030"
+
+
+@pytest.mark.django_db
+def test_google_maps_query_coordinates_are_extracted_for_timeline_item():
+    user = User.objects.create_user(username="google-query", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Maps")
+
+    response = auth_client(user).post(
+        f"/api/v1/trips/{trip.id}/timeline/",
+        {
+            "title": "Park",
+            "type": "activity",
+            "maps_url": "https://www.google.com/maps/search/?api=1&query=48.858370,2.294481",
+        },
+        format="json",
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["latitude"] == "48.858370"
+    assert body["longitude"] == "2.294481"
+
+
+@pytest.mark.django_db
+def test_apple_maps_coordinates_are_extracted_for_timeline_plan():
+    user = User.objects.create_user(username="apple-maps", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Maps")
+
+    response = auth_client(user).post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "event",
+            "title_override": "Coffee",
+            "maps_url": "https://maps.apple.com/?ll=37.331820,-122.031180&q=Apple%20Park",
+        },
+        format="json",
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["latitude"] == "37.331820"
+    assert body["longitude"] == "-122.031180"
+
+
+@pytest.mark.django_db
+def test_openstreetmap_coordinates_are_extracted_for_timeline_plan():
+    user = User.objects.create_user(username="osm-maps", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Maps")
+
+    response = auth_client(user).post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "event",
+            "title_override": "Square",
+            "maps_url": "https://www.openstreetmap.org/?mlat=51.500700&mlon=-0.124600#map=18/51.500700/-0.124600",
+        },
+        format="json",
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["latitude"] == "51.500700"
+    assert body["longitude"] == "-0.124600"
+
+
+@pytest.mark.django_db
+def test_invalid_maps_url_leaves_coordinates_null():
+    user = User.objects.create_user(username="invalid-maps", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Maps")
+
+    response = auth_client(user).post(
+        f"/api/v1/trips/{trip.id}/timeline/",
+        {
+            "title": "Somewhere",
+            "type": "event",
+            "maps_url": "https://www.google.com/maps/place/Somewhere",
+        },
+        format="json",
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["latitude"] is None
+    assert body["longitude"] is None
+
+
+@pytest.mark.django_db
+def test_explicit_coordinates_are_not_overwritten_by_maps_url():
+    user = User.objects.create_user(username="explicit-maps", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Maps")
+    item = TimelineItem.objects.create(
+        trip=trip,
+        type="event",
+        title="Pinned place",
+        latitude="10.000000",
+        longitude="20.000000",
+    )
+
+    response = auth_client(user).patch(
+        f"/api/v1/timeline-items/{item.id}/",
+        {
+            "maps_url": "https://www.google.com/maps/search/?api=1&query=48.858370,2.294481",
+            "latitude": "10.000000",
+            "longitude": "20.000000",
+        },
+        format="json",
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["latitude"] == "10.000000"
+    assert body["longitude"] == "20.000000"

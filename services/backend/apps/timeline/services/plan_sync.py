@@ -22,6 +22,8 @@ def _apply_common_fields(item: TimelineItem, plan: TimelinePlan) -> None:
     item.cost_currency = plan.cost_currency
     item.payment_status = plan.payment_status
     item.status = plan.status
+    item.latitude = plan.latitude
+    item.longitude = plan.longitude
 
 
 def _save_occurrence(plan: TimelinePlan, *, kind: str, sequence: int, **values) -> TimelineItem:
