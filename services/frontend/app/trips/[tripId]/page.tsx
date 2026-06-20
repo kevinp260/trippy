@@ -10,6 +10,7 @@ import { AuthGuard } from "../../../components/layout/auth-guard";
 import { AppShell } from "../../../components/layout/app-shell";
 import { useAuth } from "../../../components/layout/auth-provider";
 import {
+  orderedTimelineTypes,
   timelineStatusIcons,
   timelineStatusLabels,
   timelineTypeIcons,
@@ -378,9 +379,7 @@ export default function TripDetailPage() {
                         ariaLabel="Type"
                         options={[
                           { value: "all", label: "All types" },
-                          ...(
-                            ["flight", "train", "bus", "hotel", "event", "activity", "restaurant", "transport", "reminder", "custom"] as const
-                          ).map((type) => {
+                          ...orderedTimelineTypes.map((type) => {
                             const Icon = timelineTypeIcons[type];
                             return {
                               value: type,
