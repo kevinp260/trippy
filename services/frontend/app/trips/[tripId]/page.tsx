@@ -16,6 +16,7 @@ import {
   timelineTypeIcons,
   timelineTypeLabels,
 } from "../../../components/timeline/timeline-meta";
+import { KnownPlacesStrip } from "../../../components/timeline/known-places-strip";
 import { TimelineList } from "../../../components/timeline/timeline-list";
 import { EmptyState } from "../../../components/ui/empty-state";
 import { FormMessage } from "../../../components/ui/form-message";
@@ -442,6 +443,8 @@ export default function TripDetailPage() {
                 ) : null}
               </section>
             </section>
+
+            <KnownPlacesStrip items={timeline} onSelectItem={jumpToTimelineItem} />
 
             {summary?.missing_information.length ? (
               <div className="surface-card trip-inline-note">
