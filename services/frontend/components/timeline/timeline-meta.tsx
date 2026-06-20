@@ -19,7 +19,55 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 
-import type { TimelineItemType, TimelinePaymentStatus, TimelineStatus } from "../../types";
+import type {
+  TimelineItemType,
+  TimelineLocationCertainty,
+  TimelinePaymentStatus,
+  TimelineStatus,
+} from "../../types";
+
+export const orderedTimelineTypes: TimelineItemType[] = [
+  "flight",
+  "train",
+  "bus",
+  "hotel",
+  "event",
+  "activity",
+  "restaurant",
+  "transport",
+  "reminder",
+  "custom",
+];
+
+export const knownLocationTimelineTypes: readonly TimelineItemType[] = [
+  "hotel",
+  "event",
+  "activity",
+  "restaurant",
+];
+
+export const routeTimelineTypes: readonly TimelineItemType[] = [
+  "flight",
+  "train",
+  "bus",
+];
+
+export const unknownTransferTimelineTypes: readonly TimelineItemType[] = [
+  "transport",
+];
+
+export function timelineLocationCategory(type: TimelineItemType): TimelineLocationCertainty {
+  if (knownLocationTimelineTypes.includes(type)) {
+    return "known_location";
+  }
+  if (routeTimelineTypes.includes(type)) {
+    return "route";
+  }
+  if (unknownTransferTimelineTypes.includes(type)) {
+    return "unknown_transfer";
+  }
+  return "non_location";
+}
 
 export const timelineTypeIcons: Record<TimelineItemType, LucideIcon> = {
   flight: Plane,

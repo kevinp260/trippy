@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { formatDateTimeInput, parseDateTimeInput } from "../../lib/formatters";
 import type { TimelineItem, TimelineItemType } from "../../types";
 import {
+  orderedTimelineTypes,
   timelinePaymentStatusIcons,
   timelinePaymentStatusLabels,
   timelineStatusIcons,
@@ -173,7 +174,7 @@ export function TimelineItemForm({
         <Field label="Type">
           <SelectInput
             ariaLabel="Type"
-            options={(["flight", "train", "bus", "hotel", "event", "activity", "restaurant", "transport", "reminder", "custom"] as const).map((type) => {
+            options={orderedTimelineTypes.map((type) => {
               const Icon = timelineTypeIcons[type];
               return {
                 value: type,

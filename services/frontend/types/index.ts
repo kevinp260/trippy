@@ -12,6 +12,12 @@ export type TimelineItemType =
   | "reminder"
   | "custom";
 
+export type TimelineLocationCertainty =
+  | "known_location"
+  | "route"
+  | "unknown_transfer"
+  | "non_location";
+
 export type TimelinePaymentStatus = "unpaid" | "paid" | "partial" | "unknown";
 export type TimelineStatus = "planned" | "booked" | "cancelled" | "completed";
 export type TimelinePlacementMode = "auto" | "pin_after" | "pin_before";
@@ -145,6 +151,7 @@ export interface TimelineItem {
   occurrence_kind: TimelineOccurrenceKind;
   sequence: number;
   type: TimelineItemType;
+  location_category: TimelineLocationCertainty;
   title: string;
   title_override: string | null;
   display_title: string;
@@ -213,6 +220,7 @@ export interface TimelinePlan {
   trip_title: string;
   trip_timezone: string;
   type: TimelineItemType;
+  location_category: TimelineLocationCertainty;
   title_override: string | null;
   display_title: string;
   generated_title: string;

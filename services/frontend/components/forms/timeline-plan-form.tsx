@@ -21,6 +21,8 @@ import type {
 } from "../../types";
 import { useAuth } from "../layout/auth-provider";
 import {
+  orderedTimelineTypes,
+  routeTimelineTypes,
   timelinePaymentStatusIcons,
   timelinePaymentStatusLabels,
   timelineStatusIcons,
