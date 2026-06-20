@@ -17,7 +17,9 @@ def _clean_decimal(value: str) -> Decimal | None:
 
 
 def _valid_coordinates(latitude: Decimal, longitude: Decimal) -> bool:
-    return Decimal("-90") <= latitude <= Decimal("90") and Decimal("-180") <= longitude <= Decimal("180")
+    return Decimal("-90") <= latitude <= Decimal("90") and Decimal(
+        "-180"
+    ) <= longitude <= Decimal("180")
 
 
 def _coordinate_pair(latitude: str, longitude: str) -> tuple[Decimal, Decimal] | None:
@@ -63,8 +65,24 @@ def parse_maps_url_coordinates(maps_url: str | None) -> tuple[Decimal, Decimal] 
 
     google_at_match = _GOOGLE_AT_RE.search(unquote(parsed.path))
     if google_at_match is not None:
-        coordinates = _coordinate_pair(google_at_match.group("lat"), google_at_match.group("lng"))
+        coordinates = _coordinate_pair(
+            google_at_match.group("lat"), google_at_match.group("lng")
+        )
         if coordinates is not None:
             return coordinates
 
     return None
+
+
+def build_google_maps_directions_url(
+    origin_latitude: Decimal,
+    origin_longitude: Decimal,
+    destination_latitude: Decimal,
+    destination_longitude: Decimal,
+) -> str:
+    """Build a Google Maps directions URL from known coordinates."""
+    return (
+        "https://www.google.com/maps/dir/?api=1"
+        f"&origin={origin_latitude},{origin_longitude}"
+        f"&destination={destination_latitude},{destination_longitude}"
+    )

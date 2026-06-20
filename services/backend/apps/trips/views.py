@@ -89,14 +89,18 @@ class TripViewSet(viewsets.ModelViewSet):
                 )
             )
 
-        serializer = TimelineItemWriteSerializer(data=request.data, context={"request": request})
+        serializer = TimelineItemWriteSerializer(
+            data=request.data, context={"request": request, "trip": trip}
+        )
         serializer.is_valid(raise_exception=True)
         manual_order = serializer.validated_data.get("manual_order")
         if manual_order is None:
             highest_manual_order = trip.timeline_items.aggregate(
                 max_manual_order=Max("manual_order")
             )["max_manual_order"]
-            manual_order = 0 if highest_manual_order is None else highest_manual_order + 1
+            manual_order = (
+                0 if highest_manual_order is None else highest_manual_order + 1
+            )
 
         item = serializer.save(trip=trip, manual_order=manual_order)
         return Response(
