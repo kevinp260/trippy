@@ -21,6 +21,8 @@ import type {
 } from "../../types";
 import { useAuth } from "../layout/auth-provider";
 import {
+  orderedTimelineTypes,
+  routeTimelineTypes,
   timelinePaymentStatusIcons,
   timelinePaymentStatusLabels,
   timelineStatusIcons,
@@ -39,20 +41,8 @@ import {
 } from "./field-controls";
 import { TimezoneField } from "./timezone-field";
 
-const ITEM_TYPES: TimelineItemType[] = [
-  "flight",
-  "train",
-  "bus",
-  "hotel",
-  "event",
-  "activity",
-  "restaurant",
-  "transport",
-  "reminder",
-  "custom",
-];
-
-const TRAVEL_TYPES: TimelineItemType[] = ["flight", "train", "bus"];
+const ITEM_TYPES = orderedTimelineTypes;
+const TRAVEL_TYPES = routeTimelineTypes;
 
 const PLACEMENT_OPTIONS: Array<{ value: TimelinePlacementMode; label: string }> = [
   { value: "auto", label: "Auto" },

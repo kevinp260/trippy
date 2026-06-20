@@ -18,6 +18,26 @@ ITEM_TYPE_CHOICES = (
     ("custom", "Custom"),
 )
 
+KNOWN_LOCATION_ITEM_TYPES = {"hotel", "event", "activity", "restaurant"}
+ROUTE_ITEM_TYPES = {"flight", "train", "bus"}
+UNKNOWN_TRANSFER_ITEM_TYPES = {"transport"}
+TIMELINE_LOCATION_CATEGORIES = (
+    "known_location",
+    "route",
+    "unknown_transfer",
+    "non_location",
+)
+
+
+def timeline_location_category(item_type: str) -> str:
+    if item_type in KNOWN_LOCATION_ITEM_TYPES:
+        return "known_location"
+    if item_type in ROUTE_ITEM_TYPES:
+        return "route"
+    if item_type in UNKNOWN_TRANSFER_ITEM_TYPES:
+        return "unknown_transfer"
+    return "non_location"
+
 PAYMENT_STATUS_CHOICES = (
     ("unpaid", "Unpaid"),
     ("paid", "Paid"),
