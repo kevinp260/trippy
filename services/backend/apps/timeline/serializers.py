@@ -16,6 +16,7 @@ from .models import (
     TravelLeg,
     timeline_location_category,
 )
+from .services.maps import parse_maps_url_coordinates
 from .services.placement import placement_for_item, placement_is_active, placement_note
 from .services.plan_sync import sync_plan_occurrences
 
@@ -114,6 +115,8 @@ class TimelineItemReadSerializer(serializers.ModelSerializer):
             "location_name",
             "address",
             "maps_url",
+            "latitude",
+            "longitude",
             "origin_name",
             "destination_name",
             "provider_name",
@@ -227,6 +230,23 @@ class TimelineItemReadSerializer(serializers.ModelSerializer):
         return timeline_location_category(obj.type)
 
 
+def _maps_url_changed(instance, attrs):
+    if "maps_url" not in attrs:
+        return False
+    if instance is None:
+        return bool(attrs.get("maps_url"))
+    return attrs.get("maps_url") != getattr(instance, "maps_url", None)
+
+
+def _fill_coordinates_from_maps_url(instance, attrs):
+    if "latitude" in attrs or "longitude" in attrs or not _maps_url_changed(instance, attrs):
+        return
+    coordinates = parse_maps_url_coordinates(attrs.get("maps_url"))
+    if coordinates is None:
+        return
+    attrs["latitude"], attrs["longitude"] = coordinates
+
+
 class TimelineItemWriteSerializer(serializers.ModelSerializer):
     class Meta:
         model = TimelineItem
@@ -247,6 +267,8 @@ class TimelineItemWriteSerializer(serializers.ModelSerializer):
             "location_name",
             "address",
             "maps_url",
+            "latitude",
+            "longitude",
             "origin_name",
             "destination_name",
             "provider_name",
@@ -275,6 +297,7 @@ class TimelineItemWriteSerializer(serializers.ModelSerializer):
                 {"be_there_at": ["Be-there-at cannot be after the item ends."]}
             )
 
+        _fill_coordinates_from_maps_url(self.instance, attrs)
         return attrs
 
     def to_representation(self, instance):
@@ -437,6 +460,8 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
             "location_name",
             "address",
             "maps_url",
+            "latitude",
+            "longitude",
             "origin_name",
             "destination_name",
             "provider_name",
@@ -520,6 +545,7 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
                     ]
                 }
             )
+        _fill_coordinates_from_maps_url(self.instance, attrs)
         return attrs
 
     def get_trip_access_role(self, obj):
