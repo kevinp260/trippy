@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowLeft, Download, Link2, Plus, Trash2 } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { SelectInput, TextInput } from "../../../../../components/forms/field-controls";
 import { TimelinePlanForm } from "../../../../../components/forms/timeline-plan-form";
@@ -14,7 +14,20 @@ import { FormMessage } from "../../../../../components/ui/form-message";
 import { LoadingCard } from "../../../../../components/ui/loading-card";
 import { StatusBadge } from "../../../../../components/ui/status-badge";
 import { formatDateTime } from "../../../../../lib/formatters";
-import type { ChecklistItem, TimelineAttachment, TimelineItem, TimelineLink, TimelinePlan } from "../../../../../types";
+import type { ChecklistItem, TimelineAttachment, TimelineItem, TimelineLink, TimelinePlan, TimelineResponse } from "../../../../../types";
+
+
+function buildKnownPlaceOptions(items: TimelineItem[], currentItemId: string) {
+  return items
+    .filter((entry) => entry.id !== currentItemId && entry.location_name)
+    .map((entry) => ({
+      id: entry.id,
+      label: `${entry.location_name} (${entry.display_title || entry.title})`,
+      type: entry.type,
+      locationName: entry.location_name ?? "",
+      mapsUrl: entry.maps_url,
+    }));
+}
 
 export default function TimelineItemDetailPage() {
   const params = useParams<{ tripId: string; itemId: string }>();
@@ -22,6 +35,7 @@ export default function TimelineItemDetailPage() {
   const { authorizedRequest } = useAuth();
   const [item, setItem] = useState<TimelineItem | null>(null);
   const [plan, setPlan] = useState<TimelinePlan | null>(null);
+  const [timelineItems, setTimelineItems] = useState<TimelineItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [linkDraft, setLinkDraft] = useState({ label: "", url: "", link_type: "ticket" });
@@ -31,13 +45,19 @@ export default function TimelineItemDetailPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const canEdit = plan ? plan.trip_access_role !== "reader" : item ? item.trip_access_role !== "reader" : false;
+  const knownPlaces = useMemo(
+    () => buildKnownPlaceOptions(timelineItems, params.itemId),
+    [params.itemId, timelineItems],
+  );
 
   async function loadItem() {
     setLoading(true);
     setError(null);
     try {
       const response = await authorizedRequest<TimelineItem>(`/timeline-items/${params.itemId}/`);
+      const timelineResponse = await authorizedRequest<TimelineResponse>(`/trips/${params.tripId}/timeline/`);
       setItem(response);
+      setTimelineItems(timelineResponse.items);
       if (response.plan) {
         const planResponse = await authorizedRequest<TimelinePlan>(`/timeline-plans/${response.plan}/`);
         setPlan(planResponse);
@@ -192,6 +212,7 @@ export default function TimelineItemDetailPage() {
                 <TimelinePlanForm
                   plan={plan}
                   tripId={params.tripId}
+                  knownPlaces={knownPlaces}
                   submitLabel="Update plan"
                   tripTimezone={plan.trip_timezone}
                   footerAction={

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { formatDateTimeInput, parseDateTimeInput } from "../../lib/formatters";
-import type { TimelineItem } from "../../types";
+import type { TimelineItem, TimelineItemType } from "../../types";
 import {
   orderedTimelineTypes,
   timelinePaymentStatusIcons,
@@ -23,14 +23,29 @@ import {
 } from "./field-controls";
 import { TimezoneField } from "./timezone-field";
 
+type KnownPlaceOption = {
+  id: string;
+  label: string;
+  type: TimelineItemType;
+  locationName: string;
+  mapsUrl?: string | null;
+  latitude?: string | null;
+  longitude?: string | null;
+};
+
+const TRANSFER_LIKE_TYPES: TimelineItemType[] = ["transport"];
+
+
 export function TimelineItemForm({
   item,
   tripTimezone,
   submitLabel,
+  knownPlaces = [],
   onSubmit,
 }: {
   item?: TimelineItem | null;
   tripTimezone?: string | null;
+  knownPlaces?: KnownPlaceOption[];
   submitLabel: string;
   onSubmit: (payload: Record<string, string | number | null>) => Promise<void>;
 }) {
@@ -45,6 +60,10 @@ export function TimelineItemForm({
     location_name: item?.location_name ?? "",
     address: item?.address ?? "",
     maps_url: item?.maps_url ?? "",
+    origin_name: item?.origin_name ?? "",
+    destination_name: item?.destination_name ?? "",
+    origin_item_id: "",
+    destination_item_id: "",
     provider_name: item?.provider_name ?? "",
     reference_code: item?.reference_code ?? "",
     cost_amount: item?.cost_amount ?? "",
@@ -56,6 +75,14 @@ export function TimelineItemForm({
   const [timezoneInherited, setTimezoneInherited] = useState(Boolean(!item?.timezone && tripTimezone));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const isTransferLike = TRANSFER_LIKE_TYPES.includes(values.type as TimelineItemType);
+  const knownPlaceSelectOptions = [
+    { value: "", label: "Choose a known place" },
+    ...knownPlaces.map((place) => ({
+      value: place.id,
+      label: place.label,
+    })),
+  ];
 
   useEffect(() => {
     setValues({
@@ -69,6 +96,10 @@ export function TimelineItemForm({
       location_name: item?.location_name ?? "",
       address: item?.address ?? "",
       maps_url: item?.maps_url ?? "",
+      origin_name: item?.origin_name ?? "",
+      destination_name: item?.destination_name ?? "",
+      origin_item_id: "",
+      destination_item_id: "",
       provider_name: item?.provider_name ?? "",
       reference_code: item?.reference_code ?? "",
       cost_amount: item?.cost_amount ?? "",
@@ -82,6 +113,15 @@ export function TimelineItemForm({
 
   function updateField(key: string, value: string) {
     setValues((current) => ({ ...current, [key]: value }));
+  }
+
+  function updateKnownPlace(kind: "origin" | "destination", placeId: string) {
+    const selectedPlace = knownPlaces.find((place) => place.id === placeId);
+    setValues((current) => ({
+      ...current,
+      [`${kind}_item_id`]: placeId,
+      [`${kind}_name`]: selectedPlace?.locationName ?? current[`${kind}_name` as "origin_name" | "destination_name"],
+    }));
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -104,6 +144,8 @@ export function TimelineItemForm({
         location_name: values.location_name || null,
         address: values.address || null,
         maps_url: values.maps_url || null,
+        origin_name: values.origin_name || null,
+        destination_name: values.destination_name || null,
         provider_name: values.provider_name || null,
         reference_code: values.reference_code || null,
         cost_amount: values.cost_amount || null,
@@ -168,6 +210,32 @@ export function TimelineItemForm({
               : "Use the item's local timezone if the ticket time is from elsewhere."
           }
         />
+        {isTransferLike ? (
+          <>
+            <Field label="From">
+              <SelectInput
+                ariaLabel="From"
+                options={knownPlaceSelectOptions}
+                value={values.origin_item_id}
+                onValueChange={(value) => updateKnownPlace("origin", value)}
+              />
+            </Field>
+            <Field label="To">
+              <SelectInput
+                ariaLabel="To"
+                options={knownPlaceSelectOptions}
+                value={values.destination_item_id}
+                onValueChange={(value) => updateKnownPlace("destination", value)}
+              />
+            </Field>
+            <Field label="Custom from">
+              <TextInput value={values.origin_name} onChange={(event) => updateField("origin_name", event.target.value)} />
+            </Field>
+            <Field label="Custom to">
+              <TextInput value={values.destination_name} onChange={(event) => updateField("destination_name", event.target.value)} />
+            </Field>
+          </>
+        ) : null}
         <Field label="Location name">
           <TextInput value={values.location_name} onChange={(event) => updateField("location_name", event.target.value)} />
         </Field>
