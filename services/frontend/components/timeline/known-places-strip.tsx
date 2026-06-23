@@ -2,65 +2,22 @@
 
 import { ExternalLink, MapPinned } from "lucide-react";
 
+import { buildCanonicalKnownPlaces } from "../../lib/known-places";
 import type { TimelineItem, TimelineItemType } from "../../types";
 import { timelineTypeIcons, timelineTypeLabels } from "./timeline-meta";
 
-type KnownPlaceType = Extract<TimelineItemType, "hotel" | "event" | "activity" | "restaurant" | "custom">;
-
-type KnownPlaceEntry = TimelineItem & { type: KnownPlaceType };
-
-const knownPlaceGroups: Array<{ type: KnownPlaceType; heading: string }> = [
-  { type: "hotel", heading: "Stays" },
-  { type: "event", heading: "Events" },
-  { type: "restaurant", heading: "Meals" },
-  { type: "activity", heading: "Activities" },
-  { type: "custom", heading: "Other places" },
+const knownPlaceGroups: Array<{
+  heading: string;
+  matches: (type: TimelineItemType) => boolean;
+  key: string;
+}> = [
+  { key: "hotel", heading: "Stays", matches: (type) => type === "hotel" },
+  { key: "event", heading: "Events", matches: (type) => type === "event" },
+  { key: "restaurant", heading: "Meals", matches: (type) => type === "restaurant" },
+  { key: "activity", heading: "Activities", matches: (type) => type === "activity" },
+  { key: "custom", heading: "Other places", matches: (type) => type === "custom" },
+  { key: "travel", heading: "Route places", matches: (type) => ["flight", "train", "bus"].includes(type) },
 ];
-
-function isKnownPlace(item: TimelineItem): item is TimelineItem & { type: KnownPlaceType } {
-  if (["hotel", "event", "activity", "restaurant"].includes(item.type)) {
-    return true;
-  }
-
-  return item.type === "custom" && Boolean(item.location_name || item.maps_url);
-}
-
-function getKnownPlaceKey(item: KnownPlaceEntry) {
-  return item.plan ?? item.id;
-}
-
-function preferKnownPlaceRepresentative(current: KnownPlaceEntry, candidate: KnownPlaceEntry) {
-  if (current.type !== candidate.type) {
-    return current;
-  }
-
-  if (current.type === "hotel") {
-    if (candidate.occurrence_kind === "check_in" && current.occurrence_kind !== "check_in") {
-      return candidate;
-    }
-    if (current.occurrence_kind === "check_in" && candidate.occurrence_kind !== "check_in") {
-      return current;
-    }
-  }
-
-  return candidate.sequence < current.sequence ? candidate : current;
-}
-
-function buildKnownPlaceTitle(item: KnownPlaceEntry) {
-  if (item.type === "hotel" && item.location_name) {
-    return item.location_name;
-  }
-
-  return item.display_title || item.title;
-}
-
-function buildKnownPlaceMeta(item: KnownPlaceEntry, typeLabel: string, title: string) {
-  if (!item.location_name || item.location_name === title) {
-    return typeLabel;
-  }
-
-  return `${typeLabel} · ${item.location_name}`;
-}
 
 export function KnownPlacesStrip({
   items,
@@ -69,18 +26,7 @@ export function KnownPlacesStrip({
   items: TimelineItem[];
   onSelectItem: (itemId: string) => void;
 }) {
-  const knownPlaces = items
-    .filter(isKnownPlace)
-    .reduce<KnownPlaceEntry[]>((entries, item) => {
-      const existingIndex = entries.findIndex((entry) => getKnownPlaceKey(entry) === getKnownPlaceKey(item));
-      if (existingIndex === -1) {
-        entries.push(item);
-        return entries;
-      }
-
-      entries[existingIndex] = preferKnownPlaceRepresentative(entries[existingIndex], item);
-      return entries;
-    }, []);
+  const knownPlaces = buildCanonicalKnownPlaces(items);
 
   if (!knownPlaces.length) {
     return null;
@@ -93,46 +39,44 @@ export function KnownPlacesStrip({
           <p className="eyebrow">Quick access</p>
           <h2 id="known-places-heading">Known places</h2>
         </div>
-        <p>Jump to stays, events, meals, and activities with saved places.</p>
+        <p>Jump to the places already pinned into this trip.</p>
       </div>
 
       <div className="known-places-groups">
         {knownPlaceGroups.map((group) => {
-          const groupItems = knownPlaces.filter((item) => item.type === group.type);
+          const groupItems = knownPlaces.filter((item) => group.matches(item.type));
           if (!groupItems.length) {
             return null;
           }
 
           return (
-            <section className="known-place-group" aria-label={group.heading} key={group.type}>
+            <section className="known-place-group" aria-label={group.heading} key={group.key}>
               <h3>{group.heading}</h3>
               <div className="known-place-cards">
-                {groupItems.map((item) => {
-                  const Icon = timelineTypeIcons[item.type];
-                  const typeLabel = timelineTypeLabels[item.type];
-                  const title = buildKnownPlaceTitle(item);
-                  const meta = buildKnownPlaceMeta(item, typeLabel, title);
+                {groupItems.map((place) => {
+                  const Icon = timelineTypeIcons[place.type];
+                  const typeLabel = timelineTypeLabels[place.type];
 
                   return (
-                    <article className="known-place-card" key={item.id}>
+                    <article className="known-place-card" key={place.id}>
                       <button
                         className="known-place-main"
-                        onClick={() => onSelectItem(item.id)}
+                        onClick={() => onSelectItem(place.id)}
                         type="button"
                       >
-                        <span className={`known-place-icon timeline-type-${item.type}`} aria-hidden="true">
+                        <span className={`known-place-icon timeline-type-${place.type}`} aria-hidden="true">
                           <Icon size={16} />
                         </span>
                         <span className="known-place-copy">
-                          <span className="known-place-title">{title}</span>
-                          <span className="known-place-meta">{meta}</span>
+                          <span className="known-place-title">{place.label}</span>
+                          <span className="known-place-meta">{typeLabel}</span>
                         </span>
                       </button>
-                      {item.maps_url ? (
+                      {place.mapsUrl ? (
                         <a
-                          aria-label={`Open map for ${title}`}
+                          aria-label={`Open map for ${place.label}`}
                           className="known-place-map"
-                          href={item.maps_url}
+                          href={place.mapsUrl}
                           rel="noreferrer"
                           target="_blank"
                         >

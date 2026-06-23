@@ -16,20 +16,8 @@ import {
   QUICK_ADD_TEMPLATES,
   type QuickAddTemplate,
 } from "../../../../../lib/quick-add-templates";
-import type { TimelineItem, TimelinePlan, TripOverviewResponse } from "../../../../../types";
-
-
-function buildKnownPlaceOptions(items: TimelineItem[]) {
-  return items
-    .filter((item) => item.location_name)
-    .map((item) => ({
-      id: item.id,
-      label: `${item.location_name} (${item.display_title || item.title})`,
-      type: item.type,
-      locationName: item.location_name ?? "",
-      mapsUrl: item.maps_url,
-    }));
-}
+import { buildCanonicalKnownPlaces } from "../../../../../lib/known-places";
+import type { TimelinePlan, TripOverviewResponse } from "../../../../../types";
 
 export default function NewTimelineItemPage() {
   const params = useParams<{ tripId: string }>();
@@ -89,7 +77,7 @@ export default function NewTimelineItemPage() {
     [overview, selectedTemplate],
   );
   const quickAddSummary = useMemo(() => buildQuickAddSummary(overview), [overview]);
-  const knownPlaces = useMemo(() => buildKnownPlaceOptions(overview?.items ?? []), [overview?.items]);
+  const knownPlaces = useMemo(() => buildCanonicalKnownPlaces(overview?.items ?? []), [overview?.items]);
 
   function applyTemplate(template: QuickAddTemplate) {
     setSelectedTemplate(template);

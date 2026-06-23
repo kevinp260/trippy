@@ -14,20 +14,8 @@ import { FormMessage } from "../../../../../components/ui/form-message";
 import { LoadingCard } from "../../../../../components/ui/loading-card";
 import { StatusBadge } from "../../../../../components/ui/status-badge";
 import { formatDateTime } from "../../../../../lib/formatters";
+import { buildCanonicalKnownPlaces } from "../../../../../lib/known-places";
 import type { ChecklistItem, TimelineAttachment, TimelineItem, TimelineLink, TimelinePlan, TimelineResponse } from "../../../../../types";
-
-
-function buildKnownPlaceOptions(items: TimelineItem[], currentItemId: string) {
-  return items
-    .filter((entry) => entry.id !== currentItemId && entry.location_name)
-    .map((entry) => ({
-      id: entry.id,
-      label: `${entry.location_name} (${entry.display_title || entry.title})`,
-      type: entry.type,
-      locationName: entry.location_name ?? "",
-      mapsUrl: entry.maps_url,
-    }));
-}
 
 export default function TimelineItemDetailPage() {
   const params = useParams<{ tripId: string; itemId: string }>();
@@ -46,7 +34,7 @@ export default function TimelineItemDetailPage() {
   const [deleting, setDeleting] = useState(false);
   const canEdit = plan ? plan.trip_access_role !== "reader" : item ? item.trip_access_role !== "reader" : false;
   const knownPlaces = useMemo(
-    () => buildKnownPlaceOptions(timelineItems, params.itemId),
+    () => buildCanonicalKnownPlaces(timelineItems, { excludeItemIds: [params.itemId] }),
     [params.itemId, timelineItems],
   );
 
