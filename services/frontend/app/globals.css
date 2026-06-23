@@ -1540,11 +1540,12 @@ textarea {
 }
 
 .timeline-card.is-linked-travel-arrival {
+  align-items: end;
   padding-top: 0;
+  padding-bottom: 2px;
 }
 
 .timeline-card.is-linked-travel-arrival .timeline-card-body {
-  align-self: start;
   gap: 4px;
   padding: 0 0 2px;
 }
