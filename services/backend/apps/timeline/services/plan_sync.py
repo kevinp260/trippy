@@ -9,7 +9,9 @@ TRAVEL_TYPES = {
 }
 
 
-def _apply_common_fields(item: TimelineItem, plan: TimelinePlan) -> None:
+def _apply_common_fields(
+    item: TimelineItem, plan: TimelinePlan, *, copy_status: bool = True
+) -> None:
     item.trip = plan.trip
     item.type = plan.type
     item.description = plan.description
@@ -20,7 +22,8 @@ def _apply_common_fields(item: TimelineItem, plan: TimelinePlan) -> None:
     item.cost_amount = plan.cost_amount
     item.cost_currency = plan.cost_currency
     item.payment_status = plan.payment_status
-    item.status = plan.status
+    if copy_status:
+        item.status = plan.status
     item.latitude = plan.latitude
     item.longitude = plan.longitude
     item.origin_item = plan.origin_item
@@ -28,9 +31,14 @@ def _apply_common_fields(item: TimelineItem, plan: TimelinePlan) -> None:
 
 
 def _save_occurrence(
-    plan: TimelinePlan, *, kind: str, sequence: int, **values
+    plan: TimelinePlan,
+    *,
+    kind: str,
+    sequence: int,
+    preserve_status: bool = False,
+    **values,
 ) -> TimelineItem:
-    item, _ = TimelineItem.objects.get_or_create(
+    item, created = TimelineItem.objects.get_or_create(
         plan=plan,
         occurrence_kind=kind,
         sequence=sequence,
@@ -41,7 +49,7 @@ def _save_occurrence(
             "manual_order": plan.manual_order + sequence,
         },
     )
-    _apply_common_fields(item, plan)
+    _apply_common_fields(item, plan, copy_status=created or not preserve_status)
     item.manual_order = plan.manual_order + sequence
     for key, value in values.items():
         setattr(item, key, value)
@@ -136,6 +144,7 @@ def _sync_hotel_plan(plan: TimelinePlan) -> None:
         plan,
         kind=TimelineItem.OccurrenceKind.CHECK_IN,
         sequence=0,
+        preserve_status=True,
         title="",
         title_override=None,
         start_at=plan.start_at,
@@ -150,6 +159,7 @@ def _sync_hotel_plan(plan: TimelinePlan) -> None:
         plan,
         kind=TimelineItem.OccurrenceKind.CHECK_OUT,
         sequence=1,
+        preserve_status=True,
         title="",
         title_override=None,
         start_at=plan.end_at,

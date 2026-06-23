@@ -82,6 +82,28 @@ export default function TimelineItemDetailPage() {
     }
   }
 
+  async function handleOccurrenceStatusChange(itemId: string, status: TimelineItem["status"]) {
+    const updated = await authorizedRequest<TimelineItem>(`/timeline-items/${itemId}/`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    });
+
+    setTimelineItems((current) =>
+      current.map((entry) => (entry.id === updated.id ? updated : entry)),
+    );
+    setPlan((current) =>
+      current
+        ? {
+            ...current,
+            timeline_items: current.timeline_items.map((entry) => (entry.id === updated.id ? updated : entry)),
+          }
+        : current,
+    );
+    if (params.itemId === updated.id) {
+      setItem(updated);
+    }
+  }
+
   async function createLink(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!plan) {
@@ -216,6 +238,7 @@ export default function TimelineItemDetailPage() {
                       Delete
                     </button>
                   }
+                  onOccurrenceStatusChange={handleOccurrenceStatusChange}
                   onSubmit={handleUpdate}
                 />
               ) : (
@@ -235,7 +258,7 @@ export default function TimelineItemDetailPage() {
                 <h2>At a glance</h2>
                 <div className="badge-row">
                   <StatusBadge tone="neutral">{plan?.type ?? item.type}</StatusBadge>
-                  <StatusBadge tone="accent">{plan?.status ?? item.status}</StatusBadge>
+                  <StatusBadge tone="accent">{plan?.type === "hotel" ? item.status : plan?.status ?? item.status}</StatusBadge>
                 </div>
                 <p className="muted-copy">
                   {item.be_there_at ? `Be there ${formatDateTime(item.be_there_at)}` : formatDateTime(item.start_at || item.end_at)}
