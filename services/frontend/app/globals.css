@@ -1361,6 +1361,10 @@ textarea {
   position: relative;
 }
 
+.timeline-list-item.is-linked-travel-arrival-item {
+  padding-bottom: 12px;
+}
+
 .timeline-list-item:target .timeline-card,
 .timeline-card.is-highlighted {
   background: rgba(241, 245, 249, 0.42);
@@ -1537,17 +1541,22 @@ textarea {
 
 .timeline-card.is-linked-to-next .timeline-card-body {
   border-bottom-color: transparent;
+  padding-bottom: 3px;
+}
+
+.timeline-card.is-linked-to-next {
+  padding-bottom: 2px;
 }
 
 .timeline-card.is-linked-travel-arrival {
   align-items: end;
   padding-top: 0;
-  padding-bottom: 2px;
+  padding-bottom: 4px;
 }
 
 .timeline-card.is-linked-travel-arrival .timeline-card-body {
   gap: 4px;
-  padding: 0 0 2px;
+  padding: 0 0 4px;
 }
 
 .timeline-card.is-linked-travel-arrival .timeline-title-row h3 {
@@ -1966,7 +1975,7 @@ textarea {
 .travel-connector {
   display: flex;
   justify-content: center;
-  padding: 4px 0 6px;
+  padding: 0 0 2px;
 }
 
 .travel-connector-pill {
