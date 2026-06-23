@@ -1157,7 +1157,7 @@ def test_transfer_item_rejects_known_place_from_another_trip():
     )
 
     assert response.status_code == 400
-    assert "origin_item" in response.json()
+    assert "origin_item" in response.json()["errors"]
 
 
 @pytest.mark.django_db
