@@ -256,6 +256,10 @@ export default function TripDetailPage() {
     window.setTimeout(() => setHighlightedItemId((current) => (current === itemId ? null : current)), 2200);
   }
 
+  function openTimelineItemDetail(itemId: string) {
+    router.push(`/trips/${params.tripId}/timeline/${itemId}`);
+  }
+
   return (
     <AuthGuard>
       <AppShell
@@ -444,7 +448,7 @@ export default function TripDetailPage() {
               </section>
             </section>
 
-            <KnownPlacesStrip items={timeline} onSelectItem={jumpToTimelineItem} />
+            <KnownPlacesStrip items={timeline} onSelectItem={openTimelineItemDetail} />
 
             {summary?.missing_information.length ? (
               <div className="surface-card trip-inline-note">

@@ -7,6 +7,8 @@ import { timelineTypeIcons, timelineTypeLabels } from "./timeline-meta";
 
 type KnownPlaceType = Extract<TimelineItemType, "hotel" | "event" | "activity" | "restaurant" | "custom">;
 
+type KnownPlaceEntry = TimelineItem & { type: KnownPlaceType };
+
 const knownPlaceGroups: Array<{ type: KnownPlaceType; heading: string }> = [
   { type: "hotel", heading: "Stays" },
   { type: "event", heading: "Events" },
@@ -23,6 +25,43 @@ function isKnownPlace(item: TimelineItem): item is TimelineItem & { type: KnownP
   return item.type === "custom" && Boolean(item.location_name || item.maps_url);
 }
 
+function getKnownPlaceKey(item: KnownPlaceEntry) {
+  return item.plan ?? item.id;
+}
+
+function preferKnownPlaceRepresentative(current: KnownPlaceEntry, candidate: KnownPlaceEntry) {
+  if (current.type !== candidate.type) {
+    return current;
+  }
+
+  if (current.type === "hotel") {
+    if (candidate.occurrence_kind === "check_in" && current.occurrence_kind !== "check_in") {
+      return candidate;
+    }
+    if (current.occurrence_kind === "check_in" && candidate.occurrence_kind !== "check_in") {
+      return current;
+    }
+  }
+
+  return candidate.sequence < current.sequence ? candidate : current;
+}
+
+function buildKnownPlaceTitle(item: KnownPlaceEntry) {
+  if (item.type === "hotel" && item.location_name) {
+    return item.location_name;
+  }
+
+  return item.display_title || item.title;
+}
+
+function buildKnownPlaceMeta(item: KnownPlaceEntry, typeLabel: string, title: string) {
+  if (!item.location_name || item.location_name === title) {
+    return typeLabel;
+  }
+
+  return `${typeLabel} · ${item.location_name}`;
+}
+
 export function KnownPlacesStrip({
   items,
   onSelectItem,
@@ -30,7 +69,18 @@ export function KnownPlacesStrip({
   items: TimelineItem[];
   onSelectItem: (itemId: string) => void;
 }) {
-  const knownPlaces = items.filter(isKnownPlace);
+  const knownPlaces = items
+    .filter(isKnownPlace)
+    .reduce<KnownPlaceEntry[]>((entries, item) => {
+      const existingIndex = entries.findIndex((entry) => getKnownPlaceKey(entry) === getKnownPlaceKey(item));
+      if (existingIndex === -1) {
+        entries.push(item);
+        return entries;
+      }
+
+      entries[existingIndex] = preferKnownPlaceRepresentative(entries[existingIndex], item);
+      return entries;
+    }, []);
 
   if (!knownPlaces.length) {
     return null;
@@ -60,7 +110,8 @@ export function KnownPlacesStrip({
                 {groupItems.map((item) => {
                   const Icon = timelineTypeIcons[item.type];
                   const typeLabel = timelineTypeLabels[item.type];
-                  const title = item.display_title || item.title;
+                  const title = buildKnownPlaceTitle(item);
+                  const meta = buildKnownPlaceMeta(item, typeLabel, title);
 
                   return (
                     <article className="known-place-card" key={item.id}>
@@ -74,10 +125,7 @@ export function KnownPlacesStrip({
                         </span>
                         <span className="known-place-copy">
                           <span className="known-place-title">{title}</span>
-                          <span className="known-place-meta">
-                            {typeLabel}
-                            {item.location_name ? ` · ${item.location_name}` : ""}
-                          </span>
+                          <span className="known-place-meta">{meta}</span>
                         </span>
                       </button>
                       {item.maps_url ? (

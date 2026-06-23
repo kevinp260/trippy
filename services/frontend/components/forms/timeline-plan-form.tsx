@@ -267,61 +267,64 @@ function PlacementAnchorPicker({
     <div className="placement-anchor-picker">
       <Field
         label={label}
-        helpText="Search within this trip."
+        helpText={selectedCandidate ? undefined : "Search within this trip."}
         fullWidth
       >
-        <SearchInput
-          placeholder="Search timeline items"
-          value={value.search}
-          onChange={(event) =>
-            onChange({
-              ...value,
-              search: event.target.value,
-              anchor_item: event.target.value ? value.anchor_item : "",
-            })
-          }
-        />
-      </Field>
-      {selectedCandidate ? (
-        <div className="placement-selected-anchor">
-          <div>
-            <strong>{selectedCandidate.display_title || selectedCandidate.title}</strong>
-            <span>{buildCandidateMeta(selectedCandidate)}</span>
+        {selectedCandidate ? (
+          <div className="placement-selected-anchor">
+            <div>
+              <strong>{selectedCandidate.display_title || selectedCandidate.title}</strong>
+              <span>{buildCandidateMeta(selectedCandidate)}</span>
+            </div>
+            <button
+              className="button button-secondary placement-clear-button"
+              type="button"
+              onClick={() => onChange({ ...value, anchor_item: "", search: "" })}
+            >
+              <X size={14} />
+              Clear
+            </button>
           </div>
-          <button
-            className="button button-secondary placement-clear-button"
-            type="button"
-            onClick={() => onChange({ ...value, anchor_item: "", search: "" })}
-          >
-            <X size={14} />
-            Clear
-          </button>
-        </div>
-      ) : null}
-      <div className="placement-anchor-results">
-        {filteredCandidates.map((item) => (
-          <button
-            className={`placement-anchor-option ${value.anchor_item === item.id ? "is-selected" : ""}`}
-            key={item.id}
-            type="button"
-            onClick={() =>
+        ) : (
+          <SearchInput
+            placeholder="Search timeline items"
+            value={value.search}
+            onChange={(event) =>
               onChange({
                 ...value,
-                anchor_item: item.id,
-                search: item.display_title || item.title,
+                search: event.target.value,
+                anchor_item: event.target.value ? value.anchor_item : "",
               })
             }
-          >
-            <strong>{item.display_title || item.title}</strong>
-            <span>{buildCandidateMeta(item)}</span>
-          </button>
-        ))}
-        {!filteredCandidates.length ? (
-          <div className="placement-anchor-empty">
-            No matching timeline items yet.
-          </div>
-        ) : null}
-      </div>
+          />
+        )}
+      </Field>
+      {selectedCandidate ? null : (
+        <div className="placement-anchor-results">
+          {filteredCandidates.map((item) => (
+            <button
+              className={`placement-anchor-option ${value.anchor_item === item.id ? "is-selected" : ""}`}
+              key={item.id}
+              type="button"
+              onClick={() =>
+                onChange({
+                  ...value,
+                  anchor_item: item.id,
+                  search: item.display_title || item.title,
+                })
+              }
+            >
+              <strong>{item.display_title || item.title}</strong>
+              <span>{buildCandidateMeta(item)}</span>
+            </button>
+          ))}
+          {!filteredCandidates.length ? (
+            <div className="placement-anchor-empty">
+              No matching timeline items yet.
+            </div>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 }
