@@ -340,7 +340,7 @@ export function TimelineCard({
             ) : null}
           </div>
         ) : null}
-        {!hotelWindowNote && !item.checklist_open_count && hasExpandableDetails ? (
+        {!hotelWindowNote && !item.checklist_open_count && !canToggleStatus && hasExpandableDetails ? (
           <div className="timeline-card-bottom timeline-card-bottom-details-only">
             <button
               aria-expanded={expanded}
