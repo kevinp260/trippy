@@ -287,13 +287,53 @@ textarea {
   line-height: 1.45;
 }
 
+.plan-section-card,
 .plan-leg-card {
   display: grid;
   gap: 16px;
   padding: 16px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: 18px;
   background: var(--surface-muted);
+}
+
+.plan-section-heading {
+  align-items: start;
+}
+
+.plan-section-heading p {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.plan-section-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.plan-section-subgroup {
+  display: grid;
+  gap: 10px;
+}
+
+.plan-section-status-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: end;
+}
+
+.plan-section-status-button {
+  min-width: 180px;
+}
+
+.plan-section-status-button.is-complete {
+  background: var(--accent-soft);
+  border-color: rgba(13, 148, 136, 0.18);
+  color: var(--accent);
 }
 
 .compact-grid {
@@ -1503,13 +1543,17 @@ textarea {
   padding-top: 0;
 }
 
+.timeline-card.is-linked-travel-arrival .timeline-card-body {
+  gap: 4px;
+}
+
 .timeline-card.is-linked-travel-arrival .timeline-title-row h3 {
   font-size: 1.08rem;
   line-height: 1.14;
 }
 
 .timeline-card.is-linked-travel-arrival .timeline-card-copy {
-  gap: 3px;
+  gap: 0;
 }
 
 .timeline-list-item:hover .timeline-card-body,
@@ -1531,6 +1575,11 @@ textarea {
 .timeline-list-item:hover .timeline-title-row h3,
 .timeline-list-item:focus-within .timeline-title-row h3 {
   color: var(--primary);
+}
+
+.timeline-list-item:hover .timeline-card.is-linked-travel-arrival .timeline-title-row h3,
+.timeline-list-item:focus-within .timeline-card.is-linked-travel-arrival .timeline-title-row h3 {
+  color: var(--text-primary);
 }
 
 .timeline-now-marker {
@@ -1685,6 +1734,27 @@ textarea {
   cursor: pointer;
 }
 
+.timeline-status-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.timeline-status-toggle.is-complete {
+  background: var(--accent-soft);
+  border-color: rgba(13, 148, 136, 0.18);
+  color: var(--accent);
+}
+
 .timeline-expand-panel {
   display: grid;
   gap: 12px;
@@ -1787,6 +1857,85 @@ textarea {
   font-weight: 600;
 }
 
+.timeline-media-overlay {
+  z-index: 90;
+}
+
+.timeline-media-card {
+  width: min(560px, 100%);
+  gap: 16px;
+}
+
+.timeline-media-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.timeline-media-header h3,
+.timeline-media-header p,
+.timeline-media-section h4 {
+  margin: 0;
+}
+
+.timeline-media-header p {
+  margin-top: 4px;
+  color: var(--text-secondary);
+}
+
+.timeline-media-section {
+  display: grid;
+  gap: 10px;
+}
+
+.timeline-media-list {
+  display: grid;
+  gap: 10px;
+}
+
+.timeline-media-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface-muted);
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.timeline-media-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.timeline-media-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.timeline-media-copy strong,
+.timeline-media-copy span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timeline-media-copy span {
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+}
+
 .timeline-list-item.draggable {
   cursor: grab;
 }
@@ -1860,15 +2009,6 @@ textarea {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
-}
-
-.hotel-placement-card {
-  display: grid;
-  gap: 14px;
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  background: rgba(241, 245, 249, 0.48);
 }
 
 .hotel-placement-heading {
@@ -2806,6 +2946,15 @@ textarea {
 
   .timeline-expand-grid {
     grid-template-columns: 1fr;
+  }
+
+  .plan-section-status-row,
+  .timeline-media-item {
+    grid-template-columns: 1fr;
+  }
+
+  .plan-section-status-button {
+    width: 100%;
   }
 
   .tripline-aria-calendar-shell-wide {

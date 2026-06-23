@@ -7,13 +7,18 @@ import {
   ChevronDown,
   ChevronUp,
   Clock3,
+  Download,
   ExternalLink,
   GripVertical,
+  Link2,
   MapPinned,
+  Paperclip,
   Ticket,
+  X,
 } from "lucide-react";
 import { useState } from "react";
 
+import { useAuth } from "../layout/auth-provider";
 import type { TimelineItem, TimelineStatus } from "../../types";
 import { buildTimelineActionRows, buildTimelineWindowNote } from "../../lib/timeline-action-language";
 import { timelineTypeIcons, timelineTypeLabels } from "./timeline-meta";
@@ -113,6 +118,7 @@ export function TimelineCard({
   linkedTravelRole = null,
   expanded = false,
   onToggleExpand,
+  onItemPatched,
 }: {
   item: TimelineItem;
   tripId?: string;
@@ -124,13 +130,23 @@ export function TimelineCard({
   linkedTravelRole?: LinkedTravelRole;
   expanded?: boolean;
   onToggleExpand?: () => void;
+  onItemPatched?: (item: TimelineItem) => void;
 }) {
+  const { authorizedRequest } = useAuth();
   const ItemIcon = timelineTypeIcons[item.type];
   const itemTypeLabel = timelineTypeLabels[item.type] ?? "Timeline item";
   const StatusIcon = statusIcon(item.status);
   const [typeTooltipOpen, setTypeTooltipOpen] = useState(false);
-  const ticketUrl = item.primary_ticket_url ?? item.links.find((entry) => entry.link_type === "ticket")?.url;
-  const ticketAttachment = item.primary_ticket_attachment;
+  const [mediaDialogOpen, setMediaDialogOpen] = useState(false);
+  const [statusSaving, setStatusSaving] = useState(false);
+  const availableLinks = [
+    ...item.links.map((entry) => ({ ...entry, sourceLabel: "This moment" })),
+    ...item.plan_links.map((entry) => ({ ...entry, sourceLabel: "Whole booking" })),
+  ];
+  const availableAttachments = [
+    ...item.attachments.map((entry) => ({ ...entry, sourceLabel: "This moment" })),
+    ...item.plan_attachments.map((entry) => ({ ...entry, sourceLabel: "Whole booking" })),
+  ];
   const detailsHref = `/trips/${tripId ?? item.trip}/timeline/${item.id}`;
   const tripHref = `/trips/${item.trip}`;
   const actualDateTime = item.start_at || item.end_at;
@@ -147,16 +163,47 @@ export function TimelineCard({
     : item.location_name
       ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.location_name)}`
       : null;
-  const secondaryMeta = buildSecondaryMeta(item, showTripTitle).filter((entry) =>
-    linkedTravelRole === "arrival" ? entry.key === "trip" || entry.key === "location" : true,
-  );
-  const showTicketAction = linkedTravelRole !== "arrival" && Boolean(ticketUrl || ticketAttachment);
-  const showMapAction = linkedTravelRole !== "arrival" ? Boolean(mapTarget) : Boolean(mapTarget);
-  const showDetailsAction = linkedTravelRole !== "arrival";
+  const isLinkedArrival = linkedTravelRole === "arrival";
+  const isStayOccurrence =
+    item.type === "hotel"
+    && (item.occurrence_kind === "check_in" || item.occurrence_kind === "check_out");
+  const canToggleStatus = isStayOccurrence && item.trip_access_role !== "reader";
+  const secondaryMeta = isLinkedArrival ? [] : buildSecondaryMeta(item, showTripTitle);
+  const showMediaAction = !isLinkedArrival && Boolean(availableLinks.length || availableAttachments.length);
+  const showMapAction = !linkedTravelRole && item.location_category !== "route" && Boolean(mapTarget);
+  const showDetailsAction = !isLinkedArrival;
+  const hasTopActions = Boolean(showMediaAction || showMapAction || showDetailsAction || draggable);
   const expandedDetails = buildExpandedDetails(item);
   const checklistPreview = item.checklist_items.slice(0, 3);
   const hiddenChecklistCount = Math.max(item.checklist_items.length - checklistPreview.length, 0);
-  const hasExpandableDetails = Boolean(expandedDetails.length || checklistPreview.length);
+  const hasExpandableDetails = !isLinkedArrival && Boolean(expandedDetails.length || checklistPreview.length);
+  const statusToggleLabel =
+    item.status === "completed"
+      ? item.occurrence_kind === "check_in"
+        ? "Check-in done"
+        : "Check-out done"
+      : item.occurrence_kind === "check_in"
+        ? "Mark check-in done"
+        : "Mark check-out done";
+
+  async function toggleOccurrenceStatus() {
+    if (!canToggleStatus || statusSaving) {
+      return;
+    }
+
+    setStatusSaving(true);
+    try {
+      const updated = await authorizedRequest<TimelineItem>(`/timeline-items/${item.id}/`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          status: item.status === "completed" ? "planned" : "completed",
+        }),
+      });
+      onItemPatched?.(updated);
+    } finally {
+      setStatusSaving(false);
+    }
+  }
 
   return (
     <article
@@ -201,9 +248,11 @@ export function TimelineCard({
           <div className="timeline-card-copy">
             <div className="timeline-title-row">
               <h3>{item.display_title || item.title}</h3>
-              <span className={`timeline-status-icon tone-${statusTone(item.status)}`} title={item.status}>
-                <StatusIcon size={15} />
-              </span>
+              {!isLinkedArrival ? (
+                <span className={`timeline-status-icon tone-${statusTone(item.status)}`} title={item.status}>
+                  <StatusIcon size={15} />
+                </span>
+              ) : null}
             </div>
             {secondaryMeta.length ? (
               <div className="timeline-meta-line">
@@ -222,60 +271,61 @@ export function TimelineCard({
               </div>
             ) : null}
           </div>
-          <div className="timeline-card-actions compact">
-            {showTicketAction && ticketUrl ? (
-              <a
-                aria-label="Open ticket"
-                className="timeline-icon-action"
-                href={ticketUrl}
-                rel="noreferrer"
-                target="_blank"
-                title="Ticket"
-              >
-                <Ticket size={16} />
-              </a>
-            ) : showTicketAction && ticketAttachment ? (
-              <a
-                aria-label="Open ticket"
-                className="timeline-icon-action"
-                href={`/api/proxy/attachments/${ticketAttachment.id}/download/?inline=true`}
-                rel="noreferrer"
-                target="_blank"
-                title="Ticket"
-              >
-                <Ticket size={16} />
-              </a>
-            ) : null}
-            {showMapAction && mapTarget ? (
-              <a
-                aria-label="Open map"
-                className="timeline-icon-action"
-                href={mapTarget}
-                rel="noreferrer"
-                target="_blank"
-                title="Map"
-              >
-                <MapPinned size={16} />
-              </a>
-            ) : null}
-            {showDetailsAction ? (
-              <Link aria-label="Open details" className="timeline-icon-action muted" href={detailsHref} title="Details">
-                <ExternalLink size={16} />
-              </Link>
-            ) : null}
-            {draggable ? (
-              <span className="drag-handle compact" title="Drag to reorder">
-                <GripVertical size={16} />
-              </span>
-            ) : null}
-          </div>
+          {hasTopActions ? (
+            <div className="timeline-card-actions compact">
+              {showMediaAction ? (
+                <button
+                  aria-label="Open links and files"
+                  className="timeline-icon-action"
+                  onClick={() => setMediaDialogOpen(true)}
+                  title="Links and files"
+                  type="button"
+                >
+                  <Ticket size={16} />
+                </button>
+              ) : null}
+              {showMapAction && mapTarget ? (
+                <a
+                  aria-label="Open map"
+                  className="timeline-icon-action"
+                  href={mapTarget}
+                  rel="noreferrer"
+                  target="_blank"
+                  title="Map"
+                >
+                  <MapPinned size={16} />
+                </a>
+              ) : null}
+              {showDetailsAction ? (
+                <Link aria-label="Open details" className="timeline-icon-action muted" href={detailsHref} title="Details">
+                  <ExternalLink size={16} />
+                </Link>
+              ) : null}
+              {draggable ? (
+                <span className="drag-handle compact" title="Drag to reorder">
+                  <GripVertical size={16} />
+                </span>
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
-        {hotelWindowNote || item.checklist_open_count ? (
+        {hotelWindowNote || item.checklist_open_count || canToggleStatus ? (
           <div className="timeline-card-bottom">
             {hotelWindowNote ? <span className="timeline-inline-meta">{hotelWindowNote}</span> : null}
             {item.checklist_open_count ? (
               <span className="timeline-inline-meta">{item.checklist_open_count} open</span>
+            ) : null}
+            {canToggleStatus ? (
+              <button
+                className={`timeline-status-toggle ${item.status === "completed" ? "is-complete" : ""}`}
+                disabled={statusSaving}
+                onClick={() => void toggleOccurrenceStatus()}
+                type="button"
+              >
+                <Check size={14} />
+                {statusSaving ? "Saving..." : statusToggleLabel}
+              </button>
             ) : null}
             {hasExpandableDetails ? (
               <button
@@ -340,6 +390,87 @@ export function TimelineCard({
           </div>
         ) : null}
       </div>
+      {mediaDialogOpen ? (
+        <div
+          aria-label="Links and files"
+          aria-modal="true"
+          className="confirm-modal-overlay timeline-media-overlay"
+          onClick={() => setMediaDialogOpen(false)}
+          role="dialog"
+        >
+          <div
+            className="confirm-modal-card surface-card timeline-media-card"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="timeline-media-header">
+              <div>
+                <h3>Links and files</h3>
+                <p>
+                  {availableLinks.length} link{availableLinks.length === 1 ? "" : "s"} and {availableAttachments.length} file{availableAttachments.length === 1 ? "" : "s"} for this item.
+                </p>
+              </div>
+              <button
+                aria-label="Close links and files"
+                className="icon-button"
+                onClick={() => setMediaDialogOpen(false)}
+                type="button"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            {availableLinks.length ? (
+              <section className="timeline-media-section">
+                <h4>Links</h4>
+                <div className="timeline-media-list">
+                  {availableLinks.map((entry) => (
+                    <a
+                      className="timeline-media-item"
+                      href={entry.url}
+                      key={`link-${entry.id}`}
+                      rel="noreferrer"
+                      target="_blank"
+                    >
+                      <span className="timeline-media-icon">
+                        <Link2 size={16} />
+                      </span>
+                      <span className="timeline-media-copy">
+                        <strong>{entry.label}</strong>
+                        <span>{entry.link_type.replaceAll("_", " ")} · {entry.sourceLabel}</span>
+                      </span>
+                      <ExternalLink size={14} />
+                    </a>
+                  ))}
+                </div>
+              </section>
+            ) : null}
+            {availableAttachments.length ? (
+              <section className="timeline-media-section">
+                <h4>Files</h4>
+                <div className="timeline-media-list">
+                  {availableAttachments.map((entry) => (
+                    <a
+                      className="timeline-media-item"
+                      href={`/api/proxy/attachments/${entry.id}/download/?inline=true`}
+                      key={`attachment-${entry.id}`}
+                      rel="noreferrer"
+                      target="_blank"
+                    >
+                      <span className="timeline-media-icon">
+                        <Paperclip size={16} />
+                      </span>
+                      <span className="timeline-media-copy">
+                        <strong>{entry.original_filename}</strong>
+                        <span>{entry.attachment_type.replaceAll("_", " ")} · {entry.sourceLabel}</span>
+                      </span>
+                      <Download size={14} />
+                    </a>
+                  ))}
+                </div>
+              </section>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
     </article>
   );
 }

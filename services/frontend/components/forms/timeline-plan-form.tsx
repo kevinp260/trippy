@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, RotateCcw, Search, Trash2, X } from "lucide-react";
+import { Check, Plus, RotateCcw, Search, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { formatDateTime, formatDateTimeInput, parseDateTimeInput } from "../../lib/formatters";
@@ -18,12 +18,12 @@ import type {
   TimelinePlacementMode,
   TimelinePlan,
   TimelineResponse,
+  TimelineStatus,
   TravelLeg,
 } from "../../types";
 import { useAuth } from "../layout/auth-provider";
 import {
   orderedTimelineTypes,
-  routeTimelineTypes,
   timelinePaymentStatusIcons,
   timelinePaymentStatusLabels,
   timelineStatusIcons,
@@ -57,6 +57,14 @@ const ITEM_TYPES: TimelineItemType[] = [
 
 const TRAVEL_TYPES: TimelineItemType[] = ["flight", "train", "bus"];
 const TRANSFER_LIKE_TYPES: TimelineItemType[] = ["transport"];
+const STATUS_OPTIONS = (["planned", "booked", "completed", "cancelled"] as const).map((status) => {
+  const Icon = timelineStatusIcons[status];
+  return {
+    value: status,
+    label: timelineStatusLabels[status],
+    icon: <Icon size={16} strokeWidth={1.85} />,
+  };
+});
 
 const PLACEMENT_OPTIONS: Array<{ value: TimelinePlacementMode; label: string }> = [
   { value: "auto", label: "Auto" },
@@ -334,7 +342,7 @@ function PlacementSection({
   candidates: TimelineItem[];
 }) {
   return (
-    <div className="field-full hotel-placement-card">
+    <div className="plan-section-subgroup">
       <div className="hotel-placement-heading">
         <h3>{title}</h3>
         {helperText ? <p>{helperText}</p> : null}
@@ -365,6 +373,73 @@ function PlacementSection({
   );
 }
 
+function PlanSectionCard({
+  title,
+  description,
+  actions,
+  children,
+}: {
+  title: string;
+  description?: string;
+  actions?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="field-full plan-section-card">
+      <div className="section-heading compact plan-section-heading">
+        <div>
+          <h2>{title}</h2>
+          {description ? <p>{description}</p> : null}
+        </div>
+        {actions ? <div className="plan-section-actions">{actions}</div> : null}
+      </div>
+      <div className="form-grid compact-grid">{children}</div>
+    </section>
+  );
+}
+
+function StayOccurrenceStatusControls({
+  item,
+  saving,
+  onChange,
+}: {
+  item: TimelineItem | null;
+  saving: boolean;
+  onChange: (status: TimelineStatus) => Promise<void>;
+}) {
+  if (!item) {
+    return null;
+  }
+
+  return (
+    <div className="plan-section-status-row field-full">
+      <Field label="Status">
+        <SelectInput
+          ariaLabel={`${item.occurrence_kind} status`}
+          options={STATUS_OPTIONS}
+          value={item.status}
+          onValueChange={(value) => void onChange(value as TimelineStatus)}
+        />
+      </Field>
+      <button
+        className={`button button-secondary plan-section-status-button ${item.status === "completed" ? "is-complete" : ""}`}
+        disabled={saving}
+        onClick={() => void onChange(item.status === "completed" ? "planned" : "completed")}
+        type="button"
+      >
+        <Check size={16} />
+        {saving
+          ? "Saving..."
+          : item.status === "completed"
+            ? "Mark as open"
+            : item.occurrence_kind === "check_in"
+              ? "Mark check-in done"
+              : "Mark check-out done"}
+      </button>
+    </div>
+  );
+}
+
 export function TimelinePlanForm({
   plan,
   tripId,
@@ -376,6 +451,7 @@ export function TimelinePlanForm({
   contextHints,
   resetKey,
   knownPlaces = [],
+  onOccurrenceStatusChange,
   onDirtyChange,
   onSubmit,
 }: {
@@ -389,6 +465,7 @@ export function TimelinePlanForm({
   contextHints?: TimelinePlanFormContextHints;
   resetKey?: string | number;
   knownPlaces?: CanonicalKnownPlace[];
+  onOccurrenceStatusChange?: (itemId: string, status: TimelineStatus) => Promise<void>;
   onDirtyChange?: (dirty: boolean) => void;
   onSubmit: (payload: Record<string, unknown>) => Promise<void>;
 }) {
@@ -408,6 +485,7 @@ export function TimelinePlanForm({
   const [timezoneInherited, setTimezoneInherited] = useState(Boolean(!plan?.timezone && tripTimezone));
   const [dirty, setDirty] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [statusSavingId, setStatusSavingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const isTravel = TRAVEL_TYPES.includes(values.type);
   const isStay = values.type === "hotel";
@@ -417,13 +495,17 @@ export function TimelinePlanForm({
   const isSimple = !isTravel && !isStay;
   const showSharedMaps = !isTravel && !isReminder && !isStay;
   const showSharedProviderReference = !isTravel && !isReminder && !isStay;
-  const showSharedAddress = !isTravel && !isReminder;
+  const showSharedAddress = !isTravel && !isReminder && !isStay;
   const showSharedLocation = !isTravel && !isTransport;
   const showCostDetails = !isReminder;
+  const checkInOccurrence =
+    plan?.timeline_items.find((item) => item.occurrence_kind === "check_in") ?? null;
   const checkInOccurrenceId =
-    plan?.timeline_items.find((item) => item.occurrence_kind === "check_in")?.id ?? null;
+    checkInOccurrence?.id ?? null;
+  const checkOutOccurrence =
+    plan?.timeline_items.find((item) => item.occurrence_kind === "check_out") ?? null;
   const checkOutOccurrenceId =
-    plan?.timeline_items.find((item) => item.occurrence_kind === "check_out")?.id ?? null;
+    checkOutOccurrence?.id ?? null;
   const knownPlaceIdLookup = useMemo(() => {
     const lookup = new Map<string, string>();
 
@@ -545,6 +627,19 @@ export function TimelinePlanForm({
         timezone: lastLeg?.timezone,
       }),
     ]);
+  }
+
+  async function updateOccurrenceStatus(itemId: string, status: TimelineStatus) {
+    if (!onOccurrenceStatusChange) {
+      return;
+    }
+
+    setStatusSavingId(itemId);
+    try {
+      await onOccurrenceStatusChange(itemId, status);
+    } finally {
+      setStatusSavingId(null);
+    }
   }
 
   const checkInPlacementCandidates = useMemo(
@@ -780,104 +875,150 @@ export function TimelinePlanForm({
 
         {isStay ? (
           <>
-            <Field label="Stay name">
-              <TextInput
-                value={values.location_name}
-                onChange={(event) => updateField("location_name", event.target.value)}
-              />
-            </Field>
-            <Field label="Maps URL">
-              <TextInput
-                value={values.maps_url}
-                onChange={(event) => updateField("maps_url", event.target.value)}
-              />
-            </Field>
-            <Field
-              label="Planned check in"
-              helpText={
-                values.start_at
-                  ? "Exact time controls chronology."
-                  : "Use placement to keep this stay in the right spot."
-              }
+            <PlanSectionCard
+              title="Stay details"
+              description="Shared place and booking info for both check-in and check-out."
             >
-              <DateTimeInput value={values.start_at} onChange={(value) => updateField("start_at", value)} />
-            </Field>
-            <Field label="Check in opens at">
-              <DateTimeInput
-                value={values.check_in_opens_at}
-                onChange={(value) => updateField("check_in_opens_at", value)}
-              />
-            </Field>
-            <Field label="Check in until">
-              <DateTimeInput
-                value={values.check_in_until_at}
-                onChange={(value) => updateField("check_in_until_at", value)}
-              />
-            </Field>
-            <PlacementSection
-              title="Check-in placement"
-              placement={checkInPlacement}
-              onPlacementChange={(nextValue) => {
-                setDirty(true);
-                setCheckInPlacement(nextValue);
-              }}
-              candidates={checkInPlacementCandidates}
-              helperText={
-                values.start_at
-                  ? "Exact time controls chronology."
-                  : contextHints?.checkInPlacement ?? "Use placement to keep this stay in the right spot."
-              }
-            />
-            <Field
-              label="Planned check out"
-              helpText={
-                values.end_at
-                  ? "Exact time controls chronology."
-                  : "Use placement to keep this stay in the right spot."
-              }
-            >
-              <DateTimeInput value={values.end_at} onChange={(value) => updateField("end_at", value)} />
-            </Field>
-            <Field label="Check out by">
-              <DateTimeInput
-                value={values.check_out_by_at}
-                onChange={(value) => updateField("check_out_by_at", value)}
-              />
-            </Field>
-            <PlacementSection
-              title="Check-out placement"
-              placement={checkOutPlacement}
-              onPlacementChange={(nextValue) => {
-                setDirty(true);
-                setCheckOutPlacement(nextValue);
-              }}
-              candidates={checkOutPlacementCandidates}
-              helperText={
-                values.end_at
-                  ? "Exact time controls chronology."
-                  : contextHints?.checkOutPlacement ?? "Use placement to keep this stay in the right spot."
-              }
-            />
-            <Field label="Be there at">
-              <DateTimeInput
-                value={values.be_there_at}
-                onChange={(value) => updateField("be_there_at", value)}
-              />
-            </Field>
-            <div className="field-pair-row field-full">
-              <Field label="Provider">
+              <Field label="Stay name">
                 <TextInput
-                  value={values.provider_name}
-                  onChange={(event) => updateField("provider_name", event.target.value)}
+                  value={values.location_name}
+                  onChange={(event) => updateField("location_name", event.target.value)}
                 />
               </Field>
-              <Field label="Reference code">
+              <Field label="Maps URL">
                 <TextInput
-                  value={values.reference_code}
-                  onChange={(event) => updateField("reference_code", event.target.value)}
+                  value={values.maps_url}
+                  onChange={(event) => updateField("maps_url", event.target.value)}
                 />
               </Field>
-            </div>
+              <div className="field-pair-row field-full">
+                <Field label="Provider">
+                  <TextInput
+                    value={values.provider_name}
+                    onChange={(event) => updateField("provider_name", event.target.value)}
+                  />
+                </Field>
+                <Field label="Reference code">
+                  <TextInput
+                    value={values.reference_code}
+                    onChange={(event) => updateField("reference_code", event.target.value)}
+                  />
+                </Field>
+              </div>
+              <Field fullWidth label="Address">
+                <TextareaInput
+                  rows={3}
+                  value={values.address}
+                  onChange={(event) => updateField("address", event.target.value)}
+                />
+              </Field>
+            </PlanSectionCard>
+            <PlanSectionCard
+              title="Check-in"
+              description="Timing and arrival context for the start of the stay."
+            >
+              <StayOccurrenceStatusControls
+                item={checkInOccurrence}
+                onChange={async (status) => {
+                  if (!checkInOccurrence) {
+                    return;
+                  }
+                  await updateOccurrenceStatus(checkInOccurrence.id, status);
+                }}
+                saving={statusSavingId === checkInOccurrence?.id}
+              />
+              <Field
+                label="Planned check-in"
+                helpText={
+                  values.start_at
+                    ? "Exact time controls chronology."
+                    : "Use placement to keep this stay in the right spot."
+                }
+              >
+                <DateTimeInput value={values.start_at} onChange={(value) => updateField("start_at", value)} />
+              </Field>
+              <Field label="Be there at">
+                <DateTimeInput
+                  value={values.be_there_at}
+                  onChange={(value) => updateField("be_there_at", value)}
+                />
+              </Field>
+              <Field label="Check-in opens at">
+                <DateTimeInput
+                  value={values.check_in_opens_at}
+                  onChange={(value) => updateField("check_in_opens_at", value)}
+                />
+              </Field>
+              <Field label="Check-in until">
+                <DateTimeInput
+                  value={values.check_in_until_at}
+                  onChange={(value) => updateField("check_in_until_at", value)}
+                />
+              </Field>
+              <div className="field-full">
+                <PlacementSection
+                  title="Check-in placement"
+                  placement={checkInPlacement}
+                  onPlacementChange={(nextValue) => {
+                    setDirty(true);
+                    setCheckInPlacement(nextValue);
+                  }}
+                  candidates={checkInPlacementCandidates}
+                  helperText={
+                    values.start_at
+                      ? "Exact time controls chronology."
+                      : contextHints?.checkInPlacement ?? "Use placement to keep this stay in the right spot."
+                  }
+                />
+              </div>
+            </PlanSectionCard>
+            <PlanSectionCard
+              title="Check-out"
+              description="Timing and departure context for leaving the stay."
+            >
+              <StayOccurrenceStatusControls
+                item={checkOutOccurrence}
+                onChange={async (status) => {
+                  if (!checkOutOccurrence) {
+                    return;
+                  }
+                  await updateOccurrenceStatus(checkOutOccurrence.id, status);
+                }}
+                saving={statusSavingId === checkOutOccurrence?.id}
+              />
+              <Field
+                label="Planned check-out"
+                helpText={
+                  values.end_at
+                    ? "Exact time controls chronology."
+                    : "Use placement to keep this stay in the right spot."
+                }
+              >
+                <DateTimeInput value={values.end_at} onChange={(value) => updateField("end_at", value)} />
+              </Field>
+              <Field label="Check-out by">
+                <DateTimeInput
+                  value={values.check_out_by_at}
+                  onChange={(value) => updateField("check_out_by_at", value)}
+                />
+              </Field>
+              <div className="field-full">
+                <PlacementSection
+                  title="Check-out placement"
+                  placement={checkOutPlacement}
+                  onPlacementChange={(nextValue) => {
+                    setDirty(true);
+                    setCheckOutPlacement(nextValue);
+                  }}
+                  candidates={checkOutPlacementCandidates}
+                  helperText={
+                    values.end_at
+                      ? "Exact time controls chronology."
+                      : contextHints?.checkOutPlacement ?? "Use placement to keep this stay in the right spot."
+                  }
+                />
+              </div>
+            </PlanSectionCard>
             {placementLoading ? (
               <div className="field-full placement-loading-note">
                 <Search size={14} />
@@ -1017,21 +1158,16 @@ export function TimelinePlanForm({
             />
           </Field>
         ) : null}
-        <Field label="Status">
-          <SelectInput
-            ariaLabel="Status"
-            options={(["planned", "booked", "completed", "cancelled"] as const).map((status) => {
-              const Icon = timelineStatusIcons[status];
-              return {
-                value: status,
-                label: timelineStatusLabels[status],
-                icon: <Icon size={16} strokeWidth={1.85} />,
-              };
-            })}
-            value={values.status}
-            onValueChange={(value) => updateField("status", value)}
-          />
-        </Field>
+        {!isStay ? (
+          <Field label="Status">
+            <SelectInput
+              ariaLabel="Status"
+              options={STATUS_OPTIONS}
+              value={values.status}
+              onValueChange={(value) => updateField("status", value)}
+            />
+          </Field>
+        ) : null}
         <Field label="Manual order">
           <TextInput
             type="number"

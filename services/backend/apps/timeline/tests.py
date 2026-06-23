@@ -840,6 +840,63 @@ def test_hotel_check_out_can_pin_after_its_own_check_in():
 
 
 @pytest.mark.django_db
+def test_hotel_occurrence_statuses_survive_plan_updates():
+    user = User.objects.create_user(username="stay-statuses", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Status Trip")
+    client = auth_client(user)
+
+    create_response = client.post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "hotel",
+            "location_name": "Central Stay",
+        },
+        format="json",
+    )
+
+    assert create_response.status_code == 201
+    plan_id = create_response.json()["id"]
+    check_in_id = create_response.json()["timeline_items"][0]["id"]
+    check_out_id = create_response.json()["timeline_items"][1]["id"]
+
+    check_in_patch = client.patch(
+        f"/api/v1/timeline-items/{check_in_id}/",
+        {"status": "completed"},
+        format="json",
+    )
+    check_out_patch = client.patch(
+        f"/api/v1/timeline-items/{check_out_id}/",
+        {"status": "booked"},
+        format="json",
+    )
+
+    assert check_in_patch.status_code == 200
+    assert check_out_patch.status_code == 200
+
+    plan_patch = client.patch(
+        f"/api/v1/timeline-plans/{plan_id}/",
+        {
+            "check_in_opens_at": timezone.now().replace(
+                minute=0, second=0, microsecond=0
+            ).isoformat(),
+            "check_out_by_at": (
+                timezone.now().replace(minute=0, second=0, microsecond=0)
+                + timedelta(days=1)
+            ).isoformat(),
+        },
+        format="json",
+    )
+
+    assert plan_patch.status_code == 200
+    statuses = {
+        item["occurrence_kind"]: item["status"]
+        for item in plan_patch.json()["timeline_items"]
+    }
+    assert statuses["check_in"] == "completed"
+    assert statuses["check_out"] == "booked"
+
+
+@pytest.mark.django_db
 def test_plan_ticket_link_is_available_from_timeline_occurrence():
     user = User.objects.create_user(username="ticket", password="Password123!")
     trip = Trip.objects.create(owner=user, title="Tickets")

@@ -260,6 +260,12 @@ export default function TripDetailPage() {
     router.push(`/trips/${params.tripId}/timeline/${itemId}`);
   }
 
+  function handleTimelineItemPatched(updatedItem: TimelineItem) {
+    setTimeline((current) =>
+      current.map((entry) => (entry.id === updatedItem.id ? updatedItem : entry)),
+    );
+  }
+
   return (
     <AuthGuard>
       <AppShell
@@ -476,6 +482,7 @@ export default function TripDetailPage() {
                 enableTravelPairs={viewMode === "chronological"}
                 onReorder={handleReorder}
                 reorderSaving={reorderSaving}
+                onItemPatched={handleTimelineItemPatched}
                 tripId={params.tripId}
               />
             ) : null}

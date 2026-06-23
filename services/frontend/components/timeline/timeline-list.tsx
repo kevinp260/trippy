@@ -18,6 +18,7 @@ export function TimelineList({
   emptyStateDescription = "Start by adding your first flight, train, hotel, or event.",
   highlightedItemId = null,
   enableTravelPairs = false,
+  onItemPatched,
 }: {
   tripId?: string;
   items: TimelineItem[];
@@ -29,13 +30,14 @@ export function TimelineList({
   emptyStateDescription?: string;
   highlightedItemId?: string | null;
   enableTravelPairs?: boolean;
+  onItemPatched?: (item: TimelineItem) => void;
 }) {
   const [displayItems, setDisplayItems] = useState(items);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const allowReorder = draggable && Boolean(onReorder);
-  const renderedItems = allowReorder ? displayItems : items;
+  const renderedItems = displayItems;
 
   useEffect(() => {
     setDisplayItems(items);
@@ -89,6 +91,13 @@ export function TimelineList({
     return anchor ? new Date(anchor).getTime() < now : false;
   }
 
+  function handleItemPatched(updatedItem: TimelineItem) {
+    setDisplayItems((current) =>
+      current.map((entry) => (entry.id === updatedItem.id ? updatedItem : entry)),
+    );
+    onItemPatched?.(updatedItem);
+  }
+
   return (
     <div className="timeline-list">
       {renderedItems.map((item, index) => (
@@ -138,6 +147,7 @@ export function TimelineList({
                 item={item}
                 linkedToNext={Boolean(linkedTravelPair)}
                 linkedTravelRole={linkedTravelRole}
+                onItemPatched={handleItemPatched}
                 onToggleExpand={() =>
                   setExpandedItemId((current) => (current === item.id ? null : item.id))
                 }

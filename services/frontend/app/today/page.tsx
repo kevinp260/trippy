@@ -11,7 +11,7 @@ import { EmptyState } from "../../components/ui/empty-state";
 import { FormMessage } from "../../components/ui/form-message";
 import { LoadingCard } from "../../components/ui/loading-card";
 import { formatDate } from "../../lib/formatters";
-import type { TodayTimelineResponse } from "../../types";
+import type { TimelineItem, TodayTimelineResponse } from "../../types";
 
 function getLocalDateStamp() {
   const now = new Date();
@@ -59,6 +59,17 @@ export default function TodayPage() {
     };
   }, [authorizedRequest]);
 
+  function handleTimelineItemPatched(updatedItem: TimelineItem) {
+    setResponse((current) =>
+      current
+        ? {
+            ...current,
+            items: current.items.map((entry) => (entry.id === updatedItem.id ? updatedItem : entry)),
+          }
+        : current,
+    );
+  }
+
   return (
     <AuthGuard>
       <AppShell
@@ -91,6 +102,7 @@ export default function TodayPage() {
             canCreate={false}
             emptyStateDescription="Nothing is landing today."
             items={response.items}
+            onItemPatched={handleTimelineItemPatched}
             showTripTitle
           />
         ) : null}
