@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { formatDateTimeInput, parseDateTimeInput } from "../../lib/formatters";
+import type { CanonicalKnownPlace } from "../../lib/known-places";
 import type { TimelineItem, TimelineItemType } from "../../types";
 import {
   orderedTimelineTypes,
@@ -23,16 +24,6 @@ import {
 } from "./field-controls";
 import { TimezoneField } from "./timezone-field";
 
-type KnownPlaceOption = {
-  id: string;
-  label: string;
-  type: TimelineItemType;
-  locationName: string;
-  mapsUrl?: string | null;
-  latitude?: string | null;
-  longitude?: string | null;
-};
-
 const TRANSFER_LIKE_TYPES: TimelineItemType[] = ["transport"];
 
 
@@ -45,7 +36,7 @@ export function TimelineItemForm({
 }: {
   item?: TimelineItem | null;
   tripTimezone?: string | null;
-  knownPlaces?: KnownPlaceOption[];
+  knownPlaces?: CanonicalKnownPlace[];
   submitLabel: string;
   onSubmit: (payload: Record<string, string | number | null>) => Promise<void>;
 }) {

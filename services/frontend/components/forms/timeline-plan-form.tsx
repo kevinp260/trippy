@@ -4,6 +4,7 @@ import { Plus, RotateCcw, Search, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { formatDateTime, formatDateTimeInput, parseDateTimeInput } from "../../lib/formatters";
+import type { CanonicalKnownPlace } from "../../lib/known-places";
 import type {
   TimelinePlanFormContextHints,
   TimelinePlanFormInitialPlacements,
@@ -56,16 +57,6 @@ const ITEM_TYPES: TimelineItemType[] = [
 
 const TRAVEL_TYPES: TimelineItemType[] = ["flight", "train", "bus"];
 const TRANSFER_LIKE_TYPES: TimelineItemType[] = ["transport"];
-
-type KnownPlaceOption = {
-  id: string;
-  label: string;
-  type: TimelineItemType;
-  locationName: string;
-  mapsUrl?: string | null;
-  latitude?: string | null;
-  longitude?: string | null;
-};
 
 const PLACEMENT_OPTIONS: Array<{ value: TimelinePlacementMode; label: string }> = [
   { value: "auto", label: "Auto" },
@@ -397,7 +388,7 @@ export function TimelinePlanForm({
   initialPlacements?: TimelinePlanFormInitialPlacements;
   contextHints?: TimelinePlanFormContextHints;
   resetKey?: string | number;
-  knownPlaces?: KnownPlaceOption[];
+  knownPlaces?: CanonicalKnownPlace[];
   onDirtyChange?: (dirty: boolean) => void;
   onSubmit: (payload: Record<string, unknown>) => Promise<void>;
 }) {
@@ -433,6 +424,16 @@ export function TimelinePlanForm({
     plan?.timeline_items.find((item) => item.occurrence_kind === "check_in")?.id ?? null;
   const checkOutOccurrenceId =
     plan?.timeline_items.find((item) => item.occurrence_kind === "check_out")?.id ?? null;
+  const knownPlaceIdLookup = useMemo(() => {
+    const lookup = new Map<string, string>();
+
+    knownPlaces.forEach((place) => {
+      lookup.set(place.id, place.id);
+      place.itemIds.forEach((itemId) => lookup.set(itemId, place.id));
+    });
+
+    return lookup;
+  }, [knownPlaces]);
   const knownPlaceSelectOptions = useMemo(
     () => [
       { value: "", label: "Choose a known place" },
@@ -453,6 +454,27 @@ export function TimelinePlanForm({
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
+
+  useEffect(() => {
+    setValues((current) => {
+      const nextOrigin = current.origin_item_id
+        ? (knownPlaceIdLookup.get(current.origin_item_id) ?? current.origin_item_id)
+        : "";
+      const nextDestination = current.destination_item_id
+        ? (knownPlaceIdLookup.get(current.destination_item_id) ?? current.destination_item_id)
+        : "";
+
+      if (nextOrigin === current.origin_item_id && nextDestination === current.destination_item_id) {
+        return current;
+      }
+
+      return {
+        ...current,
+        origin_item_id: nextOrigin,
+        destination_item_id: nextDestination,
+      };
+    });
+  }, [knownPlaceIdLookup]);
 
   useEffect(() => {
     if (!tripId || !isStay) {
