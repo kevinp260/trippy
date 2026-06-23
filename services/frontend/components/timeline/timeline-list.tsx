@@ -115,10 +115,18 @@ export function TimelineList({
             : linkedTravelPair
               ? "departure"
               : null;
+          const listItemClasses = [
+            "timeline-list-item",
+            allowReorder ? "draggable" : "",
+            linkedTravelRole === "arrival" ? "is-linked-travel-arrival-item" : "",
+            linkedTravelRole === "departure" ? "is-linked-travel-departure-item" : "",
+          ]
+            .filter(Boolean)
+            .join(" ");
 
           return (
             <div
-              className={`timeline-list-item ${allowReorder ? "draggable" : ""} ${linkedTravelRole === "arrival" ? "is-linked-travel-arrival-item" : ""}`}
+              className={listItemClasses}
               draggable={allowReorder && !reorderSaving}
               id={`timeline-item-${item.id}`}
               key={item.id}
