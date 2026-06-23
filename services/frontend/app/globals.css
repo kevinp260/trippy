@@ -314,6 +314,12 @@ textarea {
   gap: 10px;
 }
 
+.plan-leg-card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .plan-section-subgroup {
   display: grid;
   gap: 10px;
@@ -2722,6 +2728,11 @@ textarea {
   border-radius: 10px;
   border: 1px solid var(--border);
   cursor: pointer;
+}
+
+.icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .checklist-row label {

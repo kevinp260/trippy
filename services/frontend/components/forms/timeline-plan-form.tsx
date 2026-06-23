@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Plus, RotateCcw, Search, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Plus, RotateCcw, Search, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { formatDateTime, formatDateTimeInput, parseDateTimeInput } from "../../lib/formatters";
@@ -100,6 +100,7 @@ type PlanFormValues = {
 };
 
 type LegValues = {
+  client_id: string;
   sequence: number;
   origin_name: string;
   destination_name: string;
@@ -119,6 +120,13 @@ type PlacementValues = {
   anchor_item: string;
   search: string;
 };
+
+let nextLegClientId = 0;
+
+function createLegClientId() {
+  nextLegClientId += 1;
+  return `leg-${nextLegClientId}`;
+}
 
 function planToValues(
   plan?: TimelinePlan | null,
@@ -169,6 +177,7 @@ function placementValueFor(
 
 function legToValues(leg: TravelLeg, index: number): LegValues {
   return {
+    client_id: leg.id ?? createLegClientId(),
     sequence: leg.sequence ?? index,
     origin_name: leg.origin_name ?? "",
     destination_name: leg.destination_name ?? "",
@@ -186,6 +195,7 @@ function legToValues(leg: TravelLeg, index: number): LegValues {
 
 function blankLeg(sequence: number, source?: Partial<LegValues>): LegValues {
   return {
+    client_id: createLegClientId(),
     sequence,
     origin_name: source?.origin_name ?? "",
     destination_name: source?.destination_name ?? "",
@@ -199,6 +209,10 @@ function blankLeg(sequence: number, source?: Partial<LegValues>): LegValues {
     reference_code: source?.reference_code ?? "",
     timezone: source?.timezone ?? "",
   };
+}
+
+function resequenceLegs(legs: LegValues[]) {
+  return legs.map((leg, index) => ({ ...leg, sequence: index }));
 }
 
 function nullable(value: string) {
@@ -472,7 +486,7 @@ export function TimelinePlanForm({
   const { authorizedRequest } = useAuth();
   const [values, setValues] = useState<PlanFormValues>(() => planToValues(plan, tripTimezone, initialValues));
   const [legs, setLegs] = useState<LegValues[]>(() =>
-    plan?.legs.length ? plan.legs.map(legToValues) : [blankLeg(0)],
+    plan?.legs.length ? resequenceLegs(plan.legs.map(legToValues)) : [blankLeg(0)],
   );
   const [checkInPlacement, setCheckInPlacement] = useState<PlacementValues>(() =>
     placementValueFor(plan, "check_in", initialPlacements?.checkIn),
@@ -526,7 +540,7 @@ export function TimelinePlanForm({
 
   useEffect(() => {
     setValues(planToValues(plan, tripTimezone, initialValues));
-    setLegs(plan?.legs.length ? plan.legs.map(legToValues) : [blankLeg(0)]);
+    setLegs(plan?.legs.length ? resequenceLegs(plan.legs.map(legToValues)) : [blankLeg(0)]);
     setCheckInPlacement(placementValueFor(plan, "check_in", initialPlacements?.checkIn));
     setCheckOutPlacement(placementValueFor(plan, "check_out", initialPlacements?.checkOut));
     setTimezoneInherited(Boolean(!plan?.timezone && tripTimezone));
@@ -615,18 +629,35 @@ export function TimelinePlanForm({
   function addReturnLeg() {
     setDirty(true);
     const lastLeg = legs[legs.length - 1];
-    setLegs((current) => [
-      ...current,
-      blankLeg(current.length, {
-        origin_name: lastLeg?.destination_name,
-        destination_name: lastLeg?.origin_name,
-        depart_location_name: lastLeg?.arrive_location_name,
-        arrive_location_name: lastLeg?.depart_location_name,
-        provider_name: lastLeg?.provider_name,
-        reference_code: lastLeg?.reference_code,
-        timezone: lastLeg?.timezone,
-      }),
-    ]);
+    setLegs((current) =>
+      resequenceLegs([
+        ...current,
+        blankLeg(current.length, {
+          origin_name: lastLeg?.destination_name,
+          destination_name: lastLeg?.origin_name,
+          depart_location_name: lastLeg?.arrive_location_name,
+          arrive_location_name: lastLeg?.depart_location_name,
+          provider_name: lastLeg?.provider_name,
+          reference_code: lastLeg?.reference_code,
+          timezone: lastLeg?.timezone,
+        }),
+      ]),
+    );
+  }
+
+  function moveLeg(index: number, direction: "up" | "down") {
+    setDirty(true);
+    setLegs((current) => {
+      const targetIndex = direction === "up" ? index - 1 : index + 1;
+      if (targetIndex < 0 || targetIndex >= current.length) {
+        return current;
+      }
+
+      const next = [...current];
+      const [movedLeg] = next.splice(index, 1);
+      next.splice(targetIndex, 0, movedLeg);
+      return resequenceLegs(next);
+    });
   }
 
   async function updateOccurrenceStatus(itemId: string, status: TimelineStatus) {
@@ -767,21 +798,44 @@ export function TimelinePlanForm({
               <p>Route, provider, and reference live inside each leg. Shared notes, payment, and status stay below.</p>
             </div>
             {legs.map((leg, index) => (
-              <section className="plan-leg-card" key={index}>
+              <section className="plan-leg-card" key={leg.client_id}>
                 <div className="section-heading compact">
                   <h2>Leg {index + 1}</h2>
-                  {legs.length > 1 ? (
+                  <div className="plan-leg-card-actions">
                     <button
                       className="icon-button"
                       type="button"
-                      onClick={() => {
-                        setDirty(true);
-                        setLegs((current) => current.filter((_, legIndex) => legIndex !== index));
-                      }}
+                      aria-label={`Move leg ${index + 1} up`}
+                      disabled={index === 0}
+                      onClick={() => moveLeg(index, "up")}
                     >
-                      <Trash2 size={16} />
+                      <ArrowUp size={16} />
                     </button>
-                  ) : null}
+                    <button
+                      className="icon-button"
+                      type="button"
+                      aria-label={`Move leg ${index + 1} down`}
+                      disabled={index === legs.length - 1}
+                      onClick={() => moveLeg(index, "down")}
+                    >
+                      <ArrowDown size={16} />
+                    </button>
+                    {legs.length > 1 ? (
+                      <button
+                        className="icon-button"
+                        type="button"
+                        aria-label={`Delete leg ${index + 1}`}
+                        onClick={() => {
+                          setDirty(true);
+                          setLegs((current) =>
+                            resequenceLegs(current.filter((_, legIndex) => legIndex !== index)),
+                          );
+                        }}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
                 <div className="form-grid compact-grid">
                   <Field label="From">
@@ -859,7 +913,7 @@ export function TimelinePlanForm({
                 type="button"
                 onClick={() => {
                   setDirty(true);
-                  setLegs((current) => [...current, blankLeg(current.length)]);
+                  setLegs((current) => resequenceLegs([...current, blankLeg(current.length)]));
                 }}
               >
                 <Plus size={16} />
