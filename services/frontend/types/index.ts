@@ -173,6 +173,9 @@ export interface TimelineItem {
   maps_url: string | null;
   latitude: string | null;
   longitude: string | null;
+  place: string | null;
+  origin_place: string | null;
+  destination_place: string | null;
   origin_item: string | null;
   destination_item: string | null;
   origin_name: string | null;
@@ -205,6 +208,8 @@ export interface TravelLeg {
   sequence: number;
   origin_name: string | null;
   destination_name: string | null;
+  origin_place: string | null;
+  destination_place: string | null;
   depart_at: string | null;
   arrive_at: string | null;
   be_there_at: string | null;
@@ -241,6 +246,9 @@ export interface TimelinePlan {
   maps_url: string | null;
   latitude: string | null;
   longitude: string | null;
+  place: string | null;
+  origin_place: string | null;
+  destination_place: string | null;
   origin_item: string | null;
   destination_item: string | null;
   origin_name: string | null;
@@ -308,6 +316,169 @@ export interface TripOverviewResponse {
   trip: Trip;
   summary: TripSummary;
   items: TimelineItem[];
+}
+
+export type PlaceProvider = "custom" | "google";
+
+export interface Place {
+  id: string;
+  name: string;
+  address: string | null;
+  locality_name: string | null;
+  country_code: string;
+  latitude: string | null;
+  longitude: string | null;
+  provider: PlaceProvider;
+  provider_place_id: string;
+  provider_formatted_address: string | null;
+  provider_locality_name: string | null;
+  provider_country_code: string;
+  provider_latitude: string | null;
+  provider_longitude: string | null;
+  provider_types: string[];
+  provider_refreshed_at: string | null;
+  effective_address: string | null;
+  effective_locality_name: string | null;
+  effective_country_code: string;
+  effective_latitude: string | null;
+  effective_longitude: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type TripPlaceCategory =
+  | "city"
+  | "airport"
+  | "station"
+  | "hotel"
+  | "venue"
+  | "restaurant"
+  | "activity"
+  | "other";
+
+export interface TripPlace {
+  id: string;
+  trip: string;
+  place: Place;
+  label: string;
+  notes: string | null;
+  category: TripPlaceCategory;
+  sequence: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MapsUrlVerification {
+  provider: "google" | "apple" | "openstreetmap" | "other";
+  status: "coordinates" | "name_only" | "short_url" | "unresolved";
+  name: string | null;
+  address: string | null;
+  latitude: string | null;
+  longitude: string | null;
+  message: string;
+}
+
+export interface TripDestination {
+  id: string;
+  trip: string;
+  place: Place | null;
+  label: string;
+  country_code: string;
+  latitude: string | null;
+  longitude: string | null;
+  effective_latitude: string | null;
+  effective_longitude: string | null;
+  sequence: number;
+  source: "manual" | "place" | "confirmed_legacy";
+  created_at: string;
+  updated_at: string;
+}
+
+export interface DestinationCandidate {
+  place_id: string;
+  label: string;
+  country_code: string;
+  latitude: string;
+  longitude: string;
+  source_place_name: string;
+}
+
+export interface GlobeTrip extends Trip {
+  destinations: TripDestination[];
+}
+
+export interface GlobeResponse {
+  trips: GlobeTrip[];
+}
+
+export interface LegacyMapLocation {
+  id: string;
+  source: "timeline_item";
+  title: string;
+  location_name: string | null;
+  address: string | null;
+  latitude: string | null;
+  longitude: string | null;
+  maps_url: string | null;
+}
+
+export interface TripMapDataResponse {
+  trip: Trip;
+  destinations: TripDestination[];
+  places: TripPlace[];
+  legacy_locations: LegacyMapLocation[];
+}
+
+export interface TripDashboardResponse {
+  date: string;
+  timezone: string;
+  trip: Trip;
+  summary: TripSummary;
+  today_items: TimelineItem[];
+  current_lodging: TimelineItem | null;
+}
+
+export interface TripWeatherResponse {
+  status: "ready" | "unavailable";
+  reason?: "no_location" | "provider_error";
+  cache_status?: "hit" | "miss";
+  location?: {
+    latitude: string;
+    longitude: string;
+    source: { type: string; id: string; label: string };
+  };
+  current?: {
+    temperature: number;
+    apparent_temperature: number | null;
+    weather_code: number | null;
+    wind_speed: number | null;
+    observed_at: string | null;
+    units: { temperature: string; wind_speed: string };
+  };
+  fetched_at?: string;
+  expires_at?: string;
+  attribution: { name: string; url: string | null };
+}
+
+export interface MediaAsset {
+  id: string;
+  trip: string;
+  place: string | null;
+  place_name: string | null;
+  title: string;
+  original_filename: string;
+  content_type: string;
+  media_type: "photo" | "video";
+  size_bytes: number;
+  width: number | null;
+  height: number | null;
+  duration_seconds: string | null;
+  captured_at: string | null;
+  processing_status: "ready" | "failed";
+  processing_error: string;
+  download_url: string;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface PaginatedResponse<T> {

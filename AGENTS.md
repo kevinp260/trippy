@@ -1,19 +1,19 @@
-# AGENTS.md — Base Instructions for AI Agents
+# AGENTS.md
 
 ## Mission
 
-Build **Tripline**, a web-first app for storing and navigating personal trip timelines, tickets, links, maps, checklists, and time gaps between travel events.
+Build **Trippy**, a web-first app for storing and navigating personal trip timelines, tickets, links, maps, checklists, media, and time gaps between travel events.
 
-The product must stay simple, flexible, and fast to use. Do not turn it into a complex travel agency, booking, or full expense-management system.
+The Trippy upgrade has been merged into the primary product routes. Do not create new versioned product route trees.
 
 ## Core stack
 
-- Backend: Django + Django REST Framework
-- Database: PostgreSQL
-- Frontend: Next.js App Router + TypeScript
-- Runtime: Docker Compose for dev, staging, and prod
-- Host-level service: Nginx only, for staging and prod reverse proxy
-- File storage: local mounted volume initially; S3-compatible storage later
+- Backend: Django + Django REST Framework.
+- Database: PostgreSQL.
+- Frontend: Next.js App Router + TypeScript.
+- Runtime: Docker Compose for dev, staging, and prod.
+- Host-level service: Nginx only, for staging and prod reverse proxy.
+- File storage: local mounted volume initially; S3-compatible storage later.
 
 ## Product priorities
 
@@ -27,82 +27,38 @@ The product must stay simple, flexible, and fast to use. Do not turn it into a c
 ## Implementation rules
 
 - Keep backend and frontend separate.
-- Backend must expose versioned API endpoints under `/api/v1/`.
+- Backend API endpoints stay under `/api/v1/` unless a new version is explicitly required.
 - Do not rely on Django templates for the main user app.
 - Use Django admin only for internal administration.
-- Use PostgreSQL in all environments, including local dev.
+- Use PostgreSQL in all environments.
 - Do not run PostgreSQL, backend, frontend, Redis, workers, or object-storage services directly on the host.
-- Development should run with Docker Compose only.
-- Nginx is not required in local development.
-- Staging and production Nginx configs must be documented and kept separate.
-- Every environment must have its own Compose file and env file.
+- Development should run with Docker Compose.
 - Never hardcode secrets, domains, ports, API URLs, or database credentials.
 - Prefer simple, readable code over over-engineered abstractions.
 
-## Coding standards
+## Frontend rules
 
-### Backend
+- Use the primary product routes documented in `docs/06-frontend-nextjs.md`.
+- `/globe` is the authenticated home.
+- `/dashboard` redirects to `/globe`; it is not a product destination.
+- Use the Trippy UI direction in `docs/09-ui-brandbook.md`.
+- Keep UI calm, compact, spatial, and data-focused.
+- Use reusable components for shells, timeline cards, detail sections, facts, resources, badges, buttons, empty states, and loading/error surfaces.
+- Do not reintroduce legacy page shells for upgraded product routes.
 
-- Use Django apps with clear boundaries:
-  - `accounts`
-  - `trips`
-  - `timeline`
-  - `attachments`
-  - `sharing`
-- Use DRF serializers and viewsets where appropriate.
-- Use service/helper functions for timeline sorting, gap calculations, and warnings.
-- Keep permissions explicit.
-- Validate file uploads by size and content type.
-- Store datetime fields in UTC; display based on trip/item timezone.
-- Provide pagination, filtering, and search where useful.
+## Data safety
 
-### Frontend
-
-- Use Next.js App Router.
-- Use TypeScript.
-- Use route-based pages, not a single-page-app-only structure.
-- Keep UI minimal, calm, and data-focused.
-- Optimize for mobile web even though desktop is supported.
-- Use reusable components for timeline cards, detail rows, badges, buttons, and empty states.
-- Do not introduce large UI libraries unless clearly justified.
-
-### Docker and deployment
-
-- Create separate Compose files:
-  - `compose.dev.yml`
-  - `compose.staging.yml`
-  - `compose.prod.yml`
-- Create separate env files:
-  - `.env.dev`
-  - `.env.staging`
-  - `.env.prod`
-- Use named volumes for database and media storage.
-- Use healthchecks for database, backend, and frontend where practical.
-- In production, backend should run with Gunicorn.
-- In production, frontend should run as a production Next.js server/container.
-- Do not expose database ports publicly in staging/prod.
-
-## UX rules
-
-- Avoid visual clutter.
-- Primary data: title, time, be-there-at, ticket/map actions.
-- Secondary data: provider, reference code, notes, cost, checklist.
-- Use a small color system with clear meaning.
-- Do not use excessive shadows, gradients, or decorative elements.
-- Empty states must guide the user toward the next useful action.
-- Timeline cards should be readable at a glance.
+- Do not delete, reset, or rewrite user data unless explicitly requested.
+- Do not run destructive database commands without explicit approval and a backup plan.
+- Prefer additive migrations and preserve existing fields unless a data migration is explicitly planned and tested.
 
 ## Definition of done
 
 A feature is done only when:
 
-- Backend model/API behavior works.
-- Permissions are enforced.
-- Frontend can use it through the API.
+- Backend model/API behavior works where applicable.
+- Permissions are enforced where applicable.
+- Frontend uses the API through the existing auth/proxy layer.
 - Docker setup still runs locally.
-- Basic tests are added or updated.
-- Documentation is updated when behavior changes.
-
-## First Codex task
-
-Start with `tasks/phase-01-bootstrap.md` and create the repository skeleton. Do not start building advanced features until the base Dockerized dev environment works.
+- Basic tests/build checks are run or a blocker is documented.
+- Documentation is updated when behavior or routes change.

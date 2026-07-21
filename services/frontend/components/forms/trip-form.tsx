@@ -20,10 +20,12 @@ type TripPayload = {
 export function TripForm({
   trip,
   submitLabel,
+  embedded = false,
   onSubmit,
 }: {
   trip?: Trip | null;
   submitLabel: string;
+  embedded?: boolean;
   onSubmit: (payload: TripPayload) => Promise<void>;
 }) {
   const [values, setValues] = useState({
@@ -77,7 +79,7 @@ export function TripForm({
   }
 
   return (
-    <form className="surface-card form-card" onSubmit={handleSubmit}>
+    <form className={embedded ? "trippy-embedded-form" : "surface-card form-card"} onSubmit={handleSubmit}>
       <div className="form-grid">
         <Field label="Title">
           <TextInput required value={values.title} onChange={(event) => updateField("title", event.target.value)} />

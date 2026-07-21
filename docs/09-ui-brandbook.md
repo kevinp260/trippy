@@ -1,240 +1,130 @@
-# 09 — UI Brandbook
+# 09 — Trippy UI Brandbook
 
-Working brand name: **Tripline**
+Product display name: **Trippy**.
 
-## Brand direction
+## Brand Direction
 
-Tripline should feel:
+Trippy is a personal trip manager and memory companion. It helps travelers retrieve tickets, places, timing, map links, media, booking references, and the next practical action. It is not a discovery marketplace, booking engine, airline site, or travel blog.
 
-- Organized
+Trippy should feel:
+
 - Calm
-- Practical
-- Lightweight
-- Travel-aware without being decorative
+- Organized
+- Spatial
+- Trustworthy
+- Personal
+- Lightweight despite rich data
+- Helpful without being intrusive
 
-Avoid making the UI look like a travel blog, airline website, or booking marketplace. It should feel like a clean personal control panel for a trip.
+## Product Navigation
 
-## Visual principle
+The authenticated home is **Globe** at `/globe`. The old `/dashboard` path redirects to `/globe` and is not a product destination. Do not add versioned product route trees.
 
-The UI should make three things obvious:
+Primary routes:
 
-1. What is next.
-2. Where the ticket/map is.
-3. How much time exists between items.
+- `/globe` — globe-first travel overview.
+- `/today` — current/upcoming trip day view.
+- `/trips` — searchable trip library.
+- `/trips/new` — create trip.
+- `/trips/[tripId]` — trip guide, timeline, places, and map.
+- `/trips/[tripId]/edit` — trip settings.
+- `/trips/[tripId]/timeline/new` — create timeline item/booking plan.
+- `/trips/[tripId]/timeline/[itemId]` — timeline item details and edit mode.
+- `/trips/[tripId]/memories` — private trip media.
+- `/trips/[tripId]/print` — print-friendly itinerary.
+- `/trips/[tripId]/sharing` — owner-managed sharing.
+- `/design-system` — development-only component catalog.
 
-## Color palette
+## Visual Principles
 
-Keep the color system small.
+1. The globe, map, trip, or next action is the page’s visual focus.
+2. Primary information receives high contrast and space.
+3. Secondary metadata is quieter and compact.
+4. Use one dominant action per page or region.
+5. Prefer spacing and grouping over excessive borders and nested cards.
+6. Use one standard card/control radius: 8px unless a component has a specific functional reason.
+7. Use status colors only to communicate meaning.
+8. Restrict glass effects to map/globe overlays.
+9. The interface remains useful when maps, images, or providers fail.
+10. Avoid decorative filler without a functional or orienting purpose.
 
-### Core colors
+## Voice
+
+- Direct and calm.
+- Prefer “Open ticket”, “Be there by”, “Next up”, and “Open map”.
+- Explain uncertainty with labels like “Estimated”, “User-set buffer”, or “Open Google Maps for live directions”.
+- Do not imply live routing, live traffic, or operational data when the app does not have a reliable source.
+
+## Core Tokens
+
+Use semantic roles rather than page-local raw colors.
 
 ```txt
-Background:        #F8FAFC
-Surface:           #FFFFFF
-Surface Muted:     #F1F5F9
-Text Primary:      #0F172A
-Text Secondary:    #64748B
-Border:            #E2E8F0
-Primary:           #2563EB
-Primary Soft:      #DBEAFE
-Accent:            #0F766E
-Accent Soft:       #CCFBF1
-Warning:           #D97706
-Warning Soft:      #FEF3C7
-Danger:            #DC2626
-Danger Soft:       #FEE2E2
-Success:           #16A34A
-Success Soft:      #DCFCE7
+Background:        #f7f9fc
+Surface:           #ffffff
+Surface Subtle:    #f1f5f9
+Surface Strong:    #e6eef5
+Text:              #15294b
+Muted Text:        #66758e
+Border:            #dbe3ed
+Primary:           #0788b7
+Primary Active:    #086f9c
+Primary Soft:      #e6f5fa
+Info:              #1678d2
+Success:           #1b907b
+Warning:           #d97820
+Danger:            #b94747
 ```
-
-### Usage rules
-
-- Use `Primary` for main actions and active states.
-- Use `Accent` for travel/timeline visual cues.
-- Use `Warning` for tight gaps or missing important information.
-- Use `Danger` only for destructive actions or cancelled items.
-- Use `Success` for completed/done states.
-- Do not add random new colors per item type.
 
 ## Typography
 
-Use one clean sans-serif family.
-
-Recommended:
+Use Inter/system sans for the interface. Use the established editorial heading treatment only where the current component system already applies it.
 
 ```txt
-Inter, system-ui, sans-serif
+Caption:       12px
+Secondary UI:  14px
+Body/control:  16px
+Card heading:  20px
+Page heading:  28–32px
+Hero heading:  40–48px
 ```
 
-Type scale:
+Do not scale font size with viewport width. Letter spacing stays at `0`.
 
-```txt
-Page title:       28–32px, 700
-Section title:    20–24px, 650
-Card title:       16–18px, 650
-Body:             14–16px, 400
-Small/meta:       12–13px, 400/500
-```
+## Components
 
-## Layout
+- Use Lucide as the icon set.
+- Use icon buttons for compact commands where the icon is familiar and labeled.
+- Use segmented controls for view modes, toggles for binary settings, and menus/selects for option sets.
+- Keep cards to individual repeated items, modals, and genuinely framed tools.
+- Do not put cards inside cards.
+- Keep form sections to a maximum of two visual levels: major section and field group.
+- Generated timeline item types should not show title override controls; custom/reminder items can have direct titles.
 
-- Max content width: 1100–1200px.
-- Timeline content width: 760–900px.
-- Use cards with clear spacing.
-- Avoid too many panels on one screen.
-- Prefer one strong primary action per screen.
-
-## Component style
-
-### Cards
-
-```txt
-Background: white
-Border: 1px solid Border
-Radius: 16px
-Shadow: very subtle or none
-Padding: 16–20px
-```
-
-### Buttons
-
-Button types:
-
-- Primary
-- Secondary
-- Ghost
-- Danger
-
-Shared sizing:
-
-```txt
-Min height: 44px
-Horizontal padding: 14–16px
-Radius: 12–14px
-```
-
-Avoid many button variants.
-
-### Inputs
-
-Text inputs, selects, date/time fields, and search controls should align visually with buttons.
-
-```txt
-Min height: 44px
-Horizontal padding: 14px
-Radius: 14px
-```
-
-Avoid oversized vertical padding. Inputs should feel compact, calm, and consistent with secondary buttons.
-
-### Badges
-
-Use badges for:
-
-- Item type
-- Status
-- Gap label
-- Missing info warning
-
-Do not overuse badges. Maximum 2–3 per card.
-
-## Timeline card hierarchy
+## Timeline Hierarchy
 
 Primary:
 
-- Time / be-there-at
-- Title
-- Main quick actions: Ticket, Map
+- Time and “Be there by”.
+- Generated display title.
+- Ticket/map actions.
+- Exact place or route endpoints.
 
 Secondary:
 
-- Provider
-- Location
-- Reference code
-- Status
+- Provider.
+- Booking reference.
+- Payment/cost.
+- Documents.
+- Checklist.
+- Generated moments.
 
-Tertiary:
-
-- Notes preview
-- Cost
-- Checklist count
-
-## Timeline gap component
-
-Between cards, show a calm separator:
-
-```txt
-5h free time before concert
-```
-
-Use warning style only for tight gaps:
-
-```txt
-45m gap — tight
-```
-
-## Empty states
-
-Every empty state should include:
-
-- Short title
-- One-sentence explanation
-- One action button
-
-Example:
-
-```txt
-No timeline items yet
-Start by adding your first flight, train, hotel, or event.
-[Add timeline item]
-```
-
-## Icon style
-
-Use one icon set only, such as Lucide icons.
-
-Recommended icons:
-
-- Plane
-- Train
-- Hotel
-- Ticket
-- MapPin
-- Clock
-- Calendar
-- FileText
-- Link
-- CheckCircle
-- AlertTriangle
-
-## Item type visual treatment
-
-Do not assign every item type a different strong color. Use one neutral card style and small type badges/icons.
-
-Preferred:
-
-```txt
-Flight: icon only
-Train: icon only
-Hotel: icon only
-Concert/Event: icon only
-Custom: generic marker
-```
-
-## Motion
-
-Use minimal motion:
-
-- Button hover.
-- Card focus.
-- Accordion open/close if needed.
-
-Avoid animated timelines, parallax, or decorative effects in the MVP.
+Technical map/provider data belongs in collapsed advanced details.
 
 ## Accessibility
 
-- All actions must be keyboard accessible.
+- Every interactive component supports keyboard use and visible focus.
 - Color must not be the only meaning indicator.
-- Use clear focus states.
-- Maintain strong contrast.
 - Buttons must have visible labels or accessible labels.
+- Text must fit within controls across mobile and desktop widths.
+- Loading, empty, error, permission, offline, and provider-unavailable states must use the shared system surfaces.

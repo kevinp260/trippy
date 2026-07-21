@@ -1,11 +1,15 @@
 from __future__ import annotations
 
 import re
-from decimal import Decimal, InvalidOperation
-from urllib.parse import parse_qs, unquote, urlparse
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from urllib.parse import parse_qs, unquote, unquote_plus, urlencode, urlparse
 
 _COORD_RE = re.compile(r"(?P<lat>[+-]?\d+(?:\.\d+)?),(?P<lng>[+-]?\d+(?:\.\d+)?)")
 _GOOGLE_AT_RE = re.compile(r"@(?P<lat>[+-]?\d+(?:\.\d+)?),(?P<lng>[+-]?\d+(?:\.\d+)?)")
+_GOOGLE_DATA_RE = re.compile(
+    r"!3d(?P<lat>[+-]?\d+(?:\.\d+)?)!4d(?P<lng>[+-]?\d+(?:\.\d+)?)"
+)
+_COORDINATE_PRECISION = Decimal("0.000001")
 
 
 def _clean_decimal(value: str) -> Decimal | None:
@@ -29,7 +33,10 @@ def _coordinate_pair(latitude: str, longitude: str) -> tuple[Decimal, Decimal] |
         return None
     if not _valid_coordinates(parsed_latitude, parsed_longitude):
         return None
-    return parsed_latitude, parsed_longitude
+    return (
+        parsed_latitude.quantize(_COORDINATE_PRECISION, rounding=ROUND_HALF_UP),
+        parsed_longitude.quantize(_COORDINATE_PRECISION, rounding=ROUND_HALF_UP),
+    )
 
 
 def _coordinates_from_text(value: str) -> tuple[Decimal, Decimal] | None:
@@ -63,6 +70,15 @@ def parse_maps_url_coordinates(maps_url: str | None) -> tuple[Decimal, Decimal] 
             if coordinates is not None:
                 return coordinates
 
+    decoded_url = unquote(maps_url)
+    google_data_match = _GOOGLE_DATA_RE.search(decoded_url)
+    if google_data_match is not None:
+        coordinates = _coordinate_pair(
+            google_data_match.group("lat"), google_data_match.group("lng")
+        )
+        if coordinates is not None:
+            return coordinates
+
     google_at_match = _GOOGLE_AT_RE.search(unquote(parsed.path))
     if google_at_match is not None:
         coordinates = _coordinate_pair(
@@ -72,6 +88,78 @@ def parse_maps_url_coordinates(maps_url: str | None) -> tuple[Decimal, Decimal] 
             return coordinates
 
     return None
+
+
+def _text_candidate(value: str | None) -> str | None:
+    if not value or _coordinates_from_text(value) is not None:
+        return None
+    candidate = unquote_plus(value).strip().replace("/", " ")
+    candidate = re.sub(r"\s+", " ", candidate)
+    return candidate or None
+
+
+def resolve_maps_url(maps_url: str) -> dict:
+    """Resolve metadata embedded in a map URL without following redirects."""
+    parsed = urlparse(maps_url)
+    hostname = (parsed.hostname or "").lower()
+    query = parse_qs(parsed.query)
+    provider = "other"
+    if hostname == "maps.app.goo.gl" or hostname == "goo.gl":
+        provider = "google"
+        return {
+            "provider": provider,
+            "status": "short_url",
+            "name": None,
+            "address": None,
+            "latitude": None,
+            "longitude": None,
+            "message": "This short link must be expanded in Google Maps before it can be verified.",
+        }
+    if "google." in hostname or hostname.endswith("google.com"):
+        provider = "google"
+    elif hostname == "maps.apple.com":
+        provider = "apple"
+    elif hostname.endswith("openstreetmap.org"):
+        provider = "openstreetmap"
+
+    coordinates = parse_maps_url_coordinates(maps_url)
+    name = None
+    address = None
+    if provider == "google":
+        parts = [part for part in parsed.path.split("/") if part]
+        if "place" in parts:
+            place_index = parts.index("place")
+            if place_index + 1 < len(parts):
+                name = _text_candidate(parts[place_index + 1])
+        if name is None:
+            name = _text_candidate((query.get("query") or query.get("q") or [None])[0])
+    elif provider == "apple":
+        name = _text_candidate((query.get("q") or [None])[0])
+        address = _text_candidate((query.get("address") or [None])[0])
+    elif provider == "openstreetmap":
+        name = _text_candidate((query.get("query") or query.get("q") or [None])[0])
+
+    latitude = str(coordinates[0]) if coordinates else None
+    longitude = str(coordinates[1]) if coordinates else None
+    if coordinates:
+        status = "coordinates"
+        message = "Coordinates were extracted. Confirm the name and address before saving."
+    elif name:
+        status = "name_only"
+        message = "A name was extracted, but this URL does not contain coordinates."
+    else:
+        status = "unresolved"
+        message = "No coordinates or place name could be extracted from this URL."
+
+    return {
+        "provider": provider,
+        "status": status,
+        "name": name,
+        "address": address,
+        "latitude": latitude,
+        "longitude": longitude,
+        "message": message,
+    }
 
 
 def build_google_maps_directions_url(
@@ -86,3 +174,14 @@ def build_google_maps_directions_url(
         f"&origin={origin_latitude},{origin_longitude}"
         f"&destination={destination_latitude},{destination_longitude}"
     )
+
+
+def build_google_maps_place_url(place) -> str:
+    latitude = place.effective_latitude
+    longitude = place.effective_longitude
+    query = (
+        f"{latitude},{longitude}"
+        if latitude is not None and longitude is not None
+        else place.effective_address or place.name
+    )
+    return f"https://www.google.com/maps/search/?{urlencode({'api': '1', 'query': query})}"

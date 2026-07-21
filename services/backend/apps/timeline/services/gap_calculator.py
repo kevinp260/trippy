@@ -25,9 +25,35 @@ def _format_gap_text(minutes: int) -> tuple[str, str]:
     return "free_time", text
 
 
+def _is_internal_plan_transition(current: dict, next_item: dict) -> bool:
+    plan_id = current.get("plan")
+    if not plan_id or plan_id != next_item.get("plan"):
+        return False
+
+    current_kind = current.get("occurrence_kind")
+    next_kind = next_item.get("occurrence_kind")
+    current_sequence = current.get("sequence")
+    next_sequence = next_item.get("sequence")
+
+    if (
+        current_kind == "departure"
+        and next_kind == "arrival"
+        and isinstance(current_sequence, int)
+        and isinstance(next_sequence, int)
+        and next_sequence == current_sequence + 1
+    ):
+        return True
+
+    return current_kind == "check_in" and next_kind == "check_out"
+
+
 def add_gap_metadata(items: list[dict]) -> list[dict]:
     for index, item in enumerate(items):
         if index == len(items) - 1:
+            item["gap_after"] = None
+            continue
+
+        if _is_internal_plan_transition(item, items[index + 1]):
             item["gap_after"] = None
             continue
 

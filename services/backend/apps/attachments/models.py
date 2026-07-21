@@ -2,6 +2,8 @@ import os
 
 from django.conf import settings
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 
 from apps.common.models import UUIDTimeStampedModel
 
@@ -17,6 +19,11 @@ def attachment_upload_to(instance, filename):
         f"trips/{instance.plan.trip_id}/plans/"
         f"{instance.plan_id}/{instance.id}{ext}"
     )
+
+
+def media_upload_to(instance, filename):
+    ext = os.path.splitext(filename)[1].lower()
+    return f"trips/{instance.trip_id}/media/{instance.id}{ext}"
 
 
 class TimelineItemAttachment(UUIDTimeStampedModel):
@@ -57,3 +64,74 @@ class TimelineItemAttachment(UUIDTimeStampedModel):
     @property
     def max_upload_size_bytes(self):
         return settings.MAX_UPLOAD_SIZE_BYTES
+
+
+class MediaAsset(UUIDTimeStampedModel):
+    class MediaType(models.TextChoices):
+        PHOTO = "photo", "Photo"
+        VIDEO = "video", "Video"
+
+    class ProcessingStatus(models.TextChoices):
+        READY = "ready", "Ready"
+        FAILED = "failed", "Failed"
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="media_assets",
+    )
+    trip = models.ForeignKey(
+        "trips.Trip",
+        on_delete=models.CASCADE,
+        related_name="media_assets",
+    )
+    place = models.ForeignKey(
+        "trips.Place",
+        on_delete=models.SET_NULL,
+        related_name="media_assets",
+        blank=True,
+        null=True,
+    )
+    file = models.FileField(upload_to=media_upload_to, max_length=255)
+    title = models.CharField(max_length=255, blank=True)
+    original_filename = models.CharField(max_length=255)
+    content_type = models.CharField(max_length=100)
+    media_type = models.CharField(max_length=16, choices=MediaType.choices)
+    size_bytes = models.PositiveBigIntegerField()
+    width = models.PositiveIntegerField(blank=True, null=True)
+    height = models.PositiveIntegerField(blank=True, null=True)
+    duration_seconds = models.DecimalField(
+        max_digits=10,
+        decimal_places=3,
+        blank=True,
+        null=True,
+    )
+    captured_at = models.DateTimeField(blank=True, null=True)
+    processing_status = models.CharField(
+        max_length=16,
+        choices=ProcessingStatus.choices,
+        default=ProcessingStatus.READY,
+    )
+    processing_error = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ("-captured_at", "-created_at")
+        indexes = [
+            models.Index(
+                fields=("trip", "captured_at"),
+                name="attachments_media_trip_cap_idx",
+            ),
+            models.Index(
+                fields=("trip", "place"),
+                name="attachments_media_trip_pl_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return self.title or self.original_filename
+
+
+@receiver(post_delete, sender=MediaAsset)
+def delete_media_file(sender, instance, **kwargs):
+    if instance.file:
+        instance.file.delete(save=False)

@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone as dt_timezone
+from zoneinfo import ZoneInfo
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -6,7 +7,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from apps.trips.models import Trip
+from apps.trips.models import Place, Trip, TripPlace
 from apps.sharing.models import TripMembership
 
 from .models import TimelineItem, TimelinePlan
@@ -216,6 +217,249 @@ def test_user_can_create_multi_leg_travel_plan_with_timeline_occurrences():
     assert body["timeline_items"][0]["display_title"] == "Tirana to Madrid flight"
     assert body["timeline_items"][1]["display_title"] == "Arrive in Madrid"
     assert TimelineItem.objects.filter(plan_id=body["id"]).count() == 4
+
+    timeline_response = client.get(f"/api/v1/trips/{trip.id}/timeline/")
+    assert timeline_response.status_code == 200
+    timeline_items = timeline_response.json()["items"]
+    assert timeline_items[0]["occurrence_kind"] == "departure"
+    assert timeline_items[1]["occurrence_kind"] == "arrival"
+    assert timeline_items[0]["gap_after"] is None
+    assert timeline_items[1]["gap_after"]["label"] == "free_time"
+
+
+@pytest.mark.django_db
+def test_completing_travel_arrival_completes_departure_and_survives_plan_sync():
+    user = User.objects.create_user(username="arrival-status", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Spain")
+    client = auth_client(user)
+    base = timezone.now().replace(minute=0, second=0, microsecond=0)
+
+    response = client.post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "flight",
+            "status": "booked",
+            "legs": [
+                {
+                    "sequence": 0,
+                    "origin_name": "Tirana",
+                    "destination_name": "Madrid",
+                    "depart_at": (base + timedelta(hours=2)).isoformat(),
+                    "arrive_at": (base + timedelta(hours=5)).isoformat(),
+                },
+            ],
+        },
+        format="json",
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    plan_id = body["id"]
+    departure_id = body["timeline_items"][0]["id"]
+    arrival_id = body["timeline_items"][1]["id"]
+
+    arrival_patch = client.patch(
+        f"/api/v1/timeline-items/{arrival_id}/",
+        {"status": "completed"},
+        format="json",
+    )
+
+    assert arrival_patch.status_code == 200
+    assert TimelineItem.objects.get(id=departure_id).status == "completed"
+    assert TimelineItem.objects.get(id=arrival_id).status == "completed"
+
+    plan_patch = client.patch(
+        f"/api/v1/timeline-plans/{plan_id}/",
+        {"provider_name": "Air Albania"},
+        format="json",
+    )
+
+    assert plan_patch.status_code == 200
+    statuses = {
+        item["occurrence_kind"]: item["status"]
+        for item in plan_patch.json()["timeline_items"]
+    }
+    assert statuses["departure"] == "completed"
+    assert statuses["arrival"] == "completed"
+
+
+@pytest.mark.django_db
+def test_completing_travel_departure_leaves_arrival_pending():
+    user = User.objects.create_user(username="departure-status", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Spain")
+    client = auth_client(user)
+    base = timezone.now().replace(minute=0, second=0, microsecond=0)
+
+    response = client.post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "flight",
+            "status": "booked",
+            "legs": [
+                {
+                    "sequence": 0,
+                    "origin_name": "Tirana",
+                    "destination_name": "Madrid",
+                    "depart_at": (base + timedelta(hours=2)).isoformat(),
+                    "arrive_at": (base + timedelta(hours=5)).isoformat(),
+                },
+            ],
+        },
+        format="json",
+    )
+
+    assert response.status_code == 201
+    departure_id = response.json()["timeline_items"][0]["id"]
+    arrival_id = response.json()["timeline_items"][1]["id"]
+
+    departure_patch = client.patch(
+        f"/api/v1/timeline-items/{departure_id}/",
+        {"status": "completed"},
+        format="json",
+    )
+
+    assert departure_patch.status_code == 200
+    assert TimelineItem.objects.get(id=departure_id).status == "completed"
+    assert TimelineItem.objects.get(id=arrival_id).status == "booked"
+
+
+@pytest.mark.django_db
+def test_travel_plan_resolves_structured_endpoints_and_attaches_them_to_trip():
+    user = User.objects.create_user(username="structured", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Structured Spain")
+
+    response = auth_client(user).post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "flight",
+            "legs": [
+                {
+                    "sequence": 0,
+                    "origin_ref": {
+                        "category": "airport",
+                        "place_input": {
+                            "name": "Tirana International Airport",
+                            "locality_name": "Tirana",
+                            "country_code": "AL",
+                            "latitude": "41.419132",
+                            "longitude": "19.713703",
+                        },
+                    },
+                    "destination_ref": {
+                        "category": "airport",
+                        "place_input": {
+                            "name": "Valencia Airport",
+                            "locality_name": "Valencia",
+                            "country_code": "ES",
+                            "latitude": "39.489300",
+                            "longitude": "-0.481600",
+                        },
+                    },
+                }
+            ],
+        },
+        format="json",
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    leg = body["legs"][0]
+    assert leg["origin_place"] is not None
+    assert leg["destination_place"] is not None
+    assert TripPlace.objects.filter(trip=trip).count() == 2
+    occurrences = body["timeline_items"]
+    assert occurrences[0]["place"] == leg["origin_place"]
+    assert occurrences[1]["place"] == leg["destination_place"]
+    assert occurrences[0]["display_title"] == "Tirana to Valencia flight"
+    assert occurrences[1]["display_title"] == "Arrive in Valencia"
+    assert Place.objects.filter(owner=user).count() == 2
+
+
+@pytest.mark.django_db
+def test_repeated_custom_endpoints_reuse_saved_trip_places():
+    user = User.objects.create_user(username="deduplicated", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Return flight")
+    tirana = {
+        "name": "Tirana International Airport",
+        "latitude": "41.419132",
+        "longitude": "19.713703",
+    }
+    valencia = {
+        "name": "Valencia Airport",
+        "latitude": "39.488013",
+        "longitude": "-0.480914",
+    }
+
+    response = auth_client(user).post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "flight",
+            "legs": [
+                {
+                    "sequence": 0,
+                    "origin_ref": {"category": "airport", "place_input": tirana},
+                    "destination_ref": {
+                        "category": "airport",
+                        "place_input": valencia,
+                    },
+                },
+                {
+                    "sequence": 1,
+                    "origin_ref": {
+                        "category": "airport",
+                        "place_input": valencia,
+                    },
+                    "destination_ref": {
+                        "category": "airport",
+                        "place_input": {
+                            **tirana,
+                            "name": "  tirana   international airport  ",
+                        },
+                    },
+                },
+            ],
+        },
+        format="json",
+    )
+
+    assert response.status_code == 201
+    legs = response.json()["legs"]
+    assert legs[0]["origin_place"] == legs[1]["destination_place"]
+    assert legs[0]["destination_place"] == legs[1]["origin_place"]
+    assert Place.objects.filter(owner=user).count() == 2
+    assert TripPlace.objects.filter(trip=trip).count() == 2
+
+
+@pytest.mark.django_db
+def test_custom_places_with_same_name_and_different_coordinates_remain_distinct():
+    user = User.objects.create_user(username="distinct-places", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Two terminals")
+
+    response = auth_client(user).post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "transport",
+            "origin_ref": {
+                "place_input": {
+                    "name": "Central Station",
+                    "latitude": "40.000000",
+                    "longitude": "20.000000",
+                }
+            },
+            "destination_ref": {
+                "place_input": {
+                    "name": "Central Station",
+                    "latitude": "41.000000",
+                    "longitude": "21.000000",
+                }
+            },
+        },
+        format="json",
+    )
+
+    assert response.status_code == 201
+    assert response.json()["origin_place"] != response.json()["destination_place"]
+    assert Place.objects.filter(owner=user).count() == 2
 
 
 @pytest.mark.django_db
@@ -457,9 +701,11 @@ def test_hotel_check_in_can_be_pinned_after_arrival_across_surfaces():
         owner=user, title="Pinned Stay", timezone="Europe/Tirane"
     )
     client = auth_client(user)
-    base = timezone.now().replace(minute=0, second=0, microsecond=0) + timedelta(
-        hours=2
+    display_timezone = ZoneInfo(trip.timezone)
+    base_local = (timezone.localtime(timezone.now(), display_timezone) + timedelta(days=1)).replace(
+        hour=8, minute=0, second=0, microsecond=0
     )
+    base = base_local.astimezone(dt_timezone.utc)
 
     flight_response = client.post(
         f"/api/v1/trips/{trip.id}/plans/",
@@ -513,7 +759,7 @@ def test_hotel_check_in_can_be_pinned_after_arrival_across_surfaces():
     timeline_response = client.get(f"/api/v1/trips/{trip.id}/timeline/")
     overview_response = client.get(f"/api/v1/trips/{trip.id}/overview/")
     today_response = client.get(
-        f"/api/v1/timeline-items/today/?date={timezone.localdate().isoformat()}&timezone=Europe/Tirane"
+        f"/api/v1/timeline-items/today/?date={base_local.date().isoformat()}&timezone=Europe/Tirane"
     )
 
     assert timeline_response.status_code == 200
@@ -894,6 +1140,52 @@ def test_hotel_occurrence_statuses_survive_plan_updates():
     }
     assert statuses["check_in"] == "completed"
     assert statuses["check_out"] == "booked"
+
+
+@pytest.mark.django_db
+def test_completing_hotel_check_out_completes_check_in_and_survives_plan_sync():
+    user = User.objects.create_user(username="checkout-status", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Hotel Status Trip")
+    client = auth_client(user)
+
+    create_response = client.post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "hotel",
+            "location_name": "Central Stay",
+            "status": "booked",
+        },
+        format="json",
+    )
+
+    assert create_response.status_code == 201
+    plan_id = create_response.json()["id"]
+    check_in_id = create_response.json()["timeline_items"][0]["id"]
+    check_out_id = create_response.json()["timeline_items"][1]["id"]
+
+    check_out_patch = client.patch(
+        f"/api/v1/timeline-items/{check_out_id}/",
+        {"status": "completed"},
+        format="json",
+    )
+
+    assert check_out_patch.status_code == 200
+    assert TimelineItem.objects.get(id=check_in_id).status == "completed"
+    assert TimelineItem.objects.get(id=check_out_id).status == "completed"
+
+    plan_patch = client.patch(
+        f"/api/v1/timeline-plans/{plan_id}/",
+        {"reference_code": "STAY-42"},
+        format="json",
+    )
+
+    assert plan_patch.status_code == 200
+    statuses = {
+        item["occurrence_kind"]: item["status"]
+        for item in plan_patch.json()["timeline_items"]
+    }
+    assert statuses["check_in"] == "completed"
+    assert statuses["check_out"] == "completed"
 
 
 @pytest.mark.django_db

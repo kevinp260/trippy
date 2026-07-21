@@ -22,6 +22,8 @@ type AuthTokens = { access: string; refresh?: string };
 // single refresh attempt or the losing request can accidentally use a token
 // that has just been blacklisted by the winning one.
 const inFlightRefreshes = new Map<string, Promise<AuthTokens | null>>();
+const recentRefreshes = new Map<string, { tokens: AuthTokens; expiresAt: number }>();
+const REFRESH_RESULT_GRACE_MS = 15_000;
 
 function buildBackendUrl(path: string, search: string) {
   return `${apiBaseUrl}${path}${search}`;
@@ -78,14 +80,34 @@ async function refreshAccessToken(refreshToken: string) {
 }
 
 async function getSharedRefreshResult(refreshToken: string) {
+  const now = Date.now();
+  for (const [token, result] of recentRefreshes) {
+    if (result.expiresAt <= now) recentRefreshes.delete(token);
+  }
+
+  const recent = recentRefreshes.get(refreshToken);
+  if (recent && recent.expiresAt > now) {
+    return recent.tokens;
+  }
+
   const existing = inFlightRefreshes.get(refreshToken);
   if (existing) {
     return existing;
   }
 
-  const refreshPromise = refreshAccessToken(refreshToken).finally(() => {
-    inFlightRefreshes.delete(refreshToken);
-  });
+  const refreshPromise = refreshAccessToken(refreshToken)
+    .then((tokens) => {
+      if (tokens?.access) {
+        recentRefreshes.set(refreshToken, {
+          tokens,
+          expiresAt: Date.now() + REFRESH_RESULT_GRACE_MS,
+        });
+      }
+      return tokens;
+    })
+    .finally(() => {
+      inFlightRefreshes.delete(refreshToken);
+    });
 
   inFlightRefreshes.set(refreshToken, refreshPromise);
   return refreshPromise;
@@ -139,15 +161,18 @@ export async function handleAuthenticatedProxy(
 
   let accessToken = access;
   let rotatedTokens: AuthTokens | null = null;
+  let refreshAttempted = false;
 
   if (!accessToken && refresh) {
+    refreshAttempted = true;
     rotatedTokens = await getSharedRefreshResult(refresh);
     accessToken = rotatedTokens?.access ?? null;
   }
 
   let backendResponse = await forwardToBackend(request, backendPath, accessToken, bodyBuffer);
 
-  if (backendResponse.status === 401 && refresh) {
+  if (backendResponse.status === 401 && refresh && !refreshAttempted) {
+    refreshAttempted = true;
     rotatedTokens = await getSharedRefreshResult(refresh);
     accessToken = rotatedTokens?.access ?? null;
 

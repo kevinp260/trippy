@@ -17,7 +17,7 @@ type AuthMode = "login" | "register";
 
 export function AuthLanding({
   initialMode = "login",
-  initialNextPath = "/trips",
+  initialNextPath = "/globe",
   initialNotice = null,
 }: {
   initialMode?: AuthMode;

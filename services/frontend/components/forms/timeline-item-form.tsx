@@ -3,8 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { formatDateTimeInput, parseDateTimeInput } from "../../lib/formatters";
-import type { CanonicalKnownPlace } from "../../lib/known-places";
-import type { TimelineItem, TimelineItemType } from "../../types";
+import type { TimelineItem, TimelineItemType, TripPlace, TripPlaceCategory } from "../../types";
 import {
   orderedTimelineTypes,
   timelinePaymentStatusIcons,
@@ -23,22 +22,26 @@ import {
   TextareaInput,
 } from "./field-controls";
 import { TimezoneField } from "./timezone-field";
+import { emptyEndpointDraft, endpointReference, PlaceEndpointField, type EndpointPlaceDraft } from "./place-endpoint-field";
 
-const TRANSFER_LIKE_TYPES: TimelineItemType[] = ["transport"];
+const ROUTE_LIKE_TYPES: TimelineItemType[] = ["flight", "train", "bus", "transport"];
 
 
 export function TimelineItemForm({
   item,
   tripTimezone,
   submitLabel,
-  knownPlaces = [],
+  embedded = false,
+  tripPlaces = [],
   onSubmit,
 }: {
   item?: TimelineItem | null;
   tripTimezone?: string | null;
-  knownPlaces?: CanonicalKnownPlace[];
+  knownPlaces?: unknown;
+  tripPlaces?: TripPlace[];
   submitLabel: string;
-  onSubmit: (payload: Record<string, string | number | null>) => Promise<void>;
+  embedded?: boolean;
+  onSubmit: (payload: Record<string, unknown>) => Promise<void>;
 }) {
   const [values, setValues] = useState({
     type: item?.type ?? "flight",
@@ -64,16 +67,28 @@ export function TimelineItemForm({
     manual_order: item ? String(item.manual_order) : "",
   });
   const [timezoneInherited, setTimezoneInherited] = useState(Boolean(!item?.timezone && tripTimezone));
+  const [locationPlace, setLocationPlace] = useState<EndpointPlaceDraft>(() => emptyEndpointDraft({
+    placeId: item?.place ?? "",
+    saveAsPlace: Boolean(item?.place),
+    name: item?.location_name ?? "",
+    address: item?.address ?? "",
+    mapsUrl: item?.maps_url ?? "",
+  }));
+  const [originPlace, setOriginPlace] = useState<EndpointPlaceDraft>(() => emptyEndpointDraft({
+    placeId: item?.origin_place ?? "",
+    saveAsPlace: Boolean(item?.origin_place),
+    name: item?.origin_name ?? "",
+    mapsUrl: item?.maps_url ?? "",
+  }));
+  const [destinationPlace, setDestinationPlace] = useState<EndpointPlaceDraft>(() => emptyEndpointDraft({
+    placeId: item?.destination_place ?? "",
+    saveAsPlace: Boolean(item?.destination_place),
+    name: item?.destination_name ?? "",
+    mapsUrl: item?.maps_url ?? "",
+  }));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const isTransferLike = TRANSFER_LIKE_TYPES.includes(values.type as TimelineItemType);
-  const knownPlaceSelectOptions = [
-    { value: "", label: "Choose a known place" },
-    ...knownPlaces.map((place) => ({
-      value: place.id,
-      label: place.label,
-    })),
-  ];
+  const isRouteLike = ROUTE_LIKE_TYPES.includes(values.type as TimelineItemType);
 
   useEffect(() => {
     setValues({
@@ -100,19 +115,13 @@ export function TimelineItemForm({
       manual_order: item ? String(item.manual_order) : "",
     });
     setTimezoneInherited(Boolean(!item?.timezone && tripTimezone));
+    setLocationPlace(emptyEndpointDraft({ placeId: item?.place ?? "", saveAsPlace: Boolean(item?.place), name: item?.location_name ?? "", address: item?.address ?? "", mapsUrl: item?.maps_url ?? "" }));
+    setOriginPlace(emptyEndpointDraft({ placeId: item?.origin_place ?? "", saveAsPlace: Boolean(item?.origin_place), name: item?.origin_name ?? "", mapsUrl: item?.maps_url ?? "" }));
+    setDestinationPlace(emptyEndpointDraft({ placeId: item?.destination_place ?? "", saveAsPlace: Boolean(item?.destination_place), name: item?.destination_name ?? "", mapsUrl: item?.maps_url ?? "" }));
   }, [item, tripTimezone]);
 
   function updateField(key: string, value: string) {
     setValues((current) => ({ ...current, [key]: value }));
-  }
-
-  function updateKnownPlace(kind: "origin" | "destination", placeId: string) {
-    const selectedPlace = knownPlaces.find((place) => place.id === placeId);
-    setValues((current) => ({
-      ...current,
-      [`${kind}_item_id`]: placeId,
-      [`${kind}_name`]: selectedPlace?.locationName ?? current[`${kind}_name` as "origin_name" | "destination_name"],
-    }));
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -121,7 +130,8 @@ export function TimelineItemForm({
     setError(null);
 
     try {
-      const payload: Record<string, string | number | null> = {
+      const category: TripPlaceCategory = values.type === "hotel" ? "hotel" : values.type === "restaurant" ? "restaurant" : values.type === "activity" ? "activity" : values.type === "flight" ? "airport" : ["train", "bus"].includes(values.type) ? "station" : "other";
+      const payload: Record<string, unknown> = {
         type: values.type,
         title: values.title,
         description: values.description || null,
@@ -145,6 +155,9 @@ export function TimelineItemForm({
         cost_currency: values.cost_currency || null,
         payment_status: values.payment_status,
         status: values.status,
+        location_ref: endpointReference(locationPlace, category),
+        origin_ref: endpointReference(originPlace, category),
+        destination_ref: endpointReference(destinationPlace, category),
       };
 
       if (values.manual_order.trim()) {
@@ -162,7 +175,7 @@ export function TimelineItemForm({
   }
 
   return (
-    <form className="surface-card form-card" onSubmit={handleSubmit}>
+    <form className={embedded ? "trippy-embedded-form" : "surface-card form-card"} onSubmit={handleSubmit}>
       <div className="form-grid">
         <Field label="Type">
           <SelectInput
@@ -191,50 +204,16 @@ export function TimelineItemForm({
         <Field label="End at">
           <DateTimeInput value={values.end_at} onChange={(value) => updateField("end_at", value)} />
         </Field>
-        <TimezoneField
-          value={values.timezone}
-          onChange={(value) => {
-            updateField("timezone", value || tripTimezone || "");
-            setTimezoneInherited(!value && Boolean(tripTimezone));
-          }}
-          helpText={
-            timezoneInherited && tripTimezone
-              ? `Inheriting the trip timezone. Use the item's local timezone if the ticket time is from elsewhere.`
-              : "Use the item's local timezone if the ticket time is from elsewhere."
-          }
-        />
-        {isTransferLike ? (
+        {isRouteLike ? (
           <>
-            <Field label="From">
-              <SelectInput
-                ariaLabel="From"
-                options={knownPlaceSelectOptions}
-                value={values.origin_item_id}
-                onValueChange={(value) => updateKnownPlace("origin", value)}
-              />
-            </Field>
-            <Field label="To">
-              <SelectInput
-                ariaLabel="To"
-                options={knownPlaceSelectOptions}
-                value={values.destination_item_id}
-                onValueChange={(value) => updateKnownPlace("destination", value)}
-              />
-            </Field>
-            <Field label="Custom from">
-              <TextInput value={values.origin_name} onChange={(event) => updateField("origin_name", event.target.value)} />
-            </Field>
-            <Field label="Custom to">
-              <TextInput value={values.destination_name} onChange={(event) => updateField("destination_name", event.target.value)} />
-            </Field>
+            {item?.trip ? <PlaceEndpointField label="From" onChange={(value) => { setOriginPlace(value); updateField("origin_name", value.localityName || value.name); }} tripId={item.trip} tripPlaces={tripPlaces} value={originPlace} /> : null}
+            {item?.trip ? <PlaceEndpointField label="To" onChange={(value) => { setDestinationPlace(value); updateField("destination_name", value.localityName || value.name); }} tripId={item.trip} tripPlaces={tripPlaces} value={destinationPlace} /> : null}
           </>
         ) : null}
-        <Field label="Location name">
-          <TextInput value={values.location_name} onChange={(event) => updateField("location_name", event.target.value)} />
-        </Field>
-        <Field label="Maps URL">
-          <TextInput value={values.maps_url} onChange={(event) => updateField("maps_url", event.target.value)} />
-        </Field>
+        {!isRouteLike && item?.trip ? <PlaceEndpointField label="Location" onChange={(value) => {
+          setLocationPlace(value);
+          setValues((current) => ({ ...current, location_name: value.name, address: value.address, maps_url: value.mapsUrl }));
+        }} tripId={item.trip} tripPlaces={tripPlaces} value={locationPlace} /> : null}
         <Field label="Provider">
           <TextInput value={values.provider_name} onChange={(event) => updateField("provider_name", event.target.value)} />
         </Field>
@@ -279,17 +258,31 @@ export function TimelineItemForm({
             onValueChange={(value) => updateField("status", value)}
           />
         </Field>
-        <Field label="Manual order">
-          <TextInput
-            type="number"
-            value={values.manual_order}
-            onChange={(event) => updateField("manual_order", event.target.value)}
-            placeholder="Auto"
-          />
-        </Field>
-        <Field fullWidth label="Address">
-          <TextareaInput rows={3} value={values.address} onChange={(event) => updateField("address", event.target.value)} />
-        </Field>
+        <details className="field-full plan-advanced-details">
+          <summary>Advanced timing and details</summary>
+          <div className="plan-advanced-grid">
+            <TimezoneField
+              value={values.timezone}
+              onChange={(value) => {
+                updateField("timezone", value || tripTimezone || "");
+                setTimezoneInherited(!value && Boolean(tripTimezone));
+              }}
+              helpText={
+                timezoneInherited && tripTimezone
+                  ? `Inheriting the trip timezone. Use the item's local timezone if the ticket time is from elsewhere.`
+                  : "Use the item's local timezone if the ticket time is from elsewhere."
+              }
+            />
+            <Field label="Manual order">
+              <TextInput
+                type="number"
+                value={values.manual_order}
+                onChange={(event) => updateField("manual_order", event.target.value)}
+                placeholder="Auto"
+              />
+            </Field>
+          </div>
+        </details>
         <Field fullWidth label="Description">
           <TextareaInput rows={4} value={values.description} onChange={(event) => updateField("description", event.target.value)} />
         </Field>

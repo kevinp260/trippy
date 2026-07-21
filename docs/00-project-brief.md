@@ -2,7 +2,7 @@
 
 ## Product summary
 
-Tripline is a personal travel timeline app. It stores trips, timeline items, tickets, maps, notes, booking references, and practical details so users can quickly answer:
+Trippy is a personal travel timeline app. It stores trips, timeline items, tickets, maps, notes, booking references, and practical details so users can quickly answer:
 
 - What is next?
 - Where do I need to be?
@@ -26,7 +26,7 @@ The app displays these as a timeline with quick-access tickets, app links, map l
 
 ## Main user value
 
-Most existing tools are either too broad, too strict, or focused on bookings. Tripline should be a lightweight personal itinerary organizer that accepts incomplete data and still remains useful.
+Most existing tools are either too broad, too strict, or focused on bookings. Trippy should be a lightweight personal itinerary organizer that accepts incomplete data and still remains useful.
 
 ## Non-goals for the MVP
 

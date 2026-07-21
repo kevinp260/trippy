@@ -17,7 +17,7 @@ import {
   Heading,
   Popover,
 } from "react-aria-components";
-import { parseDate, parseDateTime } from "@internationalized/date";
+import { parseDate } from "@internationalized/date";
 import type {
   InputHTMLAttributes,
   KeyboardEvent,
@@ -29,9 +29,6 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 function joinClasses(...values: Array<string | false | null | undefined>) {
   return values.filter(Boolean).join(" ");
 }
-
-const HOUR_OPTIONS = Array.from({ length: 24 }, (_, index) => index.toString().padStart(2, "0"));
-const MINUTE_OPTIONS = Array.from({ length: 60 }, (_, index) => index.toString().padStart(2, "0"));
 
 function ControlShell({
   children,
@@ -188,89 +185,46 @@ export function DateTimeInput({
   name,
   id,
 }: DatePickerProps) {
-  const timeValue = value?.slice(11, 16) ?? "";
-  const selectedHour = timeValue ? timeValue.slice(0, 2) : "00";
-  const selectedMinute = timeValue ? timeValue.slice(3, 5) : "00";
+  const inputRef = useRef<HTMLInputElement | null>(null);
 
-  function updateTimePart(nextHour: string, nextMinute: string) {
-    if (!value) {
+  function openNativePicker() {
+    const input = inputRef.current as (HTMLInputElement & { showPicker?: () => void }) | null;
+
+    if (!input || disabled) {
       return;
     }
 
-    onChange(`${value.slice(0, 10)}T${nextHour}:${nextMinute}`);
+    input.focus();
+
+    try {
+      input.showPicker?.();
+    } catch {
+      // Some browsers only allow showPicker from direct user gestures.
+    }
   }
 
   return (
-    <AriaDatePicker
-      className="tripline-aria-picker"
-      granularity="minute"
-      hourCycle={24}
-      id={id}
-      isDisabled={disabled}
-      name={name}
-      value={value ? parseDateTime(value) : null}
-      onChange={(nextValue) => onChange(nextValue ? nextValue.toString().slice(0, 16) : "")}
-    >
-      <AriaGroup className="field-control has-icon tripline-aria-picker-group">
-        <AriaDateInput className="tripline-aria-date-input">
-          {(segment) => <DateSegment className="tripline-aria-date-segment" segment={segment} />}
-        </AriaDateInput>
-        <AriaButton className="tripline-aria-picker-button">
-          <CalendarDays size={18} strokeWidth={1.75} />
-        </AriaButton>
-      </AriaGroup>
-      <CalendarPopover
-        sideContent={
-          <>
-            <header className="tripline-aria-side-header">
-              <h3 className="tripline-aria-side-heading">Time</h3>
-            </header>
-            <div className="tripline-aria-time-grid">
-              <label className="tripline-aria-time-control">
-                <span className="tripline-aria-time-label">Hour</span>
-                <div className="tripline-aria-time-select-shell">
-                  <select
-                    className="tripline-aria-time-select"
-                    disabled={disabled || !value}
-                    value={selectedHour}
-                    onChange={(event) => updateTimePart(event.target.value, selectedMinute)}
-                  >
-                    {HOUR_OPTIONS.map((hour) => (
-                      <option key={hour} value={hour}>
-                        {hour}
-                      </option>
-                    ))}
-                  </select>
-                  <span className="tripline-aria-time-select-icon">
-                    <ChevronDown size={16} strokeWidth={1.9} />
-                  </span>
-                </div>
-              </label>
-              <label className="tripline-aria-time-control">
-                <span className="tripline-aria-time-label">Minute</span>
-                <div className="tripline-aria-time-select-shell">
-                  <select
-                    className="tripline-aria-time-select"
-                    disabled={disabled || !value}
-                    value={selectedMinute}
-                    onChange={(event) => updateTimePart(selectedHour, event.target.value)}
-                  >
-                    {MINUTE_OPTIONS.map((minute) => (
-                      <option key={minute} value={minute}>
-                        {minute}
-                      </option>
-                    ))}
-                  </select>
-                  <span className="tripline-aria-time-select-icon">
-                    <ChevronDown size={16} strokeWidth={1.9} />
-                  </span>
-                </div>
-              </label>
-            </div>
-          </>
-        }
+    <div className="field-control has-icon native-date-time-control">
+      <input
+        ref={inputRef}
+        className="field-input native-date-time-input"
+        disabled={disabled}
+        id={id}
+        name={name}
+        type="datetime-local"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
       />
-    </AriaDatePicker>
+      <button
+        aria-label="Open date and time picker"
+        className="field-control-icon native-date-time-button"
+        disabled={disabled}
+        type="button"
+        onClick={openNativePicker}
+      >
+        <CalendarDays size={18} strokeWidth={1.75} />
+      </button>
+    </div>
   );
 }
 

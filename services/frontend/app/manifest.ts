@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Trippy",
     short_name: "Trippy",
     description: "Timeline-first travel planning for your personal trips.",
-    start_url: "/trips",
+    start_url: "/globe",
     scope: "/",
     display: "standalone",
     orientation: "portrait",
@@ -39,6 +39,13 @@ export default function manifest(): MetadataRoute.Manifest {
       },
     ],
     shortcuts: [
+      {
+        name: "Globe",
+        short_name: "Globe",
+        description: "Open your travel globe.",
+        url: "/globe",
+        icons: [{ src: "/pwa/icon-192.png", sizes: "192x192", type: "image/png" }],
+      },
       {
         name: "Today",
         short_name: "Today",

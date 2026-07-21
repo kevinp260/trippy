@@ -12,10 +12,16 @@ services/frontend/
     page.tsx
     login/page.tsx
     register/page.tsx
+    globe/page.tsx
     dashboard/page.tsx
+    today/page.tsx
     trips/page.tsx
     trips/new/page.tsx
     trips/[tripId]/page.tsx
+    trips/[tripId]/edit/page.tsx
+    trips/[tripId]/memories/page.tsx
+    trips/[tripId]/print/page.tsx
+    trips/[tripId]/sharing/page.tsx
     trips/[tripId]/timeline/new/page.tsx
     trips/[tripId]/timeline/[itemId]/page.tsx
     share/[token]/page.tsx
@@ -34,14 +40,22 @@ services/frontend/
 
 ## Route purpose
 
-- `/` — landing page.
-- `/dashboard` — overview of upcoming trips.
-- `/trips` — trip list.
+- `/` — login/register landing page; authenticated users continue to `/globe` by default.
+- `/globe` — authenticated globe-first travel overview.
+- `/dashboard` — compatibility redirect to `/globe`.
+- `/today` — current/upcoming trip day view.
+- `/trips` — searchable trip library.
 - `/trips/new` — create trip.
-- `/trips/[tripId]` — trip timeline overview.
-- `/trips/[tripId]/timeline/new` — create timeline item.
-- `/trips/[tripId]/timeline/[itemId]` — item detail/edit.
-- `/share/[token]` — read-only shared itinerary.
+- `/trips/[tripId]` — trip guide, timeline, places, and map.
+- `/trips/[tripId]/edit` — trip settings.
+- `/trips/[tripId]/timeline/new` — create timeline item or booking plan.
+- `/trips/[tripId]/timeline/[itemId]` — item details with edit mode.
+- `/trips/[tripId]/memories` — private trip media.
+- `/trips/[tripId]/print` — print-friendly itinerary.
+- `/trips/[tripId]/sharing` — owner-managed sharing.
+- `/share/[token]` — invite acceptance flow.
+- `/design-system` — development-only component catalog.
+- Do not add versioned product route trees; the upgrade has been merged into the primary route tree.
 
 ## API client
 

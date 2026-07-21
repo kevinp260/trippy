@@ -109,7 +109,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         applyVerificationRequiredState(error.email);
         return;
       }
-      applySignedOutState();
+      if (error instanceof ApiError && error.status === 401) {
+        applySignedOutState();
+      } else {
+        // A provider or network failure is not proof that the refresh session
+        // ended. Keep protected routing active and let subsequent API calls retry.
+        setAuthState((current) => ({ ...current, ready: true, hasSession: true }));
+      }
       throw error;
     }
   }, [applySignedInState, applySignedOutState, applyVerificationRequiredState]);

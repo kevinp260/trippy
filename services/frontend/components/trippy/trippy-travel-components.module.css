@@ -1,0 +1,118 @@
+.travelIcon,
+.metricIcon {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 8px;
+}
+
+.travelIcon {
+  width: 42px;
+  height: 42px;
+}
+
+.travelIconCompact {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+}
+
+.toneBlue { background: #e8f5fb; color: #0788bd; }
+.toneTeal { background: #e6f7f5; color: #149786; }
+.toneOrange { background: #fff1e7; color: #ee7b2b; }
+.toneViolet { background: #f2ebff; color: #8657d7; }
+.tonePink { background: #ffedf4; color: #ec5c93; }
+.toneCoral { background: #fff0eb; color: #e96a4a; }
+.toneGreen { background: #e9f7ef; color: #338d63; }
+.toneSlate { background: #edf2f6; color: #59718a; }
+
+.metricCard {
+  display: grid;
+  min-width: 0;
+  min-height: 148px;
+  align-content: start;
+  justify-items: start;
+  gap: 5px;
+  padding: 14px;
+  border: 1px solid var(--trippy-glass-border, rgba(255, 255, 255, 0.74));
+  border-radius: 8px;
+  background: var(--trippy-glass-surface, rgba(248, 252, 255, 0.7));
+  box-shadow: var(--trippy-glass-shadow, 0 14px 34px rgba(29, 55, 88, 0.14));
+  backdrop-filter: var(--trippy-glass-filter, blur(16px) saturate(1.16));
+  -webkit-backdrop-filter: var(--trippy-glass-filter, blur(16px) saturate(1.16));
+}
+
+.metricIcon {
+  width: 38px;
+  height: 38px;
+  margin-bottom: 5px;
+  border-radius: 50%;
+}
+
+.metricCard > strong {
+  color: #14294b;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.metricCard > span:not(.metricIcon) {
+  overflow: hidden;
+  color: #66758e;
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.metricCard > a {
+  margin-top: auto;
+  color: #0b80b3;
+  font-size: 10px;
+  font-weight: 750;
+}
+
+@media (max-width: 860px) {
+  .metricCard {
+    min-height: 82px;
+    place-content: center;
+    justify-items: center;
+    padding: 6px;
+  }
+
+  .metricIcon,
+  .metricCard > a {
+    display: none;
+  }
+
+  .metricCard > strong {
+    font-size: 20px;
+  }
+
+  .metricCard > span:not(.metricIcon) {
+    font-size: 8px;
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+}
+
+@media (max-height: 850px) and (min-width: 861px) {
+  .metricCard {
+    min-height: 96px;
+    padding: 10px;
+  }
+
+  .metricIcon {
+    width: 30px;
+    height: 30px;
+    margin-bottom: 1px;
+  }
+
+  .metricCard > strong {
+    font-size: 22px;
+  }
+
+  .metricCard > a {
+    display: none;
+  }
+}

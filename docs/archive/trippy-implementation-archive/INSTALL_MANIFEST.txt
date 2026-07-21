@@ -1,0 +1,5 @@
+Installed: 2026-07-16T10:59:09.869578+00:00
+Repository root: /home/kevin-piranjani/Desktop/trippy
+Legacy AGENTS preserved: True
+Root entry point: AGENTS.md
+Documentation root: docs/archive/trippy-implementation-archive/

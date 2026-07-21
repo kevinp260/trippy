@@ -33,7 +33,7 @@ export default async function HomePage({
 }) {
   const params = await searchParams;
   const mode = getSingleParam(params.mode, "login") === "register" ? "register" : "login";
-  const nextPath = getSingleParam(params.next, "/trips");
+  const nextPath = getSingleParam(params.next, "/globe");
   const verified = getSingleParam(params.verified, "");
   const registered = getSingleParam(params.registered, "");
 

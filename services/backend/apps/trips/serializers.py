@@ -1,14 +1,247 @@
+from django.db import transaction
 from django.db.models import Count, Q
+from django.utils import timezone
 from rest_framework import serializers
 
 from apps.timeline.models import TimelineItem
 from apps.timeline.serializers import TimelineItemReadSerializer
 from apps.timeline.services.gap_calculator import add_gap_metadata
+from apps.timeline.services.today import build_today_queryset, resolve_display_timezone
 from apps.timeline.services.timeline_ordering import get_timeline_items
 from apps.timeline.services.warnings import build_trip_summary
+from apps.timeline.services.maps import resolve_maps_url
 from apps.sharing.services import trip_role_for_user
 
-from .models import Trip
+from .models import Place, Trip, TripDestination, TripPlace
+from .services.places import resolve_owner_place
+
+
+def _validate_coordinate_pair(attrs, latitude_field, longitude_field, instance=None):
+    latitude = attrs.get(latitude_field, getattr(instance, latitude_field, None))
+    longitude = attrs.get(longitude_field, getattr(instance, longitude_field, None))
+    if (latitude is None) != (longitude is None):
+        raise serializers.ValidationError(
+            {longitude_field: ["Latitude and longitude must be supplied together."]}
+        )
+
+
+class PlaceSerializer(serializers.ModelSerializer):
+    effective_address = serializers.CharField(read_only=True, allow_null=True)
+    effective_locality_name = serializers.CharField(read_only=True, allow_null=True)
+    effective_country_code = serializers.CharField(read_only=True, allow_blank=True)
+    effective_latitude = serializers.DecimalField(
+        max_digits=9, decimal_places=6, read_only=True, allow_null=True
+    )
+    effective_longitude = serializers.DecimalField(
+        max_digits=9, decimal_places=6, read_only=True, allow_null=True
+    )
+
+    class Meta:
+        model = Place
+        fields = (
+            "id",
+            "name",
+            "address",
+            "locality_name",
+            "country_code",
+            "latitude",
+            "longitude",
+            "provider",
+            "provider_place_id",
+            "provider_formatted_address",
+            "provider_locality_name",
+            "provider_country_code",
+            "provider_latitude",
+            "provider_longitude",
+            "provider_types",
+            "provider_refreshed_at",
+            "effective_address",
+            "effective_locality_name",
+            "effective_country_code",
+            "effective_latitude",
+            "effective_longitude",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "provider_refreshed_at",
+            "effective_address",
+            "effective_locality_name",
+            "effective_country_code",
+            "effective_latitude",
+            "effective_longitude",
+            "created_at",
+            "updated_at",
+        )
+
+    def validate_provider_types(self, value):
+        if not isinstance(value, list) or not all(
+            isinstance(item, str) for item in value
+        ):
+            raise serializers.ValidationError("Provider types must be a list of strings.")
+        return value
+
+    def validate(self, attrs):
+        _validate_coordinate_pair(attrs, "latitude", "longitude", self.instance)
+        _validate_coordinate_pair(
+            attrs,
+            "provider_latitude",
+            "provider_longitude",
+            self.instance,
+        )
+        provider = attrs.get("provider", getattr(self.instance, "provider", None))
+        provider_place_id = attrs.get(
+            "provider_place_id",
+            getattr(self.instance, "provider_place_id", ""),
+        )
+        if provider == Place.Provider.GOOGLE and not provider_place_id:
+            raise serializers.ValidationError(
+                {"provider_place_id": ["Google places require a provider place ID."]}
+            )
+        if provider == Place.Provider.CUSTOM and provider_place_id:
+            raise serializers.ValidationError(
+                {"provider_place_id": ["Custom places cannot use a provider place ID."]}
+            )
+        return attrs
+
+
+class MapsUrlVerificationSerializer(serializers.Serializer):
+    maps_url = serializers.URLField(max_length=1000)
+
+    def resolve(self):
+        return resolve_maps_url(self.validated_data["maps_url"])
+
+
+class TripPlaceSerializer(serializers.ModelSerializer):
+    place = PlaceSerializer(read_only=True)
+    place_id = serializers.UUIDField(write_only=True, required=False)
+    place_input = PlaceSerializer(write_only=True, required=False)
+
+    class Meta:
+        model = TripPlace
+        fields = (
+            "id",
+            "trip",
+            "place",
+            "place_id",
+            "place_input",
+            "label",
+            "notes",
+            "category",
+            "sequence",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = ("id", "trip", "place", "created_at", "updated_at")
+
+    def validate(self, attrs):
+        if self.instance is None:
+            has_place_id = "place_id" in attrs
+            has_place_input = "place_input" in attrs
+            if has_place_id == has_place_input:
+                raise serializers.ValidationError(
+                    "Supply exactly one of place_id or place_input."
+                )
+        elif "place_id" in attrs or "place_input" in attrs:
+            raise serializers.ValidationError(
+                "The associated place cannot be changed; create a new association instead."
+            )
+        return attrs
+
+    @transaction.atomic
+    def create(self, validated_data):
+        trip = self.context["trip"]
+        place_id = validated_data.pop("place_id", None)
+        place_data = validated_data.pop("place_input", None)
+        place = resolve_owner_place(
+            trip,
+            place_id=place_id,
+            place_data=place_data,
+        )
+        if TripPlace.objects.filter(trip=trip, place=place).exists():
+            raise serializers.ValidationError(
+                {"place_id": ["This place is already attached to the trip."]}
+            )
+        return TripPlace.objects.create(trip=trip, place=place, **validated_data)
+
+
+class TripDestinationSerializer(serializers.ModelSerializer):
+    place = PlaceSerializer(read_only=True)
+    place_id = serializers.UUIDField(
+        write_only=True, required=False, allow_null=True
+    )
+    effective_latitude = serializers.DecimalField(
+        max_digits=9, decimal_places=6, read_only=True, allow_null=True
+    )
+    effective_longitude = serializers.DecimalField(
+        max_digits=9, decimal_places=6, read_only=True, allow_null=True
+    )
+
+    class Meta:
+        model = TripDestination
+        fields = (
+            "id",
+            "trip",
+            "place",
+            "place_id",
+            "label",
+            "country_code",
+            "latitude",
+            "longitude",
+            "effective_latitude",
+            "effective_longitude",
+            "sequence",
+            "source",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "trip",
+            "place",
+            "effective_latitude",
+            "effective_longitude",
+            "created_at",
+            "updated_at",
+        )
+
+    def validate_country_code(self, value):
+        return value.upper()
+
+    def validate(self, attrs):
+        _validate_coordinate_pair(attrs, "latitude", "longitude", self.instance)
+        trip = self.context["trip"]
+        if "place_id" in attrs:
+            place_id = attrs["place_id"]
+            if place_id is None:
+                attrs["place"] = None
+            else:
+                try:
+                    attrs["place"] = Place.objects.get(id=place_id, owner=trip.owner)
+                except Place.DoesNotExist as exc:
+                    raise serializers.ValidationError(
+                        {"place_id": ["Place is not available for this trip."]}
+                    ) from exc
+            attrs.pop("place_id")
+
+        place = attrs.get("place", getattr(self.instance, "place", None))
+        latitude = attrs.get("latitude", getattr(self.instance, "latitude", None))
+        longitude = attrs.get("longitude", getattr(self.instance, "longitude", None))
+        if latitude is None and longitude is None:
+            if not place or place.effective_latitude is None or place.effective_longitude is None:
+                raise serializers.ValidationError(
+                    {"latitude": ["A destination requires coordinates or a located place."]}
+                )
+        if place and self.instance is None and "source" not in attrs:
+            attrs["source"] = TripDestination.Source.PLACE
+        return attrs
+
+    def create(self, validated_data):
+        return TripDestination.objects.create(
+            trip=self.context["trip"],
+            **validated_data,
+        )
 
 
 class TripSerializer(serializers.ModelSerializer):
@@ -81,6 +314,13 @@ class TripOverviewResponseSerializer(serializers.Serializer):
     trip = TripSerializer()
     summary = serializers.DictField()
     items = serializers.ListField()
+
+
+class GlobeTripSerializer(TripSerializer):
+    destinations = TripDestinationSerializer(many=True, read_only=True)
+
+    class Meta(TripSerializer.Meta):
+        fields = TripSerializer.Meta.fields + ("destinations",)
 
 
 def _build_timeline_base_queryset(trip: Trip):
@@ -182,4 +422,143 @@ def build_overview_response(trip: Trip, request=None) -> dict:
         "trip": TripSerializer(trip, context={"request": request} if request else {}).data,
         "summary": build_summary_response(trip),
         "items": build_timeline_response(trip, request=request)["items"],
+    }
+
+
+def build_globe_response(trips, request=None) -> dict:
+    return {
+        "trips": GlobeTripSerializer(
+            trips,
+            many=True,
+            context={"request": request} if request else {},
+        ).data
+    }
+
+
+def build_map_data_response(trip: Trip, request=None) -> dict:
+    legacy_items = (
+        TimelineItem.objects.filter(trip=trip, place__isnull=True)
+        .filter(
+            Q(latitude__isnull=False, longitude__isnull=False)
+            | (Q(maps_url__isnull=False) & ~Q(maps_url=""))
+            | (Q(location_name__isnull=False) & ~Q(location_name=""))
+            | (Q(address__isnull=False) & ~Q(address=""))
+            | (Q(origin_name__isnull=False) & ~Q(origin_name=""))
+            | (Q(destination_name__isnull=False) & ~Q(destination_name=""))
+        )
+        .select_related("trip", "plan")
+        .order_by("manual_order", "created_at")
+    )
+    return {
+        "trip": TripSerializer(
+            trip,
+            context={"request": request} if request else {},
+        ).data,
+        "destinations": TripDestinationSerializer(
+            trip.destinations.select_related("place").all(),
+            many=True,
+            context={"trip": trip, "request": request},
+        ).data,
+        "places": TripPlaceSerializer(
+            trip.trip_places.select_related("place").all(),
+            many=True,
+            context={"trip": trip, "request": request},
+        ).data,
+        "legacy_locations": [
+            {
+                "id": str(item.id),
+                "source": "timeline_item",
+                "title": item.display_title,
+                "location_name": item.location_name,
+                "address": item.address,
+                "latitude": item.latitude,
+                "longitude": item.longitude,
+                "maps_url": item.maps_url,
+            }
+            for item in legacy_items
+        ],
+    }
+
+
+def build_destination_candidates(trip: Trip) -> list[dict]:
+    linked_place_ids = set()
+    for place_id, origin_place_id, destination_place_id in TimelineItem.objects.filter(
+        trip=trip
+    ).values_list("place_id", "origin_place_id", "destination_place_id"):
+        linked_place_ids.update(
+            value
+            for value in (place_id, origin_place_id, destination_place_id)
+            if value is not None
+        )
+
+    existing_place_ids = set(
+        trip.destinations.exclude(place_id=None).values_list("place_id", flat=True)
+    )
+    existing_keys = {
+        (destination.label.strip().casefold(), destination.country_code.casefold())
+        for destination in trip.destinations.all()
+    }
+    candidates = []
+    seen = set()
+    for trip_place in trip.trip_places.select_related("place").filter(
+        place_id__in=linked_place_ids
+    ):
+        place = trip_place.place
+        label = place.effective_locality_name
+        country_code = place.effective_country_code or ""
+        latitude = place.effective_latitude
+        longitude = place.effective_longitude
+        key = ((label or "").strip().casefold(), country_code.casefold())
+        if (
+            not label
+            or latitude is None
+            or longitude is None
+            or place.id in existing_place_ids
+            or key in existing_keys
+            or key in seen
+        ):
+            continue
+        seen.add(key)
+        candidates.append(
+            {
+                "place_id": str(place.id),
+                "label": label,
+                "country_code": country_code,
+                "latitude": f"{latitude:.6f}",
+                "longitude": f"{longitude:.6f}",
+                "source_place_name": trip_place.label or place.name,
+            }
+        )
+    return candidates
+
+
+def build_dashboard_response(trip: Trip, target_date, timezone_name, request=None):
+    display_timezone = resolve_display_timezone(timezone_name or trip.timezone)
+    target_date = target_date or timezone.localdate(timezone=display_timezone)
+    all_items = _build_timeline_base_queryset(trip)
+    today_items = build_today_queryset(
+        all_items,
+        target_date=target_date,
+        display_timezone=display_timezone,
+    )
+    current_lodging = next(
+        (item for item in today_items if item.type == TimelineItem.ItemType.HOTEL),
+        None,
+    )
+    item_context = {"request": request} if request else {}
+    return {
+        "date": target_date,
+        "timezone": str(display_timezone),
+        "trip": TripSerializer(trip, context=item_context).data,
+        "summary": build_summary_response(trip),
+        "today_items": TimelineItemReadSerializer(
+            today_items,
+            many=True,
+            context=item_context,
+        ).data,
+        "current_lodging": (
+            TimelineItemReadSerializer(current_lodging, context=item_context).data
+            if current_lodging
+            else None
+        ),
     }

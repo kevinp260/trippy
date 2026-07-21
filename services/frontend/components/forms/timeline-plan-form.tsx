@@ -1,10 +1,9 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Check, Plus, RotateCcw, Search, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Plus, Search, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { formatDateTime, formatDateTimeInput, parseDateTimeInput } from "../../lib/formatters";
-import type { CanonicalKnownPlace } from "../../lib/known-places";
 import type {
   TimelinePlanFormContextHints,
   TimelinePlanFormInitialPlacements,
@@ -19,11 +18,12 @@ import type {
   TimelinePlan,
   TimelineResponse,
   TimelineStatus,
+  TripPlace,
+  TripPlaceCategory,
   TravelLeg,
 } from "../../types";
 import { useAuth } from "../layout/auth-provider";
 import {
-  orderedTimelineTypes,
   timelinePaymentStatusIcons,
   timelinePaymentStatusLabels,
   timelineStatusIcons,
@@ -41,6 +41,12 @@ import {
   TextareaInput,
 } from "./field-controls";
 import { TimezoneField } from "./timezone-field";
+import {
+  emptyEndpointDraft,
+  endpointReference,
+  PlaceEndpointField,
+  type EndpointPlaceDraft,
+} from "./place-endpoint-field";
 
 const ITEM_TYPES: TimelineItemType[] = [
   "flight",
@@ -70,6 +76,14 @@ const PLACEMENT_OPTIONS: Array<{ value: TimelinePlacementMode; label: string }> 
   { value: "auto", label: "Auto" },
   { value: "pin_after", label: "Pin after item" },
   { value: "pin_before", label: "Pin before item" },
+];
+
+const BE_THERE_OFFSETS = [
+  { label: "15m", minutes: 15 },
+  { label: "30m", minutes: 30 },
+  { label: "45m", minutes: 45 },
+  { label: "1h", minutes: 60 },
+  { label: "2h", minutes: 120 },
 ];
 
 type PlanFormValues = {
@@ -104,6 +118,8 @@ type LegValues = {
   sequence: number;
   origin_name: string;
   destination_name: string;
+  origin_place: EndpointPlaceDraft;
+  destination_place: EndpointPlaceDraft;
   depart_at: string;
   arrive_at: string;
   be_there_at: string;
@@ -114,6 +130,11 @@ type LegValues = {
   reference_code: string;
   timezone: string;
 };
+
+type LegTextField = Exclude<
+  keyof LegValues,
+  "client_id" | "sequence" | "origin_place" | "destination_place"
+>;
 
 type PlacementValues = {
   mode: TimelinePlacementMode;
@@ -181,6 +202,18 @@ function legToValues(leg: TravelLeg, index: number): LegValues {
     sequence: leg.sequence ?? index,
     origin_name: leg.origin_name ?? "",
     destination_name: leg.destination_name ?? "",
+    origin_place: emptyEndpointDraft({
+      placeId: leg.origin_place ?? "",
+      saveAsPlace: Boolean(leg.origin_place),
+      name: leg.depart_location_name ?? leg.origin_name ?? "",
+      mapsUrl: leg.maps_url ?? "",
+    }),
+    destination_place: emptyEndpointDraft({
+      placeId: leg.destination_place ?? "",
+      saveAsPlace: Boolean(leg.destination_place),
+      name: leg.arrive_location_name ?? leg.destination_name ?? "",
+      mapsUrl: leg.maps_url ?? "",
+    }),
     depart_at: formatDateTimeInput(leg.depart_at),
     arrive_at: formatDateTimeInput(leg.arrive_at),
     be_there_at: formatDateTimeInput(leg.be_there_at),
@@ -199,6 +232,8 @@ function blankLeg(sequence: number, source?: Partial<LegValues>): LegValues {
     sequence,
     origin_name: source?.origin_name ?? "",
     destination_name: source?.destination_name ?? "",
+    origin_place: source?.origin_place ?? emptyEndpointDraft(),
+    destination_place: source?.destination_place ?? emptyEndpointDraft(),
     depart_at: "",
     arrive_at: "",
     be_there_at: "",
@@ -219,7 +254,36 @@ function nullable(value: string) {
   return value.trim() ? value : null;
 }
 
-function buildLegPayload(leg: LegValues, index: number) {
+function formatLocalDateTimeInput(date: Date) {
+  const pad = (value: number) => value.toString().padStart(2, "0");
+  return [
+    date.getFullYear(),
+    pad(date.getMonth() + 1),
+    pad(date.getDate()),
+  ].join("-") + `T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function shiftDateTimeInput(value: string, minutes: number) {
+  const [datePart, timePart] = value.split("T");
+  if (!datePart || !timePart) return "";
+  const [year, month, day] = datePart.split("-").map(Number);
+  const [hour, minute] = timePart.split(":").map(Number);
+  const date = new Date(year, month - 1, day, hour, minute + minutes);
+  if (Number.isNaN(date.getTime())) return "";
+  return formatLocalDateTimeInput(date);
+}
+
+function placeCategoryForType(type: TimelineItemType): TripPlaceCategory {
+  if (type === "flight") return "airport";
+  if (type === "train" || type === "bus") return "station";
+  if (type === "hotel") return "hotel";
+  if (type === "restaurant") return "restaurant";
+  if (type === "activity") return "activity";
+  if (type === "event") return "venue";
+  return "other";
+}
+
+function buildLegPayload(leg: LegValues, index: number, type: TimelineItemType) {
   return {
     sequence: index,
     origin_name: nullable(leg.origin_name),
@@ -233,6 +297,8 @@ function buildLegPayload(leg: LegValues, index: number) {
     provider_name: nullable(leg.provider_name),
     reference_code: nullable(leg.reference_code),
     timezone: nullable(leg.timezone),
+    origin_ref: endpointReference(leg.origin_place, placeCategoryForType(type)),
+    destination_ref: endpointReference(leg.destination_place, placeCategoryForType(type)),
   };
 }
 
@@ -387,6 +453,31 @@ function PlacementSection({
   );
 }
 
+function PlanFieldGroup({
+  title,
+  description,
+  actions,
+  children,
+}: {
+  title: string;
+  description?: string;
+  actions?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="field-full plan-field-group">
+      <div className="section-heading compact plan-field-group-heading">
+        <div>
+          <h3>{title}</h3>
+          {description ? <p>{description}</p> : null}
+        </div>
+        {actions ? <div className="plan-section-actions">{actions}</div> : null}
+      </div>
+      <div className="form-grid compact-grid">{children}</div>
+    </section>
+  );
+}
+
 function PlanSectionCard({
   title,
   description,
@@ -454,6 +545,105 @@ function StayOccurrenceStatusControls({
   );
 }
 
+function TimelineTypePicker({
+  value,
+  onChange,
+}: {
+  value: TimelineItemType;
+  onChange: (value: TimelineItemType) => void;
+}) {
+  return (
+    <section className="field-full timeline-type-picker" aria-label="Timeline item type">
+      <div className="timeline-type-picker-heading">
+        <span className="field-label">Type</span>
+      </div>
+      <div className="timeline-type-picker-options" role="radiogroup" aria-label="Timeline item type">
+        {ITEM_TYPES.map((type) => {
+          const Icon = timelineTypeIcons[type];
+          return (
+            <button
+              aria-checked={value === type}
+              className={`timeline-type-option ${value === type ? "is-active" : ""}`}
+              key={type}
+              onClick={() => onChange(type)}
+              role="radio"
+              type="button"
+            >
+              <Icon size={16} strokeWidth={1.85} />
+              <span>{timelineTypeLabels[type]}</span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+function TitleOverrideControl({
+  type,
+  value,
+  onChange,
+}: {
+  type: TimelineItemType;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const directTitle = type === "custom" || type === "reminder";
+
+  if (directTitle) {
+    return (
+      <Field fullWidth label="Title">
+        <TextInput
+          required
+          placeholder={type === "reminder" ? "e.g. Check visa documents" : "Name this item"}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      </Field>
+    );
+  }
+
+  return null;
+}
+
+function BeThereDateTimeField({
+  label = "Be there at",
+  anchorLabel = "before",
+  value,
+  anchorValue,
+  onChange,
+}: {
+  label?: string;
+  anchorLabel?: string;
+  value: string;
+  anchorValue: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="be-there-field">
+      <Field label={label}>
+        <DateTimeInput value={value} onChange={onChange} />
+      </Field>
+      <div className="be-there-offset-row" aria-label={`${label} presets`}>
+        <span>{anchorLabel}</span>
+        {BE_THERE_OFFSETS.map((offset) => (
+          <button
+            disabled={!anchorValue}
+            key={offset.minutes}
+            onClick={() => {
+              const nextValue = shiftDateTimeInput(anchorValue, -offset.minutes);
+              if (nextValue) onChange(nextValue);
+            }}
+            type="button"
+          >
+            {offset.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function TimelinePlanForm({
   plan,
   tripId,
@@ -464,9 +654,10 @@ export function TimelinePlanForm({
   initialPlacements,
   contextHints,
   resetKey,
-  knownPlaces = [],
+  tripPlaces = [],
   onOccurrenceStatusChange,
   onDirtyChange,
+  embedded = false,
   onSubmit,
 }: {
   plan?: TimelinePlan | null;
@@ -478,15 +669,42 @@ export function TimelinePlanForm({
   initialPlacements?: TimelinePlanFormInitialPlacements;
   contextHints?: TimelinePlanFormContextHints;
   resetKey?: string | number;
-  knownPlaces?: CanonicalKnownPlace[];
+  knownPlaces?: unknown;
+  tripPlaces?: TripPlace[];
   onOccurrenceStatusChange?: (itemId: string, status: TimelineStatus) => Promise<void>;
   onDirtyChange?: (dirty: boolean) => void;
+  embedded?: boolean;
   onSubmit: (payload: Record<string, unknown>) => Promise<void>;
 }) {
   const { authorizedRequest } = useAuth();
   const [values, setValues] = useState<PlanFormValues>(() => planToValues(plan, tripTimezone, initialValues));
   const [legs, setLegs] = useState<LegValues[]>(() =>
     plan?.legs.length ? resequenceLegs(plan.legs.map(legToValues)) : [blankLeg(0)],
+  );
+  const [locationPlace, setLocationPlace] = useState<EndpointPlaceDraft>(() =>
+    emptyEndpointDraft({
+      placeId: plan?.place ?? "",
+      saveAsPlace: Boolean(plan?.place),
+      name: plan?.location_name ?? "",
+      address: plan?.address ?? "",
+      mapsUrl: plan?.maps_url ?? "",
+    }),
+  );
+  const [originPlace, setOriginPlace] = useState<EndpointPlaceDraft>(() =>
+    emptyEndpointDraft({
+      placeId: plan?.origin_place ?? "",
+      saveAsPlace: Boolean(plan?.origin_place),
+      name: plan?.origin_name ?? "",
+      mapsUrl: plan?.maps_url ?? "",
+    }),
+  );
+  const [destinationPlace, setDestinationPlace] = useState<EndpointPlaceDraft>(() =>
+    emptyEndpointDraft({
+      placeId: plan?.destination_place ?? "",
+      saveAsPlace: Boolean(plan?.destination_place),
+      name: plan?.destination_name ?? "",
+      mapsUrl: plan?.maps_url ?? "",
+    }),
   );
   const [checkInPlacement, setCheckInPlacement] = useState<PlacementValues>(() =>
     placementValueFor(plan, "check_in", initialPlacements?.checkIn),
@@ -507,11 +725,10 @@ export function TimelinePlanForm({
   const isTransport = values.type === "transport";
   const isTransferLike = TRANSFER_LIKE_TYPES.includes(values.type);
   const isSimple = !isTravel && !isStay;
-  const showSharedMaps = !isTravel && !isReminder && !isStay;
-  const showSharedProviderReference = !isTravel && !isReminder && !isStay;
-  const showSharedAddress = !isTravel && !isReminder && !isStay;
   const showSharedLocation = !isTravel && !isTransport;
   const showCostDetails = !isReminder;
+  const showBookingReference = !isReminder && !isTravel;
+  const showTimelineStatus = !isStay;
   const checkInOccurrence =
     plan?.timeline_items.find((item) => item.occurrence_kind === "check_in") ?? null;
   const checkInOccurrenceId =
@@ -520,27 +737,28 @@ export function TimelinePlanForm({
     plan?.timeline_items.find((item) => item.occurrence_kind === "check_out") ?? null;
   const checkOutOccurrenceId =
     checkOutOccurrence?.id ?? null;
-  const knownPlaceIdLookup = useMemo(() => {
-    const lookup = new Map<string, string>();
-
-    knownPlaces.forEach((place) => {
-      lookup.set(place.id, place.id);
-      place.itemIds.forEach((itemId) => lookup.set(itemId, place.id));
-    });
-
-    return lookup;
-  }, [knownPlaces]);
-  const knownPlaceSelectOptions = useMemo(
-    () => [
-      { value: "", label: "Choose a known place" },
-      ...knownPlaces.map((place) => ({ value: place.id, label: place.label })),
-    ],
-    [knownPlaces],
-  );
-
   useEffect(() => {
     setValues(planToValues(plan, tripTimezone, initialValues));
     setLegs(plan?.legs.length ? resequenceLegs(plan.legs.map(legToValues)) : [blankLeg(0)]);
+    setLocationPlace(emptyEndpointDraft({
+      placeId: plan?.place ?? "",
+      saveAsPlace: Boolean(plan?.place),
+      name: plan?.location_name ?? "",
+      address: plan?.address ?? "",
+      mapsUrl: plan?.maps_url ?? "",
+    }));
+    setOriginPlace(emptyEndpointDraft({
+      placeId: plan?.origin_place ?? "",
+      saveAsPlace: Boolean(plan?.origin_place),
+      name: plan?.origin_name ?? "",
+      mapsUrl: plan?.maps_url ?? "",
+    }));
+    setDestinationPlace(emptyEndpointDraft({
+      placeId: plan?.destination_place ?? "",
+      saveAsPlace: Boolean(plan?.destination_place),
+      name: plan?.destination_name ?? "",
+      mapsUrl: plan?.maps_url ?? "",
+    }));
     setCheckInPlacement(placementValueFor(plan, "check_in", initialPlacements?.checkIn));
     setCheckOutPlacement(placementValueFor(plan, "check_out", initialPlacements?.checkOut));
     setTimezoneInherited(Boolean(!plan?.timezone && tripTimezone));
@@ -550,27 +768,6 @@ export function TimelinePlanForm({
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
-
-  useEffect(() => {
-    setValues((current) => {
-      const nextOrigin = current.origin_item_id
-        ? (knownPlaceIdLookup.get(current.origin_item_id) ?? current.origin_item_id)
-        : "";
-      const nextDestination = current.destination_item_id
-        ? (knownPlaceIdLookup.get(current.destination_item_id) ?? current.destination_item_id)
-        : "";
-
-      if (nextOrigin === current.origin_item_id && nextDestination === current.destination_item_id) {
-        return current;
-      }
-
-      return {
-        ...current,
-        origin_item_id: nextOrigin,
-        destination_item_id: nextDestination,
-      };
-    });
-  }, [knownPlaceIdLookup]);
 
   useEffect(() => {
     if (!tripId || !isStay) {
@@ -609,40 +806,26 @@ export function TimelinePlanForm({
     setValues((current) => ({ ...current, [key]: value }));
   }
 
-  function updateKnownPlace(kind: "origin" | "destination", placeId: string) {
-    const selectedPlace = knownPlaces.find((place) => place.id === placeId);
-    setDirty(true);
-    setValues((current) => ({
-      ...current,
-      [`${kind}_item_id`]: placeId,
-      [`${kind}_name`]: selectedPlace?.locationName ?? current[`${kind}_name` as "origin_name" | "destination_name"],
-    }));
-  }
-
-  function updateLeg(index: number, key: keyof LegValues, value: string) {
+  function updateLeg(index: number, key: LegTextField, value: string) {
     setDirty(true);
     setLegs((current) =>
       current.map((leg, legIndex) => (legIndex === index ? { ...leg, [key]: value } : leg)),
     );
   }
 
-  function addReturnLeg() {
+  function updateLegPlace(index: number, key: "origin_place" | "destination_place", value: EndpointPlaceDraft) {
     setDirty(true);
-    const lastLeg = legs[legs.length - 1];
-    setLegs((current) =>
-      resequenceLegs([
-        ...current,
-        blankLeg(current.length, {
-          origin_name: lastLeg?.destination_name,
-          destination_name: lastLeg?.origin_name,
-          depart_location_name: lastLeg?.arrive_location_name,
-          arrive_location_name: lastLeg?.depart_location_name,
-          provider_name: lastLeg?.provider_name,
-          reference_code: lastLeg?.reference_code,
-          timezone: lastLeg?.timezone,
-        }),
-      ]),
-    );
+    setLegs((current) => current.map((leg, legIndex) => {
+      if (legIndex !== index) return leg;
+      const prefix = key === "origin_place" ? "origin" : "destination";
+      return {
+        ...leg,
+        [key]: value,
+        [`${prefix}_name`]: leg[`${prefix}_name` as "origin_name" | "destination_name"] || value.localityName || value.name,
+        [key === "origin_place" ? "depart_location_name" : "arrive_location_name"]: value.name,
+        maps_url: value.mapsUrl || leg.maps_url,
+      };
+    }));
   }
 
   function moveLeg(index: number, direction: "up" | "down") {
@@ -725,6 +908,9 @@ export function TimelinePlanForm({
         cost_currency: nullable(values.cost_currency),
         payment_status: values.payment_status,
         status: values.status,
+        location_ref: endpointReference(locationPlace, placeCategoryForType(values.type)),
+        origin_ref: endpointReference(originPlace, placeCategoryForType(values.type)),
+        destination_ref: endpointReference(destinationPlace, placeCategoryForType(values.type)),
         placements: isStay
           ? [
               {
@@ -753,7 +939,7 @@ export function TimelinePlanForm({
         payload.manual_order = Number(values.manual_order);
       }
       if (isTravel) {
-        payload.legs = legs.map(buildLegPayload);
+        payload.legs = legs.map((leg, index) => buildLegPayload(leg, index, values.type));
       }
 
       await onSubmit(payload);
@@ -766,42 +952,26 @@ export function TimelinePlanForm({
   }
 
   return (
-    <form className="surface-card form-card timeline-plan-form" onSubmit={handleSubmit}>
-      <div className="form-grid">
-        <Field label="Type">
-          <SelectInput
-            ariaLabel="Type"
-            options={ITEM_TYPES.map((type) => {
-              const Icon = timelineTypeIcons[type];
-              return {
-                value: type,
-                label: timelineTypeLabels[type],
-                icon: <Icon size={16} strokeWidth={1.85} />,
-              };
-            })}
-            value={values.type}
-            onValueChange={(value) => updateField("type", value as TimelineItemType)}
-          />
-        </Field>
-        <Field label="Custom title">
-          <TextInput
-            placeholder="Leave blank to use the smart title"
+    <form className={embedded ? "trippy-embedded-form timeline-plan-form" : "surface-card form-card timeline-plan-form"} onSubmit={handleSubmit}>
+      <div className="timeline-plan-sections">
+        <PlanSectionCard title="Type and name">
+          <TimelineTypePicker value={values.type} onChange={(value) => updateField("type", value)} />
+          <TitleOverrideControl
+            type={values.type}
             value={values.title_override}
-            onChange={(event) => updateField("title_override", event.target.value)}
+            onChange={(value) => updateField("title_override", value)}
           />
-        </Field>
+        </PlanSectionCard>
 
         {isTravel ? (
-          <div className="field-full plan-leg-list">
-            <div className="form-section-intro">
-              <strong>Leg details</strong>
-              <p>Route, provider, and reference live inside each leg. Shared notes, payment, and status stay below.</p>
-            </div>
+          <PlanSectionCard
+            title="Route legs"
+            description="Add connected legs that share this booking, reference, payment, and cost. Return trips from a different provider or booking should be a separate item."
+          >
             {legs.map((leg, index) => (
-              <section className="plan-leg-card" key={leg.client_id}>
-                <div className="section-heading compact">
-                  <h2>Leg {index + 1}</h2>
-                  <div className="plan-leg-card-actions">
+              <PlanFieldGroup
+                actions={
+                  <div className="plan-field-group-actions">
                     <button
                       className="icon-button"
                       type="button"
@@ -836,76 +1006,72 @@ export function TimelinePlanForm({
                       </button>
                     ) : null}
                   </div>
-                </div>
-                <div className="form-grid compact-grid">
-                  <Field label="From">
-                    <TextInput
-                      value={leg.origin_name}
-                      onChange={(event) => updateLeg(index, "origin_name", event.target.value)}
-                    />
-                  </Field>
-                  <Field label="To">
-                    <TextInput
-                      value={leg.destination_name}
-                      onChange={(event) => updateLeg(index, "destination_name", event.target.value)}
-                    />
-                  </Field>
-                  <Field label="Be there at">
-                    <DateTimeInput
-                      value={leg.be_there_at}
-                      onChange={(value) => updateLeg(index, "be_there_at", value)}
-                    />
-                  </Field>
-                  <Field label="Departs at">
-                    <DateTimeInput
-                      value={leg.depart_at}
-                      onChange={(value) => updateLeg(index, "depart_at", value)}
-                    />
-                  </Field>
-                  <Field label="Arrives at">
-                    <DateTimeInput
-                      value={leg.arrive_at}
-                      onChange={(value) => updateLeg(index, "arrive_at", value)}
-                    />
-                  </Field>
-                  <Field label="Departure place">
-                    <TextInput
-                      value={leg.depart_location_name}
-                      onChange={(event) =>
-                        updateLeg(index, "depart_location_name", event.target.value)
-                      }
-                    />
-                  </Field>
-                  <Field label="Arrival place">
-                    <TextInput
-                      value={leg.arrive_location_name}
-                      onChange={(event) =>
-                        updateLeg(index, "arrive_location_name", event.target.value)
-                      }
-                    />
-                  </Field>
-                  <Field label="Maps URL">
-                    <TextInput
-                      value={leg.maps_url}
-                      onChange={(event) => updateLeg(index, "maps_url", event.target.value)}
-                    />
-                  </Field>
-                  <div className="field-pair-row field-full">
-                    <Field label="Provider">
-                      <TextInput
-                        value={leg.provider_name}
-                        onChange={(event) => updateLeg(index, "provider_name", event.target.value)}
-                      />
+                }
+                key={leg.client_id}
+                title={`Leg ${index + 1}`}
+              >
+                {tripId ? (
+                  <PlaceEndpointField
+                    label="Departure"
+                    onChange={(value) => updateLegPlace(index, "origin_place", value)}
+                    tripId={tripId}
+                    tripPlaces={tripPlaces}
+                    value={leg.origin_place}
+                  />
+                ) : null}
+                <BeThereDateTimeField
+                  anchorLabel="before departure"
+                  anchorValue={leg.depart_at}
+                  value={leg.be_there_at}
+                  onChange={(value) => updateLeg(index, "be_there_at", value)}
+                />
+                <Field label="Departs at">
+                  <DateTimeInput
+                    value={leg.depart_at}
+                    onChange={(value) => updateLeg(index, "depart_at", value)}
+                  />
+                </Field>
+                <Field label="Arrives at">
+                  <DateTimeInput
+                    value={leg.arrive_at}
+                    onChange={(value) => updateLeg(index, "arrive_at", value)}
+                  />
+                </Field>
+                {tripId ? (
+                  <PlaceEndpointField
+                    label="Arrival"
+                    onChange={(value) => updateLegPlace(index, "destination_place", value)}
+                    tripId={tripId}
+                    tripPlaces={tripPlaces}
+                    value={leg.destination_place}
+                  />
+                ) : null}
+                <details className="field-full route-label-overrides">
+                  <summary>City and route labels</summary>
+                  <div className="field-pair-row">
+                    <Field label="Departure city label">
+                      <TextInput value={leg.origin_name} onChange={(event) => updateLeg(index, "origin_name", event.target.value)} />
                     </Field>
-                    <Field label="Reference code">
-                      <TextInput
-                        value={leg.reference_code}
-                        onChange={(event) => updateLeg(index, "reference_code", event.target.value)}
-                      />
+                    <Field label="Arrival city label">
+                      <TextInput value={leg.destination_name} onChange={(event) => updateLeg(index, "destination_name", event.target.value)} />
                     </Field>
                   </div>
+                </details>
+                <div className="field-pair-row field-full">
+                  <Field label="Provider">
+                    <TextInput
+                      value={leg.provider_name}
+                      onChange={(event) => updateLeg(index, "provider_name", event.target.value)}
+                    />
+                  </Field>
+                  <Field label="Reference code">
+                    <TextInput
+                      value={leg.reference_code}
+                      onChange={(event) => updateLeg(index, "reference_code", event.target.value)}
+                    />
+                  </Field>
                 </div>
-              </section>
+              </PlanFieldGroup>
             ))}
             <div className="form-actions inline-actions">
               <button
@@ -917,60 +1083,38 @@ export function TimelinePlanForm({
                 }}
               >
                 <Plus size={16} />
-                Add leg
-              </button>
-              <button className="button button-secondary" type="button" onClick={addReturnLeg}>
-                <RotateCcw size={16} />
-                Add return leg
+                Add connected leg
               </button>
             </div>
-          </div>
+          </PlanSectionCard>
         ) : null}
 
         {isStay ? (
-          <>
-            <PlanSectionCard
-              title="Stay details"
-              description="Shared place and booking info for both check-in and check-out."
-            >
-              <Field label="Stay name">
-                <TextInput
-                  value={values.location_name}
-                  onChange={(event) => updateField("location_name", event.target.value)}
+          <PlanSectionCard
+            title="Stay"
+            description="The exact hotel or lodging place is reused by both check-in and check-out moments."
+          >
+            <PlanFieldGroup title="Place">
+              {tripId ? (
+                <PlaceEndpointField
+                  label="Stay location"
+                  onChange={(value) => {
+                    setDirty(true);
+                    setLocationPlace(value);
+                    setValues((current) => ({
+                      ...current,
+                      location_name: value.name,
+                      address: value.address,
+                      maps_url: value.mapsUrl,
+                    }));
+                  }}
+                  tripId={tripId}
+                  tripPlaces={tripPlaces}
+                  value={locationPlace}
                 />
-              </Field>
-              <Field label="Maps URL">
-                <TextInput
-                  value={values.maps_url}
-                  onChange={(event) => updateField("maps_url", event.target.value)}
-                />
-              </Field>
-              <div className="field-pair-row field-full">
-                <Field label="Provider">
-                  <TextInput
-                    value={values.provider_name}
-                    onChange={(event) => updateField("provider_name", event.target.value)}
-                  />
-                </Field>
-                <Field label="Reference code">
-                  <TextInput
-                    value={values.reference_code}
-                    onChange={(event) => updateField("reference_code", event.target.value)}
-                  />
-                </Field>
-              </div>
-              <Field fullWidth label="Address">
-                <TextareaInput
-                  rows={3}
-                  value={values.address}
-                  onChange={(event) => updateField("address", event.target.value)}
-                />
-              </Field>
-            </PlanSectionCard>
-            <PlanSectionCard
-              title="Check-in"
-              description="Timing and arrival context for the start of the stay."
-            >
+              ) : null}
+            </PlanFieldGroup>
+            <PlanFieldGroup title="Check-in" description="Arrival timing and placement for the start of the stay.">
               <StayOccurrenceStatusControls
                 item={checkInOccurrence}
                 onChange={async (status) => {
@@ -991,12 +1135,12 @@ export function TimelinePlanForm({
               >
                 <DateTimeInput value={values.start_at} onChange={(value) => updateField("start_at", value)} />
               </Field>
-              <Field label="Be there at">
-                <DateTimeInput
-                  value={values.be_there_at}
-                  onChange={(value) => updateField("be_there_at", value)}
-                />
-              </Field>
+              <BeThereDateTimeField
+                anchorLabel="before check-in"
+                anchorValue={values.start_at}
+                value={values.be_there_at}
+                onChange={(value) => updateField("be_there_at", value)}
+              />
               <Field label="Check-in opens at">
                 <DateTimeInput
                   value={values.check_in_opens_at}
@@ -1025,11 +1169,8 @@ export function TimelinePlanForm({
                   }
                 />
               </div>
-            </PlanSectionCard>
-            <PlanSectionCard
-              title="Check-out"
-              description="Timing and departure context for leaving the stay."
-            >
+            </PlanFieldGroup>
+            <PlanFieldGroup title="Check-out" description="Departure timing and placement for leaving the stay.">
               <StayOccurrenceStatusControls
                 item={checkOutOccurrence}
                 onChange={async (status) => {
@@ -1072,48 +1213,39 @@ export function TimelinePlanForm({
                   }
                 />
               </div>
-            </PlanSectionCard>
+            </PlanFieldGroup>
             {placementLoading ? (
               <div className="field-full placement-loading-note">
                 <Search size={14} />
                 Loading trip items for placement...
               </div>
             ) : null}
-          </>
+          </PlanSectionCard>
         ) : null}
 
         {isSimple ? (
-          <>
+          <PlanSectionCard
+            title={isTransferLike ? "Transfer details" : isReminder ? "Reminder details" : "Place and timing"}
+            description={
+              isTransferLike
+                ? "Pick the exact endpoints when known; unresolved labels can stay flexible."
+                : isReminder
+                  ? "Keep reminders lightweight with only the timing you need."
+                  : "Use one exact place for this item, then add timing and useful access details."
+            }
+          >
             {isTransferLike ? (
               <>
-                <Field label="From" helpText={contextHints?.transportFrom}>
-                  <SelectInput
-                    ariaLabel="From"
-                    options={knownPlaceSelectOptions}
-                    value={values.origin_item_id}
-                    onValueChange={(value) => updateKnownPlace("origin", value)}
-                  />
-                </Field>
-                <Field label="To" helpText={contextHints?.transportTo}>
-                  <SelectInput
-                    ariaLabel="To"
-                    options={knownPlaceSelectOptions}
-                    value={values.destination_item_id}
-                    onValueChange={(value) => updateKnownPlace("destination", value)}
-                  />
-                </Field>
-                <Field label="Custom from">
-                  <TextInput
-                    value={values.origin_name}
-                    onChange={(event) => updateField("origin_name", event.target.value)}
-                  />
-                </Field>
-                <Field label="Custom to">
-                  <TextInput
-                    value={values.destination_name}
-                    onChange={(event) => updateField("destination_name", event.target.value)}
-                  />
-                </Field>
+                {tripId ? <PlaceEndpointField label="From" onChange={(value) => {
+                  setDirty(true);
+                  setOriginPlace(value);
+                  setValues((current) => ({ ...current, origin_name: value.localityName || value.name, maps_url: value.mapsUrl || current.maps_url }));
+                }} tripId={tripId} tripPlaces={tripPlaces} value={originPlace} /> : null}
+                {tripId ? <PlaceEndpointField label="To" onChange={(value) => {
+                  setDirty(true);
+                  setDestinationPlace(value);
+                  setValues((current) => ({ ...current, destination_name: value.localityName || value.name, maps_url: value.mapsUrl || current.maps_url }));
+                }} tripId={tripId} tripPlaces={tripPlaces} value={destinationPlace} /> : null}
               </>
             ) : null}
             <Field label={isReminder ? "Due at" : "Start at"}>
@@ -1125,127 +1257,128 @@ export function TimelinePlanForm({
               </Field>
             ) : null}
             {!isReminder ? (
-              <Field label="Be there at">
-                <DateTimeInput
-                  value={values.be_there_at}
-                  onChange={(value) => updateField("be_there_at", value)}
-                />
-              </Field>
+              <BeThereDateTimeField
+                anchorLabel={isTransport ? "before pickup" : "before start"}
+                anchorValue={values.start_at}
+                value={values.be_there_at}
+                onChange={(value) => updateField("be_there_at", value)}
+              />
             ) : null}
             {showSharedLocation ? (
-              <Field label={values.type === "restaurant" ? "Place" : "Location"}>
-                <TextInput
-                  value={values.location_name}
-                  onChange={(event) => updateField("location_name", event.target.value)}
-                />
-              </Field>
+              tripId ? <PlaceEndpointField
+                label={values.type === "restaurant" ? "Place" : "Location"}
+                onChange={(value) => {
+                  setDirty(true);
+                  setLocationPlace(value);
+                  setValues((current) => ({ ...current, location_name: value.name, address: value.address, maps_url: value.mapsUrl }));
+                }}
+                tripId={tripId}
+                tripPlaces={tripPlaces}
+                value={locationPlace}
+              /> : null
             ) : null}
-            {showSharedMaps ? (
-              <Field label="Maps URL">
-                <TextInput
-                  value={values.maps_url}
-                  onChange={(event) => updateField("maps_url", event.target.value)}
-                />
-              </Field>
-            ) : null}
-          </>
+          </PlanSectionCard>
         ) : null}
 
-        <TimezoneField
-          value={values.timezone}
-          onChange={(value) => {
-            updateField("timezone", value || tripTimezone || "");
-            setTimezoneInherited(!value && Boolean(tripTimezone));
-          }}
-          helpText={
-            timezoneInherited && tripTimezone
-              ? "Inheriting the trip timezone."
-              : "Use the local timezone shown on the ticket."
-          }
-        />
-        {showSharedProviderReference ? (
-          <div className="field-pair-row field-full">
-            <Field label="Provider">
-              <TextInput
-                value={values.provider_name}
-                onChange={(event) => updateField("provider_name", event.target.value)}
-              />
-            </Field>
-            <Field label="Reference code">
-              <TextInput
-                value={values.reference_code}
-                onChange={(event) => updateField("reference_code", event.target.value)}
-              />
-            </Field>
-          </div>
+        {showCostDetails || showBookingReference || showTimelineStatus ? (
+          <PlanSectionCard title="Booking and status">
+            {showBookingReference ? (
+              <div className="field-pair-row field-full">
+                <Field label="Provider">
+                  <TextInput
+                    value={values.provider_name}
+                    onChange={(event) => updateField("provider_name", event.target.value)}
+                  />
+                </Field>
+                <Field label="Reference code">
+                  <TextInput
+                    value={values.reference_code}
+                    onChange={(event) => updateField("reference_code", event.target.value)}
+                  />
+                </Field>
+              </div>
+            ) : null}
+            {showCostDetails ? (
+              <div className="field-pair-row field-full">
+                <Field label="Cost amount">
+                  <TextInput
+                    value={values.cost_amount}
+                    onChange={(event) => updateField("cost_amount", event.target.value)}
+                  />
+                </Field>
+                <Field label="Cost currency">
+                  <TextInput
+                    value={values.cost_currency}
+                    onChange={(event) => updateField("cost_currency", event.target.value.toUpperCase())}
+                  />
+                </Field>
+              </div>
+            ) : null}
+            {showCostDetails ? (
+              <Field label="Payment status">
+                <SelectInput
+                  ariaLabel="Payment status"
+                  options={(["unknown", "unpaid", "partial", "paid"] as const).map((status) => {
+                    const Icon = timelinePaymentStatusIcons[status];
+                    return {
+                      value: status,
+                      label: timelinePaymentStatusLabels[status],
+                      icon: <Icon size={16} strokeWidth={1.85} />,
+                    };
+                  })}
+                  value={values.payment_status}
+                  onValueChange={(value) => updateField("payment_status", value)}
+                />
+              </Field>
+            ) : null}
+            {showTimelineStatus ? (
+              <Field label="Status">
+                <SelectInput
+                  ariaLabel="Status"
+                  options={STATUS_OPTIONS}
+                  value={values.status}
+                  onValueChange={(value) => updateField("status", value)}
+                />
+              </Field>
+            ) : null}
+          </PlanSectionCard>
         ) : null}
-        {showCostDetails ? (
-          <div className="field-pair-row field-full">
-            <Field label="Cost amount">
-              <TextInput
-                value={values.cost_amount}
-                onChange={(event) => updateField("cost_amount", event.target.value)}
+        <PlanSectionCard title="Advanced">
+          <details className="field-full plan-advanced-details">
+            <summary>Advanced timing and details</summary>
+            <div className="plan-advanced-grid">
+              <TimezoneField
+                value={values.timezone}
+                onChange={(value) => {
+                  updateField("timezone", value || tripTimezone || "");
+                  setTimezoneInherited(!value && Boolean(tripTimezone));
+                }}
+                helpText={
+                  timezoneInherited && tripTimezone
+                    ? "Inheriting the trip timezone."
+                    : "Use the local timezone shown on the ticket."
+                }
               />
-            </Field>
-            <Field label="Cost currency">
-              <TextInput
-                value={values.cost_currency}
-                onChange={(event) => updateField("cost_currency", event.target.value.toUpperCase())}
-              />
-            </Field>
-          </div>
-        ) : null}
-        {showCostDetails ? (
-          <Field label="Payment status">
-            <SelectInput
-              ariaLabel="Payment status"
-              options={(["unknown", "unpaid", "partial", "paid"] as const).map((status) => {
-                const Icon = timelinePaymentStatusIcons[status];
-                return {
-                  value: status,
-                  label: timelinePaymentStatusLabels[status],
-                  icon: <Icon size={16} strokeWidth={1.85} />,
-                };
-              })}
-              value={values.payment_status}
-              onValueChange={(value) => updateField("payment_status", value)}
-            />
-          </Field>
-        ) : null}
-        {!isStay ? (
-          <Field label="Status">
-            <SelectInput
-              ariaLabel="Status"
-              options={STATUS_OPTIONS}
-              value={values.status}
-              onValueChange={(value) => updateField("status", value)}
-            />
-          </Field>
-        ) : null}
-        <Field label="Manual order">
-          <TextInput
-            type="number"
-            value={values.manual_order}
-            onChange={(event) => updateField("manual_order", event.target.value)}
-            placeholder="Auto"
-          />
-        </Field>
-        {showSharedAddress ? (
-          <Field fullWidth label="Address">
+              <Field label="Manual order">
+                <TextInput
+                  type="number"
+                  value={values.manual_order}
+                  onChange={(event) => updateField("manual_order", event.target.value)}
+                  placeholder="Auto"
+                />
+              </Field>
+            </div>
+          </details>
+        </PlanSectionCard>
+        <PlanSectionCard title="Notes">
+          <Field fullWidth label="Notes">
             <TextareaInput
-              rows={3}
-              value={values.address}
-              onChange={(event) => updateField("address", event.target.value)}
+              rows={4}
+              value={values.description}
+              onChange={(event) => updateField("description", event.target.value)}
             />
           </Field>
-        ) : null}
-        <Field fullWidth label="Notes">
-          <TextareaInput
-            rows={4}
-            value={values.description}
-            onChange={(event) => updateField("description", event.target.value)}
-          />
-        </Field>
+        </PlanSectionCard>
       </div>
       {error ? <FormMessage>{error}</FormMessage> : null}
       <div className={`form-actions plan-form-actions ${footerAction ? "with-secondary-action" : ""}`}>

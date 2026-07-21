@@ -1,5 +1,6 @@
-from pathlib import Path
 import os
+from datetime import timedelta
+from pathlib import Path
 
 
 BASE_DIR = Path(__file__).resolve().parents[2]
@@ -21,8 +22,13 @@ DEFAULT_TIMEZONE = os.getenv("DEFAULT_TIMEZONE", "Europe/Tirane")
 DEFAULT_CURRENCY = os.getenv("DEFAULT_CURRENCY", "EUR")
 MAX_UPLOAD_SIZE_MB = int(os.getenv("MAX_UPLOAD_SIZE_MB", "20"))
 MAX_UPLOAD_SIZE_BYTES = MAX_UPLOAD_SIZE_MB * 1024 * 1024
+MAX_MEDIA_UPLOAD_SIZE_MB = int(os.getenv("MAX_MEDIA_UPLOAD_SIZE_MB", "100"))
+MAX_MEDIA_UPLOAD_SIZE_BYTES = MAX_MEDIA_UPLOAD_SIZE_MB * 1024 * 1024
 FRONTEND_APP_URL = os.getenv("NEXT_PUBLIC_APP_URL", "http://localhost:3000")
 REQUIRE_VERIFIED_EMAIL = env_bool("REQUIRE_VERIFIED_EMAIL", False)
+WEATHER_PROVIDER_URL = os.getenv("WEATHER_PROVIDER_URL", "")
+WEATHER_ATTRIBUTION_URL = os.getenv("WEATHER_ATTRIBUTION_URL", "")
+WEATHER_CACHE_SECONDS = int(os.getenv("WEATHER_CACHE_SECONDS", "1800"))
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -81,12 +87,28 @@ ASGI_APPLICATION = "config.asgi.application"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.getenv("POSTGRES_DB", "tripline_dev"),
-        "USER": os.getenv("POSTGRES_USER", "tripline_dev_user"),
+        "NAME": os.getenv("POSTGRES_DB", "trippy_dev"),
+        "USER": os.getenv("POSTGRES_USER", "trippy_dev_user"),
         "PASSWORD": os.getenv("POSTGRES_PASSWORD", "replace-me"),
         "HOST": os.getenv("POSTGRES_HOST", "db"),
         "PORT": os.getenv("POSTGRES_PORT", "5432"),
     }
+}
+
+REDIS_URL = os.getenv("REDIS_URL", "")
+CACHES = {
+    "default": (
+        {
+            "BACKEND": "django_redis.cache.RedisCache",
+            "LOCATION": REDIS_URL,
+            "OPTIONS": {"CLIENT_CLASS": "django_redis.client.DefaultClient"},
+        }
+        if REDIS_URL
+        else {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "trippy-default",
+        }
+    )
 }
 
 AUTH_PASSWORD_VALIDATORS = [
@@ -137,7 +159,7 @@ EMAIL_BACKEND = os.getenv(
     "EMAIL_BACKEND",
     "django.core.mail.backends.console.EmailBackend",
 )
-DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "noreply@tripline.local")
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "noreply@trippy.local")
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
@@ -153,6 +175,8 @@ REST_FRAMEWORK = {
 }
 
 SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=30),
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
 }

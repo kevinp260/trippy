@@ -1,7 +1,7 @@
 import type { NextRequest, NextResponse } from "next/server";
 
-export const ACCESS_COOKIE_NAME = "tripline_access";
-export const REFRESH_COOKIE_NAME = "tripline_refresh";
+export const ACCESS_COOKIE_NAME = "trippy_access";
+export const REFRESH_COOKIE_NAME = "trippy_refresh";
 
 const cookieBase = {
   httpOnly: true,

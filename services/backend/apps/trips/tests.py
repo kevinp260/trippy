@@ -1,13 +1,17 @@
 from datetime import date, datetime, timedelta, timezone as dt_timezone
+import json
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.test import override_settings
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.timeline.models import TimelineItem
+from apps.sharing.models import TripMembership
 
-from .models import Trip
+from .models import Place, Trip, TripDestination, TripPlace
 
 
 User = get_user_model()
@@ -148,3 +152,435 @@ def test_trip_overview_does_not_flag_transfer_with_route_fields_as_missing_locat
 
     assert response.status_code == 200
     assert response.json()["summary"]["missing_information"] == []
+
+
+@pytest.mark.django_db
+def test_trip_places_destinations_and_map_data_preserve_legacy_locations():
+    user = User.objects.create_user(username="mapper", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Spain Escape")
+    legacy_item = TimelineItem.objects.create(
+        trip=trip,
+        type="activity",
+        title="Legacy viewpoint",
+        location_name="Bunkers del Carmel",
+        latitude="41.418700",
+        longitude="2.152000",
+    )
+    name_only_legacy_item = TimelineItem.objects.create(
+        trip=trip,
+        type="hotel",
+        title="Legacy hotel",
+        location_name="Hotel without coordinates",
+    )
+    client = auth_client(user)
+
+    place_response = client.post(
+        f"/api/v1/trips/{trip.id}/places/",
+        {
+            "label": "Main stay",
+            "category": "hotel",
+            "sequence": 1,
+            "place_input": {
+                "name": "Hotel Example",
+                "provider": "google",
+                "provider_place_id": "google-place-123",
+                "provider_formatted_address": "1 Example Street, Madrid",
+                "provider_latitude": "40.416800",
+                "provider_longitude": "-3.703800",
+                "provider_types": ["lodging"],
+            },
+        },
+        format="json",
+    )
+
+    assert place_response.status_code == 201
+    place = place_response.json()["place"]
+    assert place["effective_latitude"] == "40.416800"
+    assert Place.objects.get(id=place["id"]).owner == user
+
+    destination_response = client.post(
+        f"/api/v1/trips/{trip.id}/destinations/",
+        {
+            "label": "Madrid",
+            "country_code": "es",
+            "place_id": place["id"],
+            "sequence": 0,
+        },
+        format="json",
+    )
+
+    assert destination_response.status_code == 201
+    assert destination_response.json()["country_code"] == "ES"
+    assert destination_response.json()["source"] == "place"
+    assert destination_response.json()["effective_longitude"] == "-3.703800"
+
+    map_response = client.get(f"/api/v1/trips/{trip.id}/map-data/")
+    globe_response = client.get("/api/v1/trips/globe/")
+
+    assert map_response.status_code == 200
+    assert map_response.json()["places"][0]["label"] == "Main stay"
+    assert map_response.json()["legacy_locations"][0]["id"] == str(legacy_item.id)
+    assert map_response.json()["legacy_locations"][1]["id"] == str(
+        name_only_legacy_item.id
+    )
+    assert map_response.json()["legacy_locations"][1]["latitude"] is None
+    assert globe_response.status_code == 200
+    assert globe_response.json()["trips"][0]["destinations"][0]["label"] == "Madrid"
+
+    destination_patch = client.patch(
+        f"/api/v1/trips/{trip.id}/destinations/{destination_response.json()['id']}/",
+        {"label": "Madrid region"},
+        format="json",
+    )
+    place_patch = client.patch(
+        f"/api/v1/trips/{trip.id}/places/{place_response.json()['id']}/",
+        {"label": "Primary stay"},
+        format="json",
+    )
+
+    assert destination_patch.status_code == 200
+    assert destination_patch.json()["label"] == "Madrid region"
+    assert place_patch.status_code == 200
+    assert place_patch.json()["label"] == "Primary stay"
+
+
+@pytest.mark.django_db
+def test_trip_place_url_verification_extracts_embedded_metadata_without_lookup():
+    owner = User.objects.create_user(username="url-owner", password="Password123!")
+    outsider = User.objects.create_user(username="url-outsider", password="Password123!")
+    trip = Trip.objects.create(owner=owner, title="URL verification")
+    maps_url = (
+        "https://www.google.com/maps/place/Travelodge+Valencia+Aeropuerto+Hotel/"
+        "data=!3d39.491234!4d-0.474321"
+    )
+
+    response = auth_client(owner).post(
+        f"/api/v1/trips/{trip.id}/places/verify-url/",
+        {"maps_url": maps_url},
+        format="json",
+    )
+    outsider_response = auth_client(outsider).post(
+        f"/api/v1/trips/{trip.id}/places/verify-url/",
+        {"maps_url": maps_url},
+        format="json",
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "provider": "google",
+        "status": "coordinates",
+        "name": "Travelodge Valencia Aeropuerto Hotel",
+        "address": None,
+        "latitude": "39.491234",
+        "longitude": "-0.474321",
+        "message": "Coordinates were extracted. Confirm the name and address before saving.",
+    }
+    assert outsider_response.status_code == 404
+
+
+@pytest.mark.django_db
+def test_trip_place_url_verification_normalizes_coordinate_precision():
+    owner = User.objects.create_user(username="precision-owner", password="Password123!")
+    trip = Trip.objects.create(owner=owner, title="Precision")
+
+    response = auth_client(owner).post(
+        f"/api/v1/trips/{trip.id}/places/verify-url/",
+        {
+            "maps_url": (
+                "https://www.google.com/maps/place/Colosseum/"
+                "data=!3d41.8902102!4d12.4922309"
+            )
+        },
+        format="json",
+    )
+
+    assert response.status_code == 200
+    assert response.json()["latitude"] == "41.890210"
+    assert response.json()["longitude"] == "12.492231"
+
+
+@pytest.mark.django_db
+def test_trip_place_url_verification_explains_google_short_links():
+    owner = User.objects.create_user(username="short-owner", password="Password123!")
+    trip = Trip.objects.create(owner=owner, title="Short URL")
+
+    response = auth_client(owner).post(
+        f"/api/v1/trips/{trip.id}/places/verify-url/",
+        {"maps_url": "https://maps.app.goo.gl/example"},
+        format="json",
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "short_url"
+    assert response.json()["latitude"] is None
+
+
+@pytest.mark.django_db
+def test_trip_place_url_verification_extracts_apple_address():
+    owner = User.objects.create_user(username="apple-owner", password="Password123!")
+    trip = Trip.objects.create(owner=owner, title="Apple URL")
+
+    response = auth_client(owner).post(
+        f"/api/v1/trips/{trip.id}/places/verify-url/",
+        {
+            "maps_url": (
+                "https://maps.apple.com/?q=Colosseum&address="
+                "Piazza%20del%20Colosseo%2C%20Rome&ll=41.8902,12.4922"
+            )
+        },
+        format="json",
+    )
+
+    assert response.status_code == 200
+    assert response.json()["provider"] == "apple"
+    assert response.json()["name"] == "Colosseum"
+    assert response.json()["address"] == "Piazza del Colosseo, Rome"
+    assert response.json()["latitude"] == "41.890200"
+
+
+@pytest.mark.django_db
+def test_provider_place_is_reused_without_overwriting_user_owned_name():
+    user = User.objects.create_user(username="reuse", password="Password123!")
+    first_trip = Trip.objects.create(owner=user, title="First")
+    second_trip = Trip.objects.create(owner=user, title="Second")
+    client = auth_client(user)
+    payload = {
+        "category": "venue",
+        "place_input": {
+            "name": "Original name",
+            "provider": "google",
+            "provider_place_id": "shared-google-id",
+            "provider_formatted_address": "Old address",
+            "provider_latitude": "41.000000",
+            "provider_longitude": "2.000000",
+        },
+    }
+
+    first_response = client.post(
+        f"/api/v1/trips/{first_trip.id}/places/", payload, format="json"
+    )
+    payload["place_input"]["name"] = "Replacement provider name"
+    payload["place_input"]["provider_formatted_address"] = "Refreshed address"
+    second_response = client.post(
+        f"/api/v1/trips/{second_trip.id}/places/", payload, format="json"
+    )
+
+    assert first_response.status_code == 201
+    assert second_response.status_code == 201
+    assert first_response.json()["place"]["id"] == second_response.json()["place"]["id"]
+    place = Place.objects.get(id=first_response.json()["place"]["id"])
+    assert place.name == "Original name"
+    assert place.provider_formatted_address == "Refreshed address"
+    assert place.provider_refreshed_at is not None
+
+
+@pytest.mark.django_db
+def test_trip_place_permissions_follow_existing_collaboration_roles():
+    owner = User.objects.create_user(username="place-owner", password="Password123!")
+    reader = User.objects.create_user(username="place-reader", password="Password123!")
+    editor = User.objects.create_user(username="place-editor", password="Password123!")
+    outsider = User.objects.create_user(username="place-outsider", password="Password123!")
+    trip = Trip.objects.create(owner=owner, title="Shared map")
+    TripMembership.objects.create(
+        trip=trip, user=reader, role=TripMembership.Role.READER, invited_by=owner
+    )
+    TripMembership.objects.create(
+        trip=trip, user=editor, role=TripMembership.Role.EDITOR, invited_by=owner
+    )
+    payload = {
+        "category": "restaurant",
+        "place_input": {
+            "name": "Shared restaurant",
+            "latitude": "40.000000",
+            "longitude": "20.000000",
+        },
+    }
+
+    reader_list = auth_client(reader).get(f"/api/v1/trips/{trip.id}/places/")
+    reader_create = auth_client(reader).post(
+        f"/api/v1/trips/{trip.id}/places/", payload, format="json"
+    )
+    editor_create = auth_client(editor).post(
+        f"/api/v1/trips/{trip.id}/places/", payload, format="json"
+    )
+    outsider_list = auth_client(outsider).get(f"/api/v1/trips/{trip.id}/places/")
+
+    assert reader_list.status_code == 200
+    assert reader_create.status_code == 403
+    assert editor_create.status_code == 201
+    assert Place.objects.get(id=editor_create.json()["place"]["id"]).owner == owner
+    assert outsider_list.status_code == 404
+
+
+@pytest.mark.django_db
+def test_dashboard_derives_today_and_lodging_without_persisted_summary_fields():
+    user = User.objects.create_user(username="live-dashboard", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Live trip", timezone="Europe/Madrid")
+    lodging = TimelineItem.objects.create(
+        trip=trip,
+        type="hotel",
+        title="Central hotel",
+        start_at=datetime(2026, 7, 16, 14, 0, tzinfo=dt_timezone.utc),
+    )
+
+    response = auth_client(user).get(
+        f"/api/v1/trips/{trip.id}/dashboard/?date=2026-07-16&timezone=Europe/Madrid"
+    )
+
+    assert response.status_code == 200
+    assert response.json()["date"] == "2026-07-16"
+    assert response.json()["timezone"] == "Europe/Madrid"
+    assert response.json()["today_items"][0]["id"] == str(lodging.id)
+    assert response.json()["current_lodging"]["id"] == str(lodging.id)
+
+
+@pytest.mark.django_db
+def test_timeline_item_rejects_place_owned_by_another_trip_owner():
+    owner = User.objects.create_user(username="timeline-place", password="Password123!")
+    other = User.objects.create_user(username="other-place", password="Password123!")
+    trip = Trip.objects.create(owner=owner, title="Own trip")
+    place = Place.objects.create(owner=other, name="Not available")
+
+    response = auth_client(owner).post(
+        f"/api/v1/trips/{trip.id}/timeline/",
+        {"title": "Museum", "type": "activity", "place": str(place.id)},
+        format="json",
+    )
+
+    assert response.status_code == 400
+    assert response.json()["errors"]["place"] == [
+        "Place is not available for this trip."
+    ]
+
+
+@pytest.mark.django_db
+def test_destination_candidates_only_include_confirmed_timeline_places():
+    owner = User.objects.create_user(username="candidate-owner", password="Password123!")
+    trip = Trip.objects.create(owner=owner, title="Candidate trip")
+    endpoint = Place.objects.create(
+        owner=owner,
+        name="Valencia Airport",
+        locality_name="Valencia",
+        country_code="ES",
+        latitude="39.489300",
+        longitude="-0.481600",
+    )
+    unassigned = Place.objects.create(
+        owner=owner,
+        name="Possible restaurant",
+        locality_name="Madrid",
+        country_code="ES",
+        latitude="40.416800",
+        longitude="-3.703800",
+    )
+    TripPlace.objects.create(trip=trip, place=endpoint, category="airport")
+    TripPlace.objects.create(trip=trip, place=unassigned, category="restaurant", sequence=1)
+    TimelineItem.objects.create(
+        trip=trip,
+        type="flight",
+        title="Arrive in Valencia",
+        place=endpoint,
+        destination_place=endpoint,
+    )
+
+    client = auth_client(owner)
+    response = client.get(f"/api/v1/trips/{trip.id}/destination-candidates/")
+
+    assert response.status_code == 200
+    assert response.json() == [
+        {
+            "place_id": str(endpoint.id),
+            "label": "Valencia",
+            "country_code": "ES",
+            "latitude": "39.489300",
+            "longitude": "-0.481600",
+            "source_place_name": "Valencia Airport",
+        }
+    ]
+
+    confirm_response = client.post(
+        f"/api/v1/trips/{trip.id}/destinations/",
+        {
+            "place_id": str(endpoint.id),
+            "label": "Valencia",
+            "country_code": "ES",
+            "source": "place",
+        },
+        format="json",
+    )
+    assert confirm_response.status_code == 201
+    assert client.get(f"/api/v1/trips/{trip.id}/destination-candidates/").json() == []
+
+
+@pytest.mark.django_db
+@override_settings(
+    WEATHER_PROVIDER_URL="https://weather.example/forecast",
+    WEATHER_ATTRIBUTION_URL="https://weather.example/",
+    WEATHER_CACHE_SECONDS=1800,
+)
+def test_trip_weather_uses_confirmed_coordinates_and_cache(monkeypatch):
+    user = User.objects.create_user(username="weather", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Weather trip", timezone="Europe/Madrid")
+    TripDestination.objects.create(
+        trip=trip,
+        label="Madrid",
+        latitude="40.416800",
+        longitude="-3.703800",
+    )
+    calls = []
+
+    class ProviderResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return json.dumps(
+                {
+                    "current": {
+                        "temperature_2m": 18.4,
+                        "apparent_temperature": 17.9,
+                        "weather_code": 1,
+                        "wind_speed_10m": 8.2,
+                        "time": "2026-07-16T15:00",
+                    },
+                    "current_units": {
+                        "temperature_2m": "°C",
+                        "wind_speed_10m": "km/h",
+                    },
+                }
+            ).encode()
+
+    def fake_urlopen(request, timeout):
+        calls.append((request.full_url, timeout))
+        return ProviderResponse()
+
+    cache.clear()
+    monkeypatch.setattr("apps.trips.services.weather.urlopen", fake_urlopen)
+    client = auth_client(user)
+
+    first = client.get(f"/api/v1/trips/{trip.id}/weather/")
+    second = client.get(f"/api/v1/trips/{trip.id}/weather/")
+
+    assert first.status_code == 200
+    assert first.json()["status"] == "ready"
+    assert first.json()["cache_status"] == "miss"
+    assert first.json()["location"]["source"]["label"] == "Madrid"
+    assert first.json()["current"]["temperature"] == 18.4
+    assert second.json()["cache_status"] == "hit"
+    assert len(calls) == 1
+    assert "latitude=40.416800" in calls[0][0]
+
+
+@pytest.mark.django_db
+def test_trip_weather_without_coordinates_is_explicitly_unavailable():
+    user = User.objects.create_user(username="no-weather", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="No located records")
+
+    response = auth_client(user).get(f"/api/v1/trips/{trip.id}/weather/")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "unavailable"
+    assert response.json()["reason"] == "no_location"

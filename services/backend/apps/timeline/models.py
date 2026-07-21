@@ -1,4 +1,3 @@
-from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
 
@@ -102,6 +101,27 @@ class TimelinePlan(UUIDTimeStampedModel):
     longitude = models.DecimalField(
         max_digits=9, decimal_places=6, blank=True, null=True
     )
+    place = models.ForeignKey(
+        "trips.Place",
+        on_delete=models.SET_NULL,
+        related_name="timeline_plans",
+        blank=True,
+        null=True,
+    )
+    origin_place = models.ForeignKey(
+        "trips.Place",
+        on_delete=models.SET_NULL,
+        related_name="origin_timeline_plans",
+        blank=True,
+        null=True,
+    )
+    destination_place = models.ForeignKey(
+        "trips.Place",
+        on_delete=models.SET_NULL,
+        related_name="destination_timeline_plans",
+        blank=True,
+        null=True,
+    )
     origin_item = models.ForeignKey(
         "timeline.TimelineItem",
         on_delete=models.SET_NULL,
@@ -143,26 +163,37 @@ class TimelinePlan(UUIDTimeStampedModel):
     class Meta:
         ordering = ("manual_order", "created_at")
 
+    @staticmethod
+    def _place_route_label(place):
+        if not place:
+            return None
+        return place.effective_locality_name or place.name
+
     @property
     def generated_title(self) -> str:
+        origin_label = self.origin_name or self._place_route_label(self.origin_place)
+        destination_label = self.destination_name or self._place_route_label(
+            self.destination_place
+        )
         if self.type == self.ItemType.TRANSPORT:
-            if self.origin_name and self.destination_name:
-                return f"Transfer from {self.origin_name} to {self.destination_name}"
+            if origin_label and destination_label:
+                return f"Transfer from {origin_label} to {destination_label}"
             return "Transfer"
         if self.type in {self.ItemType.FLIGHT, self.ItemType.TRAIN, self.ItemType.BUS}:
-            if self.origin_name and self.destination_name:
-                return f"{self.origin_name} to {self.destination_name} {self.type}"
-        if self.type == self.ItemType.HOTEL and self.location_name:
-            return f"Stay at {self.location_name}"
-        if self.type == self.ItemType.RESTAURANT and self.location_name:
-            return f"Meal at {self.location_name}"
+            if origin_label and destination_label:
+                return f"{origin_label} to {destination_label} {self.type}"
+        location_label = self.location_name or (self.place.name if self.place else None)
+        if self.type == self.ItemType.HOTEL and location_label:
+            return f"Stay at {location_label}"
+        if self.type == self.ItemType.RESTAURANT and location_label:
+            return f"Meal at {location_label}"
         if (
             self.type in {self.ItemType.EVENT, self.ItemType.ACTIVITY}
-            and self.location_name
+            and location_label
         ):
-            return f"{self.get_type_display()} at {self.location_name}"
-        if self.location_name:
-            return self.location_name
+            return f"{self.get_type_display()} at {location_label}"
+        if location_label:
+            return location_label
         return self.get_type_display()
 
     @property
@@ -182,6 +213,20 @@ class TravelLeg(UUIDTimeStampedModel):
     sequence = models.PositiveIntegerField(default=0)
     origin_name = models.CharField(max_length=255, blank=True, null=True)
     destination_name = models.CharField(max_length=255, blank=True, null=True)
+    origin_place = models.ForeignKey(
+        "trips.Place",
+        on_delete=models.SET_NULL,
+        related_name="origin_travel_legs",
+        blank=True,
+        null=True,
+    )
+    destination_place = models.ForeignKey(
+        "trips.Place",
+        on_delete=models.SET_NULL,
+        related_name="destination_travel_legs",
+        blank=True,
+        null=True,
+    )
     depart_at = models.DateTimeField(blank=True, null=True)
     arrive_at = models.DateTimeField(blank=True, null=True)
     be_there_at = models.DateTimeField(blank=True, null=True)
@@ -252,6 +297,27 @@ class TimelineItem(UUIDTimeStampedModel):
     longitude = models.DecimalField(
         max_digits=9, decimal_places=6, blank=True, null=True
     )
+    place = models.ForeignKey(
+        "trips.Place",
+        on_delete=models.SET_NULL,
+        related_name="timeline_items",
+        blank=True,
+        null=True,
+    )
+    origin_place = models.ForeignKey(
+        "trips.Place",
+        on_delete=models.SET_NULL,
+        related_name="origin_timeline_items",
+        blank=True,
+        null=True,
+    )
+    destination_place = models.ForeignKey(
+        "trips.Place",
+        on_delete=models.SET_NULL,
+        related_name="destination_timeline_items",
+        blank=True,
+        null=True,
+    )
     origin_item = models.ForeignKey(
         "self",
         on_delete=models.SET_NULL,
@@ -296,32 +362,39 @@ class TimelineItem(UUIDTimeStampedModel):
     @property
     def generated_title(self) -> str:
         item_type = self.get_type_display().lower()
+        origin_label = self.origin_name or TimelinePlan._place_route_label(
+            self.origin_place
+        )
+        destination_label = self.destination_name or TimelinePlan._place_route_label(
+            self.destination_place
+        )
+        location_label = self.location_name or (self.place.name if self.place else None)
         if self.occurrence_kind == self.OccurrenceKind.ARRIVAL:
-            target = self.destination_name or self.location_name
+            target = destination_label or location_label
             return (
                 f"Arrive in {target}"
                 if target
                 else f"{self.get_type_display()} arrival"
             )
         if self.occurrence_kind == self.OccurrenceKind.CHECK_IN:
-            target = self.location_name or self.destination_name
+            target = location_label or destination_label
             return f"Check in at {target}" if target else "Check in"
         if self.occurrence_kind == self.OccurrenceKind.CHECK_OUT:
-            target = self.location_name or self.origin_name
+            target = location_label or origin_label
             return f"Check out from {target}" if target else "Check out"
         if self.occurrence_kind == self.OccurrenceKind.TRANSFER:
-            if self.origin_name and self.destination_name:
-                return f"Transfer from {self.origin_name} to {self.destination_name}"
+            if origin_label and destination_label:
+                return f"Transfer from {origin_label} to {destination_label}"
             return "Transfer"
-        if self.origin_name and self.destination_name:
-            return f"{self.origin_name} to {self.destination_name} {item_type}"
-        if self.location_name and self.type == self.ItemType.RESTAURANT:
-            return f"Meal at {self.location_name}"
-        if self.location_name and self.type in {
+        if origin_label and destination_label:
+            return f"{origin_label} to {destination_label} {item_type}"
+        if location_label and self.type == self.ItemType.RESTAURANT:
+            return f"Meal at {location_label}"
+        if location_label and self.type in {
             self.ItemType.EVENT,
             self.ItemType.ACTIVITY,
         }:
-            return f"{self.get_type_display()} at {self.location_name}"
+            return f"{self.get_type_display()} at {location_label}"
         return self.title
 
     @property
@@ -381,9 +454,6 @@ class TimelineOccurrencePlacement(UUIDTimeStampedModel):
 
     def __str__(self) -> str:
         return f"{self.plan_id}:{self.occurrence_kind}:{self.sequence} ({self.mode})"
-
-    def __str__(self) -> str:
-        return self.display_title
 
 
 class TimelineItemLink(UUIDTimeStampedModel):
