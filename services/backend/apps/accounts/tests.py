@@ -1,14 +1,21 @@
 import re
+from datetime import timedelta
 
 import pytest
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.test import override_settings
+from django.conf import settings
 from rest_framework.test import APIClient
 from allauth.account.models import EmailAddress
 
 
 User = get_user_model()
+
+
+def test_jwt_lifetimes_match_browser_session_policy():
+    assert settings.SIMPLE_JWT["ACCESS_TOKEN_LIFETIME"] == timedelta(minutes=15)
+    assert settings.SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"] == timedelta(days=30)
 
 
 @pytest.mark.django_db

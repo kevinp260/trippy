@@ -8,13 +8,14 @@ from .hotel_windows import item_current_anchor, item_next_anchor, hotel_fallback
 def item_has_location_context(item) -> bool:
     if item.type == "transport":
         return bool(
-            item.location_name
+            item.place_id
+            or item.location_name
             or item.address
             or item.origin_name
             or item.destination_name
             or item.maps_url
         )
-    return bool(item.location_name or item.address)
+    return bool(item.place_id or item.location_name or item.address)
 
 
 def build_trip_summary(trip, items):

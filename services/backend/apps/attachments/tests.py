@@ -1,13 +1,19 @@
+from io import BytesIO
+from pathlib import Path
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
+from PIL import Image
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.timeline.models import TimelineItem
-from apps.trips.models import Trip
+from apps.sharing.models import TripMembership
+from apps.trips.models import Place, Trip, TripPlace
 
-from .models import TimelineItemAttachment
+from .models import MediaAsset, TimelineItemAttachment
 
 
 User = get_user_model()
@@ -18,6 +24,12 @@ def auth_client(user):
     token = RefreshToken.for_user(user)
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {token.access_token}")
     return client
+
+
+def image_upload(name="memory.png"):
+    content = BytesIO()
+    Image.new("RGB", (24, 16), color=(15, 131, 138)).save(content, format="PNG")
+    return SimpleUploadedFile(name, content.getvalue(), content_type="image/png")
 
 
 @pytest.mark.django_db
@@ -74,3 +86,90 @@ def test_attachment_download_enforces_owner_permissions():
 
     assert owner_response.status_code == 200
     assert outsider_response.status_code == 404
+
+
+@pytest.mark.django_db
+def test_trip_media_upload_list_download_and_delete_are_private(tmp_path):
+    owner = User.objects.create_user(username="media-owner", password="Password123!")
+    reader = User.objects.create_user(username="media-reader", password="Password123!")
+    outsider = User.objects.create_user(username="media-outsider", password="Password123!")
+    trip = Trip.objects.create(owner=owner, title="Media trip")
+    place = Place.objects.create(owner=owner, name="Saved square")
+    TripPlace.objects.create(trip=trip, place=place, category="venue")
+    TripMembership.objects.create(
+        trip=trip,
+        user=reader,
+        role=TripMembership.Role.READER,
+        invited_by=owner,
+    )
+
+    with override_settings(MEDIA_ROOT=tmp_path):
+        upload_response = auth_client(owner).post(
+            f"/api/v1/trips/{trip.id}/media/",
+            {
+                "file": image_upload(),
+                "title": "Morning square",
+                "place": str(place.id),
+            },
+        )
+
+        assert upload_response.status_code == 201
+        media_id = upload_response.json()["id"]
+        assert upload_response.json()["width"] == 24
+        assert upload_response.json()["height"] == 16
+        assert upload_response.json()["processing_status"] == "ready"
+
+        owner_list = auth_client(owner).get(f"/api/v1/trips/{trip.id}/media/")
+        reader_list = auth_client(reader).get(f"/api/v1/trips/{trip.id}/media/")
+        reader_upload = auth_client(reader).post(
+            f"/api/v1/trips/{trip.id}/media/", {"file": image_upload("reader.png")}
+        )
+        outsider_download = auth_client(outsider).get(
+            f"/api/v1/media/{media_id}/download/"
+        )
+        owner_download = auth_client(owner).get(
+            f"/api/v1/media/{media_id}/download/"
+        )
+
+        assert owner_list.status_code == 200
+        assert owner_list.json()["results"][0]["id"] == media_id
+        assert reader_list.status_code == 200
+        assert reader_upload.status_code == 403
+        assert outsider_download.status_code == 404
+        assert owner_download.status_code == 200
+        assert owner_download["Cache-Control"] == "private, no-store"
+
+        stored_path = MediaAsset.objects.get(id=media_id).file.path
+        delete_response = auth_client(owner).delete(f"/api/v1/media/{media_id}/")
+
+        assert delete_response.status_code == 204
+        assert not MediaAsset.objects.filter(id=media_id).exists()
+        assert not Path(stored_path).exists()
+
+
+@pytest.mark.django_db
+def test_media_rejects_invalid_signature_and_unrelated_place(tmp_path):
+    owner = User.objects.create_user(username="media-validation", password="Password123!")
+    other = User.objects.create_user(username="media-other", password="Password123!")
+    trip = Trip.objects.create(owner=owner, title="Own trip")
+    other_place = Place.objects.create(owner=other, name="Other place")
+    invalid_image = SimpleUploadedFile(
+        "fake.png", b"not an image", content_type="image/png"
+    )
+
+    with override_settings(MEDIA_ROOT=tmp_path):
+        invalid_response = auth_client(owner).post(
+            f"/api/v1/trips/{trip.id}/media/", {"file": invalid_image}
+        )
+        place_response = auth_client(owner).post(
+            f"/api/v1/trips/{trip.id}/media/",
+            {"file": image_upload(), "place": str(other_place.id)},
+        )
+
+    assert invalid_response.status_code == 400
+    assert "file" in invalid_response.json()["errors"]
+    assert place_response.status_code == 400
+    assert place_response.json()["errors"]["place"] == [
+        "Choose a place saved to this trip."
+    ]
+    assert MediaAsset.objects.count() == 0

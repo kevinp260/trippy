@@ -1,5 +1,7 @@
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models import Q
 
 from apps.common.models import UUIDTimeStampedModel
 
@@ -43,3 +45,213 @@ class Trip(UUIDTimeStampedModel):
 
     def __str__(self) -> str:
         return self.title
+
+
+COORDINATE_VALIDATORS = {
+    "latitude": [MinValueValidator(-90), MaxValueValidator(90)],
+    "longitude": [MinValueValidator(-180), MaxValueValidator(180)],
+}
+
+
+class Place(UUIDTimeStampedModel):
+    class Provider(models.TextChoices):
+        CUSTOM = "custom", "Custom"
+        GOOGLE = "google", "Google"
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="places",
+    )
+    name = models.CharField(max_length=255)
+    address = models.TextField(blank=True, null=True)
+    locality_name = models.CharField(max_length=255, blank=True, null=True)
+    country_code = models.CharField(max_length=2, blank=True)
+    latitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        blank=True,
+        null=True,
+        validators=COORDINATE_VALIDATORS["latitude"],
+    )
+    longitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        blank=True,
+        null=True,
+        validators=COORDINATE_VALIDATORS["longitude"],
+    )
+    provider = models.CharField(
+        max_length=32,
+        choices=Provider.choices,
+        default=Provider.CUSTOM,
+    )
+    provider_place_id = models.CharField(max_length=255, blank=True)
+    provider_formatted_address = models.TextField(blank=True, null=True)
+    provider_locality_name = models.CharField(max_length=255, blank=True, null=True)
+    provider_country_code = models.CharField(max_length=2, blank=True)
+    provider_latitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        blank=True,
+        null=True,
+        validators=COORDINATE_VALIDATORS["latitude"],
+    )
+    provider_longitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        blank=True,
+        null=True,
+        validators=COORDINATE_VALIDATORS["longitude"],
+    )
+    provider_types = models.JSONField(default=list, blank=True)
+    provider_refreshed_at = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        ordering = ("name", "created_at")
+        indexes = [
+            models.Index(fields=("owner", "name"), name="trips_place_owner_name_idx")
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=("owner", "provider", "provider_place_id"),
+                condition=~Q(provider_place_id=""),
+                name="unique_owner_provider_place",
+            )
+        ]
+
+    @property
+    def effective_address(self):
+        return self.address or self.provider_formatted_address
+
+    @property
+    def effective_locality_name(self):
+        return self.locality_name or self.provider_locality_name
+
+    @property
+    def effective_country_code(self):
+        return self.country_code or self.provider_country_code
+
+    @property
+    def effective_latitude(self):
+        return self.latitude if self.latitude is not None else self.provider_latitude
+
+    @property
+    def effective_longitude(self):
+        return self.longitude if self.longitude is not None else self.provider_longitude
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class TripPlace(UUIDTimeStampedModel):
+    class Category(models.TextChoices):
+        CITY = "city", "City"
+        AIRPORT = "airport", "Airport"
+        STATION = "station", "Station"
+        HOTEL = "hotel", "Hotel"
+        VENUE = "venue", "Venue"
+        RESTAURANT = "restaurant", "Restaurant"
+        ACTIVITY = "activity", "Activity"
+        OTHER = "other", "Other"
+
+    trip = models.ForeignKey(
+        Trip,
+        on_delete=models.CASCADE,
+        related_name="trip_places",
+    )
+    place = models.ForeignKey(
+        Place,
+        on_delete=models.CASCADE,
+        related_name="trip_associations",
+    )
+    label = models.CharField(max_length=255, blank=True)
+    notes = models.TextField(blank=True, null=True)
+    category = models.CharField(
+        max_length=32,
+        choices=Category.choices,
+        default=Category.OTHER,
+    )
+    sequence = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ("sequence", "created_at")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("trip", "place"),
+                name="unique_trip_place",
+            )
+        ]
+        indexes = [
+            models.Index(
+                fields=("trip", "sequence"), name="trips_tripplace_trip_seq_idx"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return self.label or self.place.name
+
+
+class TripDestination(UUIDTimeStampedModel):
+    class Source(models.TextChoices):
+        MANUAL = "manual", "Manual"
+        PLACE = "place", "Place"
+        CONFIRMED_LEGACY = "confirmed_legacy", "Confirmed legacy location"
+
+    trip = models.ForeignKey(
+        Trip,
+        on_delete=models.CASCADE,
+        related_name="destinations",
+    )
+    place = models.ForeignKey(
+        Place,
+        on_delete=models.SET_NULL,
+        related_name="trip_destinations",
+        blank=True,
+        null=True,
+    )
+    label = models.CharField(max_length=255)
+    country_code = models.CharField(max_length=2, blank=True)
+    latitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        blank=True,
+        null=True,
+        validators=COORDINATE_VALIDATORS["latitude"],
+    )
+    longitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        blank=True,
+        null=True,
+        validators=COORDINATE_VALIDATORS["longitude"],
+    )
+    sequence = models.PositiveIntegerField(default=0)
+    source = models.CharField(
+        max_length=32,
+        choices=Source.choices,
+        default=Source.MANUAL,
+    )
+
+    class Meta:
+        ordering = ("sequence", "created_at")
+        indexes = [
+            models.Index(
+                fields=("trip", "sequence"), name="trips_dest_trip_seq_idx"
+            )
+        ]
+
+    @property
+    def effective_latitude(self):
+        if self.latitude is not None:
+            return self.latitude
+        return self.place.effective_latitude if self.place_id else None
+
+    @property
+    def effective_longitude(self):
+        if self.longitude is not None:
+            return self.longitude
+        return self.place.effective_longitude if self.place_id else None
+
+    def __str__(self) -> str:
+        return self.label

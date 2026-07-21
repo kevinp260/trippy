@@ -1,0 +1,104 @@
+name: trippy_v2
+
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - v2
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    env_file:
+      - ./.env.v2.local
+    ports:
+      - "127.0.0.1:${DB_HOST_PORT:-55433}:5432"
+    volumes:
+      - v2_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - v2
+
+  backend:
+    build:
+      context: ./services/backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ./.env.v2.local
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - ./services/backend:/app
+      - v2_backend_media:/app/media
+      - v2_backend_static:/app/staticfiles
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-8200}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/')",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - v2
+
+  frontend:
+    build:
+      context: ./services/frontend
+      dockerfile: Dockerfile
+      target: dev
+    restart: unless-stopped
+    env_file:
+      - ./.env.v2.local
+    command:
+      ["/bin/sh", "/app/dev-entrypoint.sh", "npm", "run", "dev", "--", "--hostname", "0.0.0.0"]
+    volumes:
+      - ./services/frontend:/app
+      - /app/node_modules
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3200}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - v2
+
+volumes:
+  v2_postgres_data:
+  v2_backend_media:
+  v2_backend_static:
+
+networks:
+  v2:

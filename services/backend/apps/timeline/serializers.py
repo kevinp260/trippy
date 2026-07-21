@@ -6,6 +6,8 @@ from rest_framework.fields import empty
 
 from apps.attachments.models import TimelineItemAttachment
 from apps.sharing.services import trip_role_for_user
+from apps.trips.models import Place, TripPlace
+from apps.trips.services.places import resolve_and_attach_trip_place
 
 from .models import (
     ChecklistItem,
@@ -71,6 +73,69 @@ class TimelineAttachmentSerializer(serializers.ModelSerializer):
             "created_at",
         )
         read_only_fields = fields
+
+
+class InlinePlaceInputSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Place
+        fields = (
+            "name",
+            "address",
+            "locality_name",
+            "country_code",
+            "latitude",
+            "longitude",
+            "provider",
+            "provider_place_id",
+            "provider_formatted_address",
+            "provider_locality_name",
+            "provider_country_code",
+            "provider_latitude",
+            "provider_longitude",
+            "provider_types",
+        )
+
+    def validate(self, attrs):
+        for latitude_field, longitude_field in (
+            ("latitude", "longitude"),
+            ("provider_latitude", "provider_longitude"),
+        ):
+            if (attrs.get(latitude_field) is None) != (
+                attrs.get(longitude_field) is None
+            ):
+                raise serializers.ValidationError(
+                    {longitude_field: ["Latitude and longitude must be supplied together."]}
+                )
+        provider = attrs.get("provider", Place.Provider.CUSTOM)
+        provider_place_id = attrs.get("provider_place_id", "")
+        if provider == Place.Provider.GOOGLE and not provider_place_id:
+            raise serializers.ValidationError(
+                {"provider_place_id": ["Google places require a provider place ID."]}
+            )
+        if provider == Place.Provider.CUSTOM and provider_place_id:
+            raise serializers.ValidationError(
+                {"provider_place_id": ["Custom places cannot use a provider place ID."]}
+            )
+        return attrs
+
+
+class PlaceReferenceSerializer(serializers.Serializer):
+    place_id = serializers.UUIDField(required=False)
+    place_input = InlinePlaceInputSerializer(required=False)
+    category = serializers.ChoiceField(
+        choices=TripPlace.Category.choices,
+        default=TripPlace.Category.OTHER,
+    )
+    label = serializers.CharField(required=False, allow_blank=True, max_length=255)
+
+    def validate(self, attrs):
+        has_id = "place_id" in attrs
+        has_input = "place_input" in attrs
+        if has_id == has_input:
+            raise serializers.ValidationError(
+                "Supply exactly one of place_id or place_input."
+            )
+        return attrs
 
 
 class TimelineItemReadSerializer(serializers.ModelSerializer):
@@ -139,6 +204,9 @@ class TimelineItemReadSerializer(serializers.ModelSerializer):
             "maps_url",
             "latitude",
             "longitude",
+            "place",
+            "origin_place",
+            "destination_place",
             "origin_item",
             "destination_item",
             "origin_name",
@@ -342,7 +410,37 @@ def _fill_coordinates_from_maps_url(instance, attrs):
     attrs["latitude"], attrs["longitude"] = coordinates
 
 
+def _validate_place_ownership(attrs, instance, trip):
+    resolved_trip = trip or getattr(instance, "trip", None)
+    for field_name in ("place", "origin_place", "destination_place"):
+        place = attrs.get(field_name, empty)
+        if place is empty or place is None:
+            continue
+        if resolved_trip is None or place.owner_id != resolved_trip.owner_id:
+            raise serializers.ValidationError(
+                {field_name: ["Place is not available for this trip."]}
+            )
+
+
+def _resolve_place_reference(reference, trip):
+    if reference is empty:
+        return empty
+    if reference is None:
+        return None
+    return resolve_and_attach_trip_place(
+        trip,
+        place_id=reference.get("place_id"),
+        place_data=reference.get("place_input"),
+        category=reference.get("category", TripPlace.Category.OTHER),
+        label=reference.get("label", ""),
+    )
+
+
 class TimelineItemWriteSerializer(serializers.ModelSerializer):
+    location_ref = PlaceReferenceSerializer(write_only=True, required=False, allow_null=True)
+    origin_ref = PlaceReferenceSerializer(write_only=True, required=False, allow_null=True)
+    destination_ref = PlaceReferenceSerializer(write_only=True, required=False, allow_null=True)
+
     class Meta:
         model = TimelineItem
         fields = (
@@ -364,6 +462,12 @@ class TimelineItemWriteSerializer(serializers.ModelSerializer):
             "maps_url",
             "latitude",
             "longitude",
+            "place",
+            "origin_place",
+            "destination_place",
+            "location_ref",
+            "origin_ref",
+            "destination_ref",
             "origin_item",
             "destination_item",
             "origin_name",
@@ -404,7 +508,56 @@ class TimelineItemWriteSerializer(serializers.ModelSerializer):
         )
         _fill_transfer_from_known_places(attrs)
         _fill_coordinates_from_maps_url(self.instance, attrs)
+        _validate_place_ownership(
+            attrs, self.instance, self.context.get("trip")
+        )
         return attrs
+
+    def _apply_references(self, validated_data, trip):
+        for reference_field, model_field in (
+            ("location_ref", "place"),
+            ("origin_ref", "origin_place"),
+            ("destination_ref", "destination_place"),
+        ):
+            reference = validated_data.pop(reference_field, empty)
+            resolved = _resolve_place_reference(reference, trip)
+            if resolved is not empty:
+                validated_data[model_field] = resolved
+
+    @transaction.atomic
+    def create(self, validated_data):
+        trip = validated_data.get("trip") or self.context.get("trip")
+        self._apply_references(validated_data, trip)
+        return super().create(validated_data)
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        self._apply_references(validated_data, instance.trip)
+        instance = super().update(instance, validated_data)
+        self._cascade_completed_status(instance)
+        return instance
+
+    def _cascade_completed_status(self, instance):
+        if (
+            instance.status != TimelineItem.Status.COMPLETED
+            or not instance.plan_id
+        ):
+            return
+
+        paired_occurrence = {
+            TimelineItem.OccurrenceKind.ARRIVAL: TimelineItem.OccurrenceKind.DEPARTURE,
+            TimelineItem.OccurrenceKind.CHECK_OUT: TimelineItem.OccurrenceKind.CHECK_IN,
+        }.get(instance.occurrence_kind)
+        if paired_occurrence is None or instance.sequence == 0:
+            return
+
+        TimelineItem.objects.filter(
+            plan_id=instance.plan_id,
+            occurrence_kind=paired_occurrence,
+            sequence=instance.sequence - 1,
+        ).exclude(status=TimelineItem.Status.COMPLETED).update(
+            status=TimelineItem.Status.COMPLETED
+        )
 
     def to_representation(self, instance):
         return TimelineItemReadSerializer(instance, context=self.context).data
@@ -462,6 +615,9 @@ class TimelineReorderSerializer(serializers.Serializer):
 
 
 class TravelLegSerializer(serializers.ModelSerializer):
+    origin_ref = PlaceReferenceSerializer(write_only=True, required=False, allow_null=True)
+    destination_ref = PlaceReferenceSerializer(write_only=True, required=False, allow_null=True)
+
     class Meta:
         model = TravelLeg
         fields = (
@@ -469,6 +625,10 @@ class TravelLegSerializer(serializers.ModelSerializer):
             "sequence",
             "origin_name",
             "destination_name",
+            "origin_place",
+            "destination_place",
+            "origin_ref",
+            "destination_ref",
             "depart_at",
             "arrive_at",
             "be_there_at",
@@ -497,6 +657,14 @@ class TravelLegSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"be_there_at": ["Be-there-at cannot be after departure time."]}
             )
+        trip = self.context.get("trip")
+        if trip is not None:
+            for field_name in ("origin_place", "destination_place"):
+                place = attrs.get(field_name)
+                if place is not None and place.owner_id != trip.owner_id:
+                    raise serializers.ValidationError(
+                        {field_name: ["Place is not available for this trip."]}
+                    )
         return attrs
 
 
@@ -548,6 +716,9 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
     placements = serializers.SerializerMethodField()
     trip_access_role = serializers.SerializerMethodField()
     location_category = serializers.SerializerMethodField()
+    location_ref = PlaceReferenceSerializer(write_only=True, required=False, allow_null=True)
+    origin_ref = PlaceReferenceSerializer(write_only=True, required=False, allow_null=True)
+    destination_ref = PlaceReferenceSerializer(write_only=True, required=False, allow_null=True)
 
     class Meta:
         model = TimelinePlan
@@ -574,6 +745,12 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
             "maps_url",
             "latitude",
             "longitude",
+            "place",
+            "origin_place",
+            "destination_place",
+            "location_ref",
+            "origin_ref",
+            "destination_ref",
             "origin_item",
             "destination_item",
             "origin_name",
@@ -665,6 +842,18 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
         )
         _fill_transfer_from_known_places(attrs)
         _fill_coordinates_from_maps_url(self.instance, attrs)
+        _validate_place_ownership(
+            attrs, self.instance, self.context.get("trip")
+        )
+        resolved_trip = self.context.get("trip") or getattr(self.instance, "trip", None)
+        if resolved_trip is not None:
+            for leg in attrs.get("legs", []):
+                for field_name in ("origin_place", "destination_place"):
+                    place = leg.get(field_name)
+                    if place is not None and place.owner_id != resolved_trip.owner_id:
+                        raise serializers.ValidationError(
+                            {"legs": [{field_name: ["Place is not available for this trip."]}]}
+                        )
         return attrs
 
     def get_trip_access_role(self, obj):
@@ -722,11 +911,30 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
             return
         plan.legs.all().delete()
         for index, leg_data in enumerate(legs_data):
+            for reference_field, model_field in (
+                ("origin_ref", "origin_place"),
+                ("destination_ref", "destination_place"),
+            ):
+                reference = leg_data.pop(reference_field, empty)
+                resolved = _resolve_place_reference(reference, plan.trip)
+                if resolved is not empty:
+                    leg_data[model_field] = resolved
             TravelLeg.objects.create(
                 plan=plan,
                 sequence=leg_data.get("sequence", index),
                 **{key: value for key, value in leg_data.items() if key != "sequence"},
             )
+
+    def _apply_references(self, validated_data, trip):
+        for reference_field, model_field in (
+            ("location_ref", "place"),
+            ("origin_ref", "origin_place"),
+            ("destination_ref", "destination_place"),
+        ):
+            reference = validated_data.pop(reference_field, empty)
+            resolved = _resolve_place_reference(reference, trip)
+            if resolved is not empty:
+                validated_data[model_field] = resolved
 
     def _replace_placements(self, plan, placements_data):
         if placements_data is None:
@@ -872,6 +1080,7 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
             serializer.is_valid(raise_exception=True)
             validated_placements = serializer.validated_data
         with transaction.atomic():
+            self._apply_references(validated_data, validated_data["trip"])
             plan = TimelinePlan.objects.create(**validated_data)
             self._replace_legs(plan, legs_data)
             sync_plan_occurrences(plan)
@@ -882,6 +1091,7 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
         legs_data = validated_data.pop("legs", None)
         placements_data = self.initial_data.get("placements", empty)
         with transaction.atomic():
+            self._apply_references(validated_data, instance.trip)
             for key, value in validated_data.items():
                 setattr(instance, key, value)
             instance.save()

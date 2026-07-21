@@ -1,12 +1,36 @@
 from __future__ import annotations
 
 from apps.timeline.models import TimelineItem, TimelinePlan
+from apps.timeline.services.maps import (
+    build_google_maps_directions_url,
+    build_google_maps_place_url,
+)
 
 TRAVEL_TYPES = {
     TimelinePlan.ItemType.FLIGHT,
     TimelinePlan.ItemType.TRAIN,
     TimelinePlan.ItemType.BUS,
 }
+
+
+def _plan_location_values(plan: TimelinePlan):
+    place = plan.place
+    return {
+        "location_name": plan.location_name or (place.name if place else None),
+        "address": plan.address or (place.effective_address if place else None),
+        "latitude": plan.latitude if plan.latitude is not None else (
+            place.effective_latitude if place else None
+        ),
+        "longitude": plan.longitude if plan.longitude is not None else (
+            place.effective_longitude if place else None
+        ),
+    }
+
+
+def _plan_maps_url(plan: TimelinePlan):
+    if plan.maps_url:
+        return plan.maps_url
+    return build_google_maps_place_url(plan.place) if plan.place else None
 
 
 def _apply_common_fields(
@@ -26,6 +50,9 @@ def _apply_common_fields(
         item.status = plan.status
     item.latitude = plan.latitude
     item.longitude = plan.longitude
+    item.place = plan.place
+    item.origin_place = plan.origin_place
+    item.destination_place = plan.destination_place
     item.origin_item = plan.origin_item
     item.destination_item = plan.destination_item
 
@@ -101,34 +128,87 @@ def _sync_travel_plan(plan: TimelinePlan) -> None:
         shared = {
             "origin_name": leg.origin_name,
             "destination_name": leg.destination_name,
+            "origin_place": leg.origin_place,
+            "destination_place": leg.destination_place,
             "provider_name": leg.provider_name or plan.provider_name,
             "reference_code": leg.reference_code or plan.reference_code,
             "timezone": leg.timezone or plan.timezone,
         }
+        route_url = leg.maps_url or plan.maps_url
+        if (
+            not route_url
+            and leg.origin_place
+            and leg.destination_place
+            and None
+            not in {
+                leg.origin_place.effective_latitude,
+                leg.origin_place.effective_longitude,
+                leg.destination_place.effective_latitude,
+                leg.destination_place.effective_longitude,
+            }
+        ):
+            route_url = build_google_maps_directions_url(
+                leg.origin_place.effective_latitude,
+                leg.origin_place.effective_longitude,
+                leg.destination_place.effective_latitude,
+                leg.destination_place.effective_longitude,
+            )
         _save_occurrence(
             plan,
             kind=departure_key[0],
             sequence=departure_key[1],
+            preserve_status=True,
             title="",
             title_override=None,
             start_at=leg.depart_at,
             end_at=None,
             be_there_at=leg.be_there_at,
-            location_name=leg.depart_location_name or leg.origin_name,
-            maps_url=leg.maps_url or plan.maps_url,
+            location_name=leg.depart_location_name
+            or (leg.origin_place.name if leg.origin_place else None)
+            or leg.origin_name,
+            address=(
+                leg.origin_place.effective_address if leg.origin_place else plan.address
+            ),
+            latitude=(
+                leg.origin_place.effective_latitude if leg.origin_place else plan.latitude
+            ),
+            longitude=(
+                leg.origin_place.effective_longitude if leg.origin_place else plan.longitude
+            ),
+            place=leg.origin_place,
+            maps_url=route_url,
             **shared,
         )
         _save_occurrence(
             plan,
             kind=arrival_key[0],
             sequence=arrival_key[1],
+            preserve_status=True,
             title="",
             title_override=None,
             start_at=leg.arrive_at,
             end_at=None,
             be_there_at=None,
-            location_name=leg.arrive_location_name or leg.destination_name,
-            maps_url=leg.maps_url or plan.maps_url,
+            location_name=leg.arrive_location_name
+            or (leg.destination_place.name if leg.destination_place else None)
+            or leg.destination_name,
+            address=(
+                leg.destination_place.effective_address
+                if leg.destination_place
+                else plan.address
+            ),
+            latitude=(
+                leg.destination_place.effective_latitude
+                if leg.destination_place
+                else plan.latitude
+            ),
+            longitude=(
+                leg.destination_place.effective_longitude
+                if leg.destination_place
+                else plan.longitude
+            ),
+            place=leg.destination_place,
+            maps_url=route_url,
             **shared,
         )
 
@@ -150,8 +230,8 @@ def _sync_hotel_plan(plan: TimelinePlan) -> None:
         start_at=plan.start_at,
         end_at=None,
         be_there_at=plan.be_there_at,
-        location_name=plan.location_name,
-        maps_url=plan.maps_url,
+        **_plan_location_values(plan),
+        maps_url=_plan_maps_url(plan),
         origin_name=None,
         destination_name=plan.location_name,
     )
@@ -165,8 +245,8 @@ def _sync_hotel_plan(plan: TimelinePlan) -> None:
         start_at=plan.end_at,
         end_at=None,
         be_there_at=None,
-        location_name=plan.location_name,
-        maps_url=plan.maps_url,
+        **_plan_location_values(plan),
+        maps_url=_plan_maps_url(plan),
         origin_name=plan.location_name,
         destination_name=None,
     )
@@ -193,8 +273,8 @@ def _sync_single_plan(plan: TimelinePlan) -> None:
         start_at=plan.start_at,
         end_at=plan.end_at,
         be_there_at=plan.be_there_at,
-        location_name=plan.location_name,
-        maps_url=plan.maps_url,
+        **_plan_location_values(plan),
+        maps_url=_plan_maps_url(plan),
         origin_name=plan.origin_name,
         destination_name=plan.destination_name,
     )

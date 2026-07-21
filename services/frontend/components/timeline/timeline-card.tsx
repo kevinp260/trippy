@@ -72,14 +72,6 @@ function buildSecondaryMeta(item: TimelineItem, includeTripTitle: boolean) {
     values.push({ key: "location", kind: "text", value: item.location_name });
   }
 
-  if (item.provider_name && !titleText.includes(normalizeText(item.provider_name))) {
-    values.push({ key: "provider", kind: "text", value: item.provider_name });
-  }
-
-  if (item.reference_code) {
-    values.push({ key: "reference", kind: "text", value: item.reference_code });
-  }
-
   return values;
 }
 

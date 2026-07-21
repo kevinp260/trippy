@@ -13,7 +13,10 @@ export type QuickAddTemplate =
   | "bus"
   | "hotel"
   | "transport"
-  | "event";
+  | "activity"
+  | "restaurant"
+  | "event"
+  | "reminder";
 
 export type TimelinePlanFormInitialValues = {
   type?: TimelineItemType;
@@ -55,8 +58,11 @@ export const QUICK_ADD_TEMPLATES: Array<{
   { value: "bus", label: "Bus" },
   { value: "hotel", label: "Stay" },
   { value: "transport", label: "Transfer" },
+  { value: "activity", label: "Activity" },
+  { value: "restaurant", label: "Meal" },
   { value: "event", label: "Event" },
-  { value: "scratch", label: "Start from scratch" },
+  { value: "reminder", label: "Reminder" },
+  { value: "scratch", label: "Custom" },
 ];
 
 function displayTitle(item: TimelineItem) {
@@ -168,11 +174,11 @@ export function buildQuickAddPreset(
 
   if (template === "scratch") {
     return {
-      initialValues: {},
+      initialValues: { type: "custom" },
     };
   }
 
-  if (template === "flight" || template === "train" || template === "bus" || template === "event") {
+  if (template === "flight" || template === "train" || template === "bus" || template === "event" || template === "activity" || template === "restaurant" || template === "reminder") {
     return {
       initialValues: { type: template },
     };

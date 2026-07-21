@@ -21,14 +21,14 @@ export default function VerifyEmailRequiredPage() {
     logout,
   } = useAuth();
   const router = useRouter();
-  const [nextPath, setNextPath] = useState("/trips");
+  const [nextPath, setNextPath] = useState("/globe");
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    setNextPath(params.get("next") || "/trips");
+    setNextPath(params.get("next") || "/globe");
   }, []);
 
   useEffect(() => {

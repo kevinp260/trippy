@@ -9,23 +9,23 @@ Nginx runs directly on the staging/production host. Application services run in 
 Staging:
 
 ```txt
-staging.tripline.example.com
-api.staging.tripline.example.com
+staging.trippy.example.com
+api.staging.trippy.example.com
 ```
 
 Production:
 
 ```txt
-tripline.example.com
-api.tripline.example.com
+trippy.example.com
+api.trippy.example.com
 ```
 
 ## Reverse proxy model
 
 ```txt
 Nginx :443
-  -> frontend container on localhost:3001 or 127.0.0.1:3000
-  -> backend container on localhost:8001 or 127.0.0.1:8000
+  -> frontend container on the host-bound `FRONTEND_HOST_PORT`
+  -> backend container on the host-bound `BACKEND_HOST_PORT`
 ```
 
 Use different host-bound ports for staging and production if both live on the same server.
@@ -46,16 +46,16 @@ Use Certbot or another certificate automation method on the host.
 Nginx config files included:
 
 ```txt
-config/nginx/staging.tripline.conf
-config/nginx/prod.tripline.conf
+config/nginx/staging.trippy.conf
+config/nginx/prod.trippy.conf
 ```
 
 ## Upload size
 
-Because users upload ticket PDFs/images, set:
+Because users upload ticket PDFs/images and private trip media, set:
 
 ```nginx
-client_max_body_size 20M;
+client_max_body_size 100M;
 ```
 
 Match this with Django upload limits.

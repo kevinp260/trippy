@@ -3,6 +3,7 @@ from django.db.models import Count, Max, Prefetch, Q
 from django.utils import timezone
 from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.generics import get_object_or_404
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
@@ -11,15 +12,23 @@ from apps.sharing.models import TripMembership
 from apps.sharing.services import accessible_trips_queryset
 from apps.timeline.models import TimelineItem
 from apps.timeline.serializers import (
+    TimelineTodayQuerySerializer,
     TimelineQuerySerializer,
     TimelineReorderSerializer,
     TimelineItemWriteSerializer,
 )
 from apps.timeline.services.timeline_ordering import get_timeline_queryset
 
-from .models import Trip
+from .models import TripDestination, TripPlace
 from .serializers import (
+    build_dashboard_response,
+    build_globe_response,
+    build_map_data_response,
+    build_destination_candidates,
     build_overview_response,
+    TripDestinationSerializer,
+    MapsUrlVerificationSerializer,
+    TripPlaceSerializer,
     TripSerializer,
     build_summary_response,
     build_timeline_response,
@@ -28,6 +37,7 @@ from .services.calendar_export import (
     build_trip_calendar,
     build_trip_calendar_filename,
 )
+from .services.weather import build_trip_weather
 
 
 class TripViewSet(viewsets.ModelViewSet):
@@ -71,6 +81,13 @@ class TripViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)
+
+    @action(detail=False, methods=["get"], url_path="globe")
+    def globe(self, request):
+        trips = self.filter_queryset(
+            self.get_queryset().prefetch_related("destinations__place")
+        )
+        return Response(build_globe_response(trips, request=request))
 
     @action(detail=True, methods=["get", "post"], url_path="timeline")
     def timeline(self, request, pk=None):
@@ -155,6 +172,154 @@ class TripViewSet(viewsets.ModelViewSet):
     def overview(self, request, pk=None):
         trip = self.get_object()
         return Response(build_overview_response(trip, request=request))
+
+    @action(detail=True, methods=["get"], url_path="map-data")
+    def map_data(self, request, pk=None):
+        trip = self.get_object()
+        return Response(build_map_data_response(trip, request=request))
+
+    @action(detail=True, methods=["get"], url_path="destination-candidates")
+    def destination_candidates(self, request, pk=None):
+        trip = self.get_object()
+        return Response(build_destination_candidates(trip))
+
+    @action(detail=True, methods=["get"], url_path="dashboard")
+    def dashboard(self, request, pk=None):
+        trip = self.get_object()
+        query_serializer = TimelineTodayQuerySerializer(data=request.query_params)
+        query_serializer.is_valid(raise_exception=True)
+        return Response(
+            build_dashboard_response(
+                trip,
+                target_date=query_serializer.validated_data.get("date"),
+                timezone_name=query_serializer.validated_data.get("timezone"),
+                request=request,
+            )
+        )
+
+    @action(detail=True, methods=["get"], url_path="weather")
+    def weather(self, request, pk=None):
+        trip = self.get_object()
+        return Response(build_trip_weather(trip))
+
+    @action(detail=True, methods=["get", "post"], url_path="destinations")
+    def destinations(self, request, pk=None):
+        trip = self.get_object()
+        if request.method.lower() == "get":
+            serializer = TripDestinationSerializer(
+                trip.destinations.select_related("place").all(),
+                many=True,
+                context={"request": request, "trip": trip},
+            )
+            return Response(serializer.data)
+
+        serializer = TripDestinationSerializer(
+            data=request.data,
+            context={"request": request, "trip": trip},
+        )
+        serializer.is_valid(raise_exception=True)
+        destination = serializer.save()
+        return Response(
+            TripDestinationSerializer(
+                destination,
+                context={"request": request, "trip": trip},
+            ).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+    @action(
+        detail=True,
+        methods=["get", "patch", "delete"],
+        url_path=r"destinations/(?P<destination_id>[0-9a-f-]+)",
+    )
+    def destination_detail(self, request, pk=None, destination_id=None):
+        trip = self.get_object()
+        destination = get_object_or_404(
+            TripDestination.objects.select_related("place"),
+            id=destination_id,
+            trip=trip,
+        )
+        if request.method.lower() == "delete":
+            destination.delete()
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        if request.method.lower() == "patch":
+            serializer = TripDestinationSerializer(
+                destination,
+                data=request.data,
+                partial=True,
+                context={"request": request, "trip": trip},
+            )
+            serializer.is_valid(raise_exception=True)
+            destination = serializer.save()
+        return Response(
+            TripDestinationSerializer(
+                destination,
+                context={"request": request, "trip": trip},
+            ).data
+        )
+
+    @action(detail=True, methods=["get", "post"], url_path="places")
+    def places(self, request, pk=None):
+        trip = self.get_object()
+        if request.method.lower() == "get":
+            serializer = TripPlaceSerializer(
+                trip.trip_places.select_related("place").all(),
+                many=True,
+                context={"request": request, "trip": trip},
+            )
+            return Response(serializer.data)
+
+        serializer = TripPlaceSerializer(
+            data=request.data,
+            context={"request": request, "trip": trip},
+        )
+        serializer.is_valid(raise_exception=True)
+        trip_place = serializer.save()
+        return Response(
+            TripPlaceSerializer(
+                trip_place,
+                context={"request": request, "trip": trip},
+            ).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+    @action(detail=True, methods=["post"], url_path="places/verify-url")
+    def verify_place_url(self, request, pk=None):
+        self.get_object()
+        serializer = MapsUrlVerificationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return Response(serializer.resolve())
+
+    @action(
+        detail=True,
+        methods=["get", "patch", "delete"],
+        url_path=r"places/(?P<trip_place_id>[0-9a-f-]+)",
+    )
+    def place_detail(self, request, pk=None, trip_place_id=None):
+        trip = self.get_object()
+        trip_place = get_object_or_404(
+            TripPlace.objects.select_related("place"),
+            id=trip_place_id,
+            trip=trip,
+        )
+        if request.method.lower() == "delete":
+            trip_place.delete()
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        if request.method.lower() == "patch":
+            serializer = TripPlaceSerializer(
+                trip_place,
+                data=request.data,
+                partial=True,
+                context={"request": request, "trip": trip},
+            )
+            serializer.is_valid(raise_exception=True)
+            trip_place = serializer.save()
+        return Response(
+            TripPlaceSerializer(
+                trip_place,
+                context={"request": request, "trip": trip},
+            ).data
+        )
 
     @action(detail=True, methods=["get"], url_path="calendar")
     def calendar(self, request, pk=None):

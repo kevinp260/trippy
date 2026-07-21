@@ -1,35 +1,35 @@
 services:
   db:
     image: postgres:17-alpine
-    container_name: tripline_dev_db
+    container_name: trippy_dev_db
     restart: unless-stopped
     env_file:
       - ./.env.dev
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${DB_HOST_PORT:-55432}:5432"
     volumes:
-      - tripline_dev_postgres_data:/var/lib/postgresql/data
+      - trippy_dev_postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 10s
       timeout: 5s
       retries: 5
     networks:
-      - tripline_dev
+      - trippy_dev
 
   backend:
     build:
       context: ./services/backend
       dockerfile: Dockerfile
-    container_name: tripline_dev_backend
+    container_name: trippy_dev_backend
     restart: unless-stopped
     env_file:
       - ./.env.dev
     command: python manage.py runserver 0.0.0.0:8000
     volumes:
       - ./services/backend:/app
-      - tripline_dev_backend_media:/app/media
-      - tripline_dev_backend_static:/app/staticfiles
+      - trippy_dev_backend_media:/app/media
+      - trippy_dev_backend_static:/app/staticfiles
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     depends_on:
@@ -47,14 +47,14 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - tripline_dev
+      - trippy_dev
 
   frontend:
     build:
       context: ./services/frontend
       dockerfile: Dockerfile
       target: dev
-    container_name: tripline_dev_frontend
+    container_name: trippy_dev_frontend
     restart: unless-stopped
     env_file:
       - ./.env.dev
@@ -80,13 +80,13 @@ services:
       timeout: 5s
       retries: 5
     networks:
-      - tripline_dev
+      - trippy_dev
 
 volumes:
-  tripline_dev_postgres_data:
-  tripline_dev_backend_media:
-  tripline_dev_backend_static:
+  trippy_dev_postgres_data:
+  trippy_dev_backend_media:
+  trippy_dev_backend_static:
 
 networks:
-  tripline_dev:
-    name: tripline_dev
+  trippy_dev:
+    name: trippy_dev

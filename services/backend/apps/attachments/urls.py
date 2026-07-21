@@ -1,10 +1,13 @@
 from django.urls import path
 
 from .views import (
+    MediaAssetDetailView,
+    MediaAssetDownloadView,
     TimelinePlanAttachmentCreateView,
     TimelineItemAttachmentCreateView,
     TimelineItemAttachmentDeleteView,
     TimelineItemAttachmentDownloadView,
+    TripMediaListCreateView,
 )
 
 urlpatterns = [
@@ -27,5 +30,20 @@ urlpatterns = [
         "attachments/<uuid:attachment_id>/",
         TimelineItemAttachmentDeleteView.as_view(),
         name="attachment-delete",
+    ),
+    path(
+        "trips/<uuid:trip_id>/media/",
+        TripMediaListCreateView.as_view(),
+        name="trip-media-list-create",
+    ),
+    path(
+        "media/<uuid:media_id>/download/",
+        MediaAssetDownloadView.as_view(),
+        name="media-download",
+    ),
+    path(
+        "media/<uuid:media_id>/",
+        MediaAssetDetailView.as_view(),
+        name="media-detail",
     ),
 ]

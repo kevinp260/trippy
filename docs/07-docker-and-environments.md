@@ -31,8 +31,8 @@ Only host-level Nginx runs directly on the server for staging and production.
 - Backend/frontend/database run in Docker.
 - Database port is not public.
 - Uses staging domain, for example:
-  - `staging.tripline.example.com`
-  - `api.staging.tripline.example.com`
+  - `staging.trippy.example.com`
+  - `api.staging.trippy.example.com`
 
 ### Production
 
@@ -41,8 +41,8 @@ Only host-level Nginx runs directly on the server for staging and production.
 - Backend/frontend/database run in Docker.
 - Database port is not public.
 - Uses production domain, for example:
-  - `tripline.example.com`
-  - `api.tripline.example.com`
+  - `trippy.example.com`
+  - `api.trippy.example.com`
 
 ## Compose files
 
@@ -124,9 +124,9 @@ backend_static
 Use one internal app network per environment:
 
 ```txt
-tripline_dev
-tripline_staging
-tripline_prod
+trippy_dev
+trippy_staging
+trippy_prod
 ```
 
 ## Port policy

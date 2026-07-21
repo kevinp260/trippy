@@ -3,6 +3,9 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 
+import { TrippyRequestSurface } from "../trippy/trippy-integrated-common";
+import { TrippyShell } from "../trippy/trippy-ui";
+import { LoadingCard } from "../ui/loading-card";
 import { useAuth } from "./auth-provider";
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
@@ -25,11 +28,23 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   }, [ready, isAuthenticated, verificationRequired, pathname, router]);
 
   if (!ready || !isAuthenticated || verificationRequired) {
+    if (
+      pathname === "/globe" ||
+      pathname === "/dashboard" ||
+      pathname === "/today" ||
+      pathname === "/design-system" ||
+      pathname.startsWith("/trips")
+    ) {
+      return (
+        <TrippyShell>
+          <TrippyRequestSurface noun="workspace" state="loading" />
+        </TrippyShell>
+      );
+    }
+
     return (
       <main className="page-shell">
-        <div className="surface-card centered-card">
-          <p className="muted-copy">Loading your workspace...</p>
-        </div>
+        <LoadingCard message="Loading your workspace..." />
       </main>
     );
   }
