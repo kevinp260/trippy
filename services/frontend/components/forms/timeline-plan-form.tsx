@@ -142,6 +142,16 @@ type PlacementValues = {
   search: string;
 };
 
+type PlacementTarget = {
+  key: string;
+  occurrence_kind: TimelineOccurrencePlacement["occurrence_kind"];
+  sequence: number;
+  title: string;
+  helperText: string;
+  exactAt: string;
+  occurrenceId: string | null;
+};
+
 let nextLegClientId = 0;
 
 function createLegClientId() {
@@ -187,13 +197,39 @@ function placementValueFor(
   plan: TimelinePlan | null | undefined,
   occurrenceKind: TimelineOccurrencePlacement["occurrence_kind"],
   initialPlacement?: TimelinePlanFormInitialPlacements[keyof TimelinePlanFormInitialPlacements],
+  sequence = 0,
 ) {
-  const placement = plan?.placements.find((entry) => entry.occurrence_kind === occurrenceKind);
+  const placement = plan?.placements.find((entry) => entry.occurrence_kind === occurrenceKind && entry.sequence === sequence);
   return {
     mode: placement?.mode ?? initialPlacement?.mode ?? "auto",
     anchor_item: placement?.anchor_item ?? initialPlacement?.anchor_item ?? "",
     search: placement?.anchor_item_title ?? initialPlacement?.search ?? "",
   } satisfies PlacementValues;
+}
+
+function placementKey(occurrenceKind: TimelineOccurrencePlacement["occurrence_kind"], sequence: number) {
+  return `${occurrenceKind}:${sequence}`;
+}
+
+function initialPlacementValues(
+  plan: TimelinePlan | null | undefined,
+  initialPlacements?: TimelinePlanFormInitialPlacements,
+) {
+  const values: Record<string, PlacementValues> = {};
+  plan?.placements.forEach((placement) => {
+    values[placementKey(placement.occurrence_kind, placement.sequence)] = {
+      mode: placement.mode,
+      anchor_item: placement.anchor_item ?? "",
+      search: placement.anchor_item_title ?? "",
+    };
+  });
+  if (initialPlacements?.checkIn) {
+    values[placementKey("check_in", 0)] = placementValueFor(plan, "check_in", initialPlacements.checkIn, 0);
+  }
+  if (initialPlacements?.checkOut) {
+    values[placementKey("check_out", 1)] = placementValueFor(plan, "check_out", initialPlacements.checkOut, 1);
+  }
+  return values;
 }
 
 function legToValues(leg: TravelLeg, index: number): LegValues {
@@ -302,9 +338,106 @@ function buildLegPayload(leg: LegValues, index: number, type: TimelineItemType) 
   };
 }
 
+function singleOccurrenceKind(type: TimelineItemType): TimelineOccurrencePlacement["occurrence_kind"] {
+  if (type === "transport") return "transfer";
+  if (type === "reminder") return "reminder";
+  return "event";
+}
+
+function exactPlanTime(values: PlanFormValues) {
+  return values.be_there_at || values.start_at || values.end_at;
+}
+
+function occurrenceIdFor(
+  plan: TimelinePlan | null | undefined,
+  occurrenceKind: TimelineOccurrencePlacement["occurrence_kind"],
+  sequence: number,
+) {
+  return plan?.timeline_items.find((item) => item.occurrence_kind === occurrenceKind && item.sequence === sequence)?.id ?? null;
+}
+
+function buildPlacementTargets(
+  values: PlanFormValues,
+  legs: LegValues[],
+  plan: TimelinePlan | null | undefined,
+): PlacementTarget[] {
+  if (TRAVEL_TYPES.includes(values.type)) {
+    return legs.flatMap((leg, index) => {
+      const departureSequence = index * 2;
+      const arrivalSequence = departureSequence + 1;
+      return [
+        {
+          key: placementKey("departure", departureSequence),
+          occurrence_kind: "departure",
+          sequence: departureSequence,
+          title: `Leg ${index + 1} departure placement`,
+          helperText: leg.depart_at || leg.be_there_at
+            ? "Exact time controls chronology."
+            : "Use placement when the departure belongs near a known timeline item.",
+          exactAt: leg.be_there_at || leg.depart_at,
+          occurrenceId: occurrenceIdFor(plan, "departure", departureSequence),
+        },
+        {
+          key: placementKey("arrival", arrivalSequence),
+          occurrence_kind: "arrival",
+          sequence: arrivalSequence,
+          title: `Leg ${index + 1} arrival placement`,
+          helperText: leg.arrive_at
+            ? "Exact time controls chronology."
+            : "Use placement when the arrival belongs near a known timeline item.",
+          exactAt: leg.arrive_at,
+          occurrenceId: occurrenceIdFor(plan, "arrival", arrivalSequence),
+        },
+      ];
+    });
+  }
+
+  if (values.type === "hotel") {
+    return [
+      {
+        key: placementKey("check_in", 0),
+        occurrence_kind: "check_in",
+        sequence: 0,
+        title: "Check-in placement",
+        helperText: values.start_at
+          ? "Exact time controls chronology."
+          : "Use placement to keep this stay in the right spot.",
+        exactAt: values.start_at,
+        occurrenceId: occurrenceIdFor(plan, "check_in", 0),
+      },
+      {
+        key: placementKey("check_out", 1),
+        occurrence_kind: "check_out",
+        sequence: 1,
+        title: "Check-out placement",
+        helperText: values.end_at
+          ? "Exact time controls chronology."
+          : "Use placement to keep this stay in the right spot.",
+        exactAt: values.end_at,
+        occurrenceId: occurrenceIdFor(plan, "check_out", 1),
+      },
+    ];
+  }
+
+  const occurrenceKind = singleOccurrenceKind(values.type);
+  return [
+    {
+      key: placementKey(occurrenceKind, 0),
+      occurrence_kind: occurrenceKind,
+      sequence: 0,
+      title: "Timeline placement",
+      helperText: exactPlanTime(values)
+        ? "Exact time controls chronology."
+        : "Use placement when this item belongs near a known timeline item.",
+      exactAt: exactPlanTime(values),
+      occurrenceId: occurrenceIdFor(plan, occurrenceKind, 0),
+    },
+  ];
+}
+
 function buildCandidateMeta(item: TimelineItem) {
   const action = buildPrimaryTimelineAction(item, formatDateTime);
-  return action ? `${action.label} ${action.value}` : formatDateTime(item.be_there_at || item.start_at || item.end_at);
+  return action ? `${action.label} ${action.value}` : formatDateTime(item.be_there_at || item.start_at || item.end_at || item.display_anchor_at);
 }
 
 function PlacementAnchorPicker({
@@ -706,11 +839,8 @@ export function TimelinePlanForm({
       mapsUrl: plan?.maps_url ?? "",
     }),
   );
-  const [checkInPlacement, setCheckInPlacement] = useState<PlacementValues>(() =>
-    placementValueFor(plan, "check_in", initialPlacements?.checkIn),
-  );
-  const [checkOutPlacement, setCheckOutPlacement] = useState<PlacementValues>(() =>
-    placementValueFor(plan, "check_out", initialPlacements?.checkOut),
+  const [placementValues, setPlacementValues] = useState<Record<string, PlacementValues>>(() =>
+    initialPlacementValues(plan, initialPlacements),
   );
   const [placementCandidates, setPlacementCandidates] = useState<TimelineItem[]>([]);
   const [placementLoading, setPlacementLoading] = useState(false);
@@ -731,12 +861,18 @@ export function TimelinePlanForm({
   const showTimelineStatus = !isStay;
   const checkInOccurrence =
     plan?.timeline_items.find((item) => item.occurrence_kind === "check_in") ?? null;
-  const checkInOccurrenceId =
-    checkInOccurrence?.id ?? null;
   const checkOutOccurrence =
     plan?.timeline_items.find((item) => item.occurrence_kind === "check_out") ?? null;
-  const checkOutOccurrenceId =
-    checkOutOccurrence?.id ?? null;
+  const placementTargets = useMemo(
+    () => buildPlacementTargets(values, legs, plan),
+    [legs, plan, values],
+  );
+  const checkInPlacementTarget = placementTargets.find(
+    (target) => target.occurrence_kind === "check_in",
+  );
+  const checkOutPlacementTarget = placementTargets.find(
+    (target) => target.occurrence_kind === "check_out",
+  );
   useEffect(() => {
     setValues(planToValues(plan, tripTimezone, initialValues));
     setLegs(plan?.legs.length ? resequenceLegs(plan.legs.map(legToValues)) : [blankLeg(0)]);
@@ -759,18 +895,17 @@ export function TimelinePlanForm({
       name: plan?.destination_name ?? "",
       mapsUrl: plan?.maps_url ?? "",
     }));
-    setCheckInPlacement(placementValueFor(plan, "check_in", initialPlacements?.checkIn));
-    setCheckOutPlacement(placementValueFor(plan, "check_out", initialPlacements?.checkOut));
+    setPlacementValues(initialPlacementValues(plan, initialPlacements));
     setTimezoneInherited(Boolean(!plan?.timezone && tripTimezone));
     setDirty(false);
-  }, [initialPlacements?.checkIn, initialPlacements?.checkOut, initialValues, plan, resetKey, tripTimezone]);
+  }, [initialPlacements, initialValues, plan, resetKey, tripTimezone]);
 
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
 
   useEffect(() => {
-    if (!tripId || !isStay) {
+    if (!tripId || !placementTargets.length) {
       setPlacementCandidates([]);
       return;
     }
@@ -799,7 +934,7 @@ export function TimelinePlanForm({
     return () => {
       cancelled = true;
     };
-  }, [authorizedRequest, isStay, plan?.id, tripId]);
+  }, [authorizedRequest, placementTargets.length, plan?.id, tripId]);
 
   function updateField(key: keyof PlanFormValues, value: string) {
     setDirty(true);
@@ -856,27 +991,47 @@ export function TimelinePlanForm({
     }
   }
 
-  const checkInPlacementCandidates = useMemo(
-    () =>
-      placementCandidates.filter(
-        (item) => item.id !== checkInOccurrenceId && item.plan !== plan?.id,
-      ),
-    [checkInOccurrenceId, placementCandidates, plan?.id],
-  );
+  function placementForTarget(target: PlacementTarget) {
+    return placementValues[target.key] ?? {
+      mode: "auto",
+      anchor_item: "",
+      search: "",
+    };
+  }
 
-  const checkOutPlacementCandidates = useMemo(
-    () =>
-      placementCandidates.filter((item) => {
-        if (item.id === checkOutOccurrenceId) {
-          return false;
-        }
-        if (item.plan !== plan?.id) {
-          return true;
-        }
-        return item.occurrence_kind === "check_in";
-      }),
-    [checkOutOccurrenceId, placementCandidates, plan?.id],
-  );
+  function updatePlacement(target: PlacementTarget, nextValue: PlacementValues) {
+    setDirty(true);
+    setPlacementValues((current) => ({ ...current, [target.key]: nextValue }));
+  }
+
+  function placementCandidatesForTarget(target: PlacementTarget) {
+    return placementCandidates.filter((item) => {
+      if (item.id === target.occurrenceId) {
+        return false;
+      }
+      if (item.plan !== plan?.id) {
+        return true;
+      }
+      return target.occurrence_kind === "check_out" && item.occurrence_kind === "check_in";
+    });
+  }
+
+  function renderPlacementTarget(target: PlacementTarget, helperText?: string) {
+    if (target.exactAt) {
+      return null;
+    }
+    return (
+      <div className="field-full" key={target.key}>
+        <PlacementSection
+          title={target.title}
+          placement={placementForTarget(target)}
+          onPlacementChange={(nextValue) => updatePlacement(target, nextValue)}
+          candidates={placementCandidatesForTarget(target)}
+          helperText={helperText ?? target.helperText}
+        />
+      </div>
+    );
+  }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -911,28 +1066,16 @@ export function TimelinePlanForm({
         location_ref: endpointReference(locationPlace, placeCategoryForType(values.type)),
         origin_ref: endpointReference(originPlace, placeCategoryForType(values.type)),
         destination_ref: endpointReference(destinationPlace, placeCategoryForType(values.type)),
-        placements: isStay
-          ? [
-              {
-                occurrence_kind: "check_in",
-                sequence: 0,
-                mode: checkInPlacement.mode,
-                anchor_item:
-                  checkInPlacement.mode === "auto"
-                    ? null
-                    : nullable(checkInPlacement.anchor_item),
-              },
-              {
-                occurrence_kind: "check_out",
-                sequence: 1,
-                mode: checkOutPlacement.mode,
-                anchor_item:
-                  checkOutPlacement.mode === "auto"
-                    ? null
-                    : nullable(checkOutPlacement.anchor_item),
-              },
-            ]
-          : [],
+        placements: placementTargets.map((target) => {
+          const placement = placementForTarget(target);
+          return {
+            occurrence_kind: target.occurrence_kind,
+            sequence: target.sequence,
+            mode: placement.mode,
+            anchor_item:
+              placement.mode === "auto" ? null : nullable(placement.anchor_item),
+          };
+        }),
       };
 
       if (values.manual_order.trim()) {
@@ -1037,6 +1180,9 @@ export function TimelinePlanForm({
                     onChange={(value) => updateLeg(index, "arrive_at", value)}
                   />
                 </Field>
+                {placementTargets
+                  .filter((target) => target.sequence === index * 2 || target.sequence === index * 2 + 1)
+                  .map((target) => renderPlacementTarget(target))}
                 {tripId ? (
                   <PlaceEndpointField
                     label="Arrival"
@@ -1153,22 +1299,12 @@ export function TimelinePlanForm({
                   onChange={(value) => updateField("check_in_until_at", value)}
                 />
               </Field>
-              <div className="field-full">
-                <PlacementSection
-                  title="Check-in placement"
-                  placement={checkInPlacement}
-                  onPlacementChange={(nextValue) => {
-                    setDirty(true);
-                    setCheckInPlacement(nextValue);
-                  }}
-                  candidates={checkInPlacementCandidates}
-                  helperText={
-                    values.start_at
-                      ? "Exact time controls chronology."
-                      : contextHints?.checkInPlacement ?? "Use placement to keep this stay in the right spot."
-                  }
-                />
-              </div>
+              {checkInPlacementTarget
+                ? renderPlacementTarget(
+                  checkInPlacementTarget,
+                  contextHints?.checkInPlacement ?? checkInPlacementTarget.helperText,
+                )
+                : null}
             </PlanFieldGroup>
             <PlanFieldGroup title="Check-out" description="Departure timing and placement for leaving the stay.">
               <StayOccurrenceStatusControls
@@ -1197,22 +1333,12 @@ export function TimelinePlanForm({
                   onChange={(value) => updateField("check_out_by_at", value)}
                 />
               </Field>
-              <div className="field-full">
-                <PlacementSection
-                  title="Check-out placement"
-                  placement={checkOutPlacement}
-                  onPlacementChange={(nextValue) => {
-                    setDirty(true);
-                    setCheckOutPlacement(nextValue);
-                  }}
-                  candidates={checkOutPlacementCandidates}
-                  helperText={
-                    values.end_at
-                      ? "Exact time controls chronology."
-                      : contextHints?.checkOutPlacement ?? "Use placement to keep this stay in the right spot."
-                  }
-                />
-              </div>
+              {checkOutPlacementTarget
+                ? renderPlacementTarget(
+                  checkOutPlacementTarget,
+                  contextHints?.checkOutPlacement ?? checkOutPlacementTarget.helperText,
+                )
+                : null}
             </PlanFieldGroup>
             {placementLoading ? (
               <div className="field-full placement-loading-note">
@@ -1277,6 +1403,7 @@ export function TimelinePlanForm({
                 value={locationPlace}
               /> : null
             ) : null}
+            {placementTargets.map((target) => renderPlacementTarget(target))}
           </PlanSectionCard>
         ) : null}
 

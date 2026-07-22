@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from django.utils import timezone
 
 from .hotel_windows import hotel_fallback_anchor
+from .placement import display_anchor_for_item
 from .timeline_ordering import get_timeline_items
 
 
@@ -30,6 +31,14 @@ def item_occurs_on_local_date(item, target_date: date, display_timezone) -> bool
 
     fallback = hotel_fallback_anchor(item)
     if fallback and timezone.localtime(fallback, display_timezone).date() == target_date:
+        return True
+
+    display_anchor, source = display_anchor_for_item(item)
+    if (
+        source == "placement"
+        and display_anchor
+        and timezone.localtime(display_anchor, display_timezone).date() == target_date
+    ):
         return True
 
     return False

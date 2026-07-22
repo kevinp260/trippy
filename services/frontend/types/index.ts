@@ -21,6 +21,7 @@ export type TimelineLocationCertainty =
 export type TimelinePaymentStatus = "unpaid" | "paid" | "partial" | "unknown";
 export type TimelineStatus = "planned" | "booked" | "cancelled" | "completed";
 export type TimelinePlacementMode = "auto" | "pin_after" | "pin_before";
+export type TimelineDisplayAnchorSource = "exact" | "placement" | "window" | "none";
 export type TimelineOccurrenceKind =
   | "legacy"
   | "placeholder"
@@ -167,6 +168,8 @@ export interface TimelineItem {
   placement_anchor_title: string | null;
   placement_is_active: boolean;
   placement_note: string | null;
+  display_anchor_at: string | null;
+  display_anchor_source: TimelineDisplayAnchorSource;
   timezone: string | null;
   location_name: string | null;
   address: string | null;

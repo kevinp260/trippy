@@ -19,7 +19,13 @@ from .models import (
     timeline_location_category,
 )
 from .services.maps import build_google_maps_directions_url, parse_maps_url_coordinates
-from .services.placement import placement_for_item, placement_is_active, placement_note
+from .services.placement import (
+    PLACEMENT_SUPPORTED_OCCURRENCES,
+    display_anchor_for_item,
+    placement_for_item,
+    placement_is_active,
+    placement_note,
+)
 from .services.plan_sync import sync_plan_occurrences
 
 
@@ -168,6 +174,8 @@ class TimelineItemReadSerializer(serializers.ModelSerializer):
     placement_anchor_title = serializers.SerializerMethodField()
     placement_is_active = serializers.SerializerMethodField()
     placement_note = serializers.SerializerMethodField()
+    display_anchor_at = serializers.SerializerMethodField()
+    display_anchor_source = serializers.SerializerMethodField()
     location_category = serializers.SerializerMethodField()
 
     class Meta:
@@ -198,6 +206,8 @@ class TimelineItemReadSerializer(serializers.ModelSerializer):
             "placement_anchor_title",
             "placement_is_active",
             "placement_note",
+            "display_anchor_at",
+            "display_anchor_source",
             "timezone",
             "location_name",
             "address",
@@ -334,6 +344,14 @@ class TimelineItemReadSerializer(serializers.ModelSerializer):
 
     def get_placement_note(self, obj):
         return placement_note(obj)
+
+    def get_display_anchor_at(self, obj):
+        anchor_at, _source = display_anchor_for_item(obj)
+        return anchor_at
+
+    def get_display_anchor_source(self, obj):
+        _anchor_at, source = display_anchor_for_item(obj)
+        return source
 
     def get_location_category(self, obj):
         return timeline_location_category(obj.type)
@@ -704,6 +722,14 @@ class TimelineOccurrencePlacementSerializer(serializers.ModelSerializer):
         return data
 
 
+def _placement_items_for_plan(plan):
+    return [
+        item
+        for item in plan.timeline_items.all()
+        if item.occurrence_kind in PLACEMENT_SUPPORTED_OCCURRENCES
+    ]
+
+
 class TimelinePlanSerializer(serializers.ModelSerializer):
     trip_title = serializers.CharField(source="trip.title", read_only=True)
     trip_timezone = serializers.CharField(source="trip.timezone", read_only=True)
@@ -871,19 +897,9 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
             (placement.occurrence_kind, placement.sequence): placement
             for placement in placements
         }
-        if obj.type != TimelinePlan.ItemType.HOTEL:
-            return TimelineOccurrencePlacementSerializer(
-                placements,
-                many=True,
-                context=self.context,
-            ).data
-
         synthetic = []
-        for occurrence_kind, sequence in (
-            (TimelineItem.OccurrenceKind.CHECK_IN, 0),
-            (TimelineItem.OccurrenceKind.CHECK_OUT, 1),
-        ):
-            placement = placements_by_key.get((occurrence_kind, sequence))
+        for item in _placement_items_for_plan(obj):
+            placement = placements_by_key.get((item.occurrence_kind, item.sequence))
             if placement:
                 synthetic.append(
                     TimelineOccurrencePlacementSerializer(
@@ -895,8 +911,8 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
             synthetic.append(
                 {
                     "id": None,
-                    "occurrence_kind": occurrence_kind,
-                    "sequence": sequence,
+                    "occurrence_kind": item.occurrence_kind,
+                    "sequence": item.sequence,
                     "mode": TimelineOccurrencePlacement.Mode.AUTO,
                     "anchor_item": None,
                     "anchor_item_title": None,
@@ -940,26 +956,11 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
         if placements_data is None:
             return
 
-        if plan.type != TimelinePlan.ItemType.HOTEL:
-            if placements_data:
-                raise serializers.ValidationError(
-                    {
-                        "placements": [
-                            "Sticky placement is only available for stay items."
-                        ]
-                    }
-                )
-            plan.placements.all().delete()
-            return
-
-        supported_keys = {
-            (TimelineItem.OccurrenceKind.CHECK_IN, 0),
-            (TimelineItem.OccurrenceKind.CHECK_OUT, 1),
-        }
         current_items = {
             (item.occurrence_kind, item.sequence): item
-            for item in plan.timeline_items.all()
+            for item in _placement_items_for_plan(plan)
         }
+        supported_keys = set(current_items.keys())
         seen = set()
         replacements = []
         for placement_data in placements_data:
@@ -970,7 +971,7 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {
                         "placements": [
-                            "Only stay check-in and check-out support sticky placement in this pass."
+                            "Placement is only available for current generated timeline occurrences."
                         ]
                     }
                 )
@@ -1050,7 +1051,7 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {
                         "placements": [
-                            "Stay occurrences cannot be pinned relative to another occurrence from the same plan."
+                            "Occurrences cannot be pinned relative to another occurrence from the same plan."
                         ]
                     }
                 )
@@ -1097,9 +1098,7 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
             instance.save()
             self._replace_legs(instance, legs_data)
             sync_plan_occurrences(instance)
-            if instance.type != TimelinePlan.ItemType.HOTEL:
-                self._replace_placements(instance, [])
-            elif placements_data is not empty:
+            if placements_data is not empty:
                 serializer = TimelineOccurrencePlacementSerializer(
                     data=placements_data, many=True
                 )

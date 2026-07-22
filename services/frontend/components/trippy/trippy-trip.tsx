@@ -69,6 +69,10 @@ function timelineAnchor(item: TimelineItem) {
   return item.be_there_at || item.start_at || item.end_at;
 }
 
+function timelineDisplayAnchor(item: TimelineItem) {
+  return timelineAnchor(item) || item.display_anchor_at;
+}
+
 function guideSummaryTime(item: { be_there_at: string | null; start_at: string | null; end_at: string | null }) {
   const value = item.be_there_at || item.start_at || item.end_at;
   return value ? guideTimeFormatter.format(new Date(value)) : "Time open";
@@ -127,7 +131,7 @@ function entryAnchor(entry: TimelineDisplayEntry) {
   const activeItem = entry.kind === "travel_leg" && entry.primary.status === "completed" && entry.secondary?.status !== "completed"
     ? entry.secondary ?? entry.primary
     : entry.primary;
-  return timelineAnchor(activeItem);
+  return timelineDisplayAnchor(activeItem);
 }
 
 function groupTimelineByDay(items: TimelineItem[]) {
@@ -161,7 +165,9 @@ function timelinePrimaryPlace(item: TimelineItem) {
 
 function missingDetails(item: TimelineItem) {
   const missing: string[] = [];
-  if (!timelineAnchor(item)) missing.push("time");
+  const stayWindowMoment = item.type === "hotel" && ["check_in", "check_out"].includes(item.occurrence_kind);
+  const exactTimeRequired = ["flight", "train", "bus", "event", "activity", "restaurant", "transport"].includes(item.type);
+  if (!timelineAnchor(item) && !stayWindowMoment && exactTimeRequired) missing.push("time");
   if (item.location_category !== "non_location" && timelineLocation(item) === "Location not set") missing.push("place");
   if (["flight", "train", "bus", "hotel"].includes(item.type) && !item.primary_ticket_url && !item.primary_ticket_attachment && !item.reference_code) {
     missing.push("ticket/reference");
@@ -223,9 +229,6 @@ function categoryForGoogleTypes(types: readonly string[]): TripPlaceCategory {
 }
 
 function timelineWindowNoteForCard(item: TimelineItem) {
-  if (item.occurrence_kind === "check_in" || item.occurrence_kind === "check_out") {
-    return null;
-  }
   return buildTimelineWindowNote(item);
 }
 
@@ -724,6 +727,7 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
                                           ))}
                                         </div>
                                       )}
+                                      {item.placement_note ? <small>{item.placement_note}</small> : null}
                                       {windowNote ? <small>{windowNote}</small> : null}
                                       <MissingDetailsIndicator missing={missing} />
                                     </div>

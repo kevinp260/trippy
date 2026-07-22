@@ -792,6 +792,138 @@ def test_hotel_check_in_can_be_pinned_after_arrival_across_surfaces():
 
 
 @pytest.mark.django_db
+def test_untimed_activity_can_be_pinned_after_arrival_across_surfaces():
+    user = User.objects.create_user(
+        username="activity-pin-after", password="Password123!"
+    )
+    trip = Trip.objects.create(
+        owner=user, title="Pinned Activity", timezone="Europe/Tirane"
+    )
+    client = auth_client(user)
+    display_timezone = ZoneInfo(trip.timezone)
+    base_local = (
+        timezone.localtime(timezone.now(), display_timezone) + timedelta(days=1)
+    ).replace(hour=8, minute=0, second=0, microsecond=0)
+    base = base_local.astimezone(dt_timezone.utc)
+
+    flight_response = client.post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "flight",
+            "status": "booked",
+            "legs": [
+                {
+                    "sequence": 0,
+                    "origin_name": "Tirana",
+                    "destination_name": "Madrid",
+                    "depart_at": base.isoformat(),
+                    "arrive_at": (base + timedelta(hours=3)).isoformat(),
+                }
+            ],
+        },
+        format="json",
+    )
+    assert flight_response.status_code == 201
+    departure_id = flight_response.json()["timeline_items"][0]["id"]
+    arrival_id = flight_response.json()["timeline_items"][1]["id"]
+
+    activity_response = client.post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "activity",
+            "location_name": "Museum later",
+            "placements": [
+                {
+                    "occurrence_kind": "event",
+                    "sequence": 0,
+                    "mode": "pin_after",
+                    "anchor_item": arrival_id,
+                }
+            ],
+        },
+        format="json",
+    )
+    assert activity_response.status_code == 201
+    activity_id = activity_response.json()["timeline_items"][0]["id"]
+
+    timeline_response = client.get(f"/api/v1/trips/{trip.id}/timeline/")
+    overview_response = client.get(f"/api/v1/trips/{trip.id}/overview/")
+    today_response = client.get(
+        f"/api/v1/timeline-items/today/?date={base_local.date().isoformat()}&timezone=Europe/Tirane"
+    )
+
+    assert timeline_response.status_code == 200
+    assert overview_response.status_code == 200
+    assert today_response.status_code == 200
+
+    timeline_items = timeline_response.json()["items"]
+    activity_item = next(item for item in timeline_items if item["id"] == activity_id)
+    assert [item["id"] for item in timeline_items[:3]] == [
+        departure_id,
+        arrival_id,
+        activity_id,
+    ]
+    assert [item["id"] for item in overview_response.json()["items"][:3]] == [
+        departure_id,
+        arrival_id,
+        activity_id,
+    ]
+    assert [item["id"] for item in today_response.json()["items"][:3]] == [
+        departure_id,
+        arrival_id,
+        activity_id,
+    ]
+    assert activity_item["placement_is_active"] is True
+    assert activity_item["display_anchor_source"] == "placement"
+    assert activity_item["display_anchor_at"] is not None
+
+
+@pytest.mark.django_db
+def test_exact_time_overrides_general_sticky_placement():
+    user = User.objects.create_user(
+        username="activity-exact-placement", password="Password123!"
+    )
+    trip = Trip.objects.create(owner=user, title="Exact Placement")
+    client = auth_client(user)
+    base = timezone.now().replace(minute=0, second=0, microsecond=0) + timedelta(days=1)
+
+    anchor = TimelineItem.objects.create(
+        trip=trip,
+        type="event",
+        title="Late anchor",
+        start_at=base + timedelta(hours=6),
+    )
+    activity_response = client.post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "activity",
+            "location_name": "Timed museum",
+            "start_at": base.isoformat(),
+            "placements": [
+                {
+                    "occurrence_kind": "event",
+                    "sequence": 0,
+                    "mode": "pin_after",
+                    "anchor_item": str(anchor.id),
+                }
+            ],
+        },
+        format="json",
+    )
+    assert activity_response.status_code == 201
+    activity_id = activity_response.json()["timeline_items"][0]["id"]
+
+    timeline_response = client.get(f"/api/v1/trips/{trip.id}/timeline/")
+    item_response = client.get(f"/api/v1/timeline-items/{activity_id}/")
+
+    assert timeline_response.status_code == 200
+    assert item_response.status_code == 200
+    assert timeline_response.json()["items"][0]["id"] == activity_id
+    assert item_response.json()["placement_is_active"] is False
+    assert item_response.json()["display_anchor_source"] == "exact"
+
+
+@pytest.mark.django_db
 def test_hotel_check_out_can_be_pinned_before_departure():
     user = User.objects.create_user(username="stay-pin-before", password="Password123!")
     trip = Trip.objects.create(owner=user, title="Pinned Checkout")
