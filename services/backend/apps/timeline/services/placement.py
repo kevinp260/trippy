@@ -2,6 +2,17 @@ from __future__ import annotations
 
 from apps.timeline.models import TimelineItem, TimelineOccurrencePlacement
 
+PLACEMENT_SUPPORTED_OCCURRENCES = {
+    TimelineItem.OccurrenceKind.PLACEHOLDER,
+    TimelineItem.OccurrenceKind.DEPARTURE,
+    TimelineItem.OccurrenceKind.ARRIVAL,
+    TimelineItem.OccurrenceKind.CHECK_IN,
+    TimelineItem.OccurrenceKind.CHECK_OUT,
+    TimelineItem.OccurrenceKind.EVENT,
+    TimelineItem.OccurrenceKind.TRANSFER,
+    TimelineItem.OccurrenceKind.REMINDER,
+}
+
 
 def placement_key(occurrence_kind: str, sequence: int) -> tuple[str, int]:
     return occurrence_kind, sequence
@@ -34,20 +45,22 @@ def placement_for_item(item: TimelineItem) -> TimelineOccurrencePlacement | None
 
 
 def item_supports_sticky_placement(item: TimelineItem) -> bool:
-    return (
+    return bool(
+        item.plan_id and item.occurrence_kind in PLACEMENT_SUPPORTED_OCCURRENCES
+    )
+
+
+def item_has_exact_chronology(item: TimelineItem) -> bool:
+    if (
         item.type == TimelineItem.ItemType.HOTEL
         and item.occurrence_kind
         in {
             TimelineItem.OccurrenceKind.CHECK_IN,
             TimelineItem.OccurrenceKind.CHECK_OUT,
         }
-    )
-
-
-def item_has_exact_chronology(item: TimelineItem) -> bool:
-    if not item_supports_sticky_placement(item):
-        return bool(item.be_there_at or item.start_at or item.end_at)
-    return bool(item.start_at)
+    ):
+        return bool(item.start_at)
+    return bool(item.be_there_at or item.start_at or item.end_at)
 
 
 def placement_is_active(item: TimelineItem) -> bool:
@@ -76,6 +89,54 @@ def placement_note(item: TimelineItem) -> str | None:
     if placement.mode == TimelineOccurrencePlacement.Mode.PIN_BEFORE:
         return f"Pinned before {anchor_title}"
     return None
+
+
+def exact_chronology_anchor(item: TimelineItem):
+    if (
+        item.type == TimelineItem.ItemType.HOTEL
+        and item.occurrence_kind
+        in {
+            TimelineItem.OccurrenceKind.CHECK_IN,
+            TimelineItem.OccurrenceKind.CHECK_OUT,
+        }
+    ):
+        return item.start_at
+    return item.be_there_at or item.start_at or item.end_at
+
+
+def fallback_window_anchor(item: TimelineItem):
+    if not item.plan_id or item.type != TimelineItem.ItemType.HOTEL:
+        return None
+    if item.occurrence_kind == TimelineItem.OccurrenceKind.CHECK_IN:
+        return item.plan.check_in_opens_at or item.plan.check_in_until_at
+    if item.occurrence_kind == TimelineItem.OccurrenceKind.CHECK_OUT:
+        return item.plan.check_out_by_at
+    return None
+
+
+def display_anchor_for_item(item: TimelineItem, *, visited=None):
+    exact_anchor = exact_chronology_anchor(item)
+    if exact_anchor:
+        return exact_anchor, "exact"
+
+    if placement_is_active(item):
+        placement = placement_for_item(item)
+        anchor_item = placement.anchor_item if placement else None
+        if anchor_item is not None:
+            visited = set() if visited is None else set(visited)
+            if item.id not in visited:
+                visited.add(item.id)
+                anchor_value, _source = display_anchor_for_item(
+                    anchor_item, visited=visited
+                )
+                if anchor_value:
+                    return anchor_value, "placement"
+
+    window_anchor = fallback_window_anchor(item)
+    if window_anchor:
+        return window_anchor, "window"
+
+    return None, "none"
 
 
 def apply_effective_timeline_order(
