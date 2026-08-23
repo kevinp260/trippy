@@ -2,6 +2,8 @@ import os
 from datetime import timedelta
 from pathlib import Path
 
+from config.storage import build_storages
+
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 
@@ -44,6 +46,7 @@ INSTALLED_APPS = [
     "allauth",
     "allauth.account",
     "allauth.socialaccount",
+    "storages",
     "apps.common",
     "apps.accounts",
     "apps.trips",
@@ -136,6 +139,12 @@ STATIC_ROOT = os.getenv("STATIC_ROOT", str(BASE_DIR / "staticfiles"))
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = os.getenv("MEDIA_ROOT", str(BASE_DIR / "media"))
+USE_S3_STORAGE = env_bool("USE_S3_STORAGE", False)
+STORAGES = build_storages(
+    use_s3=USE_S3_STORAGE,
+    media_root=MEDIA_ROOT,
+    media_url=MEDIA_URL,
+)
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 SITE_ID = int(os.getenv("SITE_ID", "1"))

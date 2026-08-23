@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from PIL import Image
@@ -173,3 +174,45 @@ def test_media_rejects_invalid_signature_and_unrelated_place(tmp_path):
         "Choose a place saved to this trip."
     ]
     assert MediaAsset.objects.count() == 0
+
+
+@pytest.mark.django_db
+@override_settings(
+    STORAGES={
+        "default": {
+            "BACKEND": "django.core.files.storage.InMemoryStorage",
+        },
+        "staticfiles": {
+            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+        },
+    }
+)
+def test_media_upload_download_and_delete_do_not_require_a_local_path():
+    owner = User.objects.create_user(
+        username="storage-independent-owner",
+        password="Password123!",
+    )
+    trip = Trip.objects.create(owner=owner, title="Remote storage trip")
+
+    upload_response = auth_client(owner).post(
+        f"/api/v1/trips/{trip.id}/media/",
+        {"file": image_upload("remote.png")},
+    )
+
+    assert upload_response.status_code == 201
+    media_id = upload_response.json()["id"]
+    media = MediaAsset.objects.get(id=media_id)
+    stored_name = media.file.name
+    assert default_storage.exists(stored_name)
+
+    download_response = auth_client(owner).get(
+        f"/api/v1/media/{media_id}/download/"
+    )
+
+    assert download_response.status_code == 200
+    assert b"".join(download_response.streaming_content).startswith(b"\x89PNG")
+
+    delete_response = auth_client(owner).delete(f"/api/v1/media/{media_id}/")
+
+    assert delete_response.status_code == 204
+    assert not default_storage.exists(stored_name)
