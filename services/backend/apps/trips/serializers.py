@@ -1,8 +1,12 @@
+import os
+
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Count, Q
 from django.utils import timezone
 from rest_framework import serializers
 
+from apps.attachments.images import optimize_uploaded_image
 from apps.timeline.models import TimelineItem
 from apps.timeline.serializers import TimelineItemReadSerializer
 from apps.timeline.services.gap_calculator import add_gap_metadata
@@ -291,6 +295,30 @@ class TripSerializer(serializers.ModelSerializer):
             )
 
         return attrs
+
+    def validate_cover_image(self, value):
+        if value is None:
+            return value
+
+        extension = os.path.splitext(value.name)[1].lower()
+        content_type = getattr(value, "content_type", "")
+        if extension not in {".jpg", ".jpeg", ".png", ".webp"}:
+            raise serializers.ValidationError("Unsupported cover image extension.")
+        if content_type not in {"image/jpeg", "image/png", "image/webp"}:
+            raise serializers.ValidationError("Unsupported cover image content type.")
+        if value.size > settings.MAX_UPLOAD_SIZE_BYTES:
+            raise serializers.ValidationError(
+                f"File exceeds the {settings.MAX_UPLOAD_SIZE_MB}MB upload limit."
+            )
+
+        try:
+            return optimize_uploaded_image(
+                value,
+                max_dimension=settings.MEDIA_IMAGE_MAX_DIMENSION,
+                quality=settings.MEDIA_IMAGE_WEBP_QUALITY,
+            ).file
+        except ValueError as exc:
+            raise serializers.ValidationError(str(exc)) from exc
 
     def get_access_role(self, obj):
         request = self.context.get("request")

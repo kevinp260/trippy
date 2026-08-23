@@ -11,7 +11,6 @@ from apps.trips.serializers import TripSerializer
 
 from .models import TripMembership, TripShareLink
 from .serializers import (
-    ShareUserSerializer,
     TripCollaboratorsSerializer,
     TripMembershipSerializer,
     TripMembershipUpdateSerializer,
@@ -19,7 +18,7 @@ from .serializers import (
     TripShareLinkCreateSerializer,
     TripShareLinkSerializer,
 )
-from .services import accessible_trips_queryset, sync_trip_visibility
+from .services import sync_trip_visibility
 
 
 class TripShareLinkListCreateView(APIView):

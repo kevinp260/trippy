@@ -74,6 +74,12 @@ Rules:
 
 - Validate extension and content type.
 - Enforce max upload size.
+- Optimize trip cover images and trip media photos before storage: correct EXIF
+  orientation, resize the longest edge to `MEDIA_IMAGE_MAX_DIMENSION`, and encode
+  as WebP using `MEDIA_IMAGE_WEBP_QUALITY`. Keep the original upload when an
+  unchanged-size WebP would be larger.
+- Preserve the user's original media filename as metadata while reporting the
+  stored object's actual content type, byte size, and dimensions through the API.
 - Store files under a structured path:
 
 ```txt

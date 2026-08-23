@@ -33,6 +33,13 @@ def image_upload(name="memory.png"):
     return SimpleUploadedFile(name, content.getvalue(), content_type="image/png")
 
 
+def large_image_upload(name="large-memory.png"):
+    content = BytesIO()
+    image = Image.effect_noise((1600, 1000), 80).convert("RGB")
+    image.save(content, format="PNG")
+    return SimpleUploadedFile(name, content.getvalue(), content_type="image/png")
+
+
 @pytest.mark.django_db
 def test_attachment_upload_validation_blocks_invalid_files():
     user = User.objects.create_user(username="owner", password="Password123!")
@@ -118,6 +125,7 @@ def test_trip_media_upload_list_download_and_delete_are_private(tmp_path):
         media_id = upload_response.json()["id"]
         assert upload_response.json()["width"] == 24
         assert upload_response.json()["height"] == 16
+        assert upload_response.json()["original_filename"] == "memory.png"
         assert upload_response.json()["processing_status"] == "ready"
 
         owner_list = auth_client(owner).get(f"/api/v1/trips/{trip.id}/media/")
@@ -177,6 +185,38 @@ def test_media_rejects_invalid_signature_and_unrelated_place(tmp_path):
 
 
 @pytest.mark.django_db
+@override_settings(MEDIA_IMAGE_MAX_DIMENSION=600, MEDIA_IMAGE_WEBP_QUALITY=80)
+def test_photo_upload_is_resized_and_compressed_to_webp(tmp_path):
+    owner = User.objects.create_user(
+        username="image-compression-owner",
+        password="Password123!",
+    )
+    trip = Trip.objects.create(owner=owner, title="Compressed media trip")
+    upload = large_image_upload()
+    original_size = upload.size
+
+    with override_settings(MEDIA_ROOT=tmp_path):
+        response = auth_client(owner).post(
+            f"/api/v1/trips/{trip.id}/media/",
+            {"file": upload},
+        )
+
+        assert response.status_code == 201
+        assert response.json()["original_filename"] == "large-memory.png"
+        assert response.json()["content_type"] == "image/webp"
+        assert response.json()["width"] == 600
+        assert response.json()["height"] == 375
+        assert response.json()["size_bytes"] < original_size
+
+        media = MediaAsset.objects.get(id=response.json()["id"])
+        assert media.file.name.endswith(".webp")
+        with media.file.open("rb") as stored_file:
+            stored_content = stored_file.read()
+        assert stored_content[:4] == b"RIFF"
+        assert stored_content[8:12] == b"WEBP"
+
+
+@pytest.mark.django_db
 @override_settings(
     STORAGES={
         "default": {
@@ -210,7 +250,10 @@ def test_media_upload_download_and_delete_do_not_require_a_local_path():
     )
 
     assert download_response.status_code == 200
-    assert b"".join(download_response.streaming_content).startswith(b"\x89PNG")
+    downloaded_content = b"".join(download_response.streaming_content)
+    with Image.open(BytesIO(downloaded_content)) as downloaded_image:
+        downloaded_image.verify()
+    assert download_response["Content-Type"] == media.content_type
 
     delete_response = auth_client(owner).delete(f"/api/v1/media/{media_id}/")
 

@@ -1,0 +1,78 @@
+from dataclasses import dataclass
+from io import BytesIO
+from pathlib import Path
+
+from django.core.files.uploadedfile import SimpleUploadedFile, UploadedFile
+from PIL import Image, ImageOps, UnidentifiedImageError
+
+
+@dataclass(frozen=True)
+class OptimizedImage:
+    file: UploadedFile
+    original_filename: str
+    content_type: str
+    width: int
+    height: int
+
+
+def optimize_uploaded_image(
+    upload: UploadedFile,
+    *,
+    max_dimension: int,
+    quality: int,
+) -> OptimizedImage:
+    original_filename = Path(upload.name).name
+    original_content_type = getattr(upload, "content_type", "application/octet-stream")
+    upload.seek(0)
+
+    try:
+        with Image.open(upload) as source:
+            source.load()
+            image = ImageOps.exif_transpose(source)
+            original_dimensions = image.size
+
+            image.thumbnail(
+                (max_dimension, max_dimension),
+                Image.Resampling.LANCZOS,
+            )
+            output_dimensions = image.size
+
+            has_transparency = image.mode in {"RGBA", "LA"} or (
+                image.mode == "P" and "transparency" in image.info
+            )
+            image = image.convert("RGBA" if has_transparency else "RGB")
+
+            output = BytesIO()
+            image.save(
+                output,
+                format="WEBP",
+                quality=quality,
+                method=6,
+            )
+    except (Image.DecompressionBombError, UnidentifiedImageError, OSError) as exc:
+        raise ValueError("Image content is invalid.") from exc
+
+    optimized_content = output.getvalue()
+    was_resized = output_dimensions != original_dimensions
+    if not was_resized and len(optimized_content) >= upload.size:
+        upload.seek(0)
+        return OptimizedImage(
+            file=upload,
+            original_filename=original_filename,
+            content_type=original_content_type,
+            width=output_dimensions[0],
+            height=output_dimensions[1],
+        )
+
+    optimized_upload = SimpleUploadedFile(
+        f"{Path(original_filename).stem}.webp",
+        optimized_content,
+        content_type="image/webp",
+    )
+    return OptimizedImage(
+        file=optimized_upload,
+        original_filename=original_filename,
+        content_type="image/webp",
+        width=output_dimensions[0],
+        height=output_dimensions[1],
+    )
