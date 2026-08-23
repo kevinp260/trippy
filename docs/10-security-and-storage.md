@@ -65,6 +65,7 @@ new and existing Django file fields. Configure:
 
 ```txt
 AWS_STORAGE_BUCKET_NAME       required
+AWS_LOCATION                  optional relative object-key prefix, e.g. media
 AWS_S3_REGION_NAME            optional for compatible providers; set for AWS
 AWS_S3_ENDPOINT_URL           optional custom endpoint including the scheme
 AWS_S3_ADDRESSING_STYLE       optional: path or virtual
@@ -85,6 +86,12 @@ WebP at `MEDIA_IMAGE_WEBP_QUALITY` (default `85`). If an image does not need
 resizing and WebP would be larger, the validated original is retained. Video and
 document uploads are not transcoded.
 
+With `AWS_STORAGE_BUCKET_NAME=your-trippy-bucket` and `AWS_LOCATION=media`, an
+object whose Django file name is `trips/{trip_id}/media/{media_id}.webp` is stored
+at `s3://your-trippy-bucket/media/trips/{trip_id}/media/{media_id}.webp`. Do not
+include the prefix in the bucket name or add leading/trailing slashes to
+`AWS_LOCATION`. Leave `AWS_LOCATION` empty to store objects at the bucket root.
+
 Grant the backend identity only the bucket/object operations it needs to read,
 create, inspect, and delete Trippy media. Prefer workload/IAM roles over static
 keys where the deployment platform supports them. Keep static credentials only
@@ -97,8 +104,8 @@ contain relative object names such as `trips/{trip_id}/...`, so those exact keys
 must exist in the bucket before the flag is enabled:
 
 1. Back up the database and the environment's backend media volume.
-2. Copy the contents of `/app/media/` to the bucket root without adding or
-   removing a path prefix.
+2. Copy the contents of `/app/media/` into the configured `AWS_LOCATION` prefix
+   (or the bucket root when it is empty), preserving every relative file name.
 3. Verify the copied object count and checksums with provider tooling.
 4. Enable `USE_S3_STORAGE=true`, restart the backend, and test representative
    attachment and media downloads through the authenticated API.

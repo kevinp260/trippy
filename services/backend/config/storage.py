@@ -48,6 +48,17 @@ def build_storages(
             "AWS_S3_ADDRESSING_STYLE must be either 'path' or 'virtual'."
         )
 
+    location = _optional_env("AWS_LOCATION")
+    if location and (
+        location.startswith("/")
+        or location.endswith("/")
+        or any(part in {"", ".", ".."} for part in location.split("/"))
+    ):
+        raise ImproperlyConfigured(
+            "AWS_LOCATION must be a relative S3 key prefix without leading, "
+            "trailing, or repeated slashes."
+        )
+
     options = {
         "bucket_name": bucket_name,
         "default_acl": None,
@@ -59,6 +70,7 @@ def build_storages(
         "region_name": _optional_env("AWS_S3_REGION_NAME"),
         "endpoint_url": _optional_env("AWS_S3_ENDPOINT_URL"),
         "addressing_style": addressing_style,
+        "location": location,
         "access_key": access_key,
         "secret_key": secret_key,
         "security_token": _optional_env("AWS_SESSION_TOKEN"),
