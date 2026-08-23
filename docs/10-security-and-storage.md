@@ -41,9 +41,10 @@ ALLOWED_HOSTS configured from env
 CORS_ALLOWED_ORIGINS configured from env
 ```
 
-## File storage MVP
+## Local file storage
 
-Use private local media volume:
+Local storage is the default (`USE_S3_STORAGE=false`) and uses the private media
+volume mounted at:
 
 ```txt
 backend_media:/app/media
@@ -57,14 +58,48 @@ GET /api/v1/attachments/{attachment_id}/download/
 
 The view checks permissions and returns the file.
 
-## Future object storage
+## S3-compatible object storage
 
-Later support:
+Set `USE_S3_STORAGE=true` to use a private Amazon S3 or S3-compatible bucket for
+new and existing Django file fields. Configure:
 
-- S3-compatible storage.
-- Presigned URLs.
-- Virus scanning if the app grows.
-- File expiration policies for temporary exports.
+```txt
+AWS_STORAGE_BUCKET_NAME       required
+AWS_S3_REGION_NAME            optional for compatible providers; set for AWS
+AWS_S3_ENDPOINT_URL           optional custom endpoint including the scheme
+AWS_S3_ADDRESSING_STYLE       optional: path or virtual
+AWS_ACCESS_KEY_ID             optional when the boto credential chain is available
+AWS_SECRET_ACCESS_KEY         required with AWS_ACCESS_KEY_ID
+AWS_SESSION_TOKEN             optional temporary-credential token
+```
+
+The backend uses Signature V4, does not overwrite matching object names, and
+keeps generated object URLs signed. The application does not return those URLs
+to clients: existing authenticated API endpoints perform the permission check
+and stream the private object. Do not grant public bucket or object access.
+
+Grant the backend identity only the bucket/object operations it needs to read,
+create, inspect, and delete Trippy media. Prefer workload/IAM roles over static
+keys where the deployment platform supports them. Keep static credentials only
+in the ignored environment file or deployment secret store.
+
+### Existing media cutover
+
+Enabling S3 does not copy files automatically. Existing database rows already
+contain relative object names such as `trips/{trip_id}/...`, so those exact keys
+must exist in the bucket before the flag is enabled:
+
+1. Back up the database and the environment's backend media volume.
+2. Copy the contents of `/app/media/` to the bucket root without adding or
+   removing a path prefix.
+3. Verify the copied object count and checksums with provider tooling.
+4. Enable `USE_S3_STORAGE=true`, restart the backend, and test representative
+   attachment and media downloads through the authenticated API.
+5. If verification fails, set the flag back to `false` and restart. Keep the
+   local backup until the S3 cutover and backup policy have been validated.
+
+Virus scanning and expiration policies for temporary exports remain future
+hardening work.
 
 ## Database backups
 

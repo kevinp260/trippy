@@ -63,15 +63,18 @@ Use PostgreSQL in every environment. Avoid SQLite even in development, because f
 
 ## File storage
 
-Phase 1:
+Local mode (the default):
 
 - Store media files in a Docker named volume mounted into the backend container.
 - Serve media through backend authenticated endpoints, not public static paths, for private ticket documents.
 
-Later:
+S3 mode:
 
-- Move to S3-compatible object storage.
-- Use presigned/private access URLs.
+- Set `USE_S3_STORAGE=true` and configure the bucket variables documented in
+  `docs/10-security-and-storage.md`.
+- Keep the bucket private. The existing authenticated backend endpoints enforce
+  trip permissions and stream the selected object to the client.
+- Keep static files on the existing local static volume.
 
 ## Auth recommendation
 

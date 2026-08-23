@@ -62,6 +62,12 @@ Once the stack is up, these endpoints should be available:
 
 ## Environment files
 
+Start from the committed, secret-free template:
+
+```bash
+cp .env.example .env.dev
+```
+
 Local env files live in:
 
 - `.env.dev`
@@ -69,6 +75,8 @@ Local env files live in:
 - `.env.prod`
 
 These files are ignored by Git and should stay local to your machine or deployment target.
+Use the same template for staging and production, then replace every placeholder and
+select the matching `DJANGO_SETTINGS_MODULE`, URLs, ports, and Docker network values.
 
 The `env_file:` entries inside the compose files pass variables into the containers. They do not replace `docker compose --env-file ...` when the compose YAML itself contains `${...}` values such as port bindings.
 
@@ -76,7 +84,9 @@ The `env_file:` entries inside the compose files pass variables into the contain
 
 - Settings are split across `config/settings/base.py`, `dev.py`, `staging.py`, and `prod.py`.
 - The first API endpoint is `GET /api/v1/health/`, returning `{ "status": "ok" }`.
-- Static and media roots are env-driven and mounted through Docker volumes.
+- Static and local media roots are env-driven and mounted through Docker volumes.
+- Media storage defaults to `/app/media`; set `USE_S3_STORAGE=true` and configure
+  the `AWS_*` variables from `.env.example` to use a private S3-compatible bucket.
 - Auth endpoints are available under `/api/v1/auth/`.
 - Trip CRUD, nested timeline creation/listing, timeline item detail updates, checklist items, links, attachments, and trip summaries are available under `/api/v1/`.
 

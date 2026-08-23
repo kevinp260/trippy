@@ -90,6 +90,10 @@ Use `--env-file` with these commands. Docker Compose only auto-loads a file name
 
 The `env_file:` setting inside each service is still useful because it passes the same variables into the running containers. It does not handle compose-time `${...}` interpolation on its own.
 
+Use the committed `.env.example` as the complete starting point for each local
+environment file. It contains safe placeholders only and must not be populated
+with real deployment secrets in Git.
+
 ## Service naming
 
 Use simple service names:
@@ -118,6 +122,15 @@ postgres_data
 backend_media
 backend_static
 ```
+
+The backend media volume remains mounted in every environment so local mode is
+always available. `USE_S3_STORAGE=false` stores files at `MEDIA_ROOT` (normally
+`/app/media`). `USE_S3_STORAGE=true` makes the private S3-compatible bucket the
+default Django file storage; the mounted media volume is then retained but unused.
+
+S3 variables are passed through the existing backend `env_file` configuration,
+so no separate object-storage container or Compose service is required. See
+`docs/10-security-and-storage.md` for the full configuration and cutover process.
 
 ## Networks
 
