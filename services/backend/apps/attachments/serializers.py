@@ -1,11 +1,11 @@
 import os
 
 from django.conf import settings
-from PIL import Image, UnidentifiedImageError
 from rest_framework import serializers
 
 from apps.trips.models import Place, TripPlace
 
+from .images import optimize_uploaded_image
 from .models import MediaAsset, TimelineItemAttachment
 
 
@@ -150,16 +150,31 @@ class MediaAssetSerializer(serializers.ModelSerializer):
             )
 
         media_type = MEDIA_CONTENT_TYPES[content_type]
-        metadata = {"media_type": media_type, "width": None, "height": None}
+        metadata = {
+            "media_type": media_type,
+            "width": None,
+            "height": None,
+            "original_filename": os.path.basename(value.name),
+            "content_type": content_type,
+        }
         if media_type == MediaAsset.MediaType.PHOTO:
             try:
-                image = Image.open(value)
-                image.verify()
-                value.seek(0)
-                image = Image.open(value)
-                metadata["width"], metadata["height"] = image.size
-            except (UnidentifiedImageError, OSError) as exc:
-                raise serializers.ValidationError("Image content is invalid.") from exc
+                optimized = optimize_uploaded_image(
+                    value,
+                    max_dimension=settings.MEDIA_IMAGE_MAX_DIMENSION,
+                    quality=settings.MEDIA_IMAGE_WEBP_QUALITY,
+                )
+            except ValueError as exc:
+                raise serializers.ValidationError(str(exc)) from exc
+            value = optimized.file
+            metadata.update(
+                {
+                    "width": optimized.width,
+                    "height": optimized.height,
+                    "original_filename": optimized.original_filename,
+                    "content_type": optimized.content_type,
+                }
+            )
         else:
             header = value.read(16)
             value.seek(0)
@@ -192,8 +207,13 @@ class MediaAssetSerializer(serializers.ModelSerializer):
         metadata = getattr(self, "_media_metadata", {})
         return MediaAsset.objects.create(
             file=upload,
-            original_filename=os.path.basename(upload.name),
-            content_type=getattr(upload, "content_type", "application/octet-stream"),
+            original_filename=metadata.get(
+                "original_filename", os.path.basename(upload.name)
+            ),
+            content_type=metadata.get(
+                "content_type",
+                getattr(upload, "content_type", "application/octet-stream"),
+            ),
             size_bytes=upload.size,
             media_type=metadata.get("media_type"),
             width=metadata.get("width"),

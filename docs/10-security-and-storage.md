@@ -78,6 +78,13 @@ keeps generated object URLs signed. The application does not return those URLs
 to clients: existing authenticated API endpoints perform the permission check
 and stream the private object. Do not grant public bucket or object access.
 
+Trip media photos and trip cover uploads are optimized before either local or S3
+storage. The backend corrects EXIF orientation, downsizes images whose longest
+edge exceeds `MEDIA_IMAGE_MAX_DIMENSION` (default `2560`), and encodes them as
+WebP at `MEDIA_IMAGE_WEBP_QUALITY` (default `85`). If an image does not need
+resizing and WebP would be larger, the validated original is retained. Video and
+document uploads are not transcoded.
+
 Grant the backend identity only the bucket/object operations it needs to read,
 create, inspect, and delete Trippy media. Prefer workload/IAM roles over static
 keys where the deployment platform supports them. Keep static credentials only
@@ -100,6 +107,23 @@ must exist in the bucket before the flag is enabled:
 
 Virus scanning and expiration policies for temporary exports remain future
 hardening work.
+
+## Future account-tier storage quotas
+
+Before account tiers permit unrestricted uploads, add quota enforcement around
+all user-owned stored objects:
+
+- Define a byte allowance per account tier and expose current usage plus the
+  allowance through an authenticated account endpoint.
+- Charge optimized media by its stored `size_bytes`; include trip covers and
+  timeline attachments in the same owner-level total.
+- Reserve bytes atomically before saving an object so concurrent uploads cannot
+  exceed the allowance, then reconcile the reservation with the final stored
+  size or release it after a failed upload.
+- Release usage when an object is deleted and provide an administrative
+  reconciliation command that recalculates usage from persisted files.
+- Reject over-quota uploads before sending data to S3 where possible, with a
+  stable API error code the frontend can use to show upgrade or cleanup actions.
 
 ## Database backups
 

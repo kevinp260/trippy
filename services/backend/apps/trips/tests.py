@@ -1,10 +1,13 @@
 from datetime import date, datetime, timedelta, timezone as dt_timezone
+from io import BytesIO
 import json
 
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
+from PIL import Image
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -67,6 +70,38 @@ def test_user_can_crud_their_trip():
 
     assert delete_response.status_code == 204
     assert Trip.objects.filter(id=trip_id).count() == 0
+
+
+@pytest.mark.django_db
+@override_settings(MEDIA_IMAGE_MAX_DIMENSION=500, MEDIA_IMAGE_WEBP_QUALITY=80)
+def test_trip_cover_upload_is_resized_and_compressed(tmp_path):
+    user = User.objects.create_user(
+        username="cover-owner",
+        password="Password123!",
+    )
+    trip = Trip.objects.create(owner=user, title="Cover trip")
+    content = BytesIO()
+    Image.effect_noise((1200, 800), 80).convert("RGB").save(content, format="PNG")
+    cover = SimpleUploadedFile(
+        "original-cover.png",
+        content.getvalue(),
+        content_type="image/png",
+    )
+
+    with override_settings(MEDIA_ROOT=tmp_path):
+        response = auth_client(user).patch(
+            f"/api/v1/trips/{trip.id}/",
+            {"cover_image": cover},
+            format="multipart",
+        )
+
+        assert response.status_code == 200
+        trip.refresh_from_db()
+        assert trip.cover_image.name.endswith(".webp")
+        with trip.cover_image.open("rb") as stored_cover:
+            with Image.open(stored_cover) as image:
+                assert image.format == "WEBP"
+                assert image.size == (500, 333)
 
 
 @pytest.mark.django_db

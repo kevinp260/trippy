@@ -87,6 +87,8 @@ The `env_file:` entries inside the compose files pass variables into the contain
 - Static and local media roots are env-driven and mounted through Docker volumes.
 - Media storage defaults to `/app/media`; set `USE_S3_STORAGE=true` and configure
   the `AWS_*` variables from `.env.example` to use a private S3-compatible bucket.
+- Trip photos and cover images are resized and compressed before storage using
+  the configurable WebP settings in `.env.example`.
 - Auth endpoints are available under `/api/v1/auth/`.
 - Trip CRUD, nested timeline creation/listing, timeline item detail updates, checklist items, links, attachments, and trip summaries are available under `/api/v1/`.
 
