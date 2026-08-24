@@ -50,7 +50,7 @@ services/frontend/
 - `/trips/[tripId]/edit` — trip settings.
 - `/trips/[tripId]/timeline/new` — create timeline item or booking plan.
 - `/trips/[tripId]/timeline/[itemId]` — item details with edit mode.
-- `/trips/[tripId]/memories` — private trip media.
+- `/trips/[tripId]/memories` — access-controlled trip media with grid/list browsing and a responsive full-media viewer.
 - `/trips/[tripId]/print` — print-friendly itinerary.
 - `/trips/[tripId]/sharing` — owner-managed sharing.
 - `/share/[token]` — invite acceptance flow.
