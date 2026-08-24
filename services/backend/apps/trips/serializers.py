@@ -7,6 +7,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from apps.attachments.images import optimize_uploaded_image
+from apps.common.fields import CoordinateDecimalField
 from apps.timeline.models import TimelineItem
 from apps.timeline.serializers import TimelineItemReadSerializer
 from apps.timeline.services.gap_calculator import add_gap_metadata
@@ -30,14 +31,26 @@ def _validate_coordinate_pair(attrs, latitude_field, longitude_field, instance=N
 
 
 class PlaceSerializer(serializers.ModelSerializer):
+    latitude = CoordinateDecimalField(
+        coordinate_type="latitude", required=False, allow_null=True
+    )
+    longitude = CoordinateDecimalField(
+        coordinate_type="longitude", required=False, allow_null=True
+    )
+    provider_latitude = CoordinateDecimalField(
+        coordinate_type="latitude", required=False, allow_null=True
+    )
+    provider_longitude = CoordinateDecimalField(
+        coordinate_type="longitude", required=False, allow_null=True
+    )
     effective_address = serializers.CharField(read_only=True, allow_null=True)
     effective_locality_name = serializers.CharField(read_only=True, allow_null=True)
     effective_country_code = serializers.CharField(read_only=True, allow_blank=True)
-    effective_latitude = serializers.DecimalField(
-        max_digits=9, decimal_places=6, read_only=True, allow_null=True
+    effective_latitude = CoordinateDecimalField(
+        coordinate_type="latitude", read_only=True, allow_null=True
     )
-    effective_longitude = serializers.DecimalField(
-        max_digits=9, decimal_places=6, read_only=True, allow_null=True
+    effective_longitude = CoordinateDecimalField(
+        coordinate_type="longitude", read_only=True, allow_null=True
     )
 
     class Meta:
@@ -175,11 +188,17 @@ class TripDestinationSerializer(serializers.ModelSerializer):
     place_id = serializers.UUIDField(
         write_only=True, required=False, allow_null=True
     )
-    effective_latitude = serializers.DecimalField(
-        max_digits=9, decimal_places=6, read_only=True, allow_null=True
+    latitude = CoordinateDecimalField(
+        coordinate_type="latitude", required=False, allow_null=True
     )
-    effective_longitude = serializers.DecimalField(
-        max_digits=9, decimal_places=6, read_only=True, allow_null=True
+    longitude = CoordinateDecimalField(
+        coordinate_type="longitude", required=False, allow_null=True
+    )
+    effective_latitude = CoordinateDecimalField(
+        coordinate_type="latitude", read_only=True, allow_null=True
+    )
+    effective_longitude = CoordinateDecimalField(
+        coordinate_type="longitude", read_only=True, allow_null=True
     )
 
     class Meta:
@@ -316,6 +335,7 @@ class TripSerializer(serializers.ModelSerializer):
                 value,
                 max_dimension=settings.MEDIA_IMAGE_MAX_DIMENSION,
                 quality=settings.MEDIA_IMAGE_WEBP_QUALITY,
+                method=settings.MEDIA_IMAGE_WEBP_METHOD,
             ).file
         except ValueError as exc:
             raise serializers.ValidationError(str(exc)) from exc
@@ -552,8 +572,8 @@ def build_destination_candidates(trip: Trip) -> list[dict]:
                 "place_id": str(place.id),
                 "label": label,
                 "country_code": country_code,
-                "latitude": f"{latitude:.6f}",
-                "longitude": f"{longitude:.6f}",
+                "latitude": f"{latitude:.7f}",
+                "longitude": f"{longitude:.7f}",
                 "source_place_name": trip_place.label or place.name,
             }
         )

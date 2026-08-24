@@ -5,14 +5,14 @@ from apps.sharing.services import can_edit_trip, can_view_trip
 
 
 def resolve_trip_from_object(obj):
-    if hasattr(obj, "owner_id"):
-        return obj
     if hasattr(obj, "trip"):
         return obj.trip
     if hasattr(obj, "plan") and obj.plan is not None:
         return obj.plan.trip
     if hasattr(obj, "timeline_item") and obj.timeline_item is not None:
         return obj.timeline_item.trip
+    if hasattr(obj, "owner_id"):
+        return obj
     return None
 
 

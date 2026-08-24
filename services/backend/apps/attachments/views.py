@@ -1,7 +1,7 @@
 from django.db import models
 from django.http import FileResponse
 from rest_framework import generics
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import APIException, PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 
 from apps.common.permissions import TripResourcePermission
@@ -11,6 +11,12 @@ from apps.trips.models import Trip
 
 from .models import MediaAsset, TimelineItemAttachment
 from .serializers import MediaAssetSerializer, TimelineItemAttachmentSerializer
+
+
+class MediaNotReady(APIException):
+    status_code = 409
+    default_detail = "This media file is still being processed."
+    default_code = "media_not_ready"
 
 
 class TimelineItemAttachmentCreateView(generics.CreateAPIView):
@@ -132,6 +138,8 @@ class MediaAssetDownloadView(generics.GenericAPIView):
 
     def get(self, request, *args, **kwargs):
         media = self.get_object()
+        if media.processing_status != MediaAsset.ProcessingStatus.READY:
+            raise MediaNotReady()
         response = FileResponse(media.file.open("rb"), as_attachment=False)
         response["Content-Type"] = media.content_type
         response["Content-Length"] = media.size_bytes

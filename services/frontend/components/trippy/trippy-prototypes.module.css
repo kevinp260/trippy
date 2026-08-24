@@ -2573,6 +2573,61 @@ button.textLink {
   cursor: pointer;
 }
 
+.mediaCardActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.mediaEdit {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid var(--trippy-border);
+  border-radius: 6px;
+  background: var(--trippy-surface);
+  color: var(--trippy-primary-active);
+  cursor: pointer;
+}
+
+.mediaProcessingState {
+  display: grid;
+  max-width: 260px;
+  gap: 7px;
+  place-items: center;
+  padding: 24px;
+  color: var(--trippy-muted);
+  text-align: center;
+}
+
+.mediaProcessingState strong {
+  color: var(--trippy-text);
+  font-size: 13px;
+}
+
+.mediaProcessingState small {
+  line-height: 1.4;
+}
+
+.mediaEditModal label {
+  display: grid;
+  gap: 6px;
+  color: var(--trippy-muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.mediaEditModal input,
+.mediaEditModal select {
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--trippy-border);
+  border-radius: 6px;
+  background: var(--trippy-surface);
+  color: var(--trippy-text);
+}
+
 .timelineEditor {
   display: grid;
   gap: 16px;

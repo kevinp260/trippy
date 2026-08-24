@@ -15,6 +15,7 @@ from apps.sharing.models import TripMembership
 from apps.trips.models import Place, Trip, TripPlace
 
 from .models import MediaAsset, TimelineItemAttachment
+from .processing import process_next_media
 
 
 User = get_user_model()
@@ -123,10 +124,16 @@ def test_trip_media_upload_list_download_and_delete_are_private(tmp_path):
 
         assert upload_response.status_code == 201
         media_id = upload_response.json()["id"]
-        assert upload_response.json()["width"] == 24
-        assert upload_response.json()["height"] == 16
+        assert upload_response.json()["width"] is None
+        assert upload_response.json()["height"] is None
         assert upload_response.json()["original_filename"] == "memory.png"
-        assert upload_response.json()["processing_status"] == "ready"
+        assert upload_response.json()["processing_status"] == "pending"
+
+        pending_download = auth_client(reader).get(
+            f"/api/v1/media/{media_id}/download/"
+        )
+        assert pending_download.status_code == 409
+        assert process_next_media() is True
 
         owner_list = auth_client(owner).get(f"/api/v1/trips/{trip.id}/media/")
         reader_list = auth_client(reader).get(f"/api/v1/trips/{trip.id}/media/")
@@ -139,6 +146,9 @@ def test_trip_media_upload_list_download_and_delete_are_private(tmp_path):
         owner_download = auth_client(owner).get(
             f"/api/v1/media/{media_id}/download/"
         )
+        reader_download = auth_client(reader).get(
+            f"/api/v1/media/{media_id}/download/"
+        )
 
         assert owner_list.status_code == 200
         assert owner_list.json()["results"][0]["id"] == media_id
@@ -146,6 +156,7 @@ def test_trip_media_upload_list_download_and_delete_are_private(tmp_path):
         assert reader_upload.status_code == 403
         assert outsider_download.status_code == 404
         assert owner_download.status_code == 200
+        assert reader_download.status_code == 200
         assert owner_download["Cache-Control"] == "private, no-store"
 
         stored_path = MediaAsset.objects.get(id=media_id).file.path
@@ -202,13 +213,16 @@ def test_photo_upload_is_resized_and_compressed_to_webp(tmp_path):
         )
 
         assert response.status_code == 201
-        assert response.json()["original_filename"] == "large-memory.png"
-        assert response.json()["content_type"] == "image/webp"
-        assert response.json()["width"] == 600
-        assert response.json()["height"] == 375
-        assert response.json()["size_bytes"] < original_size
+        assert response.json()["processing_status"] == "pending"
+        assert process_next_media() is True
 
         media = MediaAsset.objects.get(id=response.json()["id"])
+        assert media.original_filename == "large-memory.png"
+        assert media.content_type == "image/webp"
+        assert media.width == 600
+        assert media.height == 375
+        assert media.size_bytes < original_size
+        assert media.processing_status == MediaAsset.ProcessingStatus.READY
         assert media.file.name.endswith(".webp")
         with media.file.open("rb") as stored_file:
             stored_content = stored_file.read()
@@ -242,6 +256,9 @@ def test_media_upload_download_and_delete_do_not_require_a_local_path():
     assert upload_response.status_code == 201
     media_id = upload_response.json()["id"]
     media = MediaAsset.objects.get(id=media_id)
+    assert media.processing_status == MediaAsset.ProcessingStatus.PENDING
+    assert process_next_media() is True
+    media.refresh_from_db()
     stored_name = media.file.name
     assert default_storage.exists(stored_name)
 
@@ -259,3 +276,62 @@ def test_media_upload_download_and_delete_do_not_require_a_local_path():
 
     assert delete_response.status_code == 204
     assert not default_storage.exists(stored_name)
+
+
+@pytest.mark.django_db
+def test_media_metadata_permissions_and_file_replacement(tmp_path):
+    owner = User.objects.create_user(username="metadata-owner", password="Password123!")
+    editor = User.objects.create_user(username="metadata-editor", password="Password123!")
+    reader = User.objects.create_user(username="metadata-reader", password="Password123!")
+    trip = Trip.objects.create(owner=owner, title="Shared media")
+    first_place = Place.objects.create(owner=owner, name="First place")
+    second_place = Place.objects.create(owner=owner, name="Second place")
+    TripPlace.objects.create(trip=trip, place=first_place, category="venue")
+    TripPlace.objects.create(trip=trip, place=second_place, category="venue")
+    TripMembership.objects.create(
+        trip=trip, user=editor, role=TripMembership.Role.EDITOR, invited_by=owner
+    )
+    TripMembership.objects.create(
+        trip=trip, user=reader, role=TripMembership.Role.READER, invited_by=owner
+    )
+
+    with override_settings(MEDIA_ROOT=tmp_path):
+        upload_response = auth_client(owner).post(
+            f"/api/v1/trips/{trip.id}/media/",
+            {
+                "file": image_upload(),
+                "source_filename": "phone-original.png",
+                "place": str(first_place.id),
+            },
+        )
+        media_id = upload_response.json()["id"]
+        assert process_next_media() is True
+        media = MediaAsset.objects.get(id=media_id)
+        original_stored_name = media.file.name
+
+        reader_patch = auth_client(reader).patch(
+            f"/api/v1/media/{media_id}/", {"title": "Nope"}, format="json"
+        )
+        editor_patch = auth_client(editor).patch(
+            f"/api/v1/media/{media_id}/",
+            {
+                "title": "Edited title",
+                "place": str(second_place.id),
+                "captured_at": "2026-08-24T12:30:00Z",
+            },
+            format="json",
+        )
+        replacement = auth_client(editor).patch(
+            f"/api/v1/media/{media_id}/",
+            {"file": image_upload("replacement.png")},
+            format="multipart",
+        )
+
+        assert reader_patch.status_code == 403
+        assert editor_patch.status_code == 200
+        assert editor_patch.json()["title"] == "Edited title"
+        assert editor_patch.json()["place"] == str(second_place.id)
+        assert replacement.status_code == 400
+        media.refresh_from_db()
+        assert media.original_filename == "phone-original.png"
+        assert media.file.name == original_stored_name

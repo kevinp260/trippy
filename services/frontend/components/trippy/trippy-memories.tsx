@@ -1,10 +1,12 @@
 "use client";
 
-import { ArrowRight, Camera, Grid2X2, ImageIcon, List, MapPin, Sparkles, Trash2, Upload, Video } from "lucide-react";
+import { ArrowRight, Camera, Grid2X2, ImageIcon, List, MapPin, Pencil, Sparkles, Trash2, Upload, Video } from "lucide-react";
 import type { ChangeEvent, FormEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { MediaAsset, PaginatedResponse, Trip, TripMapDataResponse } from "../../types";
+import { formatDateTimeInput, parseDateTimeInput } from "../../lib/formatters";
+import { prepareMediaUpload } from "../../lib/media-images";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import styles from "./trippy-prototypes.module.css";
@@ -25,7 +27,15 @@ export function TrippyMemories({ tripId }: { tripId: string }) {
   const [uploadPlace, setUploadPlace] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [uploadStage, setUploadStage] = useState<"idle" | "preparing" | "uploading">("idle");
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [editingMedia, setEditingMedia] = useState<MediaAsset | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editPlace, setEditPlace] = useState("");
+  const [editCapturedAt, setEditCapturedAt] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<MediaAsset | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const uploadInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
 
@@ -53,6 +63,17 @@ export function TrippyMemories({ tripId }: { tripId: string }) {
     void loadMemories();
   }, [isAuthenticated, loadMemories, ready, reloadKey]);
 
+  const hasProcessingMedia = media.some((item) => item.processing_status === "pending" || item.processing_status === "processing");
+  useEffect(() => {
+    if (!hasProcessingMedia || !ready || !isAuthenticated) return;
+    const interval = window.setInterval(() => {
+      void authorizedRequest<PaginatedResponse<MediaAsset>>(`/trips/${tripId}/media/?page_size=100`)
+        .then((response) => setMedia(response.results))
+        .catch(() => undefined);
+    }, 2000);
+    return () => window.clearInterval(interval);
+  }, [authorizedRequest, hasProcessingMedia, isAuthenticated, ready, tripId]);
+
   const filteredMedia = useMemo(
     () => selectedPlace === "all" ? media : media.filter((item) => item.place === selectedPlace),
     [media, selectedPlace],
@@ -71,12 +92,16 @@ export function TrippyMemories({ tripId }: { tripId: string }) {
       return;
     }
     setUploading(true);
+    setUploadStage(file.type.startsWith("image/") ? "preparing" : "uploading");
     setUploadError(null);
-    const payload = new FormData();
-    payload.set("file", file);
-    if (title.trim()) payload.set("title", title.trim());
-    if (uploadPlace) payload.set("place", uploadPlace);
     try {
+      const prepared = await prepareMediaUpload(file);
+      setUploadStage("uploading");
+      const payload = new FormData();
+      payload.set("file", prepared.file);
+      payload.set("source_filename", prepared.sourceFilename);
+      if (title.trim()) payload.set("title", title.trim());
+      if (uploadPlace) payload.set("place", uploadPlace);
       const created = await authorizedRequest<MediaAsset>(`/trips/${tripId}/media/`, {
         method: "POST",
         body: payload,
@@ -90,16 +115,53 @@ export function TrippyMemories({ tripId }: { tripId: string }) {
       setUploadError(formatRequestError(saveError, "Unable to upload media."));
     } finally {
       setUploading(false);
+      setUploadStage("idle");
     }
   }
 
-  async function deleteMedia(mediaId: string) {
+  function openEdit(item: MediaAsset) {
+    setEditingMedia(item);
+    setEditTitle(item.title);
+    setEditPlace(item.place ?? "");
+    setEditCapturedAt(formatDateTimeInput(item.captured_at));
+    setUploadError(null);
+  }
+
+  async function saveMediaDetails(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingMedia) return;
+    setSavingEdit(true);
     setUploadError(null);
     try {
-      await authorizedRequest(`/media/${mediaId}/`, { method: "DELETE" });
-      setMedia((current) => current.filter((item) => item.id !== mediaId));
+      const updated = await authorizedRequest<MediaAsset>(`/media/${editingMedia.id}/`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          title: editTitle.trim(),
+          place: editPlace || null,
+          captured_at: parseDateTimeInput(editCapturedAt),
+        }),
+      });
+      setMedia((current) => current.map((item) => item.id === updated.id ? updated : item));
+      setEditingMedia(null);
+    } catch (saveError) {
+      setUploadError(formatRequestError(saveError, "Unable to update media details."));
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
+  async function deleteMedia() {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    setUploadError(null);
+    try {
+      await authorizedRequest(`/media/${pendingDelete.id}/`, { method: "DELETE" });
+      setMedia((current) => current.filter((item) => item.id !== pendingDelete.id));
+      setPendingDelete(null);
     } catch (deleteError) {
       setUploadError(formatRequestError(deleteError, "Unable to delete media."));
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -109,7 +171,7 @@ export function TrippyMemories({ tripId }: { tripId: string }) {
         {trip ? (
           <TrippyPageHeading
             actions={<TrippyButton disabled icon={Sparkles}>Create recap</TrippyButton>}
-            copy={`${media.length} private ${media.length === 1 ? "item" : "items"} saved to this trip.`}
+            copy={`${media.length} ${media.length === 1 ? "item" : "items"} saved to this trip.`}
             eyebrow={trip.title}
             title="Memories"
           />
@@ -152,7 +214,7 @@ export function TrippyMemories({ tripId }: { tripId: string }) {
                     <label><span>Selected file</span><strong>{file?.name || "None"}</strong></label>
                     <label><span>Title</span><input onChange={(event) => setTitle(event.target.value)} value={title} /></label>
                     <label><span>Place</span><select onChange={(event) => setUploadPlace(event.target.value)} value={uploadPlace}><option value="">Unassigned</option>{mapData.places.map((tripPlace) => <option key={tripPlace.id} value={tripPlace.place.id}>{tripPlace.label || tripPlace.place.name}</option>)}</select></label>
-                    <TrippyButton disabled={uploading || !file} icon={Upload} type="submit">{uploading ? "Uploading" : "Save media"}</TrippyButton>
+                    <TrippyButton disabled={uploading || !file} icon={Upload} type="submit">{uploadStage === "preparing" ? "Preparing image" : uploadStage === "uploading" ? "Uploading" : "Save media"}</TrippyButton>
                   </div>
                   {uploadError ? <p className={styles.formError}>{uploadError}</p> : null}
                 </form>
@@ -173,7 +235,13 @@ export function TrippyMemories({ tripId }: { tripId: string }) {
                     return (
                       <article className={styles.memoryCard} key={item.id}>
                         <div className={`${styles.memoryImage} ${styles.realMediaPreview}`}>
-                          {item.media_type === "video" ? (
+                          {item.processing_status !== "ready" ? (
+                            <div className={styles.mediaProcessingState}>
+                              <ImageIcon aria-hidden="true" size={28} />
+                              <strong>{item.processing_status === "failed" ? "Processing failed" : "Optimizing image"}</strong>
+                              <small>{item.processing_status === "failed" ? item.processing_error : "This will appear automatically when ready."}</small>
+                            </div>
+                          ) : item.media_type === "video" ? (
                             <video aria-label={item.title || item.original_filename} controls preload="metadata" src={mediaUrl} />
                           ) : (
                             <img alt={item.title || item.original_filename} loading="lazy" src={mediaUrl} />
@@ -183,7 +251,7 @@ export function TrippyMemories({ tripId }: { tripId: string }) {
                         <div className={styles.memoryCopy}>
                           <strong>{item.title || item.original_filename}</strong>
                           <span><MapPin aria-hidden="true" size={13} />{item.place_name || "Unassigned"} · {new Date(item.captured_at || item.created_at).toLocaleDateString()}</span>
-                          {canEdit ? <button aria-label={`Delete ${item.title || item.original_filename}`} className={styles.mediaDelete} onClick={() => void deleteMedia(item.id)} type="button"><Trash2 aria-hidden="true" size={15} /></button> : null}
+                          {canEdit ? <div className={styles.mediaCardActions}><button aria-label={`Edit ${item.title || item.original_filename}`} className={styles.mediaEdit} onClick={() => openEdit(item)} type="button"><Pencil aria-hidden="true" size={15} /></button><button aria-label={`Delete ${item.title || item.original_filename}`} className={styles.mediaDelete} onClick={() => setPendingDelete(item)} type="button"><Trash2 aria-hidden="true" size={15} /></button></div> : null}
                         </div>
                       </article>
                     );
@@ -192,6 +260,31 @@ export function TrippyMemories({ tripId }: { tripId: string }) {
               ) : <TrippyRequestSurface noun="memories for this place" state="empty" />}
             </div>
           </section>
+        ) : null}
+
+        {editingMedia && mapData ? (
+          <div aria-label={`Edit ${editingMedia.title || editingMedia.original_filename}`} aria-modal="true" className={styles.v2ModalOverlay} role="dialog">
+            <form className={`${styles.v2Modal} ${styles.mediaEditModal}`} onSubmit={saveMediaDetails}>
+              <h2>Edit media details</h2>
+              <label><span>Title</span><input onChange={(event) => setEditTitle(event.target.value)} value={editTitle} /></label>
+              <label><span>Place</span><select onChange={(event) => setEditPlace(event.target.value)} value={editPlace}><option value="">Unassigned</option>{mapData.places.map((tripPlace) => <option key={tripPlace.id} value={tripPlace.place.id}>{tripPlace.label || tripPlace.place.name}</option>)}</select></label>
+              <label><span>Captured at</span><input onChange={(event) => setEditCapturedAt(event.target.value)} type="datetime-local" value={editCapturedAt} /></label>
+              <p>The image file cannot be replaced. Delete this item and upload a new image if the file needs to change.</p>
+              {uploadError ? <p className={styles.formError}>{uploadError}</p> : null}
+              <div><TrippyButton disabled={savingEdit} onClick={() => setEditingMedia(null)} type="button" variant="secondary">Cancel</TrippyButton><TrippyButton disabled={savingEdit} type="submit">{savingEdit ? "Saving" : "Save details"}</TrippyButton></div>
+            </form>
+          </div>
+        ) : null}
+
+        {pendingDelete ? (
+          <div aria-label={`Delete ${pendingDelete.title || pendingDelete.original_filename}`} aria-modal="true" className={styles.v2ModalOverlay} role="dialog">
+            <div className={styles.v2ConfirmDialog}>
+              <h2>Delete this media item?</h2>
+              <p>{pendingDelete.title || pendingDelete.original_filename} and its stored file will be removed permanently.</p>
+              {uploadError ? <p className={styles.formError}>{uploadError}</p> : null}
+              <div className={styles.headingActions}><TrippyButton disabled={deleting} onClick={() => setPendingDelete(null)} variant="secondary">Cancel</TrippyButton><TrippyButton disabled={deleting} icon={Trash2} onClick={() => void deleteMedia()} variant="danger">{deleting ? "Deleting" : "Delete"}</TrippyButton></div>
+            </div>
+          </div>
         ) : null}
       </TrippyShell>
     </AuthGuard>

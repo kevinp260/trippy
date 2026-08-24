@@ -69,14 +69,14 @@ class Place(UUIDTimeStampedModel):
     country_code = models.CharField(max_length=2, blank=True)
     latitude = models.DecimalField(
         max_digits=9,
-        decimal_places=6,
+        decimal_places=7,
         blank=True,
         null=True,
         validators=COORDINATE_VALIDATORS["latitude"],
     )
     longitude = models.DecimalField(
-        max_digits=9,
-        decimal_places=6,
+        max_digits=10,
+        decimal_places=7,
         blank=True,
         null=True,
         validators=COORDINATE_VALIDATORS["longitude"],
@@ -92,14 +92,14 @@ class Place(UUIDTimeStampedModel):
     provider_country_code = models.CharField(max_length=2, blank=True)
     provider_latitude = models.DecimalField(
         max_digits=9,
-        decimal_places=6,
+        decimal_places=7,
         blank=True,
         null=True,
         validators=COORDINATE_VALIDATORS["latitude"],
     )
     provider_longitude = models.DecimalField(
-        max_digits=9,
-        decimal_places=6,
+        max_digits=10,
+        decimal_places=7,
         blank=True,
         null=True,
         validators=COORDINATE_VALIDATORS["longitude"],
@@ -214,14 +214,14 @@ class TripDestination(UUIDTimeStampedModel):
     country_code = models.CharField(max_length=2, blank=True)
     latitude = models.DecimalField(
         max_digits=9,
-        decimal_places=6,
+        decimal_places=7,
         blank=True,
         null=True,
         validators=COORDINATE_VALIDATORS["latitude"],
     )
     longitude = models.DecimalField(
-        max_digits=9,
-        decimal_places=6,
+        max_digits=10,
+        decimal_places=7,
         blank=True,
         null=True,
         validators=COORDINATE_VALIDATORS["longitude"],

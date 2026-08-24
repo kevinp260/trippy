@@ -5,6 +5,7 @@ from rest_framework import serializers
 from rest_framework.fields import empty
 
 from apps.attachments.models import TimelineItemAttachment
+from apps.common.fields import CoordinateDecimalField
 from apps.sharing.services import trip_role_for_user
 from apps.trips.models import Place, TripPlace
 from apps.trips.services.places import resolve_and_attach_trip_place
@@ -82,6 +83,19 @@ class TimelineAttachmentSerializer(serializers.ModelSerializer):
 
 
 class InlinePlaceInputSerializer(serializers.ModelSerializer):
+    latitude = CoordinateDecimalField(
+        coordinate_type="latitude", required=False, allow_null=True
+    )
+    longitude = CoordinateDecimalField(
+        coordinate_type="longitude", required=False, allow_null=True
+    )
+    provider_latitude = CoordinateDecimalField(
+        coordinate_type="latitude", required=False, allow_null=True
+    )
+    provider_longitude = CoordinateDecimalField(
+        coordinate_type="longitude", required=False, allow_null=True
+    )
+
     class Meta:
         model = Place
         fields = (
@@ -455,6 +469,12 @@ def _resolve_place_reference(reference, trip):
 
 
 class TimelineItemWriteSerializer(serializers.ModelSerializer):
+    latitude = CoordinateDecimalField(
+        coordinate_type="latitude", required=False, allow_null=True
+    )
+    longitude = CoordinateDecimalField(
+        coordinate_type="longitude", required=False, allow_null=True
+    )
     location_ref = PlaceReferenceSerializer(write_only=True, required=False, allow_null=True)
     origin_ref = PlaceReferenceSerializer(write_only=True, required=False, allow_null=True)
     destination_ref = PlaceReferenceSerializer(write_only=True, required=False, allow_null=True)
@@ -731,6 +751,12 @@ def _placement_items_for_plan(plan):
 
 
 class TimelinePlanSerializer(serializers.ModelSerializer):
+    latitude = CoordinateDecimalField(
+        coordinate_type="latitude", required=False, allow_null=True
+    )
+    longitude = CoordinateDecimalField(
+        coordinate_type="longitude", required=False, allow_null=True
+    )
     trip_title = serializers.CharField(source="trip.title", read_only=True)
     trip_timezone = serializers.CharField(source="trip.timezone", read_only=True)
     display_title = serializers.CharField(read_only=True)
@@ -817,6 +843,22 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         item_type = attrs.get("type", getattr(self.instance, "type", None))
+        title_override = attrs.get(
+            "title_override", getattr(self.instance, "title_override", None)
+        )
+        title_is_being_set = (
+            self.instance is None or "type" in attrs or "title_override" in attrs
+        )
+        if (
+            item_type == TimelinePlan.ItemType.EVENT
+            and title_is_being_set
+            and not (title_override or "").strip()
+        ):
+            raise serializers.ValidationError(
+                {"title_override": ["Enter a title for this event."]}
+            )
+        if "title_override" in attrs and isinstance(title_override, str):
+            attrs["title_override"] = title_override.strip() or None
         start_at = attrs.get("start_at", getattr(self.instance, "start_at", None))
         end_at = attrs.get("end_at", getattr(self.instance, "end_at", None))
         be_there_at = attrs.get(

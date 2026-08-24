@@ -5,7 +5,7 @@ from rest_framework import serializers
 
 from apps.trips.models import Place, TripPlace
 
-from .images import optimize_uploaded_image
+from .images import verify_uploaded_image
 from .models import MediaAsset, TimelineItemAttachment
 
 
@@ -25,6 +25,10 @@ MEDIA_CONTENT_TYPES = {
     "video/webm": MediaAsset.MediaType.VIDEO,
 }
 MEDIA_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".mp4", ".mov", ".webm"}
+
+
+def safe_upload_basename(value):
+    return os.path.basename(str(value).replace("\\", "/"))
 
 
 class TimelineItemAttachmentSerializer(serializers.ModelSerializer):
@@ -82,6 +86,12 @@ class TimelineItemAttachmentSerializer(serializers.ModelSerializer):
 
 class MediaAssetSerializer(serializers.ModelSerializer):
     file = serializers.FileField(write_only=True, required=False)
+    source_filename = serializers.CharField(
+        write_only=True,
+        required=False,
+        allow_blank=False,
+        max_length=255,
+    )
     place = serializers.PrimaryKeyRelatedField(
         queryset=Place.objects.all(),
         allow_null=True,
@@ -98,6 +108,7 @@ class MediaAssetSerializer(serializers.ModelSerializer):
             "place",
             "place_name",
             "file",
+            "source_filename",
             "title",
             "original_filename",
             "content_type",
@@ -109,6 +120,8 @@ class MediaAssetSerializer(serializers.ModelSerializer):
             "captured_at",
             "processing_status",
             "processing_error",
+            "processing_started_at",
+            "processing_attempts",
             "download_url",
             "created_at",
             "updated_at",
@@ -125,6 +138,8 @@ class MediaAssetSerializer(serializers.ModelSerializer):
             "duration_seconds",
             "processing_status",
             "processing_error",
+            "processing_started_at",
+            "processing_attempts",
             "download_url",
             "created_at",
             "updated_at",
@@ -154,27 +169,14 @@ class MediaAssetSerializer(serializers.ModelSerializer):
             "media_type": media_type,
             "width": None,
             "height": None,
-            "original_filename": os.path.basename(value.name),
+            "original_filename": safe_upload_basename(value.name),
             "content_type": content_type,
         }
         if media_type == MediaAsset.MediaType.PHOTO:
             try:
-                optimized = optimize_uploaded_image(
-                    value,
-                    max_dimension=settings.MEDIA_IMAGE_MAX_DIMENSION,
-                    quality=settings.MEDIA_IMAGE_WEBP_QUALITY,
-                )
+                verify_uploaded_image(value)
             except ValueError as exc:
                 raise serializers.ValidationError(str(exc)) from exc
-            value = optimized.file
-            metadata.update(
-                {
-                    "width": optimized.width,
-                    "height": optimized.height,
-                    "original_filename": optimized.original_filename,
-                    "content_type": optimized.content_type,
-                }
-            )
         else:
             header = value.read(16)
             value.seek(0)
@@ -190,6 +192,10 @@ class MediaAssetSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         if self.instance is None and "file" not in attrs:
             raise serializers.ValidationError({"file": ["A media file is required."]})
+        if self.instance is not None and "source_filename" in attrs:
+            raise serializers.ValidationError(
+                {"source_filename": ["Original filename metadata cannot be changed."]}
+            )
         trip = self.context.get("trip") or getattr(self.instance, "trip", None)
         place = attrs.get("place", getattr(self.instance, "place", None))
         if place is not None and (
@@ -204,20 +210,25 @@ class MediaAssetSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         upload = validated_data.pop("file")
+        source_filename = validated_data.pop("source_filename", "")
         metadata = getattr(self, "_media_metadata", {})
+        original_filename = safe_upload_basename(source_filename or upload.name)
+        media_type = metadata.get("media_type")
         return MediaAsset.objects.create(
             file=upload,
-            original_filename=metadata.get(
-                "original_filename", os.path.basename(upload.name)
-            ),
+            original_filename=original_filename,
             content_type=metadata.get(
                 "content_type",
                 getattr(upload, "content_type", "application/octet-stream"),
             ),
             size_bytes=upload.size,
-            media_type=metadata.get("media_type"),
+            media_type=media_type,
             width=metadata.get("width"),
             height=metadata.get("height"),
-            processing_status=MediaAsset.ProcessingStatus.READY,
+            processing_status=(
+                MediaAsset.ProcessingStatus.PENDING
+                if media_type == MediaAsset.MediaType.PHOTO
+                else MediaAsset.ProcessingStatus.READY
+            ),
             **validated_data,
         )
