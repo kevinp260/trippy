@@ -3,6 +3,7 @@
 import { MapPin, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { normalizeCoordinate, normalizeCoordinatePair } from "../../lib/coordinates";
 import type { TripPlace, TripPlaceCategory } from "../../types";
 import { GooglePlaceAutocomplete, type GooglePlaceSelection } from "../trippy/maps/google-place-autocomplete";
 import { Field, SearchInput, TextInput } from "./field-controls";
@@ -61,17 +62,20 @@ export function endpointReference(
   if (draft.address.trim()) placeInput.address = draft.address.trim();
   if (draft.localityName.trim()) placeInput.locality_name = draft.localityName.trim();
   if (draft.countryCode.trim()) placeInput.country_code = draft.countryCode.trim().toUpperCase();
-  if (draft.latitude && draft.longitude) {
-    placeInput.latitude = draft.latitude;
-    placeInput.longitude = draft.longitude;
+  const coordinates = normalizeCoordinatePair(draft.latitude, draft.longitude);
+  if (coordinates) {
+    placeInput.latitude = coordinates.latitude;
+    placeInput.longitude = coordinates.longitude;
   }
   if (draft.provider === "google") {
     placeInput.provider_place_id = draft.providerPlaceId;
     placeInput.provider_formatted_address = draft.address;
     placeInput.provider_locality_name = draft.localityName;
     placeInput.provider_country_code = draft.countryCode.toUpperCase();
-    placeInput.provider_latitude = draft.latitude;
-    placeInput.provider_longitude = draft.longitude;
+    if (coordinates) {
+      placeInput.provider_latitude = coordinates.latitude;
+      placeInput.provider_longitude = coordinates.longitude;
+    }
     placeInput.provider_types = draft.providerTypes;
     delete placeInput.address;
     delete placeInput.locality_name;
@@ -115,6 +119,7 @@ export function PlaceEndpointField({
   const [savedQuery, setSavedQuery] = useState("");
   const [googleSearchOpen, setGoogleSearchOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(Boolean(value.name && !value.placeId));
+  const [coordinateError, setCoordinateError] = useState<string | null>(null);
   const filteredTripPlaces = useMemo(() => {
     const query = savedQuery.trim().toLowerCase();
     if (!query) return tripPlaces.slice(0, 6);
@@ -139,7 +144,18 @@ export function PlaceEndpointField({
     : null;
 
   function update(patch: Partial<EndpointPlaceDraft>) {
+    setCoordinateError(null);
     onChange({ ...value, ...patch });
+  }
+
+  function normalizeManualCoordinates() {
+    try {
+      const coordinates = normalizeCoordinatePair(value.latitude, value.longitude);
+      setCoordinateError(null);
+      if (coordinates) update(coordinates);
+    } catch (error) {
+      setCoordinateError(error instanceof Error ? error.message : "Enter valid coordinates.");
+    }
   }
 
   function selectGooglePlace(selection: GooglePlaceSelection) {
@@ -147,8 +163,8 @@ export function PlaceEndpointField({
       saveAsPlace: true,
       name: selection.name,
       address: selection.address,
-      latitude: String(selection.latitude),
-      longitude: String(selection.longitude),
+      latitude: normalizeCoordinate(selection.latitude, "latitude"),
+      longitude: normalizeCoordinate(selection.longitude, "longitude"),
       localityName: selection.locality,
       countryCode: selection.countryCode,
       provider: "google",
@@ -247,8 +263,8 @@ export function PlaceEndpointField({
           <Field label="Address"><TextInput value={value.address} onChange={(event) => update({ address: event.target.value, placeId: "" })} /></Field>
           <Field label="City or region"><TextInput value={value.localityName} onChange={(event) => update({ localityName: event.target.value, placeId: "" })} /></Field>
           <Field label="Country code"><TextInput maxLength={2} value={value.countryCode} onChange={(event) => update({ countryCode: event.target.value.toUpperCase(), placeId: "" })} /></Field>
-          <Field label="Latitude"><TextInput inputMode="decimal" value={value.latitude} onChange={(event) => update({ latitude: event.target.value, placeId: "" })} /></Field>
-          <Field label="Longitude"><TextInput inputMode="decimal" value={value.longitude} onChange={(event) => update({ longitude: event.target.value, placeId: "" })} /></Field>
+          <Field label="Latitude" helpText={coordinateError ?? "Stored to 7 decimal places."}><TextInput inputMode="decimal" value={value.latitude} onBlur={normalizeManualCoordinates} onChange={(event) => update({ latitude: event.target.value, placeId: "" })} /></Field>
+          <Field label="Longitude" helpText={coordinateError ?? "Stored to 7 decimal places."}><TextInput inputMode="decimal" value={value.longitude} onBlur={normalizeManualCoordinates} onChange={(event) => update({ longitude: event.target.value, placeId: "" })} /></Field>
           <label className="place-endpoint-save">
             <input checked={value.saveAsPlace} onChange={(event) => update({ saveAsPlace: event.target.checked })} type="checkbox" />
             <span>Save this exact point in the trip place library</span>

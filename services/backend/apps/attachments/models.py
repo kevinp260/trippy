@@ -72,6 +72,8 @@ class MediaAsset(UUIDTimeStampedModel):
         VIDEO = "video", "Video"
 
     class ProcessingStatus(models.TextChoices):
+        PENDING = "pending", "Pending"
+        PROCESSING = "processing", "Processing"
         READY = "ready", "Ready"
         FAILED = "failed", "Failed"
 
@@ -110,9 +112,11 @@ class MediaAsset(UUIDTimeStampedModel):
     processing_status = models.CharField(
         max_length=16,
         choices=ProcessingStatus.choices,
-        default=ProcessingStatus.READY,
+        default=ProcessingStatus.PENDING,
     )
     processing_error = models.TextField(blank=True)
+    processing_started_at = models.DateTimeField(blank=True, null=True)
+    processing_attempts = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
         ordering = ("-captured_at", "-created_at")

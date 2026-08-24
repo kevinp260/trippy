@@ -198,8 +198,8 @@ def test_trip_places_destinations_and_map_data_preserve_legacy_locations():
         type="activity",
         title="Legacy viewpoint",
         location_name="Bunkers del Carmel",
-        latitude="41.418700",
-        longitude="2.152000",
+        latitude="41.4187000",
+        longitude="2.1520000",
     )
     name_only_legacy_item = TimelineItem.objects.create(
         trip=trip,
@@ -220,8 +220,8 @@ def test_trip_places_destinations_and_map_data_preserve_legacy_locations():
                 "provider": "google",
                 "provider_place_id": "google-place-123",
                 "provider_formatted_address": "1 Example Street, Madrid",
-                "provider_latitude": "40.416800",
-                "provider_longitude": "-3.703800",
+                "provider_latitude": "40.4168000",
+                "provider_longitude": "-3.7038000",
                 "provider_types": ["lodging"],
             },
         },
@@ -230,7 +230,7 @@ def test_trip_places_destinations_and_map_data_preserve_legacy_locations():
 
     assert place_response.status_code == 201
     place = place_response.json()["place"]
-    assert place["effective_latitude"] == "40.416800"
+    assert place["effective_latitude"] == "40.4168000"
     assert Place.objects.get(id=place["id"]).owner == user
 
     destination_response = client.post(
@@ -247,7 +247,7 @@ def test_trip_places_destinations_and_map_data_preserve_legacy_locations():
     assert destination_response.status_code == 201
     assert destination_response.json()["country_code"] == "ES"
     assert destination_response.json()["source"] == "place"
-    assert destination_response.json()["effective_longitude"] == "-3.703800"
+    assert destination_response.json()["effective_longitude"] == "-3.7038000"
 
     map_response = client.get(f"/api/v1/trips/{trip.id}/map-data/")
     globe_response = client.get("/api/v1/trips/globe/")
@@ -286,7 +286,7 @@ def test_trip_place_url_verification_extracts_embedded_metadata_without_lookup()
     trip = Trip.objects.create(owner=owner, title="URL verification")
     maps_url = (
         "https://www.google.com/maps/place/Travelodge+Valencia+Aeropuerto+Hotel/"
-        "data=!3d39.491234!4d-0.474321"
+        "data=!3d39.4912340!4d-0.4743210"
     )
 
     response = auth_client(owner).post(
@@ -306,8 +306,8 @@ def test_trip_place_url_verification_extracts_embedded_metadata_without_lookup()
         "status": "coordinates",
         "name": "Travelodge Valencia Aeropuerto Hotel",
         "address": None,
-        "latitude": "39.491234",
-        "longitude": "-0.474321",
+        "latitude": "39.4912340",
+        "longitude": "-0.4743210",
         "message": "Coordinates were extracted. Confirm the name and address before saving.",
     }
     assert outsider_response.status_code == 404
@@ -330,8 +330,8 @@ def test_trip_place_url_verification_normalizes_coordinate_precision():
     )
 
     assert response.status_code == 200
-    assert response.json()["latitude"] == "41.890210"
-    assert response.json()["longitude"] == "12.492231"
+    assert response.json()["latitude"] == "41.8902102"
+    assert response.json()["longitude"] == "12.4922309"
 
 
 @pytest.mark.django_db
@@ -370,7 +370,7 @@ def test_trip_place_url_verification_extracts_apple_address():
     assert response.json()["provider"] == "apple"
     assert response.json()["name"] == "Colosseum"
     assert response.json()["address"] == "Piazza del Colosseo, Rome"
-    assert response.json()["latitude"] == "41.890200"
+    assert response.json()["latitude"] == "41.8902000"
 
 
 @pytest.mark.django_db
@@ -386,8 +386,8 @@ def test_provider_place_is_reused_without_overwriting_user_owned_name():
             "provider": "google",
             "provider_place_id": "shared-google-id",
             "provider_formatted_address": "Old address",
-            "provider_latitude": "41.000000",
-            "provider_longitude": "2.000000",
+            "provider_latitude": "41.0000000",
+            "provider_longitude": "2.0000000",
         },
     }
 
@@ -426,8 +426,8 @@ def test_trip_place_permissions_follow_existing_collaboration_roles():
         "category": "restaurant",
         "place_input": {
             "name": "Shared restaurant",
-            "latitude": "40.000000",
-            "longitude": "20.000000",
+            "latitude": "40.0000000",
+            "longitude": "20.0000000",
         },
     }
 
@@ -445,6 +445,36 @@ def test_trip_place_permissions_follow_existing_collaboration_roles():
     assert editor_create.status_code == 201
     assert Place.objects.get(id=editor_create.json()["place"]["id"]).owner == owner
     assert outsider_list.status_code == 404
+
+
+@pytest.mark.django_db
+def test_place_coordinates_round_google_precision_and_allow_full_longitude():
+    owner = User.objects.create_user(
+        username="coordinate-owner", password="Password123!"
+    )
+    trip = Trip.objects.create(owner=owner, title="Coordinate trip")
+
+    response = auth_client(owner).post(
+        f"/api/v1/trips/{trip.id}/places/",
+        {
+            "category": "venue",
+            "place_input": {
+                "name": "Google point",
+                "provider": "google",
+                "provider_place_id": "google-coordinate-id",
+                "provider_latitude": "41.403379923456",
+                "provider_longitude": "-122.03118004999",
+            },
+        },
+        format="json",
+    )
+
+    assert response.status_code == 201
+    place = response.json()["place"]
+    assert place["provider_latitude"] == "41.4033799"
+    assert place["provider_longitude"] == "-122.0311800"
+    assert place["effective_latitude"] == "41.4033799"
+    assert place["effective_longitude"] == "-122.0311800"
 
 
 @pytest.mark.django_db
@@ -497,16 +527,16 @@ def test_destination_candidates_only_include_confirmed_timeline_places():
         name="Valencia Airport",
         locality_name="Valencia",
         country_code="ES",
-        latitude="39.489300",
-        longitude="-0.481600",
+        latitude="39.4893000",
+        longitude="-0.4816000",
     )
     unassigned = Place.objects.create(
         owner=owner,
         name="Possible restaurant",
         locality_name="Madrid",
         country_code="ES",
-        latitude="40.416800",
-        longitude="-3.703800",
+        latitude="40.4168000",
+        longitude="-3.7038000",
     )
     TripPlace.objects.create(trip=trip, place=endpoint, category="airport")
     TripPlace.objects.create(trip=trip, place=unassigned, category="restaurant", sequence=1)
@@ -527,8 +557,8 @@ def test_destination_candidates_only_include_confirmed_timeline_places():
             "place_id": str(endpoint.id),
             "label": "Valencia",
             "country_code": "ES",
-            "latitude": "39.489300",
-            "longitude": "-0.481600",
+            "latitude": "39.4893000",
+            "longitude": "-0.4816000",
             "source_place_name": "Valencia Airport",
         }
     ]
@@ -559,8 +589,8 @@ def test_trip_weather_uses_confirmed_coordinates_and_cache(monkeypatch):
     TripDestination.objects.create(
         trip=trip,
         label="Madrid",
-        latitude="40.416800",
-        longitude="-3.703800",
+        latitude="40.4168000",
+        longitude="-3.7038000",
     )
     calls = []
 
@@ -606,7 +636,7 @@ def test_trip_weather_uses_confirmed_coordinates_and_cache(monkeypatch):
     assert first.json()["current"]["temperature"] == 18.4
     assert second.json()["cache_status"] == "hit"
     assert len(calls) == 1
-    assert "latitude=40.416800" in calls[0][0]
+    assert "latitude=40.4168000" in calls[0][0]
 
 
 @pytest.mark.django_db

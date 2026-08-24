@@ -96,10 +96,10 @@ class TimelinePlan(UUIDTimeStampedModel):
     address = models.TextField(blank=True, null=True)
     maps_url = models.URLField(max_length=1000, blank=True, null=True)
     latitude = models.DecimalField(
-        max_digits=9, decimal_places=6, blank=True, null=True
+        max_digits=9, decimal_places=7, blank=True, null=True
     )
     longitude = models.DecimalField(
-        max_digits=9, decimal_places=6, blank=True, null=True
+        max_digits=10, decimal_places=7, blank=True, null=True
     )
     place = models.ForeignKey(
         "trips.Place",
@@ -292,10 +292,10 @@ class TimelineItem(UUIDTimeStampedModel):
     address = models.TextField(blank=True, null=True)
     maps_url = models.URLField(max_length=1000, blank=True, null=True)
     latitude = models.DecimalField(
-        max_digits=9, decimal_places=6, blank=True, null=True
+        max_digits=9, decimal_places=7, blank=True, null=True
     )
     longitude = models.DecimalField(
-        max_digits=9, decimal_places=6, blank=True, null=True
+        max_digits=10, decimal_places=7, blank=True, null=True
     )
     place = models.ForeignKey(
         "trips.Place",

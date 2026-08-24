@@ -8,7 +8,7 @@ All application runtime services must run as Docker containers:
 - Frontend
 - Database
 - Future Redis
-- Future worker
+- Media worker
 - Future object storage or supporting services
 
 Only host-level Nginx runs directly on the server for staging and production.
@@ -102,13 +102,13 @@ Use simple service names:
 db
 backend
 frontend
+media_worker
 ```
 
 Future services:
 
 ```txt
 redis
-worker
 scheduler
 object-storage
 ```
@@ -132,6 +132,12 @@ S3 variables are passed through the existing backend `env_file` configuration,
 so no separate object-storage container or Compose service is required. See
 `docs/10-security-and-storage.md` for the full configuration and cutover process.
 
+The `media_worker` runs `python manage.py process_media_queue` from the backend
+image. It uses PostgreSQL-backed media states as a durable queue, shares the
+backend media volume in local-storage mode, and uses the same S3 settings as the
+backend in S3 mode. It depends on a healthy backend so migrations finish before
+queue processing begins.
+
 ## Networks
 
 Use one internal app network per environment:
@@ -141,6 +147,22 @@ trippy_dev
 trippy_staging
 trippy_prod
 ```
+
+Each app network must declare explicit IPAM settings through the environment
+variables below:
+
+```txt
+TRIPPY_DOCKER_SUBNET
+TRIPPY_DOCKER_GATEWAY
+```
+
+Do not let Docker auto-assign these ranges. On developer laptops, Docker can
+otherwise choose a bridge subnet that overlaps the local Wi-Fi or VPN network,
+which installs a host route that steals traffic from the real network. The
+committed local defaults use small `172.16.240.0/24`-style ranges that avoid the
+common `192.168.0.0/24` home LAN and the currently used Docker bridge ranges on
+the development machine. Override them per host if that host already routes
+those subnets.
 
 ## Port policy
 

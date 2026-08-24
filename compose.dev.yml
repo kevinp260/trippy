@@ -49,6 +49,26 @@ services:
     networks:
       - trippy_dev
 
+  media_worker:
+    build:
+      context: ./services/backend
+      dockerfile: Dockerfile
+    container_name: trippy_dev_media_worker
+    restart: unless-stopped
+    env_file:
+      - ./.env.dev
+    environment:
+      SKIP_DJANGO_STARTUP_TASKS: "true"
+    command: python manage.py process_media_queue
+    volumes:
+      - ./services/backend:/app
+      - trippy_dev_backend_media:/app/media
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - trippy_dev
+
   frontend:
     build:
       context: ./services/frontend
@@ -90,3 +110,7 @@ volumes:
 networks:
   trippy_dev:
     name: trippy_dev
+    ipam:
+      config:
+        - subnet: ${TRIPPY_DOCKER_SUBNET:-172.16.240.0/24}
+          gateway: ${TRIPPY_DOCKER_GATEWAY:-172.16.240.1}

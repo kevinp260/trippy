@@ -341,8 +341,8 @@ def test_travel_plan_resolves_structured_endpoints_and_attaches_them_to_trip():
                             "name": "Tirana International Airport",
                             "locality_name": "Tirana",
                             "country_code": "AL",
-                            "latitude": "41.419132",
-                            "longitude": "19.713703",
+                            "latitude": "41.4191320",
+                            "longitude": "19.7137030",
                         },
                     },
                     "destination_ref": {
@@ -351,8 +351,8 @@ def test_travel_plan_resolves_structured_endpoints_and_attaches_them_to_trip():
                             "name": "Valencia Airport",
                             "locality_name": "Valencia",
                             "country_code": "ES",
-                            "latitude": "39.489300",
-                            "longitude": "-0.481600",
+                            "latitude": "39.4893000",
+                            "longitude": "-0.4816000",
                         },
                     },
                 }
@@ -381,13 +381,13 @@ def test_repeated_custom_endpoints_reuse_saved_trip_places():
     trip = Trip.objects.create(owner=user, title="Return flight")
     tirana = {
         "name": "Tirana International Airport",
-        "latitude": "41.419132",
-        "longitude": "19.713703",
+        "latitude": "41.4191320",
+        "longitude": "19.7137030",
     }
     valencia = {
         "name": "Valencia Airport",
-        "latitude": "39.488013",
-        "longitude": "-0.480914",
+        "latitude": "39.4880130",
+        "longitude": "-0.4809140",
     }
 
     response = auth_client(user).post(
@@ -442,15 +442,15 @@ def test_custom_places_with_same_name_and_different_coordinates_remain_distinct(
             "origin_ref": {
                 "place_input": {
                     "name": "Central Station",
-                    "latitude": "40.000000",
-                    "longitude": "20.000000",
+                    "latitude": "40.0000000",
+                    "longitude": "20.0000000",
                 }
             },
             "destination_ref": {
                 "place_input": {
                     "name": "Central Station",
-                    "latitude": "41.000000",
-                    "longitude": "21.000000",
+                    "latitude": "41.0000000",
+                    "longitude": "21.0000000",
                 }
             },
         },
@@ -512,6 +512,23 @@ def test_single_occurrence_plan_uses_custom_title_in_timeline():
     assert body["display_title"] == "Prado visit"
     assert len(body["timeline_items"]) == 1
     assert body["timeline_items"][0]["display_title"] == "Prado visit"
+
+
+@pytest.mark.django_db
+def test_new_event_plan_requires_a_user_title():
+    user = User.objects.create_user(username="event-title-required", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Madrid")
+
+    response = auth_client(user).post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {"type": "event", "location_name": "Museo del Prado"},
+        format="json",
+    )
+
+    assert response.status_code == 400
+    assert response.json()["errors"]["title_override"] == [
+        "Enter a title for this event."
+    ]
 
 
 @pytest.mark.django_db
@@ -1440,15 +1457,15 @@ def test_google_maps_at_url_coordinates_are_extracted_for_timeline_item():
         {
             "title": "Museum",
             "type": "event",
-            "maps_url": "https://www.google.com/maps/place/Museum/@41.403380,2.174030,17z/",
+            "maps_url": "https://www.google.com/maps/place/Museum/@41.4033800,2.1740300,17z/",
         },
         format="json",
     )
 
     assert response.status_code == 201
     body = response.json()
-    assert body["latitude"] == "41.403380"
-    assert body["longitude"] == "2.174030"
+    assert body["latitude"] == "41.4033800"
+    assert body["longitude"] == "2.1740300"
 
 
 @pytest.mark.django_db
@@ -1461,15 +1478,15 @@ def test_google_maps_query_coordinates_are_extracted_for_timeline_item():
         {
             "title": "Park",
             "type": "activity",
-            "maps_url": "https://www.google.com/maps/search/?api=1&query=48.858370,2.294481",
+            "maps_url": "https://www.google.com/maps/search/?api=1&query=48.8583700,2.2944810",
         },
         format="json",
     )
 
     assert response.status_code == 201
     body = response.json()
-    assert body["latitude"] == "48.858370"
-    assert body["longitude"] == "2.294481"
+    assert body["latitude"] == "48.8583700"
+    assert body["longitude"] == "2.2944810"
 
 
 @pytest.mark.django_db
@@ -1482,15 +1499,15 @@ def test_apple_maps_coordinates_are_extracted_for_timeline_plan():
         {
             "type": "event",
             "title_override": "Coffee",
-            "maps_url": "https://maps.apple.com/?ll=37.331820,-122.031180&q=Apple%20Park",
+            "maps_url": "https://maps.apple.com/?ll=37.3318200,-122.0311800&q=Apple%20Park",
         },
         format="json",
     )
 
     assert response.status_code == 201
     body = response.json()
-    assert body["latitude"] == "37.331820"
-    assert body["longitude"] == "-122.031180"
+    assert body["latitude"] == "37.3318200"
+    assert body["longitude"] == "-122.0311800"
 
 
 @pytest.mark.django_db
@@ -1503,15 +1520,15 @@ def test_openstreetmap_coordinates_are_extracted_for_timeline_plan():
         {
             "type": "event",
             "title_override": "Square",
-            "maps_url": "https://www.openstreetmap.org/?mlat=51.500700&mlon=-0.124600#map=18/51.500700/-0.124600",
+            "maps_url": "https://www.openstreetmap.org/?mlat=51.5007000&mlon=-0.1246000#map=18/51.5007000/-0.1246000",
         },
         format="json",
     )
 
     assert response.status_code == 201
     body = response.json()
-    assert body["latitude"] == "51.500700"
-    assert body["longitude"] == "-0.124600"
+    assert body["latitude"] == "51.5007000"
+    assert body["longitude"] == "-0.1246000"
 
 
 @pytest.mark.django_db
@@ -1543,24 +1560,24 @@ def test_explicit_coordinates_are_not_overwritten_by_maps_url():
         trip=trip,
         type="event",
         title="Pinned place",
-        latitude="10.000000",
-        longitude="20.000000",
+        latitude="10.0000000",
+        longitude="20.0000000",
     )
 
     response = auth_client(user).patch(
         f"/api/v1/timeline-items/{item.id}/",
         {
-            "maps_url": "https://www.google.com/maps/search/?api=1&query=48.858370,2.294481",
-            "latitude": "10.000000",
-            "longitude": "20.000000",
+            "maps_url": "https://www.google.com/maps/search/?api=1&query=48.8583700,2.2944810",
+            "latitude": "10.0000000",
+            "longitude": "20.0000000",
         },
         format="json",
     )
 
     assert response.status_code == 200
     body = response.json()
-    assert body["latitude"] == "10.000000"
-    assert body["longitude"] == "20.000000"
+    assert body["latitude"] == "10.0000000"
+    assert body["longitude"] == "20.0000000"
 
 
 @pytest.mark.django_db
@@ -1574,16 +1591,16 @@ def test_transfer_item_generates_directions_url_from_known_places():
         type="hotel",
         title="Hotel",
         location_name="Central Hotel",
-        latitude="41.403380",
-        longitude="2.174030",
+        latitude="41.4033800",
+        longitude="2.1740300",
     )
     destination = TimelineItem.objects.create(
         trip=trip,
         type="event",
         title="Museum",
         location_name="City Museum",
-        latitude="41.391700",
-        longitude="2.164900",
+        latitude="41.3917000",
+        longitude="2.1649000",
     )
 
     response = auth_client(user).post(
@@ -1605,8 +1622,8 @@ def test_transfer_item_generates_directions_url_from_known_places():
     assert body["destination_item"] == str(destination.id)
     assert body["maps_url"] == (
         "https://www.google.com/maps/dir/?api=1"
-        "&origin=41.403380,2.174030"
-        "&destination=41.391700,2.164900"
+        "&origin=41.4033800,2.1740300"
+        "&destination=41.3917000,2.1649000"
     )
 
 
@@ -1622,8 +1639,8 @@ def test_transfer_item_rejects_known_place_from_another_trip():
         type="hotel",
         title="Other Hotel",
         location_name="Other Hotel",
-        latitude="41.403380",
-        longitude="2.174030",
+        latitude="41.4033800",
+        longitude="2.1740300",
     )
 
     response = auth_client(user).post(
@@ -1650,16 +1667,16 @@ def test_transfer_plan_generates_occurrence_directions_url_from_known_places():
         type="hotel",
         title="Hotel",
         location_name="Central Hotel",
-        latitude="41.403380",
-        longitude="2.174030",
+        latitude="41.4033800",
+        longitude="2.1740300",
     )
     destination = TimelineItem.objects.create(
         trip=trip,
         type="event",
         title="Museum",
         location_name="City Museum",
-        latitude="41.391700",
-        longitude="2.164900",
+        latitude="41.3917000",
+        longitude="2.1649000",
     )
 
     response = auth_client(user).post(
@@ -1678,8 +1695,8 @@ def test_transfer_plan_generates_occurrence_directions_url_from_known_places():
     occurrence = body["timeline_items"][0]
     assert body["maps_url"] == (
         "https://www.google.com/maps/dir/?api=1"
-        "&origin=41.403380,2.174030"
-        "&destination=41.391700,2.164900"
+        "&origin=41.4033800,2.1740300"
+        "&destination=41.3917000,2.1649000"
     )
     assert occurrence["origin_name"] == "Central Hotel"
     assert occurrence["destination_name"] == "City Museum"
@@ -1699,16 +1716,16 @@ def test_transfer_plan_preserves_manual_maps_url_with_known_places():
         type="hotel",
         title="Hotel",
         location_name="Central Hotel",
-        latitude="41.403380",
-        longitude="2.174030",
+        latitude="41.4033800",
+        longitude="2.1740300",
     )
     destination = TimelineItem.objects.create(
         trip=trip,
         type="event",
         title="Museum",
         location_name="City Museum",
-        latitude="41.391700",
-        longitude="2.164900",
+        latitude="41.3917000",
+        longitude="2.1649000",
     )
     manual_url = "https://example.com/custom-directions"
 

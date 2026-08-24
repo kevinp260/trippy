@@ -9,7 +9,7 @@ _GOOGLE_AT_RE = re.compile(r"@(?P<lat>[+-]?\d+(?:\.\d+)?),(?P<lng>[+-]?\d+(?:\.\
 _GOOGLE_DATA_RE = re.compile(
     r"!3d(?P<lat>[+-]?\d+(?:\.\d+)?)!4d(?P<lng>[+-]?\d+(?:\.\d+)?)"
 )
-_COORDINATE_PRECISION = Decimal("0.000001")
+_COORDINATE_PRECISION = Decimal("0.0000001")
 
 
 def _clean_decimal(value: str) -> Decimal | None:

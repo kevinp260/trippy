@@ -29,6 +29,7 @@ import type { DestinationCandidate, MapsUrlVerification, TimelineItem, TripDesti
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import { buildPrimaryTimelineAction, buildTimelineActionRows, buildTimelineWindowNote } from "../../lib/timeline-action-language";
+import { normalizeCoordinate, normalizeCoordinatePair } from "../../lib/coordinates";
 import { GoogleTripMap } from "./maps/google-trip-map";
 import { GooglePlaceAutocomplete, type GooglePlaceSelection } from "./maps/google-place-autocomplete";
 import styles from "./trippy-prototypes.module.css";
@@ -382,22 +383,22 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
     setSavingPlace(true);
     setPlaceError(null);
     try {
+      const coordinates = normalizeCoordinatePair(placeLatitude, placeLongitude);
       const placeInput: Record<string, string | string[]> = googlePlace ? {
         name: placeName,
-        address: placeAddress,
-        latitude: placeLatitude,
-        longitude: placeLongitude,
         provider: "google",
         provider_place_id: googlePlace.id,
         provider_formatted_address: googlePlace.address,
-        provider_latitude: String(googlePlace.latitude),
-        provider_longitude: String(googlePlace.longitude),
+        provider_locality_name: googlePlace.locality,
+        provider_country_code: googlePlace.countryCode.toUpperCase(),
+        provider_latitude: coordinates?.latitude ?? normalizeCoordinate(googlePlace.latitude, "latitude"),
+        provider_longitude: coordinates?.longitude ?? normalizeCoordinate(googlePlace.longitude, "longitude"),
         provider_types: googlePlace.types,
       } : { name: placeName, provider: "custom" };
       if (!googlePlace && placeAddress) placeInput.address = placeAddress;
-      if (!googlePlace && placeLatitude && placeLongitude) {
-        placeInput.latitude = placeLatitude;
-        placeInput.longitude = placeLongitude;
+      if (!googlePlace && coordinates) {
+        placeInput.latitude = coordinates.latitude;
+        placeInput.longitude = coordinates.longitude;
       }
       await authorizedRequest(`/trips/${tripId}/places/`, {
         method: "POST",
@@ -427,8 +428,8 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
     setGooglePlace(selection);
     setPlaceName(selection.name);
     setPlaceAddress(selection.address);
-    setPlaceLatitude(String(selection.latitude));
-    setPlaceLongitude(String(selection.longitude));
+    setPlaceLatitude(normalizeCoordinate(selection.latitude, "latitude"));
+    setPlaceLongitude(normalizeCoordinate(selection.longitude, "longitude"));
     setPlaceCategory(categoryForGoogleTypes(selection.types));
     setPlaceVerification(null);
     setPlaceError(null);
@@ -526,8 +527,10 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
         body.place_id = destinationPlaceId;
         body.source = "place";
       } else {
-        body.latitude = destinationLatitude.trim();
-        body.longitude = destinationLongitude.trim();
+        const coordinates = normalizeCoordinatePair(destinationLatitude, destinationLongitude);
+        if (!coordinates) throw new Error("Enter both latitude and longitude.");
+        body.latitude = coordinates.latitude;
+        body.longitude = coordinates.longitude;
         body.source = "manual";
       }
       await authorizedRequest<TripDestination>(`/trips/${tripId}/destinations/`, {

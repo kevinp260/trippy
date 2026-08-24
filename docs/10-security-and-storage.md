@@ -79,12 +79,24 @@ keeps generated object URLs signed. The application does not return those URLs
 to clients: existing authenticated API endpoints perform the permission check
 and stream the private object. Do not grant public bucket or object access.
 
-Trip media photos and trip cover uploads are optimized before either local or S3
-storage. The backend corrects EXIF orientation, downsizes images whose longest
-edge exceeds `MEDIA_IMAGE_MAX_DIMENSION` (default `2560`), and encodes them as
-WebP at `MEDIA_IMAGE_WEBP_QUALITY` (default `85`). If an image does not need
-resizing and WebP would be larger, the validated original is retained. Video and
-document uploads are not transcoded.
+The browser pre-resizes trip media photos using
+`NEXT_PUBLIC_MEDIA_PREPROCESS_MAX_DIMENSION` (default `2560`) and a high-quality
+WebP pass controlled by `NEXT_PUBLIC_MEDIA_PREPROCESS_QUALITY` (default `92`).
+Unsupported browsers fall back to the original upload.
+
+The backend stores validated photos privately as pending, then the Docker
+`media_worker` corrects EXIF orientation, downsizes images whose longest edge
+exceeds `MEDIA_IMAGE_MAX_DIMENSION` (default `2560`), and encodes them as WebP at
+`MEDIA_IMAGE_WEBP_QUALITY` (default `85`). `MEDIA_IMAGE_WEBP_METHOD` defaults to
+`4`, avoiding the previous maximum-effort encoder delay. Queue polling, stale
+job recovery, and retries are configured through
+`MEDIA_PROCESSING_POLL_SECONDS`, `MEDIA_PROCESSING_STALE_SECONDS`, and
+`MEDIA_PROCESSING_MAX_ATTEMPTS`. Video and document uploads are not transcoded.
+
+Pending or failed media cannot be downloaded. Successful processing removes the
+temporary upload; permanent failures also remove it so uncompressed files do not
+accumulate. The media database row remains visible with a safe error message so
+the user can delete it or upload the image again.
 
 With `AWS_STORAGE_BUCKET_NAME=your-trippy-bucket` and `AWS_LOCATION=media`, an
 object whose Django file name is `trips/{trip_id}/media/{media_id}.webp` is stored

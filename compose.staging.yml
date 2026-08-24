@@ -46,6 +46,25 @@ services:
     networks:
       - trippy_staging
 
+  media_worker:
+    build:
+      context: ./services/backend
+      dockerfile: Dockerfile
+    container_name: trippy_staging_media_worker
+    restart: unless-stopped
+    env_file:
+      - ./.env.staging
+    environment:
+      SKIP_DJANGO_STARTUP_TASKS: "true"
+    command: python manage.py process_media_queue
+    volumes:
+      - trippy_staging_backend_media:/app/media
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - trippy_staging
+
   frontend:
     build:
       context: ./services/frontend
@@ -61,6 +80,8 @@ services:
         NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID: ${NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID}
         NEXT_PUBLIC_GOOGLE_MAPS_EXTERNAL_URL: ${NEXT_PUBLIC_GOOGLE_MAPS_EXTERNAL_URL}
         NEXT_PUBLIC_SHOW_LEGACY_TOOLS: ${NEXT_PUBLIC_SHOW_LEGACY_TOOLS}
+        NEXT_PUBLIC_MEDIA_PREPROCESS_MAX_DIMENSION: ${NEXT_PUBLIC_MEDIA_PREPROCESS_MAX_DIMENSION}
+        NEXT_PUBLIC_MEDIA_PREPROCESS_QUALITY: ${NEXT_PUBLIC_MEDIA_PREPROCESS_QUALITY}
     container_name: trippy_staging_frontend
     restart: unless-stopped
     env_file:
@@ -92,3 +113,7 @@ volumes:
 networks:
   trippy_staging:
     name: trippy_staging
+    ipam:
+      config:
+        - subnet: ${TRIPPY_DOCKER_SUBNET:-172.16.241.0/24}
+          gateway: ${TRIPPY_DOCKER_GATEWAY:-172.16.241.1}

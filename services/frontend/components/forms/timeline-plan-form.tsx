@@ -721,14 +721,14 @@ function TitleOverrideControl({
   value: string;
   onChange: (value: string) => void;
 }) {
-  const directTitle = type === "custom" || type === "reminder";
+  const directTitle = type === "custom" || type === "reminder" || type === "event";
 
   if (directTitle) {
     return (
       <Field fullWidth label="Title">
         <TextInput
           required
-          placeholder={type === "reminder" ? "e.g. Check visa documents" : "Name this item"}
+          placeholder={type === "reminder" ? "e.g. Check visa documents" : type === "event" ? "e.g. Prado museum visit" : "Name this item"}
           value={value}
           onChange={(event) => onChange(event.target.value)}
         />

@@ -20,6 +20,7 @@ def optimize_uploaded_image(
     *,
     max_dimension: int,
     quality: int,
+    method: int = 4,
 ) -> OptimizedImage:
     original_filename = Path(upload.name).name
     original_content_type = getattr(upload, "content_type", "application/octet-stream")
@@ -47,7 +48,7 @@ def optimize_uploaded_image(
                 output,
                 format="WEBP",
                 quality=quality,
-                method=6,
+                method=method,
             )
     except (Image.DecompressionBombError, UnidentifiedImageError, OSError) as exc:
         raise ValueError("Image content is invalid.") from exc
@@ -76,3 +77,20 @@ def optimize_uploaded_image(
         width=output_dimensions[0],
         height=output_dimensions[1],
     )
+
+
+def verify_uploaded_image(upload: UploadedFile) -> tuple[int, int]:
+    upload.seek(0)
+    try:
+        with Image.open(upload) as image:
+            if image.format not in {"JPEG", "PNG", "WEBP"}:
+                raise ValueError("Unsupported image format.")
+            dimensions = image.size
+            image.verify()
+    except ValueError:
+        raise
+    except (Image.DecompressionBombError, UnidentifiedImageError, OSError) as exc:
+        raise ValueError("Image content is invalid.") from exc
+    finally:
+        upload.seek(0)
+    return dimensions

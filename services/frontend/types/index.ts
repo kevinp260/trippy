@@ -477,8 +477,10 @@ export interface MediaAsset {
   height: number | null;
   duration_seconds: string | null;
   captured_at: string | null;
-  processing_status: "ready" | "failed";
+  processing_status: "pending" | "processing" | "ready" | "failed";
   processing_error: string;
+  processing_started_at: string | null;
+  processing_attempts: number;
   download_url: string;
   created_at: string;
   updated_at: string;
