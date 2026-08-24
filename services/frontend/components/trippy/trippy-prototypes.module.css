@@ -1476,7 +1476,7 @@ button.textLink {
 
 .gallery {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 288px), 288px));
   gap: 12px;
 }
 
@@ -1489,7 +1489,8 @@ button.textLink {
 
 .memoryImage {
   position: relative;
-  min-height: 180px;
+  aspect-ratio: 4 / 3;
+  min-height: 0;
   background-image: url("/trippy/spain-media-sheet.png");
   background-size: 200% 200%;
 }
@@ -1513,6 +1514,7 @@ button.textLink {
   color: white;
   font-size: 11px;
   font-weight: 800;
+  pointer-events: none;
 }
 
 .processingPill {
@@ -1544,11 +1546,7 @@ button.textLink {
 
 .galleryList .memoryCard {
   display: grid;
-  grid-template-columns: 180px minmax(0, 1fr);
-}
-
-.galleryList .memoryImage {
-  min-height: 126px;
+  grid-template-columns: 288px minmax(0, 1fr);
 }
 
 .galleryList .memoryCopy {
@@ -2554,10 +2552,183 @@ button.textLink {
 
 .realMediaPreview img,
 .realMediaPreview video {
+  display: block;
   width: 100%;
   height: 100%;
-  min-height: 180px;
+  min-height: 0;
   object-fit: cover;
+}
+
+.mediaPreviewButton {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.mediaPreviewButton:focus-visible {
+  outline: 3px solid var(--trippy-primary);
+  outline-offset: -3px;
+}
+
+.mediaExpandHint {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 6px;
+  background: rgba(19, 45, 58, 0.82);
+  color: white;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+}
+
+.mediaPreviewButton:hover .mediaExpandHint,
+.mediaPreviewButton:focus-visible .mediaExpandHint {
+  opacity: 1;
+}
+
+.mediaViewerOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  place-items: center;
+  padding: 16px;
+  background: rgba(7, 17, 31, 0.86);
+}
+
+.mediaViewer {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(1180px, 100%);
+  height: min(820px, calc(100dvh - 32px));
+  max-height: 100%;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  background: #07111f;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.38);
+}
+
+.mediaViewerHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+  padding: 12px 14px;
+  background: var(--trippy-surface);
+}
+
+.mediaViewerHeader > div {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.mediaViewerHeader h2 {
+  overflow: hidden;
+  margin: 0;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mediaViewerHeader span {
+  color: var(--trippy-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.mediaViewerHeader button,
+.mediaViewerNavigation button {
+  display: grid;
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid var(--trippy-border);
+  border-radius: 8px;
+  background: var(--trippy-surface);
+  color: var(--trippy-text);
+  cursor: pointer;
+}
+
+.mediaViewerHeader button:focus-visible,
+.mediaViewerNavigation button:focus-visible {
+  outline: 3px solid var(--trippy-primary);
+  outline-offset: 2px;
+}
+
+.mediaViewerStage {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  place-items: center;
+}
+
+.mediaViewerStage > img,
+.mediaViewerStage > video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.mediaViewerNavigation {
+  position: absolute;
+  inset: 50% 12px auto;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.mediaViewerNavigation button {
+  border-color: rgba(255, 255, 255, 0.34);
+  background: rgba(7, 17, 31, 0.76);
+  color: white;
+  pointer-events: auto;
+}
+
+.mediaViewerNavigation button:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+
+.mediaViewerCaption {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+  padding: 11px 14px;
+  overflow: hidden;
+  background: var(--trippy-surface);
+  color: var(--trippy-muted);
+  font-size: 12px;
+}
+
+.mediaViewerCaption span,
+.mediaViewerCaption time {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .mediaDelete {
@@ -3084,7 +3255,10 @@ button.textLink {
   .todayGrid { grid-template-columns: 1fr; }
   .tripGuideStrip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .memoryWorkspace { grid-template-columns: 210px minmax(0, 1fr); }
-  .gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .galleryList .memoryCard {
+    width: min(288px, 100%);
+    grid-template-columns: 1fr;
+  }
   .todayLead { grid-template-columns: 1fr; }
   .mediaUploadFields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .itemDetailLayout { grid-template-columns: 1fr; }
@@ -3206,9 +3380,7 @@ button.textLink {
   .captureActions,
   .currentCards { grid-template-columns: 1fr; }
   .gallery { grid-template-columns: 1fr; }
-  .memoryImage { min-height: 230px; }
-  .galleryList .memoryCard { grid-template-columns: 120px minmax(0, 1fr); }
-  .galleryList .memoryImage { min-height: 112px; }
+  .galleryList .memoryCard { width: 100%; }
   .dayRow { grid-template-columns: 44px 24px minmax(0, 1fr); padding: 9px 0; }
   .dayRow > span:last-child { grid-column: 3; }
   .reminders article { grid-template-columns: 38px minmax(0, 1fr); }
@@ -3240,6 +3412,37 @@ button.textLink {
   }
   .routeLeg > div:nth-of-type(2),
   .routeLeg > a { grid-column: 2; }
+}
+
+@media (max-width: 640px), (max-height: 520px) {
+  .mediaViewerOverlay {
+    padding: 0;
+  }
+
+  .mediaViewer {
+    width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .mediaViewerHeader {
+    padding-top: max(10px, env(safe-area-inset-top));
+    padding-right: max(12px, env(safe-area-inset-right));
+    padding-left: max(12px, env(safe-area-inset-left));
+  }
+
+  .mediaViewerCaption {
+    padding-right: max(12px, env(safe-area-inset-right));
+    padding-bottom: max(10px, env(safe-area-inset-bottom));
+    padding-left: max(12px, env(safe-area-inset-left));
+  }
+
+  .mediaViewerNavigation {
+    right: max(8px, env(safe-area-inset-right));
+    left: max(8px, env(safe-area-inset-left));
+  }
 }
 
 @media (max-height: 850px) and (min-width: 861px) {

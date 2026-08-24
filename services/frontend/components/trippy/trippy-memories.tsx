@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Camera, Grid2X2, ImageIcon, List, MapPin, Pencil, Sparkles, Trash2, Upload, Video } from "lucide-react";
+import { ArrowRight, Camera, ChevronLeft, ChevronRight, Grid2X2, ImageIcon, List, MapPin, Maximize2, Pencil, Sparkles, Trash2, Upload, Video, X } from "lucide-react";
 import type { ChangeEvent, FormEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -12,6 +12,132 @@ import { useAuth } from "../layout/auth-provider";
 import styles from "./trippy-prototypes.module.css";
 import { formatRequestError, TrippyPageHeading, TrippyRequestSurface } from "./trippy-integrated-common";
 import { TrippyBadge, TrippyButton, TrippyShell } from "./trippy-ui";
+
+function MediaViewer({
+  item,
+  itemCount,
+  itemIndex,
+  onClose,
+  onMove,
+}: {
+  item: MediaAsset;
+  itemCount: number;
+  itemIndex: number;
+  onClose: () => void;
+  onMove: (offset: -1 | 1) => void;
+}) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const mediaUrl = `/api/proxy/media/${item.id}/download/`;
+  const label = item.title || item.original_filename;
+
+  useEffect(() => {
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeButtonRef.current?.focus();
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      previouslyFocused?.focus();
+    };
+  }, []);
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (event.key === "ArrowLeft" && itemIndex > 0) {
+        event.preventDefault();
+        onMove(-1);
+        return;
+      }
+      if (event.key === "ArrowRight" && itemIndex < itemCount - 1) {
+        event.preventDefault();
+        onMove(1);
+        return;
+      }
+      if (event.key !== "Tab" || !dialogRef.current) return;
+
+      const focusable = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), video[controls], [tabindex]:not([tabindex="-1"])',
+        ),
+      );
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [itemCount, itemIndex, onClose, onMove]);
+
+  return (
+    <div
+      aria-labelledby="memory-viewer-title"
+      aria-modal="true"
+      className={styles.mediaViewerOverlay}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+      role="dialog"
+    >
+      <div className={styles.mediaViewer} ref={dialogRef}>
+        <header className={styles.mediaViewerHeader}>
+          <div>
+            <h2 id="memory-viewer-title">{label}</h2>
+            <span>{itemIndex + 1} of {itemCount}</span>
+          </div>
+          <button aria-label="Close media viewer" onClick={onClose} ref={closeButtonRef} type="button">
+            <X aria-hidden="true" size={20} />
+          </button>
+        </header>
+
+        <div className={styles.mediaViewerStage}>
+          {item.media_type === "video" ? (
+            <video aria-label={label} controls key={item.id} playsInline preload="metadata" src={mediaUrl} />
+          ) : (
+            <img
+              alt={label}
+              height={item.height ?? undefined}
+              key={item.id}
+              src={mediaUrl}
+              width={item.width ?? undefined}
+            />
+          )}
+          {itemCount > 1 ? (
+            <div className={styles.mediaViewerNavigation}>
+              <button aria-label="Previous media" disabled={itemIndex === 0} onClick={() => onMove(-1)} type="button">
+                <ChevronLeft aria-hidden="true" size={24} />
+              </button>
+              <button aria-label="Next media" disabled={itemIndex === itemCount - 1} onClick={() => onMove(1)} type="button">
+                <ChevronRight aria-hidden="true" size={24} />
+              </button>
+            </div>
+          ) : null}
+        </div>
+
+        <footer className={styles.mediaViewerCaption}>
+          <MapPin aria-hidden="true" size={14} />
+          <span>{item.place_name || "Unassigned"}</span>
+          <span aria-hidden="true">·</span>
+          <time dateTime={item.captured_at || item.created_at}>{new Date(item.captured_at || item.created_at).toLocaleDateString()}</time>
+        </footer>
+      </div>
+    </div>
+  );
+}
 
 export function TrippyMemories({ tripId }: { tripId: string }) {
   const { authorizedRequest, isAuthenticated, ready } = useAuth();
@@ -36,6 +162,7 @@ export function TrippyMemories({ tripId }: { tripId: string }) {
   const [savingEdit, setSavingEdit] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<MediaAsset | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [viewerMediaId, setViewerMediaId] = useState<string | null>(null);
   const uploadInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
 
@@ -78,7 +205,26 @@ export function TrippyMemories({ tripId }: { tripId: string }) {
     () => selectedPlace === "all" ? media : media.filter((item) => item.place === selectedPlace),
     [media, selectedPlace],
   );
+  const viewerItems = useMemo(
+    () => filteredMedia.filter((item) => item.processing_status === "ready"),
+    [filteredMedia],
+  );
+  const viewerIndex = viewerMediaId ? viewerItems.findIndex((item) => item.id === viewerMediaId) : -1;
+  const viewerMedia = viewerIndex >= 0 ? viewerItems[viewerIndex] : null;
   const canEdit = trip ? trip.access_role !== "reader" : false;
+
+  useEffect(() => {
+    if (viewerMediaId && viewerIndex < 0) setViewerMediaId(null);
+  }, [viewerIndex, viewerMediaId]);
+
+  const closeViewer = useCallback(() => setViewerMediaId(null), []);
+  const moveViewer = useCallback((offset: -1 | 1) => {
+    setViewerMediaId((currentId) => {
+      const currentIndex = viewerItems.findIndex((item) => item.id === currentId);
+      const nextItem = viewerItems[currentIndex + offset];
+      return nextItem?.id ?? currentId;
+    });
+  }, [viewerItems]);
 
   function selectFile(event: ChangeEvent<HTMLInputElement>) {
     setFile(event.target.files?.[0] ?? null);
@@ -241,10 +387,21 @@ export function TrippyMemories({ tripId }: { tripId: string }) {
                               <strong>{item.processing_status === "failed" ? "Processing failed" : "Optimizing image"}</strong>
                               <small>{item.processing_status === "failed" ? item.processing_error : "This will appear automatically when ready."}</small>
                             </div>
-                          ) : item.media_type === "video" ? (
-                            <video aria-label={item.title || item.original_filename} controls preload="metadata" src={mediaUrl} />
                           ) : (
-                            <img alt={item.title || item.original_filename} loading="lazy" src={mediaUrl} />
+                            <button
+                              aria-haspopup="dialog"
+                              aria-label={`View ${item.title || item.original_filename}`}
+                              className={styles.mediaPreviewButton}
+                              onClick={() => setViewerMediaId(item.id)}
+                              type="button"
+                            >
+                              {item.media_type === "video" ? (
+                                <video aria-hidden="true" muted playsInline preload="metadata" src={mediaUrl} tabIndex={-1} />
+                              ) : (
+                                <img alt="" loading="lazy" src={mediaUrl} />
+                              )}
+                              <span className={styles.mediaExpandHint}><Maximize2 aria-hidden="true" size={16} /></span>
+                            </button>
                           )}
                           <span className={styles.mediaPill}>{item.media_type === "video" ? <Video aria-hidden="true" size={13} /> : <ImageIcon aria-hidden="true" size={13} />}{item.media_type}</span>
                         </div>
@@ -285,6 +442,16 @@ export function TrippyMemories({ tripId }: { tripId: string }) {
               <div className={styles.headingActions}><TrippyButton disabled={deleting} onClick={() => setPendingDelete(null)} variant="secondary">Cancel</TrippyButton><TrippyButton disabled={deleting} icon={Trash2} onClick={() => void deleteMedia()} variant="danger">{deleting ? "Deleting" : "Delete"}</TrippyButton></div>
             </div>
           </div>
+        ) : null}
+
+        {viewerMedia ? (
+          <MediaViewer
+            item={viewerMedia}
+            itemCount={viewerItems.length}
+            itemIndex={viewerIndex}
+            onClose={closeViewer}
+            onMove={moveViewer}
+          />
         ) : null}
       </TrippyShell>
     </AuthGuard>
