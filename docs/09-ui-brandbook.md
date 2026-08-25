@@ -16,6 +16,14 @@ Trippy should feel:
 - Lightweight despite rich data
 - Helpful without being intrusive
 
+## Brand Mark
+
+The Trippy mark is a route shaped like a **T**, ending at an orange destination waypoint. Use the cyan light mark on light surfaces and the navy/aqua dark mark on dark surfaces. Keep the product name as live text beside the mark in application chrome.
+
+- Use `trippy-mark-light.svg` and `trippy-mark-dark.svg` in explicit themes.
+- Use the adaptive `trippy-mark.svg` for browser icons and general-purpose PWA metadata.
+- Use `trippy-maskable.svg` or its PNG derivatives where an operating system applies its own icon mask.
+
 ## Product Navigation
 
 The authenticated home is **Globe** at `/globe`. The old `/dashboard` path redirects to `/globe` and is not a product destination. Do not add versioned product route trees.

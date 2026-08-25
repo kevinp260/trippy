@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <title>Trippy</title>
+  <desc>A route shaped like the letter T with a destination waypoint.</desc>
+  <rect x="32" y="32" width="448" height="448" rx="112" fill="#102A43"/>
+  <path d="M138 156H374" stroke="#63D4F2" stroke-width="44" stroke-linecap="round"/>
+  <path d="M256 156V316C256 351.346 284.654 380 320 380H340" stroke="#63D4F2" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="340" cy="380" r="24" fill="#FFB261"/>
+  <circle cx="340" cy="380" r="9" fill="#102A43"/>
+</svg>

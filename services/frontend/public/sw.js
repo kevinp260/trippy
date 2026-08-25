@@ -1,11 +1,15 @@
-const CACHE_NAME = "tripline-shell-v1";
+const CACHE_NAME = "trippy-shell-v2";
 const APP_SHELL = [
   "/",
   "/today",
   "/trips",
   "/manifest.webmanifest",
+  "/pwa/trippy-mark.svg",
+  "/pwa/trippy-maskable.svg",
   "/pwa/icon-192.png",
   "/pwa/icon-512.png",
+  "/pwa/maskable-192.png",
+  "/pwa/maskable-512.png",
   "/pwa/apple-touch-icon.png",
 ];
 

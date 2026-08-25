@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/pwa/tripline-monogram.svg", type: "image/svg+xml" },
+      { url: "/pwa/trippy-mark.svg", type: "image/svg+xml" },
       { url: "/pwa/favicon-32.png", sizes: "32x32", type: "image/png" },
       { url: "/pwa/favicon-16.png", sizes: "16x16", type: "image/png" },
     ],
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#2563eb",
+  themeColor: "#0788b7",
 };
 
 export default function RootLayout({
