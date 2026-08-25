@@ -306,6 +306,20 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
   const [verifyingPlace, setVerifyingPlace] = useState(false);
   const [placeVerification, setPlaceVerification] = useState<MapsUrlVerification | null>(null);
   const [googlePlace, setGooglePlace] = useState<GooglePlaceSelection | null>(null);
+  const [editingPlace, setEditingPlace] = useState<TripPlace | null>(null);
+  const [editPlaceName, setEditPlaceName] = useState("");
+  const [editPlaceAddress, setEditPlaceAddress] = useState("");
+  const [editPlaceLocality, setEditPlaceLocality] = useState("");
+  const [editPlaceCountryCode, setEditPlaceCountryCode] = useState("");
+  const [editPlaceLatitude, setEditPlaceLatitude] = useState("");
+  const [editPlaceLongitude, setEditPlaceLongitude] = useState("");
+  const [editPlaceLabel, setEditPlaceLabel] = useState("");
+  const [editPlaceNotes, setEditPlaceNotes] = useState("");
+  const [editPlaceCategory, setEditPlaceCategory] = useState<TripPlaceCategory>("other");
+  const [savingPlaceEdit, setSavingPlaceEdit] = useState(false);
+  const [pendingPlaceDelete, setPendingPlaceDelete] = useState<TripPlace | null>(null);
+  const [deletingPlace, setDeletingPlace] = useState(false);
+  const [placeManagementError, setPlaceManagementError] = useState<string | null>(null);
   const [savingDestination, setSavingDestination] = useState(false);
   const [destinationError, setDestinationError] = useState<string | null>(null);
   const [destinationPlaceId, setDestinationPlaceId] = useState("");
@@ -421,6 +435,75 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
       setPlaceError(formatRequestError(saveError, "Unable to save this place."));
     } finally {
       setSavingPlace(false);
+    }
+  }
+
+  function openPlaceEdit(tripPlace: TripPlace) {
+    setEditingPlace(tripPlace);
+    setEditPlaceName(tripPlace.place.name);
+    setEditPlaceAddress(tripPlace.place.effective_address ?? "");
+    setEditPlaceLocality(tripPlace.place.effective_locality_name ?? "");
+    setEditPlaceCountryCode(tripPlace.place.effective_country_code);
+    setEditPlaceLatitude(tripPlace.place.effective_latitude ?? "");
+    setEditPlaceLongitude(tripPlace.place.effective_longitude ?? "");
+    setEditPlaceLabel(tripPlace.label);
+    setEditPlaceNotes(tripPlace.notes ?? "");
+    setEditPlaceCategory(tripPlace.category);
+    setPlaceManagementError(null);
+  }
+
+  async function savePlaceEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingPlace) return;
+    setSavingPlaceEdit(true);
+    setPlaceManagementError(null);
+    try {
+      const coordinates = normalizeCoordinatePair(editPlaceLatitude, editPlaceLongitude);
+      const updated = await authorizedRequest<TripPlace>(`/trips/${tripId}/places/${editingPlace.id}/`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          label: editPlaceLabel.trim(),
+          notes: editPlaceNotes.trim() || null,
+          category: editPlaceCategory,
+          place_updates: {
+            name: editPlaceName.trim(),
+            address: editPlaceAddress.trim() || null,
+            locality_name: editPlaceLocality.trim() || null,
+            country_code: editPlaceCountryCode.trim().toUpperCase(),
+            latitude: coordinates?.latitude ?? null,
+            longitude: coordinates?.longitude ?? null,
+          },
+        }),
+      });
+      setMapData((current) => current ? {
+        ...current,
+        places: current.places.map((tripPlace) => tripPlace.id === updated.id ? updated : tripPlace),
+      } : current);
+      setEditingPlace(null);
+    } catch (saveError) {
+      setPlaceManagementError(formatRequestError(saveError, "Unable to update this saved place."));
+    } finally {
+      setSavingPlaceEdit(false);
+    }
+  }
+
+  async function deleteSavedPlace() {
+    if (!pendingPlaceDelete) return;
+    setDeletingPlace(true);
+    setPlaceManagementError(null);
+    try {
+      await authorizedRequest(`/trips/${tripId}/places/${pendingPlaceDelete.id}/`, { method: "DELETE" });
+      setMapData((current) => current ? {
+        ...current,
+        places: current.places.filter((tripPlace) => tripPlace.id !== pendingPlaceDelete.id),
+      } : current);
+      setDestinationCandidates((current) => current.filter((candidate) => candidate.place_id !== pendingPlaceDelete.place.id));
+      if (destinationPlaceId === pendingPlaceDelete.place.id) setDestinationPlaceId("");
+      setPendingPlaceDelete(null);
+    } catch (deleteError) {
+      setPlaceManagementError(formatRequestError(deleteError, "Unable to delete this saved place."));
+    } finally {
+      setDeletingPlace(false);
     }
   }
 
@@ -909,6 +992,24 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
                           <a aria-label={`Open ${tripPlace.label || tripPlace.place.name} in Google Maps`} href={googleMapsPlaceHref(tripPlace)} rel="noreferrer" target="_blank">
                             <ExternalLink aria-hidden="true" size={13} />
                           </a>
+                          {canEdit ? (
+                            <>
+                              <button aria-label={`Edit ${tripPlace.label || tripPlace.place.name}`} onClick={() => openPlaceEdit(tripPlace)} type="button">
+                                <Pencil aria-hidden="true" size={13} />
+                              </button>
+                              <button
+                                aria-label={`Delete ${tripPlace.label || tripPlace.place.name}`}
+                                className={styles.savedPlaceDelete}
+                                onClick={() => {
+                                  setPendingPlaceDelete(tripPlace);
+                                  setPlaceManagementError(null);
+                                }}
+                                type="button"
+                              >
+                                <Trash2 aria-hidden="true" size={13} />
+                              </button>
+                            </>
+                          ) : null}
                         </div>
                         <details className={styles.inlineAdvancedDetails}>
                           <summary>Advanced map/data details</summary>
@@ -989,6 +1090,77 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
                 ) : null}
               </aside>
             </section>
+
+            {editingPlace ? (
+              <div aria-label={`Edit ${editingPlace.label || editingPlace.place.name}`} aria-modal="true" className={styles.v2ModalOverlay} role="dialog">
+                <form className={`${styles.v2Modal} ${styles.mediaEditModal} ${styles.placeEditModal}`} onSubmit={savePlaceEdit}>
+                  <h2>Edit saved place</h2>
+                  <p>Exact place details update everywhere this place is used, including existing timeline items and destinations.</p>
+                  <label>
+                    <span>Place name</span>
+                    <input maxLength={255} onChange={(event) => setEditPlaceName(event.target.value)} required value={editPlaceName} />
+                  </label>
+                  <label>
+                    <span>Address</span>
+                    <input onChange={(event) => setEditPlaceAddress(event.target.value)} value={editPlaceAddress} />
+                  </label>
+                  <div className={styles.coordinateFields}>
+                    <label>
+                      <span>Locality</span>
+                      <input maxLength={255} onChange={(event) => setEditPlaceLocality(event.target.value)} value={editPlaceLocality} />
+                    </label>
+                    <label>
+                      <span>Country code</span>
+                      <input maxLength={2} onChange={(event) => setEditPlaceCountryCode(event.target.value)} placeholder="ES" value={editPlaceCountryCode} />
+                    </label>
+                  </div>
+                  <div className={styles.coordinateFields}>
+                    <label>
+                      <span>Latitude</span>
+                      <input inputMode="decimal" onChange={(event) => setEditPlaceLatitude(event.target.value)} value={editPlaceLatitude} />
+                    </label>
+                    <label>
+                      <span>Longitude</span>
+                      <input inputMode="decimal" onChange={(event) => setEditPlaceLongitude(event.target.value)} value={editPlaceLongitude} />
+                    </label>
+                  </div>
+                  <label>
+                    <span>Display name for this trip</span>
+                    <input onChange={(event) => setEditPlaceLabel(event.target.value)} placeholder={editingPlace.place.name} value={editPlaceLabel} />
+                  </label>
+                  <label>
+                    <span>Category</span>
+                    <select onChange={(event) => setEditPlaceCategory(event.target.value as TripPlaceCategory)} value={editPlaceCategory}>
+                      {categories.map((category) => <option key={category} value={category}>{category}</option>)}
+                    </select>
+                  </label>
+                  <label>
+                    <span>Notes</span>
+                    <textarea onChange={(event) => setEditPlaceNotes(event.target.value)} rows={4} value={editPlaceNotes} />
+                  </label>
+                  <p>Display name, category, and notes apply only to this trip. Google provider identity stays protected; clearing an overridden location field restores its provider value.</p>
+                  {placeManagementError ? <p className={styles.formError}>{placeManagementError}</p> : null}
+                  <div>
+                    <TrippyButton disabled={savingPlaceEdit} onClick={() => setEditingPlace(null)} type="button" variant="secondary">Cancel</TrippyButton>
+                    <TrippyButton disabled={savingPlaceEdit} icon={Save} type="submit">{savingPlaceEdit ? "Saving" : "Save place"}</TrippyButton>
+                  </div>
+                </form>
+              </div>
+            ) : null}
+
+            {pendingPlaceDelete ? (
+              <div aria-label={`Delete ${pendingPlaceDelete.label || pendingPlaceDelete.place.name}`} aria-modal="true" className={styles.v2ModalOverlay} role="dialog">
+                <div className={styles.v2ConfirmDialog}>
+                  <h2>Delete this saved place?</h2>
+                  <p>This removes {pendingPlaceDelete.label || pendingPlaceDelete.place.name} from this trip&apos;s place library. Existing timeline items, destinations, and media using the location will remain unchanged.</p>
+                  {placeManagementError ? <p className={styles.formError}>{placeManagementError}</p> : null}
+                  <div className={styles.headingActions}>
+                    <TrippyButton disabled={deletingPlace} onClick={() => setPendingPlaceDelete(null)} variant="secondary">Cancel</TrippyButton>
+                    <TrippyButton disabled={deletingPlace} icon={Trash2} onClick={() => void deleteSavedPlace()} variant="danger">{deletingPlace ? "Deleting" : "Delete place"}</TrippyButton>
+                  </div>
+                </div>
+              </div>
+            ) : null}
           </>
         ) : null}
       </TrippyShell>

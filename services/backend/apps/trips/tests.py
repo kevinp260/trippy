@@ -439,12 +439,152 @@ def test_trip_place_permissions_follow_existing_collaboration_roles():
         f"/api/v1/trips/{trip.id}/places/", payload, format="json"
     )
     outsider_list = auth_client(outsider).get(f"/api/v1/trips/{trip.id}/places/")
+    trip_place_id = editor_create.json()["id"]
+    editor_update = auth_client(editor).patch(
+        f"/api/v1/trips/{trip.id}/places/{trip_place_id}/",
+        {"place_updates": {"name": "Editor-updated restaurant"}},
+        format="json",
+    )
+    reader_update = auth_client(reader).patch(
+        f"/api/v1/trips/{trip.id}/places/{trip_place_id}/",
+        {"label": "Reader change"},
+        format="json",
+    )
+    reader_delete = auth_client(reader).delete(
+        f"/api/v1/trips/{trip.id}/places/{trip_place_id}/"
+    )
 
     assert reader_list.status_code == 200
     assert reader_create.status_code == 403
     assert editor_create.status_code == 201
+    assert editor_update.status_code == 200
+    assert editor_update.json()["place"]["name"] == "Editor-updated restaurant"
+    assert reader_update.status_code == 403
+    assert reader_delete.status_code == 403
     assert Place.objects.get(id=editor_create.json()["place"]["id"]).owner == owner
     assert outsider_list.status_code == 404
+
+
+@pytest.mark.django_db
+def test_trip_place_can_be_edited_and_removed_without_deleting_referenced_place():
+    owner = User.objects.create_user(
+        username="place-manager", password="Password123!"
+    )
+    trip = Trip.objects.create(owner=owner, title="Place library")
+    place = Place.objects.create(
+        owner=owner,
+        name="Original venue",
+        address="1 Original Street",
+        latitude="40.0000000",
+        longitude="20.0000000",
+    )
+    trip_place = TripPlace.objects.create(
+        trip=trip,
+        place=place,
+        label="Original label",
+        category=TripPlace.Category.VENUE,
+    )
+    timeline_item = TimelineItem.objects.create(
+        trip=trip,
+        type="activity",
+        title="Visit venue",
+        place=place,
+    )
+    client = auth_client(owner)
+
+    update_response = client.patch(
+        f"/api/v1/trips/{trip.id}/places/{trip_place.id}/",
+        {
+            "label": "Trip-specific label",
+            "notes": "Meet beside the main entrance.",
+            "category": "activity",
+            "place_updates": {
+                "name": "Corrected venue",
+                "address": "2 Corrected Street",
+                "locality_name": "Tirana",
+                "country_code": "al",
+                "latitude": "41.3275459123",
+                "longitude": "19.8186987654",
+            },
+        },
+        format="json",
+    )
+
+    assert update_response.status_code == 200
+    assert update_response.json()["label"] == "Trip-specific label"
+    assert update_response.json()["notes"] == "Meet beside the main entrance."
+    assert update_response.json()["category"] == "activity"
+    assert update_response.json()["place"]["id"] == str(place.id)
+    assert update_response.json()["place"]["name"] == "Corrected venue"
+    assert update_response.json()["place"]["effective_address"] == "2 Corrected Street"
+    assert update_response.json()["place"]["effective_locality_name"] == "Tirana"
+    assert update_response.json()["place"]["effective_country_code"] == "AL"
+    assert update_response.json()["place"]["effective_latitude"] == "41.3275459"
+    assert update_response.json()["place"]["effective_longitude"] == "19.8186988"
+    place.refresh_from_db()
+    assert place.name == "Corrected venue"
+    assert place.address == "2 Corrected Street"
+    timeline_item.refresh_from_db()
+    assert timeline_item.place_id == place.id
+
+    delete_response = client.delete(
+        f"/api/v1/trips/{trip.id}/places/{trip_place.id}/"
+    )
+
+    assert delete_response.status_code == 204
+    assert not TripPlace.objects.filter(id=trip_place.id).exists()
+    assert Place.objects.filter(id=place.id).exists()
+    timeline_item.refresh_from_db()
+    assert timeline_item.place_id == place.id
+
+
+@pytest.mark.django_db
+def test_trip_place_update_protects_provider_identity_and_validates_coordinate_pair():
+    owner = User.objects.create_user(
+        username="provider-place-manager", password="Password123!"
+    )
+    trip = Trip.objects.create(owner=owner, title="Provider place library")
+    place = Place.objects.create(
+        owner=owner,
+        name="Provider venue",
+        provider=Place.Provider.GOOGLE,
+        provider_place_id="original-provider-id",
+        provider_formatted_address="Provider address",
+        provider_latitude="41.1000000",
+        provider_longitude="19.1000000",
+        latitude="41.2000000",
+        longitude="19.2000000",
+    )
+    trip_place = TripPlace.objects.create(trip=trip, place=place)
+    client = auth_client(owner)
+    url = f"/api/v1/trips/{trip.id}/places/{trip_place.id}/"
+
+    provider_update = client.patch(
+        url,
+        {"place_updates": {"provider_place_id": "replacement-provider-id"}},
+        format="json",
+    )
+    incomplete_coordinates = client.patch(
+        url,
+        {"place_updates": {"latitude": "41.3000000"}},
+        format="json",
+    )
+    clear_coordinates = client.patch(
+        url,
+        {"place_updates": {"latitude": None, "longitude": None}},
+        format="json",
+    )
+
+    assert provider_update.status_code == 400
+    assert incomplete_coordinates.status_code == 400
+    assert clear_coordinates.status_code == 200
+    assert clear_coordinates.json()["place"]["effective_latitude"] == "41.1000000"
+    assert clear_coordinates.json()["place"]["effective_longitude"] == "19.1000000"
+    place.refresh_from_db()
+    assert place.provider == Place.Provider.GOOGLE
+    assert place.provider_place_id == "original-provider-id"
+    assert place.latitude is None
+    assert place.longitude is None
 
 
 @pytest.mark.django_db
