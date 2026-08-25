@@ -134,10 +134,28 @@
 
 .brandMark {
   display: inline-grid;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   place-items: center;
   background: transparent;
+}
+
+.brandMark img {
+  grid-area: 1 / 1;
+}
+
+.brandMarkDark {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .brandMarkLight {
+    display: none;
+  }
+
+  .brandMarkDark {
+    display: block;
+  }
 }
 
 .nav {

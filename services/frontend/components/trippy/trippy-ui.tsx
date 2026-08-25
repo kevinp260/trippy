@@ -173,7 +173,10 @@ function TrippyNavigation({ onNavigate, currentTripId }: { onNavigate?: () => vo
 function TrippyBrand() {
   return (
     <div className={styles.brand}>
-      <span className={styles.brandMark}><Image alt="" height={34} src="/pwa/tripline-monogram.svg" width={34} /></span>
+      <span className={styles.brandMark}>
+        <Image alt="" className={styles.brandMarkLight} height={36} src="/pwa/trippy-mark-light.svg" width={36} />
+        <Image alt="" className={styles.brandMarkDark} height={36} src="/pwa/trippy-mark-dark.svg" width={36} />
+      </span>
       Trippy
     </div>
   );
