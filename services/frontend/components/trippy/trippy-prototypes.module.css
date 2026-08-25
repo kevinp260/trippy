@@ -2691,6 +2691,13 @@ button.textLink {
   object-fit: contain;
 }
 
+@media (min-width: 641px) and (min-height: 521px) {
+  .mediaViewerStage > img {
+    width: auto;
+    height: auto;
+  }
+}
+
 .mediaViewerNavigation {
   position: absolute;
   inset: 50% 12px auto;
