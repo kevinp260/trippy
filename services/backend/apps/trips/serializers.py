@@ -123,6 +123,53 @@ class PlaceSerializer(serializers.ModelSerializer):
         return attrs
 
 
+class PlaceUpdateSerializer(serializers.ModelSerializer):
+    """Editable user overrides for a place, excluding provider identity data."""
+
+    latitude = CoordinateDecimalField(
+        coordinate_type="latitude", required=False, allow_null=True
+    )
+    longitude = CoordinateDecimalField(
+        coordinate_type="longitude", required=False, allow_null=True
+    )
+
+    class Meta:
+        model = Place
+        fields = (
+            "name",
+            "address",
+            "locality_name",
+            "country_code",
+            "latitude",
+            "longitude",
+        )
+        extra_kwargs = {
+            "name": {"required": False},
+            "address": {"required": False, "allow_null": True},
+            "locality_name": {"required": False, "allow_null": True},
+            "country_code": {"required": False, "allow_blank": True},
+        }
+
+    def to_internal_value(self, data):
+        if isinstance(data, dict):
+            unknown_fields = set(data) - set(self.fields)
+            if unknown_fields:
+                raise serializers.ValidationError(
+                    {
+                        field: ["This field cannot be edited."]
+                        for field in sorted(unknown_fields)
+                    }
+                )
+        return super().to_internal_value(data)
+
+    def validate_country_code(self, value):
+        return value.upper()
+
+    def validate(self, attrs):
+        _validate_coordinate_pair(attrs, "latitude", "longitude")
+        return attrs
+
+
 class MapsUrlVerificationSerializer(serializers.Serializer):
     maps_url = serializers.URLField(max_length=1000)
 
@@ -134,6 +181,7 @@ class TripPlaceSerializer(serializers.ModelSerializer):
     place = PlaceSerializer(read_only=True)
     place_id = serializers.UUIDField(write_only=True, required=False)
     place_input = PlaceSerializer(write_only=True, required=False)
+    place_updates = PlaceUpdateSerializer(write_only=True, required=False)
 
     class Meta:
         model = TripPlace
@@ -143,6 +191,7 @@ class TripPlaceSerializer(serializers.ModelSerializer):
             "place",
             "place_id",
             "place_input",
+            "place_updates",
             "label",
             "notes",
             "category",
@@ -154,6 +203,10 @@ class TripPlaceSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         if self.instance is None:
+            if "place_updates" in attrs:
+                raise serializers.ValidationError(
+                    {"place_updates": ["Use place_input when creating a saved place."]}
+                )
             has_place_id = "place_id" in attrs
             has_place_input = "place_input" in attrs
             if has_place_id == has_place_input:
@@ -181,6 +234,14 @@ class TripPlaceSerializer(serializers.ModelSerializer):
                 {"place_id": ["This place is already attached to the trip."]}
             )
         return TripPlace.objects.create(trip=trip, place=place, **validated_data)
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        place_updates = validated_data.pop("place_updates", None)
+        trip_place = super().update(instance, validated_data)
+        if place_updates is not None:
+            PlaceUpdateSerializer().update(trip_place.place, place_updates)
+        return trip_place
 
 
 class TripDestinationSerializer(serializers.ModelSerializer):

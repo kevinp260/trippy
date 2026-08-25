@@ -46,7 +46,7 @@ services/frontend/
 - `/today` — current/upcoming trip day view.
 - `/trips` — searchable trip library.
 - `/trips/new` — create trip.
-- `/trips/[tripId]` — trip guide, timeline, places, and map.
+- `/trips/[tripId]` — trip guide, timeline, editable saved-place library, destinations, and map. Owners and editors can correct a saved place's name, address, locality, country, and coordinates in place, preserving every existing reference; provider identity fields remain read-only.
 - `/trips/[tripId]/edit` — trip settings.
 - `/trips/[tripId]/timeline/new` — create timeline item or booking plan.
 - `/trips/[tripId]/timeline/[itemId]` — item details with edit mode.

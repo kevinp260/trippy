@@ -2133,16 +2133,31 @@ button.textLink {
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  gap: 5px;
 }
 
-.savedPlaceActions a {
+.savedPlaceActions a,
+.savedPlaceActions button {
   display: grid;
   width: 30px;
   height: 30px;
+  padding: 0;
   place-items: center;
   border: 1px solid var(--trippy-border);
   border-radius: 6px;
+  background: var(--trippy-surface);
   color: var(--trippy-primary-active);
+  cursor: pointer;
+}
+
+.savedPlaceActions a:focus-visible,
+.savedPlaceActions button:focus-visible {
+  outline: 2px solid var(--trippy-primary);
+  outline-offset: 1px;
+}
+
+.savedPlaceActions .savedPlaceDelete {
+  color: var(--trippy-danger);
 }
 
 .inlineAdvancedDetails {
@@ -2797,13 +2812,26 @@ button.textLink {
 }
 
 .mediaEditModal input,
-.mediaEditModal select {
+.mediaEditModal select,
+.mediaEditModal textarea {
+  width: 100%;
   min-height: 40px;
   padding: 8px 10px;
   border: 1px solid var(--trippy-border);
   border-radius: 6px;
   background: var(--trippy-surface);
   color: var(--trippy-text);
+  font: inherit;
+}
+
+.mediaEditModal textarea {
+  resize: vertical;
+}
+
+.placeEditModal {
+  width: min(560px, 100%);
+  max-height: calc(100dvh - 36px);
+  overflow-y: auto;
 }
 
 .timelineEditor {
