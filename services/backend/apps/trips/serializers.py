@@ -330,6 +330,7 @@ class TripDestinationSerializer(serializers.ModelSerializer):
 
 class TripSerializer(serializers.ModelSerializer):
     items_count = serializers.IntegerField(read_only=True)
+    media_count = serializers.IntegerField(read_only=True)
     owner_username = serializers.CharField(source="owner.username", read_only=True)
     access_role = serializers.SerializerMethodField()
     is_owner = serializers.SerializerMethodField()
@@ -351,6 +352,7 @@ class TripSerializer(serializers.ModelSerializer):
             "access_role",
             "is_owner",
             "items_count",
+            "media_count",
             "created_at",
             "updated_at",
         )
@@ -363,6 +365,7 @@ class TripSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
             "items_count",
+            "media_count",
         )
 
     def validate(self, attrs):

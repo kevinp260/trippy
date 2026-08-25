@@ -11,6 +11,7 @@ from PIL import Image
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from apps.attachments.models import MediaAsset
 from apps.timeline.models import TimelineItem
 from apps.sharing.models import TripMembership
 
@@ -70,6 +71,37 @@ def test_user_can_crud_their_trip():
 
     assert delete_response.status_code == 204
     assert Trip.objects.filter(id=trip_id).count() == 0
+
+
+@pytest.mark.django_db
+def test_globe_response_counts_memories_independently_from_timeline_items():
+    user = User.objects.create_user(
+        username="memory-counter", password="Password123!"
+    )
+    trip = Trip.objects.create(owner=user, title="Memory count trip")
+    for index in range(3):
+        TimelineItem.objects.create(
+            trip=trip,
+            title=f"Timeline item {index}",
+            type="activity",
+        )
+    for index in range(2):
+        MediaAsset.objects.create(
+            owner=user,
+            trip=trip,
+            file=f"media/test-memory-{index}.webp",
+            original_filename=f"test-memory-{index}.webp",
+            content_type="image/webp",
+            media_type=MediaAsset.MediaType.PHOTO,
+            size_bytes=128,
+            processing_status=MediaAsset.ProcessingStatus.READY,
+        )
+
+    response = auth_client(user).get("/api/v1/trips/globe/")
+
+    assert response.status_code == 200
+    assert response.json()["trips"][0]["items_count"] == 3
+    assert response.json()["trips"][0]["media_count"] == 2
 
 
 @pytest.mark.django_db

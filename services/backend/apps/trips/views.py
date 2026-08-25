@@ -56,7 +56,10 @@ class TripViewSet(viewsets.ModelViewSet):
         )
         queryset = (
             accessible_trips_queryset(self.request.user)
-            .annotate(items_count=Count("timeline_items", distinct=True))
+            .annotate(
+                items_count=Count("timeline_items", distinct=True),
+                media_count=Count("media_assets", distinct=True),
+            )
             .select_related("owner")
             .prefetch_related(current_memberships)
             .order_by(*self.ordering)

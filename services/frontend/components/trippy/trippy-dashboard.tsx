@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, CalendarDays, ListChecks, Map, MapPinned, Plane, Plus } from "lucide-react";
+import { ArrowRight, CalendarDays, ImageIcon, Map, MapPinned, Plane, Plus } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -107,7 +107,7 @@ export function TrippyDashboard() {
   }
 
   const destinationCount = trips.reduce((count, trip) => count + trip.destinations.length, 0);
-  const itemCount = trips.reduce((count, trip) => count + (trip.items_count ?? 0), 0);
+  const memoryCount = trips.reduce((count, trip) => count + (trip.media_count ?? 0), 0);
   return (
     <AuthGuard>
       <TrippyShell currentTrip={selectedTrip} fullBleed>
@@ -148,7 +148,7 @@ export function TrippyDashboard() {
                 <section aria-label="Travel summary" className={styles.dashboardGlobeStats}>
                   <TrippyMetricCard href="/trips" icon={Plane} label="Total trips" tone="blue" value={trips.length} />
                   <TrippyMetricCard href="/globe" icon={MapPinned} label="Destinations" tone="teal" value={destinationCount} />
-                  <TrippyMetricCard href={selectedTrip ? `/trips/${selectedTrip.id}` : "/trips"} icon={ListChecks} label="Timeline items" tone="orange" value={itemCount} />
+                  <TrippyMetricCard href={selectedTrip ? `/trips/${selectedTrip.id}/memories` : "/trips"} icon={ImageIcon} label="Memories" tone="orange" value={memoryCount} />
                 </section>
 
                 {mapMode === "globe" && selectedTrip ? (
