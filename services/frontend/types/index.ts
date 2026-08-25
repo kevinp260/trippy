@@ -64,6 +64,7 @@ export interface Trip {
   access_role: TripAccessRole;
   is_owner: boolean;
   items_count?: number;
+  media_count?: number;
   created_at: string;
   updated_at: string;
 }

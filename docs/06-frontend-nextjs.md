@@ -41,7 +41,7 @@ services/frontend/
 ## Route purpose
 
 - `/` — login/register landing page; authenticated users continue to `/globe` by default.
-- `/globe` — authenticated globe-first travel overview.
+- `/globe` — authenticated globe-first travel overview with total trip, destination, and memory counts.
 - `/dashboard` — compatibility redirect to `/globe`.
 - `/today` — current/upcoming trip day view.
 - `/trips` — searchable trip library.
