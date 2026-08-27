@@ -3431,7 +3431,7 @@ button.textLink {
   line-height: 1.5;
 }
 
-.v2Modal:not(.entryDialog) > div {
+.v2Modal > div {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
@@ -3458,6 +3458,11 @@ button.textLink {
 .entryDialog > .formError,
 .entryDialog > .entryDialogActions {
   flex: 0 0 auto;
+}
+
+.entryDialog > .entryModeSwitch {
+  justify-content: flex-start;
+  gap: 4px;
 }
 
 .entryDialog > .entryDialogHeader {
@@ -3521,6 +3526,7 @@ button.textLink {
 .entryDialog > .entryDialogBody {
   display: grid;
   align-content: start;
+  justify-content: normal;
   gap: 12px;
   flex: 1 1 auto;
   min-height: 170px;
