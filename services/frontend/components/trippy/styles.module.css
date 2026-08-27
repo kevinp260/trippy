@@ -3431,13 +3431,15 @@ button.textLink {
   line-height: 1.5;
 }
 
-.v2Modal > div {
+.v2Modal:not(.entryDialog) > div {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
 }
 
 .entryDialog {
+  display: flex;
+  flex-direction: column;
   width: min(620px, 100%);
   max-height: calc(100dvh - 36px);
   gap: 0;
@@ -3449,6 +3451,13 @@ button.textLink {
 .entryDialog > .entryDialogBody,
 .entryDialog > .entryDialogActions {
   display: flex;
+}
+
+.entryDialog > .entryDialogHeader,
+.entryDialog > .entryModeSwitch,
+.entryDialog > .formError,
+.entryDialog > .entryDialogActions {
+  flex: 0 0 auto;
 }
 
 .entryDialog > .entryDialogHeader {
@@ -3480,6 +3489,7 @@ button.textLink {
 
 .entryModeSwitch {
   display: flex;
+  align-items: center;
   gap: 4px;
   padding: 10px 20px;
   overflow-x: auto;
@@ -3512,6 +3522,7 @@ button.textLink {
   display: grid;
   align-content: start;
   gap: 12px;
+  flex: 1 1 auto;
   min-height: 170px;
   padding: 18px 20px;
   overflow-y: auto;
@@ -3525,6 +3536,7 @@ button.textLink {
 }
 
 .entryDialog > .entryDialogActions {
+  align-items: center;
   justify-content: flex-end;
   gap: 8px;
   padding: 14px 20px;
