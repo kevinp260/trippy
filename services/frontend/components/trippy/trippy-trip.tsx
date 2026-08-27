@@ -17,9 +17,11 @@ import {
   Route,
   Save,
   ScanSearch,
+  Search,
   Share2,
   Ticket,
   Trash2,
+  X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
@@ -48,6 +50,39 @@ const categories: TripPlaceCategory[] = [
   "activity",
   "other",
 ];
+
+const compactListLimit = 5;
+
+type DestinationEntryMode = "saved" | "google" | "url" | "manual";
+type PlaceEntryMode = "google" | "url" | "manual";
+
+function EntryModeSwitch<T extends string>({
+  label,
+  modes,
+  onChange,
+  value,
+}: {
+  label: string;
+  modes: ReadonlyArray<{ value: T; label: string }>;
+  onChange: (value: T) => void;
+  value: T;
+}) {
+  return (
+    <div aria-label={label} className={styles.entryModeSwitch} role="radiogroup">
+      {modes.map((mode) => (
+        <button
+          aria-checked={value === mode.value}
+          key={mode.value}
+          onClick={() => onChange(mode.value)}
+          role="radio"
+          type="button"
+        >
+          {mode.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 const dayHeadingFormatter = new Intl.DateTimeFormat("en", {
   weekday: "long",
@@ -332,6 +367,15 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
   const [destinationVerification, setDestinationVerification] = useState<MapsUrlVerification | null>(null);
   const [verifyingDestination, setVerifyingDestination] = useState(false);
   const [deletingDestinationId, setDeletingDestinationId] = useState<string | null>(null);
+  const [pendingDestinationDelete, setPendingDestinationDelete] = useState<TripDestination | null>(null);
+  const [destinationDialogOpen, setDestinationDialogOpen] = useState(false);
+  const [destinationEntryMode, setDestinationEntryMode] = useState<DestinationEntryMode>("manual");
+  const [destinationListExpanded, setDestinationListExpanded] = useState(false);
+  const [destinationSearch, setDestinationSearch] = useState("");
+  const [placeDialogOpen, setPlaceDialogOpen] = useState(false);
+  const [placeEntryMode, setPlaceEntryMode] = useState<PlaceEntryMode>("manual");
+  const [placeListExpanded, setPlaceListExpanded] = useState(false);
+  const [placeSearch, setPlaceSearch] = useState("");
   const [calendarLoading, setCalendarLoading] = useState(false);
   const [calendarError, setCalendarError] = useState<string | null>(null);
   const googleMapsApiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
@@ -374,6 +418,34 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
     );
     return locatedTripPlaces.filter((tripPlace) => !destinationPlaceIds.has(tripPlace.place.id));
   }, [locatedTripPlaces, mapData]);
+  const otherAvailableDestinationPlaces = useMemo(() => {
+    const suggestedIds = new Set(destinationCandidates.map((candidate) => candidate.place_id));
+    return availableDestinationPlaces.filter((tripPlace) => !suggestedIds.has(tripPlace.place.id));
+  }, [availableDestinationPlaces, destinationCandidates]);
+  const visibleDestinations = useMemo(() => {
+    const destinations = mapData?.destinations ?? [];
+    if (!destinationListExpanded) return destinations.slice(0, compactListLimit);
+    const query = destinationSearch.trim().toLocaleLowerCase();
+    if (!query) return destinations;
+    return destinations.filter((destination) => [
+      destination.label,
+      destination.country_code,
+      destination.place?.effective_locality_name,
+    ].filter(Boolean).join(" ").toLocaleLowerCase().includes(query));
+  }, [destinationListExpanded, destinationSearch, mapData]);
+  const visiblePlaces = useMemo(() => {
+    const places = mapData?.places ?? [];
+    if (!placeListExpanded) return places.slice(0, compactListLimit);
+    const query = placeSearch.trim().toLocaleLowerCase();
+    if (!query) return places;
+    return places.filter((tripPlace) => [
+      tripPlace.label,
+      tripPlace.place.name,
+      tripPlace.place.effective_address,
+      tripPlace.place.effective_locality_name,
+      tripPlace.category,
+    ].filter(Boolean).join(" ").toLocaleLowerCase().includes(query));
+  }, [mapData, placeListExpanded, placeSearch]);
   const trip = overview?.trip ?? null;
   const canEdit = trip ? trip.access_role !== "reader" : false;
   const timelineGroups = useMemo(() => groupTimelineByDay(overview?.items ?? []), [overview?.items]);
@@ -391,6 +463,106 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
   );
   const tightGapCount = overview?.summary.tight_gap_warnings.length ?? 0;
   const nextItem = overview?.summary.next_upcoming_item ?? null;
+
+  useEffect(() => {
+    if (!destinationDialogOpen && !placeDialogOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const frame = window.requestAnimationFrame(() => {
+      const dialog = document.querySelector<HTMLElement>("[data-entry-dialog='open']");
+      dialog?.querySelector<HTMLElement>("button[role='radio'], input, select")?.focus();
+    });
+    function handleKeyDown(event: KeyboardEvent) {
+      const dialog = document.querySelector<HTMLElement>("[data-entry-dialog='open']");
+      if (!dialog) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        if (destinationDialogOpen) closeDestinationDialog();
+        if (placeDialogOpen) closePlaceDialog();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
+        "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])",
+      )).filter((element) => !element.hasAttribute("hidden"));
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first || !last) return;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [destinationDialogOpen, placeDialogOpen]);
+
+  function resetDestinationDraft() {
+    setDestinationPlaceId("");
+    setDestinationLabel("");
+    setDestinationCountryCode("");
+    setDestinationMapsUrl("");
+    setDestinationLatitude("");
+    setDestinationLongitude("");
+    setDestinationAdvancedOpen(false);
+    setDestinationVerification(null);
+    setDestinationError(null);
+  }
+
+  function changeDestinationMode(mode: DestinationEntryMode) {
+    resetDestinationDraft();
+    setDestinationEntryMode(mode);
+  }
+
+  function openDestinationDialog() {
+    resetDestinationDraft();
+    setDestinationEntryMode(
+      availableDestinationPlaces.length ? "saved" : googleMapsApiKey ? "google" : "url",
+    );
+    setDestinationDialogOpen(true);
+  }
+
+  function closeDestinationDialog() {
+    if (savingDestination) return;
+    setDestinationDialogOpen(false);
+    window.requestAnimationFrame(() => document.getElementById("add-destination-button")?.focus());
+  }
+
+  function resetPlaceDraft() {
+    setPlaceName("");
+    setPlaceAddress("");
+    setPlaceMapsUrl("");
+    setPlaceLatitude("");
+    setPlaceLongitude("");
+    setPlaceCategory("other");
+    setPlaceVerification(null);
+    setGooglePlace(null);
+    setPlaceError(null);
+  }
+
+  function changePlaceMode(mode: PlaceEntryMode) {
+    resetPlaceDraft();
+    setPlaceEntryMode(mode);
+  }
+
+  function openPlaceDialog() {
+    resetPlaceDraft();
+    setPlaceEntryMode(googleMapsApiKey ? "google" : "url");
+    setPlaceDialogOpen(true);
+  }
+
+  function closePlaceDialog() {
+    if (savingPlace) return;
+    setPlaceDialogOpen(false);
+    window.requestAnimationFrame(() => document.getElementById("add-place-button")?.focus());
+  }
 
   async function addPlace(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -422,15 +594,11 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
           sequence: mapData?.places.length ?? 0,
         }),
       });
-      setPlaceName("");
-      setPlaceAddress("");
-      setPlaceMapsUrl("");
-      setPlaceLatitude("");
-      setPlaceLongitude("");
-      setPlaceVerification(null);
-      setGooglePlace(null);
       const refreshed = await authorizedRequest<TripMapDataResponse>(`/trips/${tripId}/map-data/`);
       setMapData(refreshed);
+      resetPlaceDraft();
+      setPlaceDialogOpen(false);
+      window.requestAnimationFrame(() => document.getElementById("add-place-button")?.focus());
     } catch (saveError) {
       setPlaceError(formatRequestError(saveError, "Unable to save this place."));
     } finally {
@@ -518,6 +686,16 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
     setPlaceError(null);
   }, []);
 
+  const selectGoogleDestination = useCallback((selection: GooglePlaceSelection) => {
+    setDestinationPlaceId("");
+    setDestinationLabel(selection.locality || selection.name);
+    setDestinationCountryCode(selection.countryCode.toUpperCase());
+    setDestinationLatitude(normalizeCoordinate(selection.latitude, "latitude"));
+    setDestinationLongitude(normalizeCoordinate(selection.longitude, "longitude"));
+    setDestinationVerification(null);
+    setDestinationError(null);
+  }, []);
+
   async function verifyPlaceMapsUrl() {
     setVerifyingPlace(true);
     setPlaceError(null);
@@ -554,6 +732,9 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
         }),
       });
       await loadTrip();
+      resetDestinationDraft();
+      setDestinationDialogOpen(false);
+      window.requestAnimationFrame(() => document.getElementById("add-destination-button")?.focus());
     } catch (saveError) {
       setDestinationError(formatRequestError(saveError, "Unable to add this globe destination."));
     } finally {
@@ -586,7 +767,6 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
       if (result.name && !destinationLabel) setDestinationLabel(result.name);
       if (result.latitude) setDestinationLatitude(result.latitude);
       if (result.longitude) setDestinationLongitude(result.longitude);
-      if (result.latitude || result.longitude) setDestinationAdvancedOpen(true);
       setDestinationPlaceId("");
     } catch (verifyError) {
       setDestinationVerification(null);
@@ -620,15 +800,10 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
         method: "POST",
         body: JSON.stringify(body),
       });
-      setDestinationPlaceId("");
-      setDestinationLabel("");
-      setDestinationCountryCode("");
-      setDestinationMapsUrl("");
-      setDestinationLatitude("");
-      setDestinationLongitude("");
-      setDestinationAdvancedOpen(false);
-      setDestinationVerification(null);
       await loadTrip();
+      resetDestinationDraft();
+      setDestinationDialogOpen(false);
+      window.requestAnimationFrame(() => document.getElementById("add-destination-button")?.focus());
     } catch (saveError) {
       setDestinationError(formatRequestError(saveError, "Unable to add this globe destination."));
     } finally {
@@ -636,14 +811,16 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
     }
   }
 
-  async function deleteDestination(destinationId: string) {
-    setDeletingDestinationId(destinationId);
+  async function deleteDestination() {
+    if (!pendingDestinationDelete) return;
+    setDeletingDestinationId(pendingDestinationDelete.id);
     setDestinationError(null);
     try {
-      await authorizedRequest(`/trips/${tripId}/destinations/${destinationId}/`, {
+      await authorizedRequest(`/trips/${tripId}/destinations/${pendingDestinationDelete.id}/`, {
         method: "DELETE",
       });
       await loadTrip();
+      setPendingDestinationDelete(null);
     } catch (deleteError) {
       setDestinationError(formatRequestError(deleteError, "Unable to remove this globe destination."));
     } finally {
@@ -701,19 +878,6 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
                     <div className={styles.tripReferenceAttention}>
                       <strong>Needs attention</strong>
                       <span>{overview.summary.missing_information[0] || overview.summary.tight_gap_warnings[0]?.text}</span>
-                    </div>
-                  ) : null}
-                  {mapData.destinations.length ? (
-                    <div className={styles.tripReferenceDestinations}>
-                      {mapData.destinations.map((destination, index) => (
-                        <div className={`${styles.destinationStop} ${index === 0 ? styles.destinationStopActive : ""}`} key={destination.id}>
-                          <span
-                            aria-hidden="true"
-                            className={`${styles.destinationPhoto} ${styles[`destinationPhoto${(index % 3) + 1}`]}`}
-                          />
-                          <span><strong>{destination.label}</strong><small>{destination.country_code || "General destination"}</small></span>
-                        </div>
-                      ))}
                     </div>
                   ) : null}
                 </>
@@ -859,125 +1023,64 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
                 <section className={styles.globeDestinationsPanel}>
                   <div className={styles.sectionHeading}>
                     <div><span className={styles.eyebrow}>Route</span><h2>Destinations</h2><p>Cities or regions that define the trip and appear on the globe.</p></div>
-                    <TrippyBadge>{mapData.destinations.length}</TrippyBadge>
+                    <div className={styles.compactPanelActions}>
+                      <TrippyBadge>{mapData.destinations.length}</TrippyBadge>
+                      {canEdit ? <TrippyButton id="add-destination-button" icon={Plus} onClick={openDestinationDialog}>Add</TrippyButton> : null}
+                    </div>
                   </div>
+                  {destinationListExpanded ? (
+                    <label className={styles.compactListSearch}>
+                      <Search aria-hidden="true" size={15} />
+                      <span className={styles.srOnly}>Search destinations</span>
+                      <input onChange={(event) => setDestinationSearch(event.target.value)} placeholder="Search destinations" type="search" value={destinationSearch} />
+                    </label>
+                  ) : null}
                   <div className={styles.globeDestinationList}>
-                    {mapData.destinations.map((destination, index) => (
+                    {visibleDestinations.map((destination) => (
                       <article key={destination.id}>
-                        <span className={styles.destinationSequence}>{index + 1}</span>
+                        <span className={styles.destinationSequence}>{mapData.destinations.findIndex((entry) => entry.id === destination.id) + 1}</span>
                         <div>
                           <strong>{destination.label}</strong>
                           <span>{destination.country_code || destination.place?.effective_locality_name || "General destination"}</span>
                         </div>
                         {canEdit ? (
-                          <TrippyButton
-                            disabled={deletingDestinationId === destination.id}
-                            icon={Trash2}
-                            onClick={() => void deleteDestination(destination.id)}
+                          <button
+                            aria-label={`Remove ${destination.label}`}
+                            className={styles.compactDeleteButton}
+                            onClick={() => setPendingDestinationDelete(destination)}
                             type="button"
-                            variant="tertiary"
-                          >
-                            {deletingDestinationId === destination.id ? "Removing" : "Remove"}
-                          </TrippyButton>
+                          ><Trash2 aria-hidden="true" size={14} /></button>
                         ) : null}
-                        <details className={styles.inlineAdvancedDetails}>
-                          <summary>Advanced map/data details</summary>
-                          <span>{destination.source}</span>
-                          {destination.effective_latitude && destination.effective_longitude ? (
-                            <span>{destination.effective_latitude}, {destination.effective_longitude}</span>
-                          ) : <span>Coordinates not set</span>}
-                        </details>
                       </article>
                     ))}
                     {!mapData.destinations.length ? <p className={styles.mutedCopy}>Confirm the main city or region for this trip. Exact places can still be saved through timeline items.</p> : null}
+                    {mapData.destinations.length && !visibleDestinations.length ? <p className={styles.mutedCopy}>No destinations match your search.</p> : null}
                   </div>
-
-                  {canEdit && destinationCandidates.length ? (
-                    <div className={styles.destinationCandidateList} aria-label="Suggested trip destinations">
-                      <span className={styles.eyebrow}>Suggested localities</span>
-                      {destinationCandidates.map((candidate) => (
-                        <div key={`${candidate.label}-${candidate.country_code}`}>
-                          <span><strong>{candidate.label}</strong><small>{candidate.source_place_name}</small></span>
-                          <TrippyButton disabled={savingDestination} icon={Plus} onClick={() => void confirmDestination(candidate)} type="button" variant="secondary">Add destination</TrippyButton>
-                        </div>
-                      ))}
-                    </div>
-                  ) : null}
-
-                  {canEdit ? (
-                    <form className={styles.integrationForm} onSubmit={addDestination}>
-                      <div><span className={styles.eyebrow}>Globe marker</span><h3>Add destination</h3><p>Add only broad stops you want represented in the trip route.</p></div>
-                      {availableDestinationPlaces.length ? (
-                        <label>
-                          <span>Promote from exact place</span>
-                          <select onChange={(event) => selectDestinationPlace(event.target.value)} value={destinationPlaceId}>
-                            <option value="">Manual destination</option>
-                            {availableDestinationPlaces.map((tripPlace) => (
-                              <option key={tripPlace.id} value={tripPlace.place.id}>
-                                {tripPlace.place.effective_locality_name || tripPlace.label || tripPlace.place.name}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      ) : null}
-                      {!destinationPlaceId ? (
-                        <label>
-                          <span>Maps URL</span>
-                          <div className={styles.mapUrlField}>
-                            <input
-                              onChange={(event) => {
-                                setDestinationMapsUrl(event.target.value);
-                                setDestinationVerification(null);
-                              }}
-                              placeholder="https://maps.google.com/..."
-                              type="url"
-                              value={destinationMapsUrl}
-                            />
-                            <TrippyButton
-                              disabled={!destinationMapsUrl || verifyingDestination}
-                              icon={ScanSearch}
-                              onClick={verifyDestinationMapsUrl}
-                              type="button"
-                              variant="secondary"
-                            >
-                              {verifyingDestination ? "Checking" : "Verify"}
-                            </TrippyButton>
-                          </div>
-                        </label>
-                      ) : null}
-                      {destinationVerification ? (
-                        <p className={destinationVerification.status === "coordinates" ? styles.verificationSuccess : styles.verificationNotice}>
-                          {destinationVerification.message}
-                        </p>
-                      ) : null}
-                      <label><span>Destination name</span><input onChange={(event) => setDestinationLabel(event.target.value)} required value={destinationLabel} /></label>
-                      <label><span>Country code</span><input maxLength={2} onChange={(event) => setDestinationCountryCode(event.target.value)} placeholder="ES" value={destinationCountryCode} /></label>
-                      {!destinationPlaceId ? (
-                        <details
-                          className={styles.advancedPlaceFields}
-                          onToggle={(event) => setDestinationAdvancedOpen(event.currentTarget.open)}
-                          open={destinationAdvancedOpen}
-                        >
-                          <summary>Advanced map/data details</summary>
-                          <div className={styles.coordinateFields}>
-                            <label><span>Latitude</span><input inputMode="decimal" onChange={(event) => setDestinationLatitude(event.target.value)} required value={destinationLatitude} /></label>
-                            <label><span>Longitude</span><input inputMode="decimal" onChange={(event) => setDestinationLongitude(event.target.value)} required value={destinationLongitude} /></label>
-                          </div>
-                        </details>
-                      ) : null}
-                      {destinationError ? <p className={styles.formError}>{destinationError}</p> : null}
-                      <TrippyButton disabled={savingDestination} icon={savingDestination ? Save : Plus} type="submit">{savingDestination ? "Saving" : "Add destination"}</TrippyButton>
-                    </form>
+                  {mapData.destinations.length > compactListLimit ? (
+                    <button className={styles.compactListToggle} onClick={() => {
+                      setDestinationListExpanded((current) => !current);
+                      setDestinationSearch("");
+                    }} type="button">{destinationListExpanded ? "Show less" : `View all ${mapData.destinations.length}`}</button>
                   ) : null}
                 </section>
 
                 <section className={styles.savedPlacesPanel}>
                   <div className={styles.sectionHeading}>
                     <div><span className={styles.eyebrow}>Exact points</span><h2>Place library</h2><p>Reusable airports, hotels, stations, restaurants, and venues assigned by timeline items.</p></div>
-                    <TrippyBadge>{mapData.places.length}</TrippyBadge>
+                    <div className={styles.compactPanelActions}>
+                      <TrippyBadge>{mapData.places.length}</TrippyBadge>
+                      {canEdit ? <TrippyButton id="add-place-button" icon={Plus} onClick={openPlaceDialog}>Add</TrippyButton> : null}
+                    </div>
                   </div>
+                  {placeListExpanded ? (
+                    <label className={styles.compactListSearch}>
+                      <Search aria-hidden="true" size={15} />
+                      <span className={styles.srOnly}>Search saved places</span>
+                      <input onChange={(event) => setPlaceSearch(event.target.value)} placeholder="Search saved places" type="search" value={placeSearch} />
+                    </label>
+                  ) : null}
                   <div className={styles.savedPlaceList}>
-                    {mapData.places.map((tripPlace) => {
+                    {visiblePlaces.map((tripPlace) => {
                       const uses = usageCountForPlace(tripPlace, overview.items);
                       return (
                       <article key={tripPlace.id}>
@@ -1011,76 +1114,19 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
                             </>
                           ) : null}
                         </div>
-                        <details className={styles.inlineAdvancedDetails}>
-                          <summary>Advanced map/data details</summary>
-                          <span>{tripPlace.place.provider}</span>
-                          {tripPlace.place.effective_latitude && tripPlace.place.effective_longitude ? (
-                            <span>{tripPlace.place.effective_latitude}, {tripPlace.place.effective_longitude}</span>
-                          ) : <span>Coordinates not set</span>}
-                          {tripPlace.place.provider_place_id ? <span>{tripPlace.place.provider_place_id}</span> : null}
-                        </details>
                       </article>
                       );
                     })}
                     {!mapData.places.length ? <p className={styles.mutedCopy}>No exact places are saved yet. Add one while creating a timeline item, or save an unassigned place below.</p> : null}
+                    {mapData.places.length && !visiblePlaces.length ? <p className={styles.mutedCopy}>No saved places match your search.</p> : null}
                   </div>
+                  {mapData.places.length > compactListLimit ? (
+                    <button className={styles.compactListToggle} onClick={() => {
+                      setPlaceListExpanded((current) => !current);
+                      setPlaceSearch("");
+                    }} type="button">{placeListExpanded ? "Show less" : `View all ${mapData.places.length}`}</button>
+                  ) : null}
                 </section>
-
-                {canEdit ? (
-                  <details className={styles.unassignedPlaceDetails} open>
-                    <summary><Plus aria-hidden="true" size={16} />Save an unassigned place</summary>
-                    <form className={styles.integrationForm} onSubmit={addPlace}>
-                    <div><span className={styles.eyebrow}>Optional library entry</span><h3>Find or add a place</h3><p>Most places should be created while adding timeline items; use this for places you want ready before scheduling them.</p></div>
-                    {googleMapsApiKey ? (
-                      <div className={styles.googlePlaceField}>
-                        <span>Place search</span>
-                        <GooglePlaceAutocomplete apiKey={googleMapsApiKey} onSelect={selectGooglePlace} />
-                      </div>
-                    ) : null}
-                    <label>
-                      <span>Maps URL</span>
-                      <div className={styles.mapUrlField}>
-                        <input
-                          onChange={(event) => {
-                            setPlaceMapsUrl(event.target.value);
-                            setPlaceVerification(null);
-                            setGooglePlace(null);
-                          }}
-                          placeholder="https://maps.google.com/..."
-                          type="url"
-                          value={placeMapsUrl}
-                        />
-                        <TrippyButton
-                          disabled={!placeMapsUrl || verifyingPlace}
-                          icon={ScanSearch}
-                          onClick={verifyPlaceMapsUrl}
-                          type="button"
-                          variant="secondary"
-                        >
-                          {verifyingPlace ? "Checking" : "Verify"}
-                        </TrippyButton>
-                      </div>
-                    </label>
-                    {placeVerification ? (
-                      <p className={placeVerification.status === "coordinates" ? styles.verificationSuccess : styles.verificationNotice}>
-                        {placeVerification.message}
-                      </p>
-                    ) : null}
-                    <label><span>Name</span><input onChange={(event) => setPlaceName(event.target.value)} required value={placeName} /></label>
-                    <label><span>Address</span><input onChange={(event) => setPlaceAddress(event.target.value)} value={placeAddress} /></label>
-                    <details className={styles.advancedPlaceFields}>
-                      <summary>Category and coordinates</summary>
-                      <label><span>Category</span><select onChange={(event) => setPlaceCategory(event.target.value as TripPlaceCategory)} value={placeCategory}>{categories.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
-                      <div className={styles.coordinateFields}>
-                        <label><span>Latitude</span><input inputMode="decimal" onChange={(event) => setPlaceLatitude(event.target.value)} value={placeLatitude} /></label>
-                        <label><span>Longitude</span><input inputMode="decimal" onChange={(event) => setPlaceLongitude(event.target.value)} value={placeLongitude} /></label>
-                      </div>
-                    </details>
-                    {placeError ? <p className={styles.formError}>{placeError}</p> : null}
-                    <TrippyButton disabled={savingPlace} icon={savingPlace ? Save : Plus} type="submit">{savingPlace ? "Saving" : "Save place"}</TrippyButton>
-                    </form>
-                  </details>
-                ) : null}
 
                 {showLegacyTools ? (
                   <div className={styles.fallbackPanel}>
@@ -1091,6 +1137,203 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
               </aside>
             </section>
 
+            {destinationDialogOpen ? (
+              <div
+                className={`${styles.v2ModalOverlay} ${styles.entryDialogOverlay}`}
+                onMouseDown={(event) => { if (event.target === event.currentTarget) closeDestinationDialog(); }}
+              >
+                <form
+                  aria-label="Add destination"
+                  aria-modal="true"
+                  className={`${styles.v2Modal} ${styles.entryDialog} ${styles.integrationForm}`}
+                  data-entry-dialog="open"
+                  onSubmit={addDestination}
+                  role="dialog"
+                >
+                  <div className={styles.entryDialogHeader}>
+                    <div><span className={styles.eyebrow}>Globe route</span><h2>Add destination</h2><p>Choose a broad city or region for this trip.</p></div>
+                    <button aria-label="Close add destination" className={styles.dialogCloseButton} onClick={closeDestinationDialog} type="button"><X aria-hidden="true" size={18} /></button>
+                  </div>
+                  <EntryModeSwitch
+                    label="Destination source"
+                    modes={[
+                      { value: "saved", label: "Saved place" },
+                      ...(googleMapsApiKey ? [{ value: "google" as const, label: "Google" }] : []),
+                      { value: "url", label: "Maps URL" },
+                      { value: "manual", label: "Manual" },
+                    ]}
+                    onChange={changeDestinationMode}
+                    value={destinationEntryMode}
+                  />
+
+                  <div className={styles.entryDialogBody}>
+                    {destinationEntryMode === "saved" ? (
+                      <div className={styles.savedDestinationPicker}>
+                        {destinationCandidates.length ? (
+                          <div className={styles.destinationCandidateList} aria-label="Suggested trip destinations">
+                            <span className={styles.eyebrow}>Suggested from your timeline</span>
+                            {destinationCandidates.map((candidate) => (
+                              <div key={`${candidate.label}-${candidate.country_code}`}>
+                                <span><strong>{candidate.label}</strong><small>{candidate.source_place_name}</small></span>
+                                <TrippyButton disabled={savingDestination} icon={Plus} onClick={() => void confirmDestination(candidate)} type="button" variant="secondary">Add</TrippyButton>
+                              </div>
+                            ))}
+                          </div>
+                        ) : null}
+                        {otherAvailableDestinationPlaces.length ? (
+                          <label>
+                            <span>{destinationCandidates.length ? "Other saved places" : "Saved place"}</span>
+                            <select onChange={(event) => selectDestinationPlace(event.target.value)} value={destinationPlaceId}>
+                              <option value="">Choose a located place</option>
+                              {otherAvailableDestinationPlaces.map((tripPlace) => (
+                                  <option key={tripPlace.id} value={tripPlace.place.id}>
+                                    {tripPlace.place.effective_locality_name || tripPlace.label || tripPlace.place.name}
+                                  </option>
+                              ))}
+                            </select>
+                          </label>
+                        ) : null}
+                        {!otherAvailableDestinationPlaces.length && !destinationCandidates.length ? <p className={styles.mutedCopy}>No located saved places are available. Choose Google, Maps URL, or Manual instead.</p> : null}
+                      </div>
+                    ) : null}
+
+                    {destinationEntryMode === "google" && googleMapsApiKey ? (
+                      <div className={styles.googlePlaceField}>
+                        <span>Search Google Places</span>
+                        <GooglePlaceAutocomplete apiKey={googleMapsApiKey} onSelect={selectGoogleDestination} />
+                      </div>
+                    ) : null}
+
+                    {destinationEntryMode === "url" ? (
+                      <label>
+                        <span>Maps URL</span>
+                        <div className={styles.mapUrlField}>
+                          <input onChange={(event) => {
+                            setDestinationMapsUrl(event.target.value);
+                            setDestinationVerification(null);
+                            setDestinationLabel("");
+                            setDestinationCountryCode("");
+                            setDestinationLatitude("");
+                            setDestinationLongitude("");
+                          }} placeholder="https://maps.google.com/..." type="url" value={destinationMapsUrl} />
+                          <TrippyButton disabled={!destinationMapsUrl || verifyingDestination} icon={ScanSearch} onClick={verifyDestinationMapsUrl} type="button" variant="secondary">
+                            {verifyingDestination ? "Checking" : "Verify"}
+                          </TrippyButton>
+                        </div>
+                      </label>
+                    ) : null}
+
+                    {destinationVerification ? <p className={destinationVerification.status === "coordinates" ? styles.verificationSuccess : styles.verificationNotice}>{destinationVerification.message}</p> : null}
+
+                    {(destinationEntryMode === "manual" || destinationPlaceId || destinationLatitude || destinationLongitude) ? (
+                      <div className={styles.entryReviewFields}>
+                        <label><span>Destination name</span><input onChange={(event) => setDestinationLabel(event.target.value)} required value={destinationLabel} /></label>
+                        <label><span>Country code</span><input maxLength={2} onChange={(event) => setDestinationCountryCode(event.target.value.toUpperCase())} placeholder="ES" value={destinationCountryCode} /></label>
+                        {destinationEntryMode === "manual" ? (
+                          <div className={styles.coordinateFields}>
+                            <label><span>Latitude</span><input inputMode="decimal" onChange={(event) => setDestinationLatitude(event.target.value)} required value={destinationLatitude} /></label>
+                            <label><span>Longitude</span><input inputMode="decimal" onChange={(event) => setDestinationLongitude(event.target.value)} required value={destinationLongitude} /></label>
+                          </div>
+                        ) : destinationEntryMode !== "saved" ? (
+                          <details className={styles.advancedPlaceFields} onToggle={(event) => setDestinationAdvancedOpen(event.currentTarget.open)} open={destinationAdvancedOpen}>
+                            <summary>Resolved coordinates</summary>
+                            <div className={styles.coordinateFields}>
+                              <label><span>Latitude</span><input inputMode="decimal" onChange={(event) => setDestinationLatitude(event.target.value)} required value={destinationLatitude} /></label>
+                              <label><span>Longitude</span><input inputMode="decimal" onChange={(event) => setDestinationLongitude(event.target.value)} required value={destinationLongitude} /></label>
+                            </div>
+                          </details>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+                  {destinationError ? <p className={styles.formError}>{destinationError}</p> : null}
+                  <div className={styles.entryDialogActions}>
+                    <TrippyButton disabled={savingDestination} onClick={closeDestinationDialog} type="button" variant="secondary">Cancel</TrippyButton>
+                    <TrippyButton
+                      disabled={savingDestination || !destinationLabel.trim() || (
+                        destinationEntryMode === "saved" ? !destinationPlaceId :
+                        destinationEntryMode === "google" ? !destinationLatitude || !destinationLongitude :
+                        destinationEntryMode === "url" ? destinationVerification?.status !== "coordinates" :
+                        !destinationLatitude || !destinationLongitude
+                      )}
+                      icon={savingDestination ? Save : Plus}
+                      type="submit"
+                    >{savingDestination ? "Saving" : "Add destination"}</TrippyButton>
+                  </div>
+                </form>
+              </div>
+            ) : null}
+
+            {placeDialogOpen ? (
+              <div className={`${styles.v2ModalOverlay} ${styles.entryDialogOverlay}`} onMouseDown={(event) => { if (event.target === event.currentTarget) closePlaceDialog(); }}>
+                <form
+                  aria-label="Add saved place"
+                  aria-modal="true"
+                  className={`${styles.v2Modal} ${styles.entryDialog} ${styles.integrationForm}`}
+                  data-entry-dialog="open"
+                  onSubmit={addPlace}
+                  role="dialog"
+                >
+                  <div className={styles.entryDialogHeader}>
+                    <div><span className={styles.eyebrow}>Place library</span><h2>Add saved place</h2><p>Save an exact point so it can be reused by timeline items.</p></div>
+                    <button aria-label="Close add saved place" className={styles.dialogCloseButton} onClick={closePlaceDialog} type="button"><X aria-hidden="true" size={18} /></button>
+                  </div>
+                  <EntryModeSwitch
+                    label="Saved place source"
+                    modes={[
+                      ...(googleMapsApiKey ? [{ value: "google" as const, label: "Google" }] : []),
+                      { value: "url", label: "Maps URL" },
+                      { value: "manual", label: "Manual" },
+                    ]}
+                    onChange={changePlaceMode}
+                    value={placeEntryMode}
+                  />
+                  <div className={styles.entryDialogBody}>
+                    {placeEntryMode === "google" && googleMapsApiKey ? (
+                      <div className={styles.googlePlaceField}><span>Search Google Places</span><GooglePlaceAutocomplete apiKey={googleMapsApiKey} onSelect={selectGooglePlace} /></div>
+                    ) : null}
+                    {placeEntryMode === "url" ? (
+                      <label>
+                        <span>Maps URL</span>
+                        <div className={styles.mapUrlField}>
+                          <input onChange={(event) => {
+                            setPlaceMapsUrl(event.target.value);
+                            setPlaceVerification(null);
+                            setGooglePlace(null);
+                            setPlaceName("");
+                            setPlaceAddress("");
+                            setPlaceLatitude("");
+                            setPlaceLongitude("");
+                          }} placeholder="https://maps.google.com/..." type="url" value={placeMapsUrl} />
+                          <TrippyButton disabled={!placeMapsUrl || verifyingPlace} icon={ScanSearch} onClick={verifyPlaceMapsUrl} type="button" variant="secondary">{verifyingPlace ? "Checking" : "Verify"}</TrippyButton>
+                        </div>
+                      </label>
+                    ) : null}
+                    {placeVerification ? <p className={placeVerification.status === "coordinates" ? styles.verificationSuccess : styles.verificationNotice}>{placeVerification.message}</p> : null}
+                    {(placeEntryMode === "manual" || googlePlace || placeVerification) ? (
+                      <div className={styles.entryReviewFields}>
+                        <label><span>Name</span><input onChange={(event) => setPlaceName(event.target.value)} required value={placeName} /></label>
+                        <label><span>Address</span><input onChange={(event) => setPlaceAddress(event.target.value)} value={placeAddress} /></label>
+                        <label><span>Category</span><select onChange={(event) => setPlaceCategory(event.target.value as TripPlaceCategory)} value={placeCategory}>{categories.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
+                        <details className={styles.advancedPlaceFields}>
+                          <summary>Coordinates</summary>
+                          <div className={styles.coordinateFields}>
+                            <label><span>Latitude</span><input inputMode="decimal" onChange={(event) => setPlaceLatitude(event.target.value)} value={placeLatitude} /></label>
+                            <label><span>Longitude</span><input inputMode="decimal" onChange={(event) => setPlaceLongitude(event.target.value)} value={placeLongitude} /></label>
+                          </div>
+                        </details>
+                      </div>
+                    ) : null}
+                  </div>
+                  {placeError ? <p className={styles.formError}>{placeError}</p> : null}
+                  <div className={styles.entryDialogActions}>
+                    <TrippyButton disabled={savingPlace} onClick={closePlaceDialog} type="button" variant="secondary">Cancel</TrippyButton>
+                    <TrippyButton disabled={savingPlace || !placeName.trim() || (placeEntryMode === "google" && !googlePlace) || (placeEntryMode === "url" && !placeVerification)} icon={savingPlace ? Save : Plus} type="submit">{savingPlace ? "Saving" : "Save place"}</TrippyButton>
+                  </div>
+                </form>
+              </div>
+            ) : null}
+
             {editingPlace ? (
               <div aria-label={`Edit ${editingPlace.label || editingPlace.place.name}`} aria-modal="true" className={styles.v2ModalOverlay} role="dialog">
                 <form className={`${styles.v2Modal} ${styles.mediaEditModal} ${styles.placeEditModal}`} onSubmit={savePlaceEdit}>
@@ -1100,30 +1343,21 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
                     <span>Place name</span>
                     <input maxLength={255} onChange={(event) => setEditPlaceName(event.target.value)} required value={editPlaceName} />
                   </label>
-                  <label>
-                    <span>Address</span>
-                    <input onChange={(event) => setEditPlaceAddress(event.target.value)} value={editPlaceAddress} />
-                  </label>
-                  <div className={styles.coordinateFields}>
+                  <details className={styles.editLocationDetails}>
+                    <summary>Location details</summary>
                     <label>
-                      <span>Locality</span>
-                      <input maxLength={255} onChange={(event) => setEditPlaceLocality(event.target.value)} value={editPlaceLocality} />
+                      <span>Address</span>
+                      <input onChange={(event) => setEditPlaceAddress(event.target.value)} value={editPlaceAddress} />
                     </label>
-                    <label>
-                      <span>Country code</span>
-                      <input maxLength={2} onChange={(event) => setEditPlaceCountryCode(event.target.value)} placeholder="ES" value={editPlaceCountryCode} />
-                    </label>
-                  </div>
-                  <div className={styles.coordinateFields}>
-                    <label>
-                      <span>Latitude</span>
-                      <input inputMode="decimal" onChange={(event) => setEditPlaceLatitude(event.target.value)} value={editPlaceLatitude} />
-                    </label>
-                    <label>
-                      <span>Longitude</span>
-                      <input inputMode="decimal" onChange={(event) => setEditPlaceLongitude(event.target.value)} value={editPlaceLongitude} />
-                    </label>
-                  </div>
+                    <div className={styles.coordinateFields}>
+                      <label><span>Locality</span><input maxLength={255} onChange={(event) => setEditPlaceLocality(event.target.value)} value={editPlaceLocality} /></label>
+                      <label><span>Country code</span><input maxLength={2} onChange={(event) => setEditPlaceCountryCode(event.target.value.toUpperCase())} placeholder="ES" value={editPlaceCountryCode} /></label>
+                    </div>
+                    <div className={styles.coordinateFields}>
+                      <label><span>Latitude</span><input inputMode="decimal" onChange={(event) => setEditPlaceLatitude(event.target.value)} value={editPlaceLatitude} /></label>
+                      <label><span>Longitude</span><input inputMode="decimal" onChange={(event) => setEditPlaceLongitude(event.target.value)} value={editPlaceLongitude} /></label>
+                    </div>
+                  </details>
                   <label>
                     <span>Display name for this trip</span>
                     <input onChange={(event) => setEditPlaceLabel(event.target.value)} placeholder={editingPlace.place.name} value={editPlaceLabel} />
@@ -1145,6 +1379,20 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
                     <TrippyButton disabled={savingPlaceEdit} icon={Save} type="submit">{savingPlaceEdit ? "Saving" : "Save place"}</TrippyButton>
                   </div>
                 </form>
+              </div>
+            ) : null}
+
+            {pendingDestinationDelete ? (
+              <div aria-label={`Remove ${pendingDestinationDelete.label}`} aria-modal="true" className={styles.v2ModalOverlay} role="dialog">
+                <div className={styles.v2ConfirmDialog}>
+                  <h2>Remove this destination?</h2>
+                  <p>{pendingDestinationDelete.label} will no longer appear in this trip&apos;s globe route. Saved places and timeline items are not removed.</p>
+                  {destinationError ? <p className={styles.formError}>{destinationError}</p> : null}
+                  <div className={styles.headingActions}>
+                    <TrippyButton disabled={Boolean(deletingDestinationId)} onClick={() => setPendingDestinationDelete(null)} variant="secondary">Cancel</TrippyButton>
+                    <TrippyButton disabled={Boolean(deletingDestinationId)} icon={Trash2} onClick={() => void deleteDestination()} variant="danger">{deletingDestinationId ? "Removing" : "Remove destination"}</TrippyButton>
+                  </div>
+                </div>
               </div>
             ) : null}
 
