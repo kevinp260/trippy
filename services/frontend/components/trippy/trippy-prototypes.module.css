@@ -952,47 +952,6 @@ button.textLink {
   color: var(--trippy-warning);
 }
 
-.tripReferenceDestinations {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  width: 100%;
-}
-
-.tripReferenceDestinations .destinationStop {
-  min-height: 58px;
-  padding: 8px 10px;
-}
-
-.tripReferenceDestinations .destinationPhoto {
-  width: 38px;
-  height: 38px;
-  border: 2px solid white;
-  background-color: #dfe9f2;
-  background-image: url("/trippy/spain-media-sheet.png");
-  background-repeat: no-repeat;
-  background-size: 200% 200%;
-  box-shadow: 0 0 0 1px var(--trippy-border);
-}
-
-.tripReferenceDestinations .destinationPhoto1,
-.tripReferenceDestinations .destinationStopActive > .destinationPhoto1 {
-  background-image: url("/trippy/spain-media-sheet.png");
-  background-position: 0 0;
-}
-
-.tripReferenceDestinations .destinationPhoto2,
-.tripReferenceDestinations .destinationStopActive > .destinationPhoto2 {
-  background-image: url("/trippy/spain-media-sheet.png");
-  background-position: 100% 0;
-}
-
-.tripReferenceDestinations .destinationPhoto3,
-.tripReferenceDestinations .destinationStopActive > .destinationPhoto3 {
-  background-image: url("/trippy/spain-media-sheet.png");
-  background-position: 0 100%;
-}
-
 .tripReferenceMap {
   position: relative;
   min-height: 235px;
@@ -1121,13 +1080,6 @@ button.textLink {
   color: var(--trippy-muted);
 }
 
-.unassignedPlaceDetails {
-  order: 2;
-  border: 1px solid var(--trippy-border);
-  border-radius: 8px;
-  background: var(--trippy-surface);
-}
-
 .globeDestinationsPanel {
   order: 1;
   display: grid;
@@ -1140,25 +1092,6 @@ button.textLink {
 
 .fallbackPanel {
   order: 4;
-}
-
-.unassignedPlaceDetails > summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 0 14px;
-  color: var(--trippy-primary-active);
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.unassignedPlaceDetails[open] > summary {
-  border-bottom: 1px solid var(--trippy-border);
-}
-
-.unassignedPlaceDetails .integrationForm {
-  border: 0;
 }
 
 .globeDestinationsPanel .integrationForm {
@@ -2052,6 +1985,84 @@ button.textLink {
 
 .savedPlaceList {
   display: grid;
+}
+
+.compactPanelActions {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 8px;
+}
+
+.compactPanelActions > button {
+  min-height: 32px;
+  padding: 0 10px;
+}
+
+.compactListSearch {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  margin-bottom: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--trippy-border);
+  border-radius: 6px;
+  color: var(--trippy-muted);
+}
+
+.compactListSearch input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--trippy-text);
+  font: inherit;
+}
+
+.compactListToggle {
+  width: 100%;
+  min-height: 36px;
+  margin-top: 5px;
+  border: 0;
+  border-top: 1px solid var(--trippy-border);
+  background: transparent;
+  color: var(--trippy-primary-active);
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.compactDeleteButton {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid var(--trippy-border);
+  border-radius: 6px;
+  background: var(--trippy-surface);
+  color: var(--trippy-danger);
+  cursor: pointer;
+}
+
+.compactDeleteButton:focus-visible,
+.compactListToggle:focus-visible {
+  outline: 2px solid var(--trippy-primary);
+  outline-offset: 1px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .globeDestinationList,
@@ -3355,6 +3366,123 @@ button.textLink {
   gap: 8px;
 }
 
+.entryDialog {
+  width: min(620px, 100%);
+  max-height: calc(100dvh - 36px);
+  gap: 0;
+  overflow: hidden;
+  padding: 0;
+}
+
+.entryDialog > .entryDialogHeader,
+.entryDialog > .entryDialogBody,
+.entryDialog > .entryDialogActions {
+  display: flex;
+}
+
+.entryDialog > .entryDialogHeader {
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px;
+  border-bottom: 1px solid var(--trippy-border);
+}
+
+.entryDialogHeader h2 {
+  margin-top: 5px;
+  font-size: 21px;
+}
+
+.dialogCloseButton {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  padding: 0;
+  place-items: center;
+  border: 1px solid var(--trippy-border);
+  border-radius: 6px;
+  background: var(--trippy-surface);
+  color: var(--trippy-muted);
+  cursor: pointer;
+}
+
+.entryModeSwitch {
+  display: flex;
+  gap: 4px;
+  padding: 10px 20px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--trippy-border);
+  background: var(--trippy-surface-subtle);
+}
+
+.entryModeSwitch button {
+  min-height: 34px;
+  flex: 1 0 auto;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--trippy-muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.entryModeSwitch button[aria-checked="true"] {
+  border-color: var(--trippy-border);
+  background: var(--trippy-surface);
+  color: var(--trippy-primary-active);
+  box-shadow: 0 1px 3px rgba(20, 42, 56, 0.08);
+}
+
+.entryDialog > .entryDialogBody {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-height: 170px;
+  padding: 18px 20px;
+  overflow-y: auto;
+}
+
+.entryReviewFields,
+.savedDestinationPicker,
+.editLocationDetails {
+  display: grid;
+  gap: 12px;
+}
+
+.entryDialog > .entryDialogActions {
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--trippy-border);
+  background: var(--trippy-surface);
+}
+
+.entryDialog > .formError {
+  margin: 0 20px 10px;
+}
+
+.editLocationDetails {
+  padding: 0;
+  border-top: 1px solid var(--trippy-border);
+  border-bottom: 1px solid var(--trippy-border);
+}
+
+.editLocationDetails > summary {
+  padding: 11px 0;
+  color: var(--trippy-primary-active);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.editLocationDetails[open] {
+  padding-bottom: 12px;
+}
+
 .v2ConfirmDialog {
   display: grid;
   gap: 12px;
@@ -3509,8 +3637,6 @@ button.textLink {
   .tripReferenceFacts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tripReferenceFacts div:nth-child(2) { border-right: 0; }
   .tripReferenceFacts div:nth-child(-n + 2) { border-bottom: 1px solid var(--trippy-border); }
-  .tripReferenceDestinations { display: flex; overflow-x: auto; }
-  .tripReferenceDestinations .destinationStop { min-width: 205px; }
   .tripGuideStrip { grid-template-columns: 1fr; }
   .pageHeading h1 { font-size: 28px; }
   .headingActions { justify-content: flex-start; }
@@ -3590,6 +3716,63 @@ button.textLink {
   }
   .routeLeg > div:nth-of-type(2),
   .routeLeg > a { grid-column: 2; }
+}
+
+@media (max-width: 640px) {
+  .entryDialogOverlay {
+    place-items: stretch;
+    padding: 0;
+  }
+
+  .entryDialog {
+    width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .entryDialog > .entryDialogHeader {
+    padding-top: max(16px, env(safe-area-inset-top));
+    padding-right: max(16px, env(safe-area-inset-right));
+    padding-left: max(16px, env(safe-area-inset-left));
+  }
+
+  .entryModeSwitch {
+    padding-right: max(16px, env(safe-area-inset-right));
+    padding-left: max(16px, env(safe-area-inset-left));
+  }
+
+  .entryDialog > .entryDialogBody {
+    padding-right: max(16px, env(safe-area-inset-right));
+    padding-left: max(16px, env(safe-area-inset-left));
+  }
+
+  .entryDialog > .entryDialogActions {
+    padding-right: max(16px, env(safe-area-inset-right));
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+    padding-left: max(16px, env(safe-area-inset-left));
+  }
+
+  .entryDialogActions > button {
+    flex: 1 1 0;
+  }
+
+  .coordinateFields {
+    grid-template-columns: 1fr;
+  }
+
+  .savedPlaceList article {
+    grid-template-columns: 42px minmax(0, 1fr) auto;
+  }
+
+  .savedPlaceList article > span:nth-of-type(2) {
+    display: none;
+  }
+
+  .savedPlaceActions {
+    grid-column: 2 / -1;
+  }
 }
 
 @media (max-width: 640px), (max-height: 520px) {
