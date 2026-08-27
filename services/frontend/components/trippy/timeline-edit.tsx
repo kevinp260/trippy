@@ -37,17 +37,17 @@ import type {
   TripPlace,
 } from "../../types";
 import {
-  TrippyChecklistRow,
-  TrippyDetailSection,
-  TrippyFact,
-  TrippyFactGrid,
-  TrippyInlineEmpty,
-  TrippyResourceList,
-  TrippyResourceRow,
+  ChecklistRow,
+  DetailSection,
+  Fact,
+  FactGrid,
+  InlineEmpty,
+  ResourceList,
+  ResourceRow,
 } from "./detail-components";
-import styles from "./prototypes.module.css";
-import { formatRequestError, TrippyPageHeading, TrippyRequestSurface } from "./integrated-common";
-import { TrippyBadge, TrippyButton, TrippyIconButton, TrippyLinkButton, TrippyShell } from "./ui";
+import styles from "./styles.module.css";
+import { formatRequestError, PageHeading, RequestSurface } from "./common";
+import { Badge, Button, IconButton, LinkButton, Shell } from "./ui";
 
 function detailSectionTitle(type: TimelineItem["type"]) {
   if (["flight", "train", "bus"].includes(type)) return "Route timing";
@@ -84,7 +84,7 @@ function attachmentSize(size: number) {
   return `${(size / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function TrippyTimelineEdit({ tripId, itemId }: { tripId: string; itemId: string }) {
+export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: string }) {
   const router = useRouter();
   const { authorizedRequest } = useAuth();
   const [item, setItem] = useState<TimelineItem | null>(null);
@@ -310,15 +310,15 @@ export function TrippyTimelineEdit({ tripId, itemId }: { tripId: string; itemId:
 
   return (
     <AuthGuard>
-      <TrippyShell currentTrip={item ? { id: tripId, title: item.trip_title } : null}>
-        <TrippyPageHeading
+      <Shell currentTrip={item ? { id: tripId, title: item.trip_title } : null}>
+        <PageHeading
           actions={
             <>
-              <TrippyLinkButton href={`/trips/${tripId}`} icon={ArrowLeft} variant="secondary">Timeline</TrippyLinkButton>
+              <LinkButton href={`/trips/${tripId}`} icon={ArrowLeft} variant="secondary">Timeline</LinkButton>
               {canEdit && item ? (
-                <TrippyButton icon={editing ? FileText : Pencil} onClick={() => setEditing((current) => !current)} variant={editing ? "secondary" : "primary"}>
+                <Button icon={editing ? FileText : Pencil} onClick={() => setEditing((current) => !current)} variant={editing ? "secondary" : "primary"}>
                   {editing ? "View details" : "Edit item"}
-                </TrippyButton>
+                </Button>
               ) : null}
             </>
           }
@@ -326,19 +326,19 @@ export function TrippyTimelineEdit({ tripId, itemId }: { tripId: string; itemId:
           eyebrow="Timeline item"
           title={plan?.display_title ?? item?.display_title ?? "Item details"}
         />
-        {loading ? <TrippyRequestSurface noun="timeline item" state="loading" /> : null}
-        {!loading && error ? <TrippyRequestSurface error={error} noun="timeline item" onRetry={() => void loadItem()} state="error" /> : null}
+        {loading ? <RequestSurface noun="timeline item" state="loading" /> : null}
+        {!loading && error ? <RequestSurface error={error} noun="timeline item" onRetry={() => void loadItem()} state="error" /> : null}
 
         {!loading && !error && item && source ? (
           editing && canEdit ? (
             <div className={styles.editorWorkspace}>
               <main>
-                <TrippyDetailSection eyebrow="Timeline editor" title={plan ? "Booking plan" : "Item details"}>
+                <DetailSection eyebrow="Timeline editor" title={plan ? "Booking plan" : "Item details"}>
                   <div className={styles.trippyFormBridge}>
                     {plan ? (
                       <TimelinePlanForm
                         embedded
-                        footerAction={<TrippyButton icon={Trash2} onClick={() => setDeleteOpen(true)} type="button" variant="danger">Delete</TrippyButton>}
+                        footerAction={<Button icon={Trash2} onClick={() => setDeleteOpen(true)} type="button" variant="danger">Delete</Button>}
                         knownPlaces={knownPlaces}
                         onOccurrenceStatusChange={updateOccurrenceStatus}
                         onSubmit={updatePlan}
@@ -360,16 +360,16 @@ export function TrippyTimelineEdit({ tripId, itemId }: { tripId: string; itemId:
                       />
                     )}
                   </div>
-                </TrippyDetailSection>
+                </DetailSection>
               </main>
               <aside>
-                <TrippyDetailSection eyebrow="Editing" title="Record context">
-                    <TrippyResourceList>
-                      <TrippyResourceRow icon={FileText} meta={readable(source.type)} title="Item type" />
-                      <TrippyResourceRow icon={CheckSquare} meta={readable(item.status)} title="Current status" />
-                      <TrippyResourceRow icon={MapPin} meta={locationName || [originName, destinationName].filter(Boolean).join(" to ") || "Not set"} title="Location" />
-                    </TrippyResourceList>
-                </TrippyDetailSection>
+                <DetailSection eyebrow="Editing" title="Record context">
+                    <ResourceList>
+                      <ResourceRow icon={FileText} meta={readable(source.type)} title="Item type" />
+                      <ResourceRow icon={CheckSquare} meta={readable(item.status)} title="Current status" />
+                      <ResourceRow icon={MapPin} meta={locationName || [originName, destinationName].filter(Boolean).join(" to ") || "Not set"} title="Location" />
+                    </ResourceList>
+                </DetailSection>
               </aside>
             </div>
           ) : (
@@ -378,8 +378,8 @@ export function TrippyTimelineEdit({ tripId, itemId }: { tripId: string; itemId:
               {resourceError ? <p className={styles.formError}>{resourceError}</p> : null}
               <div className={styles.itemDetailLayout}>
                 <main className={styles.itemDetailMain}>
-                  <TrippyDetailSection
-                    actions={<div className={styles.detailBadges}><TrippyBadge>{readable(source.type)}</TrippyBadge><TrippyBadge tone="info">{readable(item.status)}</TrippyBadge></div>}
+                  <DetailSection
+                    actions={<div className={styles.detailBadges}><Badge>{readable(source.type)}</Badge><Badge tone="info">{readable(item.status)}</Badge></div>}
                     eyebrow="Guide"
                     title="Quick access"
                   >
@@ -389,48 +389,48 @@ export function TrippyTimelineEdit({ tripId, itemId }: { tripId: string; itemId:
                           <span className={styles[`timelineAction${row.tone === "warning" ? "Warning" : row.tone === "accent" ? "Accent" : "Neutral"}`]} key={`${row.label}-${row.timestamp}`}>
                             {row.label}: <strong>{row.value}</strong>
                           </span>
-                        )) : <TrippyInlineEmpty>No time has been set for this item.</TrippyInlineEmpty>}
+                        )) : <InlineEmpty>No time has been set for this item.</InlineEmpty>}
                       </div>
                       <div className={styles.itemActionButtons}>
-                        {primaryTicketLink ? <TrippyLinkButton href={primaryTicketLink} icon={Ticket} rel="noreferrer" target="_blank" variant="secondary">Open ticket</TrippyLinkButton> : null}
-                        {item.primary_ticket_attachment ? <TrippyLinkButton href={`/api/proxy/attachments/${item.primary_ticket_attachment.id}/download/?inline=true`} icon={Download} target="_blank" variant="secondary">Open attachment</TrippyLinkButton> : null}
-                        {source.maps_url ? <TrippyLinkButton href={source.maps_url} icon={MapPin} rel="noreferrer" target="_blank" variant="secondary">Open map</TrippyLinkButton> : null}
-                        {!primaryTicketLink && !item.primary_ticket_attachment && !source.maps_url ? <TrippyInlineEmpty>Ticket and map actions appear when details are available.</TrippyInlineEmpty> : null}
+                        {primaryTicketLink ? <LinkButton href={primaryTicketLink} icon={Ticket} rel="noreferrer" target="_blank" variant="secondary">Open ticket</LinkButton> : null}
+                        {item.primary_ticket_attachment ? <LinkButton href={`/api/proxy/attachments/${item.primary_ticket_attachment.id}/download/?inline=true`} icon={Download} target="_blank" variant="secondary">Open attachment</LinkButton> : null}
+                        {source.maps_url ? <LinkButton href={source.maps_url} icon={MapPin} rel="noreferrer" target="_blank" variant="secondary">Open map</LinkButton> : null}
+                        {!primaryTicketLink && !item.primary_ticket_attachment && !source.maps_url ? <InlineEmpty>Ticket and map actions appear when details are available.</InlineEmpty> : null}
                       </div>
                     </div>
-                  </TrippyDetailSection>
+                  </DetailSection>
 
-                  <TrippyDetailSection
+                  <DetailSection
                     eyebrow="Plan"
                     title={detailSectionTitle(item.type)}
                   >
-                    <TrippyFactGrid>
-                      {item.be_there_at ? <TrippyFact label="Be there" value={formatDateTime(item.be_there_at)} /> : null}
-                      {item.start_at ? <TrippyFact label={item.type === "hotel" ? "Check in" : "Starts / departs"} value={formatDateTime(item.start_at)} /> : null}
-                      {item.end_at ? <TrippyFact label={item.type === "hotel" ? "Check out" : "Ends / arrives"} value={formatDateTime(item.end_at)} /> : null}
-                      {windowNote ? <TrippyFact label="Window" value={windowNote} wide /> : null}
-                      {locationName ? <TrippyFact label="Place" value={locationName} /> : null}
-                      {originName ? <TrippyFact label="From" value={originName} /> : null}
-                      {destinationName ? <TrippyFact label="To" value={destinationName} /> : null}
-                      {source.address ? <TrippyFact label="Address" value={source.address} wide /> : null}
-                    </TrippyFactGrid>
-                  </TrippyDetailSection>
+                    <FactGrid>
+                      {item.be_there_at ? <Fact label="Be there" value={formatDateTime(item.be_there_at)} /> : null}
+                      {item.start_at ? <Fact label={item.type === "hotel" ? "Check in" : "Starts / departs"} value={formatDateTime(item.start_at)} /> : null}
+                      {item.end_at ? <Fact label={item.type === "hotel" ? "Check out" : "Ends / arrives"} value={formatDateTime(item.end_at)} /> : null}
+                      {windowNote ? <Fact label="Window" value={windowNote} wide /> : null}
+                      {locationName ? <Fact label="Place" value={locationName} /> : null}
+                      {originName ? <Fact label="From" value={originName} /> : null}
+                      {destinationName ? <Fact label="To" value={destinationName} /> : null}
+                      {source.address ? <Fact label="Address" value={source.address} wide /> : null}
+                    </FactGrid>
+                  </DetailSection>
 
-                  <TrippyDetailSection
+                  <DetailSection
                     eyebrow="Access"
                     title={bookingSectionTitle(item.type)}
                   >
-                    <TrippyFactGrid>
-                      {source.provider_name ? <TrippyFact label="Provider" value={source.provider_name} /> : null}
-                      {source.reference_code ? <TrippyFact label="Reference" value={source.reference_code} /> : null}
-                      {money ? <TrippyFact label="Cost" value={money} /> : null}
-                      <TrippyFact label="Payment" value={readable(source.payment_status)} />
-                      {source.description ? <TrippyFact label="Notes" value={source.description} wide /> : null}
-                    </TrippyFactGrid>
-                  </TrippyDetailSection>
+                    <FactGrid>
+                      {source.provider_name ? <Fact label="Provider" value={source.provider_name} /> : null}
+                      {source.reference_code ? <Fact label="Reference" value={source.reference_code} /> : null}
+                      {money ? <Fact label="Cost" value={money} /> : null}
+                      <Fact label="Payment" value={readable(source.payment_status)} />
+                      {source.description ? <Fact label="Notes" value={source.description} wide /> : null}
+                    </FactGrid>
+                  </DetailSection>
 
                   {plan?.legs.length ? (
-                    <TrippyDetailSection eyebrow="Route" title="Travel legs">
+                    <DetailSection eyebrow="Route" title="Travel legs">
                       <div className={styles.routeLegList}>
                         {plan.legs.map((leg, index) => (
                           <article className={styles.routeLeg} key={leg.id ?? `${leg.sequence}-${index}`}>
@@ -448,28 +448,28 @@ export function TrippyTimelineEdit({ tripId, itemId }: { tripId: string; itemId:
                           </article>
                         ))}
                       </div>
-                    </TrippyDetailSection>
+                    </DetailSection>
                   ) : null}
 
-                  <TrippyDetailSection
-                    actions={<TrippyBadge>{links.length}</TrippyBadge>}
+                  <DetailSection
+                    actions={<Badge>{links.length}</Badge>}
                     eyebrow="Access"
                     title="Links"
                   >
                     {links.length ? (
-                      <TrippyResourceList>
+                      <ResourceList>
                         {links.map((link) => (
-                          <TrippyResourceRow
+                          <ResourceRow
                             href={link.url}
                             icon={link.link_type === "ticket" ? Ticket : Link2}
                             key={link.id}
                             meta={readable(link.link_type)}
                             title={link.label}
-                            trailing={canEdit ? <TrippyIconButton label={`Delete ${link.label}`} icon={Trash2} onClick={() => void deleteLink(link.id)} /> : null}
+                            trailing={canEdit ? <IconButton label={`Delete ${link.label}`} icon={Trash2} onClick={() => void deleteLink(link.id)} /> : null}
                           />
                         ))}
-                      </TrippyResourceList>
-                    ) : <TrippyInlineEmpty>No links have been added.</TrippyInlineEmpty>}
+                      </ResourceList>
+                    ) : <InlineEmpty>No links have been added.</InlineEmpty>}
                     {canEdit ? (
                       <form className={styles.detailComposer} onSubmit={createLink}>
                         <input aria-label="Link label" onChange={(event) => setLinkDraft((current) => ({ ...current, label: event.target.value }))} placeholder="Label" required value={linkDraft.label} />
@@ -477,47 +477,47 @@ export function TrippyTimelineEdit({ tripId, itemId }: { tripId: string; itemId:
                         <select aria-label="Link type" onChange={(event) => setLinkDraft((current) => ({ ...current, link_type: event.target.value as LinkType }))} value={linkDraft.link_type}>
                           {linkTypes.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                         </select>
-                        <TrippyButton icon={Plus} type="submit" variant="secondary">Add link</TrippyButton>
+                        <Button icon={Plus} type="submit" variant="secondary">Add link</Button>
                       </form>
                     ) : null}
-                  </TrippyDetailSection>
+                  </DetailSection>
 
-                  <TrippyDetailSection
-                    actions={<TrippyBadge tone={item.checklist_open_count ? "warning" : "neutral"}>{item.checklist_open_count} open</TrippyBadge>}
+                  <DetailSection
+                    actions={<Badge tone={item.checklist_open_count ? "warning" : "neutral"}>{item.checklist_open_count} open</Badge>}
                     eyebrow="Preparation"
                     title="Checklist"
                   >
                     {item.checklist_items.length ? item.checklist_items.map((entry) => (
-                      <TrippyChecklistRow
+                      <ChecklistRow
                         checked={entry.is_done}
                         disabled={!canEdit}
                         key={entry.id}
                         onChange={() => void toggleChecklistItem(entry)}
-                        trailing={canEdit ? <TrippyIconButton label={`Delete ${entry.text}`} icon={Trash2} onClick={() => void deleteChecklistItem(entry.id)} /> : null}
+                        trailing={canEdit ? <IconButton label={`Delete ${entry.text}`} icon={Trash2} onClick={() => void deleteChecklistItem(entry.id)} /> : null}
                       >
                         {entry.text}
-                      </TrippyChecklistRow>
-                    )) : <TrippyInlineEmpty>No checklist tasks yet.</TrippyInlineEmpty>}
+                      </ChecklistRow>
+                    )) : <InlineEmpty>No checklist tasks yet.</InlineEmpty>}
                     {canEdit ? (
                       <form className={`${styles.detailComposer} ${styles.detailComposerCompact}`} onSubmit={createChecklistItem}>
                         <input aria-label="Checklist task" onChange={(event) => setChecklistDraft(event.target.value)} placeholder="Add a task" required value={checklistDraft} />
-                        <TrippyButton icon={Plus} type="submit" variant="secondary">Add task</TrippyButton>
+                        <Button icon={Plus} type="submit" variant="secondary">Add task</Button>
                       </form>
                     ) : null}
-                  </TrippyDetailSection>
+                  </DetailSection>
                 </main>
 
                 <aside className={styles.itemDetailAside}>
-                  <TrippyDetailSection eyebrow="Actions" title="Open quickly">
+                  <DetailSection eyebrow="Actions" title="Open quickly">
                     <div className={styles.detailActionList}>
-                      {primaryTicketLink ? <TrippyLinkButton href={primaryTicketLink} icon={Ticket} rel="noreferrer" target="_blank" variant="secondary">Open ticket</TrippyLinkButton> : null}
-                      {source.maps_url ? <TrippyLinkButton href={source.maps_url} icon={MapPin} rel="noreferrer" target="_blank" variant="secondary">Open map</TrippyLinkButton> : null}
-                      {!primaryTicketLink && !source.maps_url ? <TrippyInlineEmpty>Ticket and map actions appear when their details are available.</TrippyInlineEmpty> : null}
+                      {primaryTicketLink ? <LinkButton href={primaryTicketLink} icon={Ticket} rel="noreferrer" target="_blank" variant="secondary">Open ticket</LinkButton> : null}
+                      {source.maps_url ? <LinkButton href={source.maps_url} icon={MapPin} rel="noreferrer" target="_blank" variant="secondary">Open map</LinkButton> : null}
+                      {!primaryTicketLink && !source.maps_url ? <InlineEmpty>Ticket and map actions appear when their details are available.</InlineEmpty> : null}
                     </div>
-                  </TrippyDetailSection>
+                  </DetailSection>
 
                   {plan?.timeline_items.length ? (
-                    <TrippyDetailSection actions={<TrippyBadge>{plan.timeline_items.length}</TrippyBadge>} eyebrow="Timeline" title="Generated moments">
+                    <DetailSection actions={<Badge>{plan.timeline_items.length}</Badge>} eyebrow="Timeline" title="Generated moments">
                       <div className={styles.occurrenceList}>
                         {plan.timeline_items.map((occurrence) => (
                           <div className={`${styles.occurrenceRow} ${occurrence.id === item.id ? styles.occurrenceCurrent : ""}`} key={occurrence.id}>
@@ -529,28 +529,28 @@ export function TrippyTimelineEdit({ tripId, itemId }: { tripId: string; itemId:
                               >
                                 {occurrence.status === "completed" ? "Completed" : "Mark done"}
                               </button>
-                            ) : <TrippyBadge>{readable(occurrence.status)}</TrippyBadge>}
+                            ) : <Badge>{readable(occurrence.status)}</Badge>}
                           </div>
                         ))}
                       </div>
-                    </TrippyDetailSection>
+                    </DetailSection>
                   ) : null}
 
-                  <TrippyDetailSection actions={<TrippyBadge>{attachments.length}</TrippyBadge>} eyebrow="Documents" title="Attachments">
+                  <DetailSection actions={<Badge>{attachments.length}</Badge>} eyebrow="Documents" title="Attachments">
                     {attachments.length ? (
-                      <TrippyResourceList>
+                      <ResourceList>
                         {attachments.map((attachment) => (
-                          <TrippyResourceRow
+                          <ResourceRow
                             icon={Download}
                             key={attachment.id}
                             meta={`${readable(attachment.attachment_type)} · ${attachmentSize(attachment.size_bytes)}`}
                             onOpen={() => window.open(`/api/proxy/attachments/${attachment.id}/download/?inline=true`, "_blank", "noopener,noreferrer")}
                             title={attachment.original_filename}
-                            trailing={canEdit ? <TrippyIconButton label={`Delete ${attachment.original_filename}`} icon={Trash2} onClick={() => void deleteAttachment(attachment.id)} /> : null}
+                            trailing={canEdit ? <IconButton label={`Delete ${attachment.original_filename}`} icon={Trash2} onClick={() => void deleteAttachment(attachment.id)} /> : null}
                           />
                         ))}
-                      </TrippyResourceList>
-                    ) : <TrippyInlineEmpty>No attachments have been uploaded.</TrippyInlineEmpty>}
+                      </ResourceList>
+                    ) : <InlineEmpty>No attachments have been uploaded.</InlineEmpty>}
                     {canEdit ? (
                       <label className={styles.detailUpload}>
                         <Upload aria-hidden="true" size={16} />
@@ -558,29 +558,29 @@ export function TrippyTimelineEdit({ tripId, itemId }: { tripId: string; itemId:
                         <input accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={uploadAttachment} type="file" />
                       </label>
                     ) : null}
-                  </TrippyDetailSection>
+                  </DetailSection>
 
-                  <TrippyDetailSection eyebrow="Record" title="Item metadata">
-                    <TrippyResourceList>
-                      <TrippyResourceRow icon={CalendarClock} meta={formatDateTime(source.updated_at)} title="Last updated" />
-                      <TrippyResourceRow icon={WalletCards} meta={readable(source.payment_status)} title={money || "No cost recorded"} />
-                      <TrippyResourceRow icon={CheckSquare} meta={readable(item.status)} title="Timeline status" />
-                    </TrippyResourceList>
-                  </TrippyDetailSection>
+                  <DetailSection eyebrow="Record" title="Item metadata">
+                    <ResourceList>
+                      <ResourceRow icon={CalendarClock} meta={formatDateTime(source.updated_at)} title="Last updated" />
+                      <ResourceRow icon={WalletCards} meta={readable(source.payment_status)} title={money || "No cost recorded"} />
+                      <ResourceRow icon={CheckSquare} meta={readable(item.status)} title="Timeline status" />
+                    </ResourceList>
+                  </DetailSection>
 
                   <details className={styles.advancedDataDetails}>
                     <summary>Advanced map/data details</summary>
-                    <TrippyFactGrid>
-                      <TrippyFact label="Timezone" value={source.timezone || item.trip_timezone} />
-                      <TrippyFact label="Manual order" value={String(source.manual_order)} />
-                      {item.placement_note ? <TrippyFact label="Timeline placement" value={item.placement_note} wide /> : null}
-                      {coordinateValue ? <TrippyFact label="Coordinates" value={coordinateValue} /> : null}
-                      {source.maps_url ? <TrippyFact label="Map URL" value={source.maps_url} wide /> : null}
-                    </TrippyFactGrid>
+                    <FactGrid>
+                      <Fact label="Timezone" value={source.timezone || item.trip_timezone} />
+                      <Fact label="Manual order" value={String(source.manual_order)} />
+                      {item.placement_note ? <Fact label="Timeline placement" value={item.placement_note} wide /> : null}
+                      {coordinateValue ? <Fact label="Coordinates" value={coordinateValue} /> : null}
+                      {source.maps_url ? <Fact label="Map URL" value={source.maps_url} wide /> : null}
+                    </FactGrid>
                   </details>
 
                   {canEdit ? (
-                    <TrippyButton icon={Trash2} onClick={() => setDeleteOpen(true)} variant="danger">Delete item</TrippyButton>
+                    <Button icon={Trash2} onClick={() => setDeleteOpen(true)} variant="danger">Delete item</Button>
                   ) : null}
                 </aside>
               </div>
@@ -594,13 +594,13 @@ export function TrippyTimelineEdit({ tripId, itemId }: { tripId: string; itemId:
               <h2>Delete this item?</h2>
               <p>{plan ? "Every timeline moment generated by this plan will be removed." : "This timeline item will be removed."}</p>
               <div>
-                <TrippyButton disabled={deleting} onClick={() => setDeleteOpen(false)} variant="secondary">Cancel</TrippyButton>
-                <TrippyButton disabled={deleting} icon={Trash2} onClick={deleteItem} variant="danger">{deleting ? "Deleting" : "Delete"}</TrippyButton>
+                <Button disabled={deleting} onClick={() => setDeleteOpen(false)} variant="secondary">Cancel</Button>
+                <Button disabled={deleting} icon={Trash2} onClick={deleteItem} variant="danger">{deleting ? "Deleting" : "Delete"}</Button>
               </div>
             </div>
           </div>
         ) : null}
-      </TrippyShell>
+      </Shell>
     </AuthGuard>
   );
 }

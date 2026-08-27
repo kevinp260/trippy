@@ -5,7 +5,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Globe2, LocateFixed,
 import type { GeoJSONSource, Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { TrippyBadge, TrippyIconButton } from "../ui";
+import { Badge, IconButton } from "../ui";
 import { arcFeatureCollection, destinationFeatureCollection } from "./map-geometry";
 import { getMapDestination, getMapTrip, mapTrips, type MapDestination, type MapTrip } from "./map-data";
 import styles from "./maps.module.css";
@@ -696,9 +696,9 @@ export function MapLibreGlobe({
         </div>
       ) : (
         <div className={styles.globeControls}>
-          <TrippyIconButton icon={ZoomIn} label="Zoom globe in" onClick={() => changeZoom(1)} />
-          <TrippyIconButton icon={ZoomOut} label="Zoom globe out" onClick={() => changeZoom(-1)} />
-          <TrippyIconButton icon={RotateCcw} label="Reset globe view" onClick={resetCamera} />
+          <IconButton icon={ZoomIn} label="Zoom globe in" onClick={() => changeZoom(1)} />
+          <IconButton icon={ZoomOut} label="Zoom globe out" onClick={() => changeZoom(-1)} />
+          <IconButton icon={RotateCcw} label="Reset globe view" onClick={resetCamera} />
         </div>
       )}
       <div aria-label="Trip destinations" className={styles.destinationChooser} role="group">
@@ -713,7 +713,7 @@ export function MapLibreGlobe({
           </button>
         ))}
       </div>
-      <div className={styles.providerLabel}><TrippyBadge tone="success">MapLibre globe</TrippyBadge><span>Drag · tilt · zoom</span></div>
+      <div className={styles.providerLabel}><Badge tone="success">MapLibre globe</Badge><span>Drag · tilt · zoom</span></div>
     </div>
   );
 }
@@ -740,7 +740,7 @@ function GlobeFallback({
       <div className={styles.fallbackMessage}>
         <span className={styles.fallbackIcon}><LocateFixed aria-hidden="true" size={20} /></span>
         <div>
-          <TrippyBadge tone={reason === "unlocated" ? "info" : "warning"}>{reason === "unlocated" ? "Location details needed" : "Globe unavailable"}</TrippyBadge>
+          <Badge tone={reason === "unlocated" ? "info" : "warning"}>{reason === "unlocated" ? "Location details needed" : "Globe unavailable"}</Badge>
           <h3>{trip.title}</h3>
           <p>{reason === "unlocated" ? "Saved trip labels are available. Add coordinates when the exact location is known." : "Choose a destination from the saved trip overview."}</p>
         </div>

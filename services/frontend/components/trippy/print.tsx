@@ -12,11 +12,11 @@ import { formatDate, formatDateTime, formatMoney } from "../../lib/formatters";
 import type { TimelineItem, Trip, TripOverviewResponse, TripSummary } from "../../types";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
-import { TrippyDetailSection, TrippyFact, TrippyFactGrid } from "./detail-components";
-import { formatRequestError, TrippyPageHeading, TrippyRequestSurface } from "./integrated-common";
-import styles from "./prototypes.module.css";
-import { TrippyBadge, TrippyButton, TrippyLinkButton, TrippyShell } from "./ui";
-import { TrippyTravelIcon } from "./travel-components";
+import { DetailSection, Fact, FactGrid } from "./detail-components";
+import { formatRequestError, PageHeading, RequestSurface } from "./common";
+import styles from "./styles.module.css";
+import { Badge, Button, LinkButton, Shell } from "./ui";
+import { TravelIcon } from "./travel-components";
 
 function buildDateRange(trip: Trip) {
   if (!trip.start_date && !trip.end_date) return "Open dates";
@@ -31,7 +31,7 @@ function statusTone(status: TimelineItem["status"]): "neutral" | "info" | "succe
   return "neutral";
 }
 
-export function TrippyPrint({ tripId }: { tripId: string }) {
+export function Print({ tripId }: { tripId: string }) {
   const { authorizedRequest } = useAuth();
   const [trip, setTrip] = useState<Trip | null>(null);
   const [timeline, setTimeline] = useState<TimelineItem[]>([]);
@@ -64,12 +64,12 @@ export function TrippyPrint({ tripId }: { tripId: string }) {
 
   return (
     <AuthGuard>
-      <TrippyShell currentTrip={trip}>
-        <TrippyPageHeading
+      <Shell currentTrip={trip}>
+        <PageHeading
           actions={
             <div className={`${styles.headingActions} ${styles.v2PrintToolbar}`}>
-              <TrippyLinkButton href={`/trips/${tripId}`} icon={ArrowLeft} variant="secondary">Trip</TrippyLinkButton>
-              <TrippyButton icon={Printer} onClick={() => window.print()}>Print</TrippyButton>
+              <LinkButton href={`/trips/${tripId}`} icon={ArrowLeft} variant="secondary">Trip</LinkButton>
+              <Button icon={Printer} onClick={() => window.print()}>Print</Button>
             </div>
           }
           copy={trip?.description || "A clean print-friendly itinerary with the useful timings, locations, booking facts, and notes."}
@@ -77,19 +77,19 @@ export function TrippyPrint({ tripId }: { tripId: string }) {
           title={trip?.title ?? "Print itinerary"}
         />
 
-        {loading ? <TrippyRequestSurface noun="itinerary" state="loading" /> : null}
-        {!loading && error ? <TrippyRequestSurface error={error} noun="itinerary" onRetry={() => void loadPrintData()} state="error" /> : null}
+        {loading ? <RequestSurface noun="itinerary" state="loading" /> : null}
+        {!loading && error ? <RequestSurface error={error} noun="itinerary" onRetry={() => void loadPrintData()} state="error" /> : null}
 
         {!loading && !error && trip ? (
           <article className={styles.v2PrintLayout}>
-            <TrippyDetailSection eyebrow="Summary" title="Trip frame">
-              <TrippyFactGrid>
-                <TrippyFact label="Dates" value={buildDateRange(trip)} />
-                <TrippyFact label="Timeline items" value={summary?.totals.items ?? timeline.length} />
-                <TrippyFact label="Location" value={trip.main_location || "Flexible"} />
-                <TrippyFact label="Timezone" value={trip.timezone} />
-              </TrippyFactGrid>
-            </TrippyDetailSection>
+            <DetailSection eyebrow="Summary" title="Trip frame">
+              <FactGrid>
+                <Fact label="Dates" value={buildDateRange(trip)} />
+                <Fact label="Timeline items" value={summary?.totals.items ?? timeline.length} />
+                <Fact label="Location" value={trip.main_location || "Flexible"} />
+                <Fact label="Timezone" value={trip.timezone} />
+              </FactGrid>
+            </DetailSection>
 
             {summary?.next_upcoming_item ? (
               <section className={styles.v2PrintCallout}>
@@ -109,7 +109,7 @@ export function TrippyPrint({ tripId }: { tripId: string }) {
                   <article className={styles.v2PrintItem} key={item.id}>
                     <header className={styles.v2PrintItemHeader}>
                       <div className={styles.v2PrintTitleRow}>
-                        <TrippyTravelIcon type={item.type} />
+                        <TravelIcon type={item.type} />
                         <div>
                           {actionRows.length ? (
                             <div className={styles.v2PrintActionStack}>
@@ -129,8 +129,8 @@ export function TrippyPrint({ tripId }: { tripId: string }) {
                         </div>
                       </div>
                       <div className={styles.detailBadges}>
-                        <TrippyBadge>{item.type}</TrippyBadge>
-                        <TrippyBadge tone={statusTone(item.status)}>{item.status}</TrippyBadge>
+                        <Badge>{item.type}</Badge>
+                        <Badge tone={statusTone(item.status)}>{item.status}</Badge>
                       </div>
                     </header>
 
@@ -148,7 +148,7 @@ export function TrippyPrint({ tripId }: { tripId: string }) {
             </section>
           </article>
         ) : null}
-      </TrippyShell>
+      </Shell>
     </AuthGuard>
   );
 }

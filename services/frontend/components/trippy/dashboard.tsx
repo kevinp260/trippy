@@ -10,11 +10,11 @@ import { useAuth } from "../layout/auth-provider";
 import { GoogleTripMap } from "./maps/google-trip-map";
 import { MapLibreGlobe } from "./maps/maplibre-globe";
 import type { MapDestination } from "./maps/map-data";
-import styles from "./prototypes.module.css";
+import styles from "./styles.module.css";
 import { globeTripFallback, globeTripsToMapTrips, tripDateRange, tripMapDataToPlaces, tripStatus } from "./data";
-import { formatRequestError, TrippyRequestSurface } from "./integrated-common";
-import { TrippyMetricCard } from "./travel-components";
-import { TrippyBadge, TrippyShell } from "./ui";
+import { formatRequestError, RequestSurface } from "./common";
+import { MetricCard } from "./travel-components";
+import { Badge, Shell } from "./ui";
 
 function statusTone(status: string): "neutral" | "info" | "success" {
   if (status === "Current") return "info";
@@ -22,7 +22,7 @@ function statusTone(status: string): "neutral" | "info" | "success" {
   return "neutral";
 }
 
-export function TrippyDashboard() {
+export function Dashboard() {
   const { authorizedRequest, isAuthenticated, ready } = useAuth();
   const [trips, setTrips] = useState<GlobeTrip[]>([]);
   const [loading, setLoading] = useState(true);
@@ -110,10 +110,10 @@ export function TrippyDashboard() {
   const memoryCount = trips.reduce((count, trip) => count + (trip.media_count ?? 0), 0);
   return (
     <AuthGuard>
-      <TrippyShell currentTrip={selectedTrip} fullBleed>
-        {loading ? <TrippyRequestSurface noun="trips" state="loading" /> : null}
+      <Shell currentTrip={selectedTrip} fullBleed>
+        {loading ? <RequestSurface noun="trips" state="loading" /> : null}
         {!loading && error && !trips.length ? (
-          <TrippyRequestSurface error={error} noun="trips" onRetry={() => setReloadKey((value) => value + 1)} state="error" />
+          <RequestSurface error={error} noun="trips" onRetry={() => setReloadKey((value) => value + 1)} state="error" />
         ) : null}
         {!loading && !error ? (
           <>
@@ -135,7 +135,7 @@ export function TrippyDashboard() {
                       trips={visibleGlobeTrips}
                     />
                   ) : mapLoading ? (
-                    <TrippyRequestSurface noun="trip map" state="loading" />
+                    <RequestSurface noun="trip map" state="loading" />
                   ) : detailedPlaces.length ? (
                     <GoogleTripMap
                       onBack={() => setMapMode("globe")}
@@ -143,14 +143,14 @@ export function TrippyDashboard() {
                       tripId={selectedTripId}
                     />
                   ) : (
-                    <TrippyRequestSurface backHref={`/trips/${selectedTripId}`} noun="located trip places" state="empty" />
+                    <RequestSurface backHref={`/trips/${selectedTripId}`} noun="located trip places" state="empty" />
                   )}
                 </div>
 
                 <section aria-label="Travel summary" className={styles.dashboardGlobeStats}>
-                  <TrippyMetricCard href="/trips" icon={Plane} label="Total trips" tone="blue" value={trips.length} />
-                  <TrippyMetricCard href={selectedTrip ? `/trips/${selectedTrip.id}` : "/trips"} icon={MapPinned} label="Destinations" tone="teal" value={destinationCount} />
-                  <TrippyMetricCard href={selectedTrip ? `/trips/${selectedTrip.id}/memories` : "/trips"} icon={ImageIcon} label="Memories" tone="orange" value={memoryCount} />
+                  <MetricCard href="/trips" icon={Plane} label="Total trips" tone="blue" value={trips.length} />
+                  <MetricCard href={selectedTrip ? `/trips/${selectedTrip.id}` : "/trips"} icon={MapPinned} label="Destinations" tone="teal" value={destinationCount} />
+                  <MetricCard href={selectedTrip ? `/trips/${selectedTrip.id}/memories` : "/trips"} icon={ImageIcon} label="Memories" tone="orange" value={memoryCount} />
                 </section>
 
                 {mapMode === "globe" && selectedTrip ? (
@@ -177,7 +177,7 @@ export function TrippyDashboard() {
                 ) : mapMode === "globe" ? (
                   <article className={styles.globeSelection}>
                     <div className={styles.selectionTop}>
-                      <TrippyBadge tone="info">Start here</TrippyBadge>
+                      <Badge tone="info">Start here</Badge>
                     </div>
                     <h2>No trips yet</h2>
                     <p>Create a trip to place its destinations on your travel world.</p>
@@ -209,7 +209,7 @@ export function TrippyDashboard() {
                             style={trip.cover_image ? { backgroundImage: `url(${encodeURI(trip.cover_image)})` } : undefined}
                           />
                           <span><strong>{trip.title}</strong><small>{tripDateRange(trip)}</small></span>
-                          <TrippyBadge tone={statusTone(tripStatus(trip))}>{tripStatus(trip)}</TrippyBadge>
+                          <Badge tone={statusTone(tripStatus(trip))}>{tripStatus(trip)}</Badge>
                         </button>
                       ))}
                     </div>
@@ -222,7 +222,7 @@ export function TrippyDashboard() {
             </section>
           </>
         ) : null}
-      </TrippyShell>
+      </Shell>
     </AuthGuard>
   );
 }

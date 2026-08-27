@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 
 import styles from "./ui.module.css";
 
-export function TrippyDetailSection({
+export function DetailSection({
   title,
   eyebrow,
   actions,
@@ -29,11 +29,11 @@ export function TrippyDetailSection({
   );
 }
 
-export function TrippyFactGrid({ children }: { children: ReactNode }) {
+export function FactGrid({ children }: { children: ReactNode }) {
   return <dl className={styles.factGrid}>{children}</dl>;
 }
 
-export function TrippyFact({
+export function Fact({
   label,
   value,
   wide = false,
@@ -50,11 +50,11 @@ export function TrippyFact({
   );
 }
 
-export function TrippyResourceList({ children }: { children: ReactNode }) {
+export function ResourceList({ children }: { children: ReactNode }) {
   return <div className={styles.resourceList}>{children}</div>;
 }
 
-export function TrippyResourceRow({
+export function ResourceRow({
   icon: Icon,
   title,
   meta,
@@ -94,11 +94,11 @@ export function TrippyResourceRow({
   );
 }
 
-export function TrippyInlineEmpty({ children }: { children: ReactNode }) {
+export function InlineEmpty({ children }: { children: ReactNode }) {
   return <p className={styles.inlineEmpty}>{children}</p>;
 }
 
-export function TrippyChecklistRow({
+export function ChecklistRow({
   checked,
   children,
   disabled,

@@ -3,7 +3,7 @@
 import { ArrowLeft, Building2, CloudOff, ExternalLink, LocateFixed, MapPin, Navigation, TrainFront } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { TrippyBadge, TrippyButton, TrippyIconButton } from "../ui";
+import { Badge, Button, IconButton } from "../ui";
 import { buildExternalMapUrl, getMapTrip, tripMapPlaces, type MapDestination } from "./map-data";
 import { loadGoogleMapLibraries } from "./google-loader";
 import styles from "./maps.module.css";
@@ -112,7 +112,7 @@ export function GoogleTripMap({
       <div aria-label="Detailed trip map" className={styles.googleCanvas} ref={containerRef} role="application" />
       {status === "loading" ? <div className={styles.mapLoading}><LocateFixed aria-hidden="true" size={22} /><strong>Loading trip map</strong><span>Requesting Google Maps</span></div> : null}
       <div className={styles.mapTopControls}>
-        <TrippyButton icon={ArrowLeft} onClick={onBack} variant="secondary">Back to globe</TrippyButton>
+        <Button icon={ArrowLeft} onClick={onBack} variant="secondary">Back to globe</Button>
         <label className={styles.trafficToggle}>
           <input checked={trafficEnabled} onChange={(event) => setTrafficEnabled(event.target.checked)} type="checkbox" />
           <span>Traffic</span>
@@ -130,7 +130,7 @@ export function GoogleTripMap({
           );
         })}
       </div>
-      <div className={styles.providerLabel}><TrippyBadge tone="info">Google map</TrippyBadge><span>{places.length} trip places</span></div>
+      <div className={styles.providerLabel}><Badge tone="info">Google map</Badge><span>{places.length} trip places</span></div>
     </div>
   );
 }
@@ -169,8 +169,8 @@ function GoogleMapFallback({
       </div>
       {!compact ? <div className={styles.placeFallbackPanel}>
         <div className={styles.placeFallbackHeader}>
-          <div><TrippyBadge tone="warning">Provider off</TrippyBadge><h3>Trip places</h3></div>
-          <TrippyIconButton icon={ArrowLeft} label="Back to globe" onClick={onBack} />
+          <div><Badge tone="warning">Provider off</Badge><h3>Trip places</h3></div>
+          <IconButton icon={ArrowLeft} label="Back to globe" onClick={onBack} />
         </div>
         <div className={styles.fallbackPlaceList}>
           {places.map((place, index) => {

@@ -7,10 +7,10 @@ import type { GlobeResponse, GlobeTrip, TimelineItem, TripDashboardResponse, Tri
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import { GoogleTripMap } from "./maps/google-trip-map";
-import styles from "./prototypes.module.css";
+import styles from "./styles.module.css";
 import { timelineLocation, timelineTime, tripMapDataToPlaces, tripStatus } from "./data";
-import { formatRequestError, TrippyPageHeading, TrippyRequestSurface } from "./integrated-common";
-import { TrippyBadge, TrippyLinkButton, TrippyShell } from "./ui";
+import { formatRequestError, PageHeading, RequestSurface } from "./common";
+import { Badge, LinkButton, Shell } from "./ui";
 
 function weatherLabel(code: number | null | undefined) {
   if (code === 0) return "Clear";
@@ -34,7 +34,7 @@ function nextImportantItem(items: TimelineItem[], lodging: TimelineItem | null) 
     ?? null;
 }
 
-export function TrippyToday() {
+export function Today() {
   const { authorizedRequest, isAuthenticated, ready } = useAuth();
   const [trip, setTrip] = useState<GlobeTrip | null>(null);
   const [dashboard, setDashboard] = useState<TripDashboardResponse | null>(null);
@@ -86,25 +86,25 @@ export function TrippyToday() {
 
   return (
     <AuthGuard>
-      <TrippyShell currentTrip={trip}>
+      <Shell currentTrip={trip}>
         {trip && dashboard ? (
-          <TrippyPageHeading
+          <PageHeading
             actions={weather?.status === "ready" && weather.current ? (
-              <TrippyBadge tone="success">
+              <Badge tone="success">
                 {Math.round(weather.current.temperature)}{weather.current.units.temperature} · {weatherLabel(weather.current.weather_code)}
-              </TrippyBadge>
-            ) : <TrippyBadge tone="neutral">Weather unavailable</TrippyBadge>}
+              </Badge>
+            ) : <Badge tone="neutral">Weather unavailable</Badge>}
             copy={`${dashboard.date} · ${dashboard.timezone}`}
             eyebrow={trip.title}
             title={`Today in ${contextLabel}`}
           />
         ) : null}
 
-        {loading ? <TrippyRequestSurface noun="today's plans" state="loading" /> : null}
+        {loading ? <RequestSurface noun="today's plans" state="loading" /> : null}
         {!loading && error ? (
-          <TrippyRequestSurface error={error} noun="today's plans" onRetry={() => setReloadKey((value) => value + 1)} state="error" />
+          <RequestSurface error={error} noun="today's plans" onRetry={() => setReloadKey((value) => value + 1)} state="error" />
         ) : null}
-        {!loading && !error && !trip ? <TrippyRequestSurface noun="trips" state="empty" /> : null}
+        {!loading && !error && !trip ? <RequestSurface noun="trips" state="empty" /> : null}
 
         {!loading && !error && trip && dashboard ? (
           <>
@@ -116,8 +116,8 @@ export function TrippyToday() {
                     <h2>{nextItem.be_there_at ? `Be there by ${timelineTime(nextItem)}` : nextItem.display_title}</h2>
                     <p>{nextItem.display_title} · {timelineLocation(nextItem)}</p>
                     <div className={styles.headingActions}>
-                      {nextItem.primary_ticket_url ? <TrippyLinkButton href={nextItem.primary_ticket_url} icon={Ticket} rel="noreferrer" target="_blank" variant="secondary">Ticket</TrippyLinkButton> : null}
-                      {nextItem.maps_url ? <TrippyLinkButton href={nextItem.maps_url} icon={MapPin} rel="noreferrer" target="_blank" variant="secondary">Map</TrippyLinkButton> : null}
+                      {nextItem.primary_ticket_url ? <LinkButton href={nextItem.primary_ticket_url} icon={Ticket} rel="noreferrer" target="_blank" variant="secondary">Ticket</LinkButton> : null}
+                      {nextItem.maps_url ? <LinkButton href={nextItem.maps_url} icon={MapPin} rel="noreferrer" target="_blank" variant="secondary">Map</LinkButton> : null}
                     </div>
                   </>
                 ) : (
@@ -128,7 +128,7 @@ export function TrippyToday() {
                 <div className={styles.integratedMapCompact}>
                   <GoogleTripMap onBack={() => { window.location.href = "/globe"; }} places={mapPlaces} tripId={trip.id} />
                 </div>
-              ) : <TrippyRequestSurface noun="located trip places" state="empty" />}
+              ) : <RequestSurface noun="located trip places" state="empty" />}
             </section>
 
             <section className={styles.currentCards}>
@@ -137,27 +137,27 @@ export function TrippyToday() {
                 <span className={styles.eyebrow}>Current lodging</span>
                 <h2>{dashboard.current_lodging?.display_title || "Not scheduled"}</h2>
                 <p>{dashboard.current_lodging ? timelineLocation(dashboard.current_lodging) : "No lodging appears on today's timeline."}</p>
-                <TrippyLinkButton href={`/trips/${trip.id}`} variant="tertiary">View trip <ArrowRight aria-hidden="true" size={15} /></TrippyLinkButton>
+                <LinkButton href={`/trips/${trip.id}`} variant="tertiary">View trip <ArrowRight aria-hidden="true" size={15} /></LinkButton>
               </article>
               <article>
                 <span className={styles.currentIcon}><TrainFront aria-hidden="true" size={19} /></span>
                 <span className={styles.eyebrow}>Important later</span>
                 <h2>{importantItem?.display_title || "No later transport"}</h2>
                 <p>{importantItem ? `${timelineTime(importantItem)} · ${timelineLocation(importantItem)}` : "Nothing else is timed today."}</p>
-                {importantItem?.primary_ticket_url ? <TrippyLinkButton href={importantItem.primary_ticket_url} rel="noreferrer" target="_blank" variant="tertiary">Open ticket <ArrowRight aria-hidden="true" size={15} /></TrippyLinkButton> : null}
+                {importantItem?.primary_ticket_url ? <LinkButton href={importantItem.primary_ticket_url} rel="noreferrer" target="_blank" variant="tertiary">Open ticket <ArrowRight aria-hidden="true" size={15} /></LinkButton> : null}
               </article>
               <article>
                 <span className={styles.currentIcon}><Clock3 aria-hidden="true" size={19} /></span>
                 <span className={styles.eyebrow}>Schedule</span>
                 <h2>{dashboard.today_items.length} items today</h2>
                 <p>{dashboard.summary.tight_gap_warnings.length ? `${dashboard.summary.tight_gap_warnings.length} tight gap warning.` : "No tight gaps detected."}</p>
-                <TrippyLinkButton href={`/trips/${trip.id}`} variant="tertiary">Full timeline <ArrowRight aria-hidden="true" size={15} /></TrippyLinkButton>
+                <LinkButton href={`/trips/${trip.id}`} variant="tertiary">Full timeline <ArrowRight aria-hidden="true" size={15} /></LinkButton>
               </article>
             </section>
 
             <section className={styles.todayGrid}>
               <div className={styles.dayTimeline}>
-                <div className={styles.sectionHeading}><div><span className={styles.eyebrow}>Local time</span><h2>Day timeline</h2></div><TrippyBadge tone="info">{contextLabel}</TrippyBadge></div>
+                <div className={styles.sectionHeading}><div><span className={styles.eyebrow}>Local time</span><h2>Day timeline</h2></div><Badge tone="info">{contextLabel}</Badge></div>
                 {dashboard.today_items.length ? dashboard.today_items.map((item) => {
                   const isNext = item.id === dashboard.summary.next_upcoming_item?.id;
                   return (
@@ -165,10 +165,10 @@ export function TrippyToday() {
                       <time>{timelineTime(item)}</time>
                       <span className={styles.dayDot}>{item.status === "completed" ? <CheckCircle2 aria-hidden="true" size={16} /> : null}</span>
                       <div><strong>{item.display_title}</strong><span>{timelineLocation(item)}</span></div>
-                      <TrippyBadge tone={isNext ? "warning" : item.status === "completed" ? "success" : "neutral"}>{isNext ? "Next" : item.status}</TrippyBadge>
+                      <Badge tone={isNext ? "warning" : item.status === "completed" ? "success" : "neutral"}>{isNext ? "Next" : item.status}</Badge>
                     </div>
                   );
-                }) : <TrippyRequestSurface noun="plans for today" state="empty" />}
+                }) : <RequestSurface noun="plans for today" state="empty" />}
               </div>
 
               <aside className={styles.reminders}>
@@ -177,18 +177,18 @@ export function TrippyToday() {
                   <article key={`${warning.item_id}-${warning.next_item_id}`}>
                     <span className={styles.reminderIcon}><Clock3 aria-hidden="true" size={19} /></span>
                     <div><strong>Tight gap</strong><p>{warning.text}</p></div>
-                    <TrippyBadge tone="warning">{warning.minutes} min</TrippyBadge>
+                    <Badge tone="warning">{warning.minutes} min</Badge>
                   </article>
                 ))}
                 {dashboard.summary.missing_information.slice(0, 3).map((warning) => (
                   <article key={warning}>
                     <span className={styles.reminderIcon}><CircleAlert aria-hidden="true" size={19} /></span>
                     <div><strong>Missing detail</strong><p>{warning}</p></div>
-                    <TrippyBadge>Plan</TrippyBadge>
+                    <Badge>Plan</Badge>
                   </article>
                 ))}
                 {!dashboard.summary.tight_gap_warnings.length && !dashboard.summary.missing_information.length ? (
-                  <article><span className={styles.reminderIcon}><CheckCircle2 aria-hidden="true" size={19} /></span><div><strong>No active alerts</strong><p>The saved schedule has no current warnings.</p></div><TrippyBadge tone="success">Ready</TrippyBadge></article>
+                  <article><span className={styles.reminderIcon}><CheckCircle2 aria-hidden="true" size={19} /></span><div><strong>No active alerts</strong><p>The saved schedule has no current warnings.</p></div><Badge tone="success">Ready</Badge></article>
                 ) : null}
                 {weather?.status === "ready" ? (
                   <p className={styles.weatherAttribution}>Updated {weather.fetched_at ? new Date(weather.fetched_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "recently"} · {weather.attribution.url ? <a href={weather.attribution.url} rel="noreferrer" target="_blank">{weather.attribution.name}</a> : weather.attribution.name}</p>
@@ -197,7 +197,7 @@ export function TrippyToday() {
             </section>
           </>
         ) : null}
-      </TrippyShell>
+      </Shell>
     </AuthGuard>
   );
 }

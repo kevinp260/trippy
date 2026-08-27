@@ -8,12 +8,12 @@ import { TripForm } from "../forms/trip-form";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import type { Trip } from "../../types";
-import { TrippyDetailSection, TrippyResourceList, TrippyResourceRow } from "./detail-components";
-import styles from "./prototypes.module.css";
-import { formatRequestError, TrippyPageHeading, TrippyRequestSurface } from "./integrated-common";
-import { TrippyLinkButton, TrippyShell } from "./ui";
+import { DetailSection, ResourceList, ResourceRow } from "./detail-components";
+import styles from "./styles.module.css";
+import { formatRequestError, PageHeading, RequestSurface } from "./common";
+import { LinkButton, Shell } from "./ui";
 
-export function TrippyTripFormPage({ tripId }: { tripId?: string }) {
+export function TripFormPage({ tripId }: { tripId?: string }) {
   const router = useRouter();
   const { authorizedRequest } = useAuth();
   const [trip, setTrip] = useState<Trip | null>(null);
@@ -54,40 +54,40 @@ export function TrippyTripFormPage({ tripId }: { tripId?: string }) {
   const backHref = tripId ? `/trips/${tripId}` : "/globe";
   return (
     <AuthGuard>
-      <TrippyShell currentTrip={trip}>
-        <TrippyPageHeading
-          actions={<TrippyLinkButton href={backHref} icon={ArrowLeft} variant="secondary">Back</TrippyLinkButton>}
+      <Shell currentTrip={trip}>
+        <PageHeading
+          actions={<LinkButton href={backHref} icon={ArrowLeft} variant="secondary">Back</LinkButton>}
           copy="Keep dates, location, timezone, and trip defaults aligned with the timeline."
           eyebrow={tripId ? "Trip settings" : "New trip"}
           title={tripId ? trip?.title ?? "Edit trip" : "Create a trip"}
         />
-        {loading ? <TrippyRequestSurface noun="trip" state="loading" /> : null}
-        {!loading && error ? <TrippyRequestSurface error={error} noun="trip" state="error" /> : null}
+        {loading ? <RequestSurface noun="trip" state="loading" /> : null}
+        {!loading && error ? <RequestSurface error={error} noun="trip" state="error" /> : null}
         {!loading && !error && (!tripId || trip) ? (
-          trip?.access_role === "reader" ? <TrippyRequestSurface noun="editable trip" state="empty" /> : (
+          trip?.access_role === "reader" ? <RequestSurface noun="editable trip" state="empty" /> : (
             <div className={styles.editorWorkspace}>
               {saved ? <p className={styles.editorSaved}>Changes saved.</p> : null}
               <main>
-                <TrippyDetailSection eyebrow={tripId ? "Trip settings" : "New journey"} title="Core details">
+                <DetailSection eyebrow={tripId ? "Trip settings" : "New journey"} title="Core details">
                   <div className={styles.trippyFormBridge}>
                     <TripForm embedded onSubmit={saveTrip} submitLabel={tripId ? "Save changes" : "Create trip"} trip={trip} />
                   </div>
-                </TrippyDetailSection>
+                </DetailSection>
               </main>
               <aside>
-                <TrippyDetailSection eyebrow="Defaults" title="Timeline context">
-                  <TrippyResourceList>
-                    <TrippyResourceRow icon={MapPin} meta={trip?.main_location || "Flexible"} title="Main location" />
-                    <TrippyResourceRow icon={CalendarDays} meta={trip?.start_date && trip?.end_date ? `${trip.start_date} to ${trip.end_date}` : "Dates open"} title="Trip dates" />
-                    <TrippyResourceRow icon={Clock3} meta={trip?.timezone || "Europe/Tirane"} title="Default timezone" />
-                    <TrippyResourceRow icon={WalletCards} meta={trip?.currency || "EUR"} title="Default currency" />
-                  </TrippyResourceList>
-                </TrippyDetailSection>
+                <DetailSection eyebrow="Defaults" title="Timeline context">
+                  <ResourceList>
+                    <ResourceRow icon={MapPin} meta={trip?.main_location || "Flexible"} title="Main location" />
+                    <ResourceRow icon={CalendarDays} meta={trip?.start_date && trip?.end_date ? `${trip.start_date} to ${trip.end_date}` : "Dates open"} title="Trip dates" />
+                    <ResourceRow icon={Clock3} meta={trip?.timezone || "Europe/Tirane"} title="Default timezone" />
+                    <ResourceRow icon={WalletCards} meta={trip?.currency || "EUR"} title="Default currency" />
+                  </ResourceList>
+                </DetailSection>
               </aside>
             </div>
           )
         ) : null}
-      </TrippyShell>
+      </Shell>
     </AuthGuard>
   );
 }

@@ -2,9 +2,9 @@
 
 import { useParams } from "next/navigation";
 
-import { TrippyMemories } from "../../../../components/trippy/memories";
+import { Memories } from "../../../../components/trippy/memories";
 
 export default function TripMemoriesPage() {
   const { tripId } = useParams<{ tripId: string }>();
-  return <TrippyMemories tripId={tripId} />;
+  return <Memories tripId={tripId} />;
 }
