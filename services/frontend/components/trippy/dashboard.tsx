@@ -10,11 +10,11 @@ import { useAuth } from "../layout/auth-provider";
 import { GoogleTripMap } from "./maps/google-trip-map";
 import { MapLibreGlobe } from "./maps/maplibre-globe";
 import type { MapDestination } from "./maps/map-data";
-import styles from "./trippy-prototypes.module.css";
-import { globeTripFallback, globeTripsToMapTrips, tripDateRange, tripMapDataToPlaces, tripStatus } from "./trippy-data";
-import { formatRequestError, TrippyRequestSurface } from "./trippy-integrated-common";
-import { TrippyMetricCard } from "./trippy-travel-components";
-import { TrippyBadge, TrippyShell } from "./trippy-ui";
+import styles from "./prototypes.module.css";
+import { globeTripFallback, globeTripsToMapTrips, tripDateRange, tripMapDataToPlaces, tripStatus } from "./data";
+import { formatRequestError, TrippyRequestSurface } from "./integrated-common";
+import { TrippyMetricCard } from "./travel-components";
+import { TrippyBadge, TrippyShell } from "./ui";
 
 function statusTone(status: string): "neutral" | "info" | "success" {
   if (status === "Current") return "info";

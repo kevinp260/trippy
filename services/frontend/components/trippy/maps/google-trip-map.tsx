@@ -3,7 +3,7 @@
 import { ArrowLeft, Building2, CloudOff, ExternalLink, LocateFixed, MapPin, Navigation, TrainFront } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { TrippyBadge, TrippyButton, TrippyIconButton } from "../trippy-ui";
+import { TrippyBadge, TrippyButton, TrippyIconButton } from "../ui";
 import { buildExternalMapUrl, getMapTrip, tripMapPlaces, type MapDestination } from "./map-data";
 import { loadGoogleMapLibraries } from "./google-loader";
 import styles from "./maps.module.css";

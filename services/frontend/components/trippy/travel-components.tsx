@@ -16,7 +16,7 @@ import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 
 import type { TimelineItemType, TripPlaceCategory } from "../../types";
-import styles from "./trippy-travel-components.module.css";
+import styles from "./travel-components.module.css";
 
 type TravelTone = "blue" | "teal" | "orange" | "violet" | "pink" | "coral" | "green" | "slate";
 

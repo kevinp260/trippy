@@ -14,10 +14,10 @@ import {
   TrippyDetailSection,
   TrippyResourceList,
   TrippyResourceRow,
-} from "./trippy-detail-components";
-import styles from "./trippy-prototypes.module.css";
-import { formatRequestError, TrippyPageHeading, TrippyRequestSurface } from "./trippy-integrated-common";
-import { TrippyBadge, TrippyLinkButton, TrippyShell } from "./trippy-ui";
+} from "./detail-components";
+import styles from "./prototypes.module.css";
+import { formatRequestError, TrippyPageHeading, TrippyRequestSurface } from "./integrated-common";
+import { TrippyBadge, TrippyLinkButton, TrippyShell } from "./ui";
 
 export function TrippyTimelineNew({ tripId }: { tripId: string }) {
   const router = useRouter();

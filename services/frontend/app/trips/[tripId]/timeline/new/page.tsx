@@ -2,7 +2,7 @@
 
 import { useParams } from "next/navigation";
 
-import { TrippyTimelineNew } from "../../../../../components/trippy/trippy-timeline-new";
+import { TrippyTimelineNew } from "../../../../../components/trippy/timeline-new";
 
 export default function NewTimelineItemPage() {
   const { tripId } = useParams<{ tripId: string }>();

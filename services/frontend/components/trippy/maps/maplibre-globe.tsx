@@ -5,7 +5,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Globe2, LocateFixed,
 import type { GeoJSONSource, Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { TrippyBadge, TrippyIconButton } from "../trippy-ui";
+import { TrippyBadge, TrippyIconButton } from "../ui";
 import { arcFeatureCollection, destinationFeatureCollection } from "./map-geometry";
 import { getMapDestination, getMapTrip, mapTrips, type MapDestination, type MapTrip } from "./map-data";
 import styles from "./maps.module.css";

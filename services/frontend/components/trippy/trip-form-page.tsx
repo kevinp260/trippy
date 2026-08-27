@@ -8,10 +8,10 @@ import { TripForm } from "../forms/trip-form";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import type { Trip } from "../../types";
-import { TrippyDetailSection, TrippyResourceList, TrippyResourceRow } from "./trippy-detail-components";
-import styles from "./trippy-prototypes.module.css";
-import { formatRequestError, TrippyPageHeading, TrippyRequestSurface } from "./trippy-integrated-common";
-import { TrippyLinkButton, TrippyShell } from "./trippy-ui";
+import { TrippyDetailSection, TrippyResourceList, TrippyResourceRow } from "./detail-components";
+import styles from "./prototypes.module.css";
+import { formatRequestError, TrippyPageHeading, TrippyRequestSurface } from "./integrated-common";
+import { TrippyLinkButton, TrippyShell } from "./ui";
 
 export function TrippyTripFormPage({ tripId }: { tripId?: string }) {
   const router = useRouter();

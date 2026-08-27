@@ -35,11 +35,11 @@ import { buildPrimaryTimelineAction, buildTimelineActionRows, buildTimelineWindo
 import { normalizeCoordinate, normalizeCoordinatePair } from "../../lib/coordinates";
 import { GoogleTripMap } from "./maps/google-trip-map";
 import { GooglePlaceAutocomplete, type GooglePlaceSelection } from "./maps/google-place-autocomplete";
-import styles from "./trippy-prototypes.module.css";
-import { timelineDate, timelineLocation, timelineTime, tripDateRange, tripMapDataToPlaces, tripStatus } from "./trippy-data";
-import { formatRequestError, TrippyRequestSurface } from "./trippy-integrated-common";
-import { TrippyPlaceIcon, TrippyTravelIcon } from "./trippy-travel-components";
-import { TrippyBadge, TrippyButton, TrippyLinkButton, TrippyShell } from "./trippy-ui";
+import styles from "./prototypes.module.css";
+import { timelineDate, timelineLocation, timelineTime, tripDateRange, tripMapDataToPlaces, tripStatus } from "./data";
+import { formatRequestError, TrippyRequestSurface } from "./integrated-common";
+import { TrippyPlaceIcon, TrippyTravelIcon } from "./travel-components";
+import { TrippyBadge, TrippyButton, TrippyLinkButton, TrippyShell } from "./ui";
 
 const categories: TripPlaceCategory[] = [
   "city",

@@ -37,8 +37,8 @@ import {
   prototypeTrips,
   savedLocations,
   tripDestinations,
-} from "./trippy-fixtures";
-import styles from "./trippy-prototypes.module.css";
+} from "./fixtures";
+import styles from "./prototypes.module.css";
 import { GoogleTripMap } from "./maps/google-trip-map";
 import { MapLibreGlobe } from "./maps/maplibre-globe";
 import type { MapDestination } from "./maps/map-data";
@@ -50,7 +50,7 @@ import {
   TrippyPlacePicker,
   TrippyShell,
   TrippyTimeline,
-} from "./trippy-ui";
+} from "./ui";
 
 type PreviewState = "ready" | "loading" | "empty" | "error" | "permission" | "provider";
 

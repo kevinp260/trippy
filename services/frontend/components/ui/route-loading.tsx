@@ -1,5 +1,5 @@
-import { TrippyRequestSurface } from "../trippy/trippy-integrated-common";
-import { TrippyShell } from "../trippy/trippy-ui";
+import { TrippyRequestSurface } from "../trippy/integrated-common";
+import { TrippyShell } from "../trippy/ui";
 
 export function RouteLoading({ message = "Opening page..." }: { message?: string }) {
   const noun = message.replace(/\.+$/, "").replace(/^Opening\s+/i, "") || "page";

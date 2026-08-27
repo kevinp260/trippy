@@ -12,11 +12,11 @@ import { formatDate, formatDateTime, formatMoney } from "../../lib/formatters";
 import type { TimelineItem, Trip, TripOverviewResponse, TripSummary } from "../../types";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
-import { TrippyDetailSection, TrippyFact, TrippyFactGrid } from "./trippy-detail-components";
-import { formatRequestError, TrippyPageHeading, TrippyRequestSurface } from "./trippy-integrated-common";
-import styles from "./trippy-prototypes.module.css";
-import { TrippyBadge, TrippyButton, TrippyLinkButton, TrippyShell } from "./trippy-ui";
-import { TrippyTravelIcon } from "./trippy-travel-components";
+import { TrippyDetailSection, TrippyFact, TrippyFactGrid } from "./detail-components";
+import { formatRequestError, TrippyPageHeading, TrippyRequestSurface } from "./integrated-common";
+import styles from "./prototypes.module.css";
+import { TrippyBadge, TrippyButton, TrippyLinkButton, TrippyShell } from "./ui";
+import { TrippyTravelIcon } from "./travel-components";
 
 function buildDateRange(trip: Trip) {
   if (!trip.start_date && !trip.end_date) return "Open dates";

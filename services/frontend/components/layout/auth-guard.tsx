@@ -3,8 +3,8 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 
-import { TrippyRequestSurface } from "../trippy/trippy-integrated-common";
-import { TrippyShell } from "../trippy/trippy-ui";
+import { TrippyRequestSurface } from "../trippy/integrated-common";
+import { TrippyShell } from "../trippy/ui";
 import { LoadingCard } from "../ui/loading-card";
 import { useAuth } from "./auth-provider";
 

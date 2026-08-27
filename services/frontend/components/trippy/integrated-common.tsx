@@ -3,8 +3,8 @@
 import { ArrowLeft, CircleAlert, Clock3, Plus, RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";
 
-import styles from "./trippy-prototypes.module.css";
-import { TrippyButton, TrippyLinkButton } from "./trippy-ui";
+import styles from "./prototypes.module.css";
+import { TrippyButton, TrippyLinkButton } from "./ui";
 
 export function TrippyPageHeading({
   title,

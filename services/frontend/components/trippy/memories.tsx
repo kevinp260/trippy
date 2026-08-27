@@ -10,10 +10,10 @@ import { formatDateTimeInput, parseDateTimeInput } from "../../lib/formatters";
 import { prepareMediaUpload } from "../../lib/media-images";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
-import styles from "./trippy-prototypes.module.css";
-import { tripDateRange, tripStatus } from "./trippy-data";
-import { formatRequestError, TrippyPageHeading, TrippyRequestSurface } from "./trippy-integrated-common";
-import { TrippyBadge, TrippyButton, TrippyShell } from "./trippy-ui";
+import styles from "./prototypes.module.css";
+import { tripDateRange, tripStatus } from "./data";
+import { formatRequestError, TrippyPageHeading, TrippyRequestSurface } from "./integrated-common";
+import { TrippyBadge, TrippyButton, TrippyShell } from "./ui";
 
 function MediaViewer({
   item,

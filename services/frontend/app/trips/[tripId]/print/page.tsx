@@ -2,7 +2,7 @@
 
 import { useParams } from "next/navigation";
 
-import { TrippyPrint } from "../../../../components/trippy/trippy-print";
+import { TrippyPrint } from "../../../../components/trippy/print";
 
 export default function TripPrintPage() {
   const { tripId } = useParams<{ tripId: string }>();
