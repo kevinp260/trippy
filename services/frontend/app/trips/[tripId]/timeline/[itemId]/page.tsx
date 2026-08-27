@@ -2,9 +2,9 @@
 
 import { useParams } from "next/navigation";
 
-import { TrippyTimelineEdit } from "../../../../../components/trippy/timeline-edit";
+import { TimelineEdit } from "../../../../../components/trippy/timeline-edit";
 
 export default function TimelineItemPage() {
   const { itemId, tripId } = useParams<{ itemId: string; tripId: string }>();
-  return <TrippyTimelineEdit itemId={itemId} tripId={tripId} />;
+  return <TimelineEdit itemId={itemId} tripId={tripId} />;
 }

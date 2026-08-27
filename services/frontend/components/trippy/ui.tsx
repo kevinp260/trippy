@@ -41,8 +41,8 @@ import { usePathname, useRouter } from "next/navigation";
 
 import type { GlobeResponse } from "../../types";
 import { useAuth } from "../layout/auth-provider";
-import { TrippyChecklistRow, TrippyDetailSection, TrippyFact, TrippyFactGrid, TrippyResourceList, TrippyResourceRow } from "./detail-components";
-import { TrippyPlaceIcon, TrippyTravelIcon } from "./travel-components";
+import { ChecklistRow, DetailSection, Fact, FactGrid, ResourceList, ResourceRow } from "./detail-components";
+import { PlaceIcon, TravelIcon } from "./travel-components";
 import styles from "./ui.module.css";
 
 type ButtonVariant = "primary" | "secondary" | "tertiary" | "danger";
@@ -63,7 +63,7 @@ const badgeStyles: Record<BadgeTone, string> = {
   danger: styles.badgeDanger,
 };
 
-export function TrippyButton({
+export function Button({
   variant = "primary",
   icon: Icon,
   children,
@@ -81,7 +81,7 @@ export function TrippyButton({
   );
 }
 
-export function TrippyLinkButton({
+export function LinkButton({
   variant = "primary",
   icon: Icon,
   children,
@@ -100,7 +100,7 @@ export function TrippyLinkButton({
   );
 }
 
-export function TrippyIconButton({
+export function IconButton({
   label,
   icon: Icon,
   ...props
@@ -121,7 +121,7 @@ export function TrippyIconButton({
   );
 }
 
-export function TrippyBadge({ tone = "neutral", children }: { tone?: BadgeTone; children: ReactNode }) {
+export function Badge({ tone = "neutral", children }: { tone?: BadgeTone; children: ReactNode }) {
   return <span className={`${styles.badge} ${badgeStyles[tone]}`}>{children}</span>;
 }
 
@@ -141,7 +141,7 @@ function navigation(currentTripId?: string) {
   return items;
 }
 
-function TrippyNavigation({ onNavigate, currentTripId }: { onNavigate?: () => void; currentTripId?: string }) {
+function AppNavigation({ onNavigate, currentTripId }: { onNavigate?: () => void; currentTripId?: string }) {
   const pathname = usePathname();
 
   return (
@@ -170,7 +170,7 @@ function TrippyNavigation({ onNavigate, currentTripId }: { onNavigate?: () => vo
   );
 }
 
-function TrippyBrand() {
+function Brand() {
   return (
     <div className={styles.brand}>
       <span className={styles.brandMark}>
@@ -189,7 +189,7 @@ type PrivateSearchResult = {
   detail: string;
 };
 
-function TrippyPrivateSearch() {
+function PrivateSearch() {
   const router = useRouter();
   const { authorizedRequest, isAuthenticated } = useAuth();
   const [query, setQuery] = useState("");
@@ -302,7 +302,7 @@ function TrippyPrivateSearch() {
   );
 }
 
-export function TrippyShell({
+export function Shell({
   children,
   currentTrip,
   fullBleed = false,
@@ -387,8 +387,8 @@ export function TrippyShell({
       ) : null}
       <div className={styles.shell}>
         <aside className={styles.sidebar}>
-          <TrippyBrand />
-          <TrippyNavigation currentTripId={currentTrip?.id} />
+          <Brand />
+          <AppNavigation currentTripId={currentTrip?.id} />
           <div className={styles.sidebarFooter}>
             <strong>{currentTrip?.title ?? "No trip selected"}</strong>
             <span>{currentTrip ? "Selected trip" : "Open from trip library"}</span>
@@ -397,8 +397,8 @@ export function TrippyShell({
 
         <div className={styles.workspace}>
           <div className={styles.mobileBar}>
-            <TrippyIconButton label="Open navigation" icon={Menu} onClick={() => setDrawerOpen(true)} />
-            <TrippyBrand />
+            <IconButton label="Open navigation" icon={Menu} onClick={() => setDrawerOpen(true)} />
+            <Brand />
             <span className={styles.avatar}>{initials}</span>
           </div>
 
@@ -412,18 +412,18 @@ export function TrippyShell({
               />
               <aside className={styles.mobileDrawer}>
                 <div className={styles.mobileDrawerHeader}>
-                  <TrippyBrand />
-                  <TrippyIconButton label="Close navigation" icon={X} onClick={() => setDrawerOpen(false)} />
+                  <Brand />
+                  <IconButton label="Close navigation" icon={X} onClick={() => setDrawerOpen(false)} />
                 </div>
-                <TrippyNavigation currentTripId={currentTrip?.id} onNavigate={() => setDrawerOpen(false)} />
+                <AppNavigation currentTripId={currentTrip?.id} onNavigate={() => setDrawerOpen(false)} />
               </aside>
             </>
           ) : null}
 
           <header className={styles.topbar}>
-            <TrippyPrivateSearch />
+            <PrivateSearch />
             <div className={styles.topActions}>
-              <TrippyIconButton label="Notifications" icon={Bell} />
+              <IconButton label="Notifications" icon={Bell} />
               <div className={styles.profile}>
                 <span className={styles.avatar}>{initials}</span>
                 <span>{displayName}</span>
@@ -438,7 +438,7 @@ export function TrippyShell({
   );
 }
 
-export function TrippyTripCard({
+export function TripCard({
   title,
   location,
   dates,
@@ -458,7 +458,7 @@ export function TrippyTripCard({
       <div>
         <div className={styles.tripCardTop}>
           <Plane aria-hidden="true" color="var(--trippy-primary)" size={20} />
-          <TrippyBadge tone={tone}>{status}</TrippyBadge>
+          <Badge tone={tone}>{status}</Badge>
         </div>
         <h3>{title}</h3>
         <p>{location}</p>
@@ -467,7 +467,7 @@ export function TrippyTripCard({
           <span><Clock3 aria-hidden="true" size={15} />{items} timeline items</span>
         </div>
       </div>
-      <TrippyButton variant="secondary">Open trip <ArrowRight aria-hidden="true" size={16} /></TrippyButton>
+      <Button variant="secondary">Open trip <ArrowRight aria-hidden="true" size={16} /></Button>
     </article>
   );
 }
@@ -478,14 +478,14 @@ const timelineRows = [
   { time: "18:00", title: "Flamenco show", meta: "Tablao Torres Bermejas", icon: Sparkles, ticket: false },
 ];
 
-export function TrippyTimeline() {
+export function Timeline() {
   const [expanded, setExpanded] = useState<number | null>(null);
 
   return (
     <div className={`${styles.card} ${styles.timeline}`}>
       <div className={styles.timelineHeader}>
         <h3>Today&apos;s timeline</h3>
-        <TrippyBadge tone="info">Madrid</TrippyBadge>
+        <Badge tone="info">Madrid</Badge>
       </div>
       {timelineRows.map((row, index) => {
         const Icon = row.icon;
@@ -499,9 +499,9 @@ export function TrippyTimeline() {
                 {expanded === index ? <p>Be there by {row.time}. Local time Europe/Madrid.</p> : null}
               </div>
               <div className={styles.timelineActions}>
-                <TrippyBadge tone={index === 2 ? "warning" : "info"}>Be there {row.time}</TrippyBadge>
-                {row.ticket ? <TrippyButton variant="secondary" icon={Ticket}>Ticket</TrippyButton> : null}
-                <TrippyIconButton
+                <Badge tone={index === 2 ? "warning" : "info"}>Be there {row.time}</Badge>
+                {row.ticket ? <Button variant="secondary" icon={Ticket}>Ticket</Button> : null}
+                <IconButton
                   aria-expanded={expanded === index}
                   label={expanded === index ? "Collapse item" : "Expand item"}
                   icon={ChevronDown}
@@ -522,16 +522,16 @@ export function TrippyTimeline() {
   );
 }
 
-export function TrippyNextAction() {
+export function NextAction() {
   return (
     <article className={`${styles.card} ${styles.nextAction}`}>
       <span className={styles.nextActionEyebrow}>Next up</span>
       <h3>Be at WiZink Center by 18:30</h3>
       <p>In 1 hr 12 min · Aitana, Metamorfosis Tour</p>
       <div className={styles.actionRow}>
-        <TrippyButton variant="secondary" icon={Ticket}>Open ticket</TrippyButton>
-        <TrippyButton variant="secondary" icon={MapPin}>Open map</TrippyButton>
-        <TrippyIconButton label="More actions" icon={MoreVertical} />
+        <Button variant="secondary" icon={Ticket}>Open ticket</Button>
+        <Button variant="secondary" icon={MapPin}>Open map</Button>
+        <IconButton label="More actions" icon={MoreVertical} />
       </div>
     </article>
   );
@@ -543,7 +543,7 @@ const allPlaces = [
   { name: "Hotel Riu Plaza Espana", address: "Gran Via, 84", kind: "Hotel", icon: Luggage },
 ];
 
-export function TrippyPlacePicker() {
+export function PlacePicker() {
   const [query, setQuery] = useState("Madrid");
   const [selected, setSelected] = useState(allPlaces[0].name);
   const results = useMemo(
@@ -577,7 +577,7 @@ export function TrippyPlacePicker() {
                   <p>{place.address}</p>
                 </span>
               </span>
-              {isSelected ? <Check aria-label="Selected" color="var(--trippy-primary)" size={18} /> : <TrippyBadge>{place.kind}</TrippyBadge>}
+              {isSelected ? <Check aria-label="Selected" color="var(--trippy-primary)" size={18} /> : <Badge>{place.kind}</Badge>}
             </button>
           );
         }) : <div className={styles.noResults}>No matching places</div>}
@@ -586,14 +586,14 @@ export function TrippyPlacePicker() {
   );
 }
 
-export function TrippyMapPanel() {
+export function MapPanel() {
   return (
     <div className={`${styles.card} ${styles.mapPanel}`}>
       <div className={styles.mapToolbar}>
         <h3>Madrid places</h3>
         <div className={styles.actionRow}>
-          <TrippyBadge tone="success">3 saved</TrippyBadge>
-          <TrippyIconButton label="Re-center map" icon={Navigation} />
+          <Badge tone="success">3 saved</Badge>
+          <IconButton label="Re-center map" icon={Navigation} />
         </div>
       </div>
       <div aria-label="Static map component preview" className={styles.mapCanvas} role="img">
@@ -617,7 +617,7 @@ const media = [
   { title: "Atocha Station", date: "6 May", icon: Film, className: styles.mediaPreviewBlue },
 ];
 
-export function TrippyMedia({ view }: { view: "grid" | "list" }) {
+export function Media({ view }: { view: "grid" | "list" }) {
   return (
     <>
       <div className={styles.mediaActions}>
@@ -657,7 +657,7 @@ export function TrippyMedia({ view }: { view: "grid" | "list" }) {
   );
 }
 
-export function TrippySystemStates() {
+export function SystemStates() {
   const states = [
     { title: "Loading trip", copy: "", icon: Clock3, iconClass: "", action: null },
     { title: "No memories yet", copy: "Add the first photo from this trip.", icon: Camera, iconClass: styles.stateIconInfo, action: "Upload media" },
@@ -672,7 +672,7 @@ export function TrippySystemStates() {
         <article className={`${styles.card} ${styles.stateCard}`} key={title}>
           <div className={styles.stateTitle}>
             <span className={`${styles.stateIcon} ${iconClass}`}><Icon aria-hidden="true" size={19} /></span>
-            {title === "Map unavailable" ? <TrippyBadge tone="warning">Offline</TrippyBadge> : null}
+            {title === "Map unavailable" ? <Badge tone="warning">Offline</Badge> : null}
           </div>
           <h3>{title}</h3>
           {index === 0 ? (
@@ -682,29 +682,29 @@ export function TrippySystemStates() {
               <span className={styles.skeletonLine} />
             </div>
           ) : <p>{copy}</p>}
-          {action ? <TrippyButton variant="secondary">{action}</TrippyButton> : null}
+          {action ? <Button variant="secondary">{action}</Button> : null}
         </article>
       ))}
     </div>
   );
 }
 
-export function TrippyDesignSystemView() {
+export function DesignSystemView() {
   const [mode, setMode] = useState<"timeline" | "map">("timeline");
   const [traffic, setTraffic] = useState(false);
   const [mediaView, setMediaView] = useState<"grid" | "list">("grid");
   const [checklistDone, setChecklistDone] = useState(false);
 
   return (
-    <TrippyShell>
+    <Shell>
       <header className={styles.pageHeader}>
         <div>
           <h1>Component library</h1>
           <p>Trippy Trippy · Spain Escape · Madrid, 4 May 2026</p>
         </div>
         <div className={styles.headerActions}>
-          <TrippyBadge tone="success">Phase 1</TrippyBadge>
-          <TrippyButton icon={Plus}>New trip</TrippyButton>
+          <Badge tone="success">Phase 1</Badge>
+          <Button icon={Plus}>New trip</Button>
         </div>
       </header>
 
@@ -725,15 +725,15 @@ export function TrippyDesignSystemView() {
           <div className={styles.controlGroup}>
             <span className={styles.controlLabel}>Commands</span>
             <div className={styles.buttonRow}>
-              <TrippyButton icon={Plus}>Add place</TrippyButton>
-              <TrippyButton variant="secondary" icon={Ticket}>Open ticket</TrippyButton>
-              <TrippyButton variant="tertiary">View all</TrippyButton>
-              <TrippyButton variant="danger">Delete</TrippyButton>
-              <TrippyButton disabled>Unavailable</TrippyButton>
-              <TrippyIconButton label="More options" icon={MoreVertical} />
+              <Button icon={Plus}>Add place</Button>
+              <Button variant="secondary" icon={Ticket}>Open ticket</Button>
+              <Button variant="tertiary">View all</Button>
+              <Button variant="danger">Delete</Button>
+              <Button disabled>Unavailable</Button>
+              <IconButton label="More options" icon={MoreVertical} />
             </div>
             <div className={styles.chipRow}>
-              <TrippyBadge>Draft</TrippyBadge><TrippyBadge tone="info">Current</TrippyBadge><TrippyBadge tone="success">Confirmed</TrippyBadge><TrippyBadge tone="warning">Tight gap</TrippyBadge><TrippyBadge tone="danger">Overlap</TrippyBadge>
+              <Badge>Draft</Badge><Badge tone="info">Current</Badge><Badge tone="success">Confirmed</Badge><Badge tone="warning">Tight gap</Badge><Badge tone="danger">Overlap</Badge>
             </div>
           </div>
           <div className={styles.controlGroup}>
@@ -769,59 +769,59 @@ export function TrippyDesignSystemView() {
       <section className={styles.section}>
         <div className={styles.sectionHeader}><h2>Travel iconography</h2><span>Semantic type and place colour</span></div>
         <div className={styles.travelIconCatalog}>
-          <div><TrippyTravelIcon type="flight" /><span>Flight</span></div>
-          <div><TrippyTravelIcon type="train" /><span>Rail</span></div>
-          <div><TrippyTravelIcon type="hotel" /><span>Stay</span></div>
-          <div><TrippyTravelIcon type="event" /><span>Event</span></div>
-          <div><TrippyTravelIcon type="restaurant" /><span>Food</span></div>
-          <div><TrippyTravelIcon type="transport" /><span>Transfer</span></div>
-          <div><TrippyPlaceIcon category="airport" /><span>Airport</span></div>
-          <div><TrippyPlaceIcon category="station" /><span>Station</span></div>
-          <div><TrippyPlaceIcon category="city" /><span>City</span></div>
-          <div><TrippyPlaceIcon category="activity" /><span>Activity</span></div>
+          <div><TravelIcon type="flight" /><span>Flight</span></div>
+          <div><TravelIcon type="train" /><span>Rail</span></div>
+          <div><TravelIcon type="hotel" /><span>Stay</span></div>
+          <div><TravelIcon type="event" /><span>Event</span></div>
+          <div><TravelIcon type="restaurant" /><span>Food</span></div>
+          <div><TravelIcon type="transport" /><span>Transfer</span></div>
+          <div><PlaceIcon category="airport" /><span>Airport</span></div>
+          <div><PlaceIcon category="station" /><span>Station</span></div>
+          <div><PlaceIcon category="city" /><span>City</span></div>
+          <div><PlaceIcon category="activity" /><span>Activity</span></div>
         </div>
       </section>
 
       <section className={styles.section}>
         <div className={styles.sectionHeader}><h2>Trips</h2><span>Planning states</span></div>
         <div className={styles.tripGrid}>
-          <TrippyTripCard title="Spain Escape" location="Madrid · Valencia · Barcelona" dates="2–10 May" items={12} status="Current" tone="info" />
-          <TrippyTripCard title="Iceland Road Trip" location="Reykjavik and the south coast" dates="14–22 August" items={8} status="Upcoming" tone="success" />
-          <TrippyTripCard title="Lisbon Weekend" location="Dates and places still open" dates="Open plan" items={0} status="Draft" tone="neutral" />
+          <TripCard title="Spain Escape" location="Madrid · Valencia · Barcelona" dates="2–10 May" items={12} status="Current" tone="info" />
+          <TripCard title="Iceland Road Trip" location="Reykjavik and the south coast" dates="14–22 August" items={8} status="Upcoming" tone="success" />
+          <TripCard title="Lisbon Weekend" location="Dates and places still open" dates="Open plan" items={0} status="Draft" tone="neutral" />
         </div>
       </section>
 
       <section className={styles.section}>
         <div className={styles.sectionHeader}><h2>Timeline and next action</h2><span>Local trip time</span></div>
-        <div className={styles.travelGrid}><TrippyTimeline /><TrippyNextAction /></div>
+        <div className={styles.travelGrid}><Timeline /><NextAction /></div>
       </section>
 
       <section className={styles.section}>
         <div className={styles.sectionHeader}><h2>Record details</h2><span>Reusable detail, resource, and task rows</span></div>
         <div className={styles.travelGrid}>
-          <TrippyDetailSection eyebrow="Booking" title="Overview">
-            <TrippyFactGrid>
-              <TrippyFact label="Provider" value="Renfe" />
-              <TrippyFact label="Reference" value="Q7M4DL" />
-              <TrippyFact label="Payment" value="Paid" />
-              <TrippyFact label="Notes" value="Platform shown in the ticket app." wide />
-            </TrippyFactGrid>
-          </TrippyDetailSection>
-          <TrippyDetailSection eyebrow="Preparation" title="Resources">
-            <TrippyResourceList>
-              <TrippyResourceRow href="https://example.com" icon={Ticket} meta="Ticket" title="Open rail ticket" />
-              <TrippyResourceRow icon={Link2} meta="Booking reference" title="Renfe app" />
-            </TrippyResourceList>
-            <TrippyChecklistRow checked={checklistDone} onChange={() => setChecklistDone((current) => !current)}>
+          <DetailSection eyebrow="Booking" title="Overview">
+            <FactGrid>
+              <Fact label="Provider" value="Renfe" />
+              <Fact label="Reference" value="Q7M4DL" />
+              <Fact label="Payment" value="Paid" />
+              <Fact label="Notes" value="Platform shown in the ticket app." wide />
+            </FactGrid>
+          </DetailSection>
+          <DetailSection eyebrow="Preparation" title="Resources">
+            <ResourceList>
+              <ResourceRow href="https://example.com" icon={Ticket} meta="Ticket" title="Open rail ticket" />
+              <ResourceRow icon={Link2} meta="Booking reference" title="Renfe app" />
+            </ResourceList>
+            <ChecklistRow checked={checklistDone} onChange={() => setChecklistDone((current) => !current)}>
               Download the offline ticket
-            </TrippyChecklistRow>
-          </TrippyDetailSection>
+            </ChecklistRow>
+          </DetailSection>
         </div>
       </section>
 
       <section className={styles.section}>
         <div className={styles.sectionHeader}><h2>Places and map</h2><span>Selected trip only</span></div>
-        <div className={styles.placesGrid}><TrippyPlacePicker /><TrippyMapPanel /></div>
+        <div className={styles.placesGrid}><PlacePicker /><MapPanel /></div>
       </section>
 
       <section className={styles.section}>
@@ -839,16 +839,16 @@ export function TrippyDesignSystemView() {
                 >{value === "grid" ? "Grid" : "List"}</button>
               ))}
             </div>
-            <TrippyButton icon={Sparkles}>Create recap</TrippyButton>
+            <Button icon={Sparkles}>Create recap</Button>
           </div>
         </div>
-        <TrippyMedia view={mediaView} />
+        <Media view={mediaView} />
       </section>
 
       <section className={styles.section}>
         <div className={styles.sectionHeader}><h2>System states</h2><span>Loading, empty, error, unavailable, restricted</span></div>
-        <TrippySystemStates />
+        <SystemStates />
       </section>
-    </TrippyShell>
+    </Shell>
   );
 }

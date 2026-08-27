@@ -10,10 +10,10 @@ import { formatDateTimeInput, parseDateTimeInput } from "../../lib/formatters";
 import { prepareMediaUpload } from "../../lib/media-images";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
-import styles from "./prototypes.module.css";
+import styles from "./styles.module.css";
 import { tripDateRange, tripStatus } from "./data";
-import { formatRequestError, TrippyPageHeading, TrippyRequestSurface } from "./integrated-common";
-import { TrippyBadge, TrippyButton, TrippyShell } from "./ui";
+import { formatRequestError, PageHeading, RequestSurface } from "./common";
+import { Badge, Button, Shell } from "./ui";
 
 function MediaViewer({
   item,
@@ -141,7 +141,7 @@ function MediaViewer({
   );
 }
 
-export function TrippyMemories({ tripId }: { tripId: string }) {
+export function Memories({ tripId }: { tripId: string }) {
   const router = useRouter();
   const { authorizedRequest, isAuthenticated, ready } = useAuth();
   const [trip, setTrip] = useState<Trip | null>(null);
@@ -362,13 +362,13 @@ export function TrippyMemories({ tripId }: { tripId: string }) {
 
   return (
     <AuthGuard>
-      <TrippyShell currentTrip={trip}>
+      <Shell currentTrip={trip}>
         {trip ? (
-          <TrippyPageHeading
+          <PageHeading
             actions={(
               <>
-                <TrippyButton disabled={trips.length < 2} icon={Repeat2} onClick={() => setTripSwitcherOpen(true)} variant="secondary">Change trip</TrippyButton>
-                <TrippyButton disabled icon={Sparkles}>Create recap</TrippyButton>
+                <Button disabled={trips.length < 2} icon={Repeat2} onClick={() => setTripSwitcherOpen(true)} variant="secondary">Change trip</Button>
+                <Button disabled icon={Sparkles}>Create recap</Button>
               </>
             )}
             copy={`${media.length} ${media.length === 1 ? "item" : "items"} saved to this trip.`}
@@ -377,15 +377,15 @@ export function TrippyMemories({ tripId }: { tripId: string }) {
           />
         ) : null}
 
-        {loading ? <TrippyRequestSurface noun="memories" state="loading" /> : null}
+        {loading ? <RequestSurface noun="memories" state="loading" /> : null}
         {!loading && error ? (
-          <TrippyRequestSurface error={error} noun="memories" onRetry={() => setReloadKey((value) => value + 1)} state="error" />
+          <RequestSurface error={error} noun="memories" onRetry={() => setReloadKey((value) => value + 1)} state="error" />
         ) : null}
 
         {!loading && !error && trip && mapData ? (
           <section className={styles.memoryWorkspace}>
             <aside className={styles.locationRail}>
-              <div className={styles.locationRailHeading}><span className={styles.eyebrow}>Locations</span><TrippyBadge>{mapData.places.length}</TrippyBadge></div>
+              <div className={styles.locationRailHeading}><span className={styles.eyebrow}>Locations</span><Badge>{mapData.places.length}</Badge></div>
               <button className={selectedPlace === "all" ? styles.locationActive : ""} onClick={() => setSelectedPlace("all")} type="button">
                 <span className={`${styles.locationThumb} ${styles.actualLocationThumb}`}><ImageIcon aria-hidden="true" size={18} /></span>
                 <span><strong>All memories</strong><small>{media.length} items</small></span>
@@ -414,7 +414,7 @@ export function TrippyMemories({ tripId }: { tripId: string }) {
                     <label><span>Selected file</span><strong>{file?.name || "None"}</strong></label>
                     <label><span>Title</span><input onChange={(event) => setTitle(event.target.value)} value={title} /></label>
                     <label><span>Place</span><select onChange={(event) => setUploadPlace(event.target.value)} value={uploadPlace}><option value="">Unassigned</option>{mapData.places.map((tripPlace) => <option key={tripPlace.id} value={tripPlace.place.id}>{tripPlace.label || tripPlace.place.name}</option>)}</select></label>
-                    <TrippyButton disabled={uploading || !file} icon={Upload} type="submit">{uploadStage === "preparing" ? "Preparing image" : uploadStage === "uploading" ? "Uploading" : "Save media"}</TrippyButton>
+                    <Button disabled={uploading || !file} icon={Upload} type="submit">{uploadStage === "preparing" ? "Preparing image" : uploadStage === "uploading" ? "Uploading" : "Save media"}</Button>
                   </div>
                   {uploadError ? <p className={styles.formError}>{uploadError}</p> : null}
                 </form>
@@ -468,7 +468,7 @@ export function TrippyMemories({ tripId }: { tripId: string }) {
                     );
                   })}
                 </div>
-              ) : <TrippyRequestSurface noun="memories for this place" state="empty" />}
+              ) : <RequestSurface noun="memories for this place" state="empty" />}
             </div>
           </section>
         ) : null}
@@ -481,7 +481,7 @@ export function TrippyMemories({ tripId }: { tripId: string }) {
                   <span className={styles.eyebrow}>Memories</span>
                   <h2 id="memory-trip-switcher-title">Change trip</h2>
                 </div>
-                <TrippyButton onClick={() => setTripSwitcherOpen(false)} type="button" variant="secondary">Cancel</TrippyButton>
+                <Button onClick={() => setTripSwitcherOpen(false)} type="button" variant="secondary">Cancel</Button>
               </div>
               <div className={styles.memoryTripOptions}>
                 {trips.map((availableTrip) => {
@@ -517,7 +517,7 @@ export function TrippyMemories({ tripId }: { tripId: string }) {
               <label><span>Captured at</span><input onChange={(event) => setEditCapturedAt(event.target.value)} type="datetime-local" value={editCapturedAt} /></label>
               <p>The image file cannot be replaced. Delete this item and upload a new image if the file needs to change.</p>
               {uploadError ? <p className={styles.formError}>{uploadError}</p> : null}
-              <div><TrippyButton disabled={savingEdit} onClick={() => setEditingMedia(null)} type="button" variant="secondary">Cancel</TrippyButton><TrippyButton disabled={savingEdit} type="submit">{savingEdit ? "Saving" : "Save details"}</TrippyButton></div>
+              <div><Button disabled={savingEdit} onClick={() => setEditingMedia(null)} type="button" variant="secondary">Cancel</Button><Button disabled={savingEdit} type="submit">{savingEdit ? "Saving" : "Save details"}</Button></div>
             </form>
           </div>
         ) : null}
@@ -528,7 +528,7 @@ export function TrippyMemories({ tripId }: { tripId: string }) {
               <h2>Delete this media item?</h2>
               <p>{pendingDelete.title || pendingDelete.original_filename} and its stored file will be removed permanently.</p>
               {uploadError ? <p className={styles.formError}>{uploadError}</p> : null}
-              <div className={styles.headingActions}><TrippyButton disabled={deleting} onClick={() => setPendingDelete(null)} variant="secondary">Cancel</TrippyButton><TrippyButton disabled={deleting} icon={Trash2} onClick={() => void deleteMedia()} variant="danger">{deleting ? "Deleting" : "Delete"}</TrippyButton></div>
+              <div className={styles.headingActions}><Button disabled={deleting} onClick={() => setPendingDelete(null)} variant="secondary">Cancel</Button><Button disabled={deleting} icon={Trash2} onClick={() => void deleteMedia()} variant="danger">{deleting ? "Deleting" : "Delete"}</Button></div>
             </div>
           </div>
         ) : null}
@@ -542,7 +542,7 @@ export function TrippyMemories({ tripId }: { tripId: string }) {
             onMove={moveViewer}
           />
         ) : null}
-      </TrippyShell>
+      </Shell>
     </AuthGuard>
   );
 }

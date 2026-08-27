@@ -3,10 +3,10 @@
 import { ArrowLeft, CircleAlert, Clock3, Plus, RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";
 
-import styles from "./prototypes.module.css";
-import { TrippyButton, TrippyLinkButton } from "./ui";
+import styles from "./styles.module.css";
+import { Button, LinkButton } from "./ui";
 
-export function TrippyPageHeading({
+export function PageHeading({
   title,
   eyebrow,
   copy,
@@ -29,7 +29,7 @@ export function TrippyPageHeading({
   );
 }
 
-export function TrippyRequestSurface({
+export function RequestSurface({
   state,
   noun,
   error,
@@ -59,9 +59,9 @@ export function TrippyRequestSurface({
           <span /><span /><span />
         </div>
       ) : state === "error" && onRetry ? (
-        <TrippyButton icon={RotateCcw} onClick={onRetry} variant="secondary">Try again</TrippyButton>
+        <Button icon={RotateCcw} onClick={onRetry} variant="secondary">Try again</Button>
       ) : (
-        <TrippyLinkButton href={backHref} icon={ArrowLeft} variant="secondary">Back to trips</TrippyLinkButton>
+        <LinkButton href={backHref} icon={ArrowLeft} variant="secondary">Back to trips</LinkButton>
       )}
     </section>
   );

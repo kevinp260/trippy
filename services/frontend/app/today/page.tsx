@@ -1,5 +1,5 @@
-import { TrippyToday } from "../../components/trippy/today";
+import { Today } from "../../components/trippy/today";
 
 export default function TodayPage() {
-  return <TrippyToday />;
+  return <Today />;
 }

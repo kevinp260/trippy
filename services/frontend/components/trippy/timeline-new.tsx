@@ -11,15 +11,15 @@ import { buildQuickAddPreset, QUICK_ADD_TEMPLATES, type QuickAddTemplate } from 
 import { buildCanonicalKnownPlaces } from "../../lib/known-places";
 import type { TimelinePlan, TripOverviewResponse, TripPlace } from "../../types";
 import {
-  TrippyDetailSection,
-  TrippyResourceList,
-  TrippyResourceRow,
+  DetailSection,
+  ResourceList,
+  ResourceRow,
 } from "./detail-components";
-import styles from "./prototypes.module.css";
-import { formatRequestError, TrippyPageHeading, TrippyRequestSurface } from "./integrated-common";
-import { TrippyBadge, TrippyLinkButton, TrippyShell } from "./ui";
+import styles from "./styles.module.css";
+import { formatRequestError, PageHeading, RequestSurface } from "./common";
+import { Badge, LinkButton, Shell } from "./ui";
 
-export function TrippyTimelineNew({ tripId }: { tripId: string }) {
+export function TimelineNew({ tripId }: { tripId: string }) {
   const router = useRouter();
   const { authorizedRequest } = useAuth();
   const [overview, setOverview] = useState<TripOverviewResponse | null>(null);
@@ -72,19 +72,19 @@ export function TrippyTimelineNew({ tripId }: { tripId: string }) {
 
   return (
     <AuthGuard>
-      <TrippyShell currentTrip={overview?.trip}>
-        <TrippyPageHeading
-          actions={<TrippyLinkButton href={`/trips/${tripId}`} icon={ArrowLeft} variant="secondary">Timeline</TrippyLinkButton>}
+      <Shell currentTrip={overview?.trip}>
+        <PageHeading
+          actions={<LinkButton href={`/trips/${tripId}`} icon={ArrowLeft} variant="secondary">Timeline</LinkButton>}
           copy="Add the next stop, ride, booking, stay, or reminder. Unconfirmed details can remain flexible."
           eyebrow="Timeline"
           title="Add an item"
         />
-        {loading ? <TrippyRequestSurface noun="trip defaults" state="loading" /> : null}
-        {!loading && error ? <TrippyRequestSurface error={error} noun="trip defaults" state="error" /> : null}
+        {loading ? <RequestSurface noun="trip defaults" state="loading" /> : null}
+        {!loading && error ? <RequestSurface error={error} noun="trip defaults" state="error" /> : null}
         {!loading && !error && overview ? (
           <div className={styles.editorWorkspace}>
             <main>
-              <TrippyDetailSection eyebrow="Timeline editor" title="New booking plan">
+              <DetailSection eyebrow="Timeline editor" title="New booking plan">
                 <div className={`${styles.trippyFormBridge} ${styles.createFormBridge}`}>
                   <TimelinePlanForm
                     embedded
@@ -100,25 +100,25 @@ export function TrippyTimelineNew({ tripId }: { tripId: string }) {
                     tripTimezone={overview.trip.timezone}
                   />
                 </div>
-              </TrippyDetailSection>
+              </DetailSection>
             </main>
             <aside>
-              <TrippyDetailSection eyebrow="Trip context" title="Planning defaults">
-                <TrippyResourceList>
-                  <TrippyResourceRow icon={PlaneTakeoff} meta={`${overview.items.length} timeline item${overview.items.length === 1 ? "" : "s"}`} title={overview.trip.title} />
-                  <TrippyResourceRow icon={MapPin} meta={`${tripPlaces.length} saved place${tripPlaces.length === 1 ? "" : "s"}`} title="Place library" />
-                  <TrippyResourceRow icon={CalendarClock} meta={overview.trip.timezone} title="Default timezone" />
-                </TrippyResourceList>
-              </TrippyDetailSection>
+              <DetailSection eyebrow="Trip context" title="Planning defaults">
+                <ResourceList>
+                  <ResourceRow icon={PlaneTakeoff} meta={`${overview.items.length} timeline item${overview.items.length === 1 ? "" : "s"}`} title={overview.trip.title} />
+                  <ResourceRow icon={MapPin} meta={`${tripPlaces.length} saved place${tripPlaces.length === 1 ? "" : "s"}`} title="Place library" />
+                  <ResourceRow icon={CalendarClock} meta={overview.trip.timezone} title="Default timezone" />
+                </ResourceList>
+              </DetailSection>
               {selectedTemplate !== "scratch" ? (
-                <TrippyDetailSection actions={<TrippyBadge>{selectedTemplate}</TrippyBadge>} eyebrow="Preset" title="Quick add">
+                <DetailSection actions={<Badge>{selectedTemplate}</Badge>} eyebrow="Preset" title="Quick add">
                   <p className={styles.mutedCopy}>The incoming quick-add preset has preselected the item type and any nearby placement hints.</p>
-                </TrippyDetailSection>
+                </DetailSection>
               ) : null}
             </aside>
           </div>
         ) : null}
-      </TrippyShell>
+      </Shell>
     </AuthGuard>
   );
 }

@@ -35,11 +35,11 @@ import { buildPrimaryTimelineAction, buildTimelineActionRows, buildTimelineWindo
 import { normalizeCoordinate, normalizeCoordinatePair } from "../../lib/coordinates";
 import { GoogleTripMap } from "./maps/google-trip-map";
 import { GooglePlaceAutocomplete, type GooglePlaceSelection } from "./maps/google-place-autocomplete";
-import styles from "./prototypes.module.css";
+import styles from "./styles.module.css";
 import { timelineDate, timelineLocation, timelineTime, tripDateRange, tripMapDataToPlaces, tripStatus } from "./data";
-import { formatRequestError, TrippyRequestSurface } from "./integrated-common";
-import { TrippyPlaceIcon, TrippyTravelIcon } from "./travel-components";
-import { TrippyBadge, TrippyButton, TrippyLinkButton, TrippyShell } from "./ui";
+import { formatRequestError, RequestSurface } from "./common";
+import { PlaceIcon, TravelIcon } from "./travel-components";
+import { Badge, Button, LinkButton, Shell } from "./ui";
 
 const categories: TripPlaceCategory[] = [
   "city",
@@ -356,7 +356,7 @@ function SavedPlaceMenu({ label, onDelete, onEdit }: { label: string; onDelete: 
   );
 }
 
-export function TrippyTrip({ tripId }: { tripId: string }) {
+export function TripPage({ tripId }: { tripId: string }) {
   const router = useRouter();
   const { authorizedRequest, isAuthenticated, ready } = useAuth();
   const [overview, setOverview] = useState<TripOverviewResponse | null>(null);
@@ -884,26 +884,26 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
 
   return (
     <AuthGuard>
-      <TrippyShell currentTrip={trip}>
+      <Shell currentTrip={trip}>
         {trip ? (
           <section className={styles.tripReferenceHeader}>
             <div className={styles.tripReferenceCopy}>
-              <TrippyLinkButton href="/trips" icon={ArrowLeft} variant="tertiary">Back to trips</TrippyLinkButton>
+              <LinkButton href="/trips" icon={ArrowLeft} variant="tertiary">Back to trips</LinkButton>
               <span className={styles.eyebrow}>{tripDateRange(trip)}</span>
               <div className={styles.tripReferenceTitle}>
                 <h1>{trip.title}</h1>
-                <TrippyBadge tone={tripStatus(trip) === "Current" ? "info" : "neutral"}>{tripStatus(trip)}</TrippyBadge>
+                <Badge tone={tripStatus(trip) === "Current" ? "info" : "neutral"}>{tripStatus(trip)}</Badge>
               </div>
               <p>{trip.description || mapData?.destinations.map((item) => item.label).join(" · ") || trip.main_location || "Destinations can be added when plans become firm."}</p>
               <div className={styles.tripReferenceActions}>
-                {canEdit ? <TrippyLinkButton href={`/trips/${trip.id}/timeline/new`} icon={Plus}>Add item</TrippyLinkButton> : null}
-                <TrippyButton disabled={calendarLoading} icon={Download} onClick={() => void downloadCalendar()} variant="secondary">
+                {canEdit ? <LinkButton href={`/trips/${trip.id}/timeline/new`} icon={Plus}>Add item</LinkButton> : null}
+                <Button disabled={calendarLoading} icon={Download} onClick={() => void downloadCalendar()} variant="secondary">
                   {calendarLoading ? "Exporting" : "Calendar"}
-                </TrippyButton>
-                <TrippyLinkButton href={`/trips/${trip.id}/print`} icon={Printer} variant="secondary">Print</TrippyLinkButton>
-                {trip.is_owner ? <TrippyLinkButton href={`/trips/${trip.id}/sharing`} icon={Share2} variant="secondary">Share</TrippyLinkButton> : null}
-                <TrippyLinkButton href={`/trips/${trip.id}/memories`} icon={Map} variant="secondary">Memories</TrippyLinkButton>
-                {canEdit ? <TrippyLinkButton href={`/trips/${trip.id}/edit`} icon={Pencil}>Edit trip</TrippyLinkButton> : null}
+                </Button>
+                <LinkButton href={`/trips/${trip.id}/print`} icon={Printer} variant="secondary">Print</LinkButton>
+                {trip.is_owner ? <LinkButton href={`/trips/${trip.id}/sharing`} icon={Share2} variant="secondary">Share</LinkButton> : null}
+                <LinkButton href={`/trips/${trip.id}/memories`} icon={Map} variant="secondary">Memories</LinkButton>
+                {canEdit ? <LinkButton href={`/trips/${trip.id}/edit`} icon={Pencil}>Edit trip</LinkButton> : null}
               </div>
               {calendarError ? <span className={styles.formError}>{calendarError}</span> : null}
 
@@ -928,9 +928,9 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
           </section>
         ) : null}
 
-        {loading ? <TrippyRequestSurface noun="trip" state="loading" /> : null}
+        {loading ? <RequestSurface noun="trip" state="loading" /> : null}
         {!loading && error ? (
-          <TrippyRequestSurface error={error} noun="trip" onRetry={() => setReloadKey((value) => value + 1)} state="error" />
+          <RequestSurface error={error} noun="trip" onRetry={() => setReloadKey((value) => value + 1)} state="error" />
         ) : null}
 
         {!loading && !error && overview && mapData ? (
@@ -958,7 +958,7 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
                 <div className={styles.realTimeline}>
                   <div className={styles.sectionHeading}>
                     <div><span className={styles.eyebrow}>Planner</span><h2>Timeline guide</h2></div>
-                    <TrippyBadge tone="info">{overview.items.length} items</TrippyBadge>
+                    <Badge tone="info">{overview.items.length} items</Badge>
                   </div>
                   {overview.items.length ? (
                     <div className={styles.realTimelineItems}>
@@ -987,7 +987,7 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
                                   </time>
                                   <span className={styles.dayDot} />
                                   <div className={`${styles.realTimelineCard} ${entry.kind === "travel_leg" ? styles.travelLegTimelineCard : ""}`}>
-                                    <TrippyTravelIcon type={item.type} />
+                                    <TravelIcon type={item.type} />
                                     <div className={styles.realTimelineCopy}>
                                       <strong>{entry.kind === "travel_leg" ? timelineItemTitle(entry.primary) : timelineItemTitle(item)}</strong>
                                       <span>{entry.kind === "travel_leg" ? timelinePrimaryPlace(entry.primary) : timelinePrimaryPlace(item)}</span>
@@ -1017,14 +1017,14 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
                                       <MissingDetailsIndicator missing={missing} />
                                     </div>
                                     <div className={styles.realTimelineActions}>
-                                      <TrippyLinkButton href={`/trips/${tripId}/timeline/${item.id}`} icon={ArrowRight} variant="secondary">Details</TrippyLinkButton>
+                                      <LinkButton href={`/trips/${tripId}/timeline/${item.id}`} icon={ArrowRight} variant="secondary">Details</LinkButton>
                                       {item.primary_ticket_url ? (
-                                        <TrippyLinkButton href={item.primary_ticket_url} icon={Ticket} rel="noreferrer" target="_blank" variant="secondary">Ticket</TrippyLinkButton>
+                                        <LinkButton href={item.primary_ticket_url} icon={Ticket} rel="noreferrer" target="_blank" variant="secondary">Ticket</LinkButton>
                                       ) : item.primary_ticket_attachment ? (
-                                        <TrippyLinkButton href={`/api/proxy/attachments/${item.primary_ticket_attachment.id}/download/`} icon={Ticket} target="_blank" variant="secondary">Ticket</TrippyLinkButton>
+                                        <LinkButton href={`/api/proxy/attachments/${item.primary_ticket_attachment.id}/download/`} icon={Ticket} target="_blank" variant="secondary">Ticket</LinkButton>
                                       ) : null}
                                       {item.maps_url ? (
-                                        <TrippyLinkButton href={item.maps_url} icon={MapPin} rel="noreferrer" target="_blank" variant="secondary">Map</TrippyLinkButton>
+                                        <LinkButton href={item.maps_url} icon={MapPin} rel="noreferrer" target="_blank" variant="secondary">Map</LinkButton>
                                       ) : null}
                                     </div>
                                   </div>
@@ -1037,9 +1037,9 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
                                       <small>{gap.text}</small>
                                     </span>
                                     {canEdit ? (
-                                      <TrippyLinkButton href={gapActionHref(tripId, entry.gapSource)} icon={gap.label === "free_time" ? Plus : Route} variant="secondary">
+                                      <LinkButton href={gapActionHref(tripId, entry.gapSource)} icon={gap.label === "free_time" ? Plus : Route} variant="secondary">
                                         {gap.label === "free_time" ? "Add activity" : "Plan transfer"}
-                                      </TrippyLinkButton>
+                                      </LinkButton>
                                     ) : null}
                                   </div>
                                 ) : null}
@@ -1049,7 +1049,7 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
                         </section>
                       ))}
                     </div>
-                  ) : <TrippyRequestSurface noun="timeline items" state="empty" />}
+                  ) : <RequestSurface noun="timeline items" state="empty" />}
                 </div>
 
               </div>
@@ -1059,8 +1059,8 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
                   <div className={styles.sectionHeading}>
                     <div><span className={styles.eyebrow}>Route</span><h2>Destinations</h2><p>Cities or regions that define the trip and appear on the globe.</p></div>
                     <div className={styles.compactPanelActions}>
-                      <TrippyBadge>{mapData.destinations.length}</TrippyBadge>
-                      {canEdit ? <TrippyButton id="add-destination-button" icon={Plus} onClick={openDestinationDialog}>Add</TrippyButton> : null}
+                      <Badge>{mapData.destinations.length}</Badge>
+                      {canEdit ? <Button id="add-destination-button" icon={Plus} onClick={openDestinationDialog}>Add</Button> : null}
                     </div>
                   </div>
                   {destinationListExpanded ? (
@@ -1103,8 +1103,8 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
                   <div className={styles.sectionHeading}>
                     <div><span className={styles.eyebrow}>Exact points</span><h2>Place library</h2><p>Reusable airports, hotels, stations, restaurants, and venues assigned by timeline items.</p></div>
                     <div className={styles.compactPanelActions}>
-                      <TrippyBadge>{mapData.places.length}</TrippyBadge>
-                      {canEdit ? <TrippyButton id="add-place-button" icon={Plus} onClick={openPlaceDialog}>Add</TrippyButton> : null}
+                      <Badge>{mapData.places.length}</Badge>
+                      {canEdit ? <Button id="add-place-button" icon={Plus} onClick={openPlaceDialog}>Add</Button> : null}
                     </div>
                   </div>
                   {placeListExpanded ? (
@@ -1119,7 +1119,7 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
                       const uses = usageCountForPlace(tripPlace, overview.items);
                       return (
                       <article key={tripPlace.id}>
-                        <TrippyPlaceIcon category={tripPlace.category} />
+                        <PlaceIcon category={tripPlace.category} />
                         <div className={styles.savedPlaceBody}>
                           <strong>{tripPlace.label || tripPlace.place.name}</strong>
                           <span>{tripPlace.place.effective_address || tripPlace.place.effective_locality_name || "Address not set"}</span>
@@ -1160,7 +1160,7 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
                 {showLegacyTools ? (
                   <div className={styles.fallbackPanel}>
                     <div><span className={styles.eyebrow}>Rollback</span><h3>Legacy trip tools</h3></div>
-                    <TrippyLinkButton href={`/trips/${tripId}`} icon={ExternalLink} variant="tertiary">Open legacy trip tools</TrippyLinkButton>
+                    <LinkButton href={`/trips/${tripId}`} icon={ExternalLink} variant="tertiary">Open legacy trip tools</LinkButton>
                   </div>
                 ) : null}
               </aside>
@@ -1204,7 +1204,7 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
                             {destinationCandidates.map((candidate) => (
                               <div key={`${candidate.label}-${candidate.country_code}`}>
                                 <span><strong>{candidate.label}</strong><small>{candidate.source_place_name}</small></span>
-                                <TrippyButton disabled={savingDestination} icon={Plus} onClick={() => void confirmDestination(candidate)} type="button" variant="secondary">Add</TrippyButton>
+                                <Button disabled={savingDestination} icon={Plus} onClick={() => void confirmDestination(candidate)} type="button" variant="secondary">Add</Button>
                               </div>
                             ))}
                           </div>
@@ -1245,9 +1245,9 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
                             setDestinationLatitude("");
                             setDestinationLongitude("");
                           }} placeholder="https://maps.google.com/..." type="url" value={destinationMapsUrl} />
-                          <TrippyButton disabled={!destinationMapsUrl || verifyingDestination} icon={ScanSearch} onClick={verifyDestinationMapsUrl} type="button" variant="secondary">
+                          <Button disabled={!destinationMapsUrl || verifyingDestination} icon={ScanSearch} onClick={verifyDestinationMapsUrl} type="button" variant="secondary">
                             {verifyingDestination ? "Checking" : "Verify"}
-                          </TrippyButton>
+                          </Button>
                         </div>
                       </label>
                     ) : null}
@@ -1277,8 +1277,8 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
                   </div>
                   {destinationError ? <p className={styles.formError}>{destinationError}</p> : null}
                   <div className={styles.entryDialogActions}>
-                    <TrippyButton disabled={savingDestination} onClick={closeDestinationDialog} type="button" variant="secondary">Cancel</TrippyButton>
-                    <TrippyButton
+                    <Button disabled={savingDestination} onClick={closeDestinationDialog} type="button" variant="secondary">Cancel</Button>
+                    <Button
                       disabled={savingDestination || !destinationLabel.trim() || (
                         destinationEntryMode === "saved" ? !destinationPlaceId :
                         destinationEntryMode === "google" ? !destinationLatitude || !destinationLongitude :
@@ -1287,7 +1287,7 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
                       )}
                       icon={savingDestination ? Save : Plus}
                       type="submit"
-                    >{savingDestination ? "Saving" : "Add destination"}</TrippyButton>
+                    >{savingDestination ? "Saving" : "Add destination"}</Button>
                   </div>
                 </form>
               </div>
@@ -1334,7 +1334,7 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
                             setPlaceLatitude("");
                             setPlaceLongitude("");
                           }} placeholder="https://maps.google.com/..." type="url" value={placeMapsUrl} />
-                          <TrippyButton disabled={!placeMapsUrl || verifyingPlace} icon={ScanSearch} onClick={verifyPlaceMapsUrl} type="button" variant="secondary">{verifyingPlace ? "Checking" : "Verify"}</TrippyButton>
+                          <Button disabled={!placeMapsUrl || verifyingPlace} icon={ScanSearch} onClick={verifyPlaceMapsUrl} type="button" variant="secondary">{verifyingPlace ? "Checking" : "Verify"}</Button>
                         </div>
                       </label>
                     ) : null}
@@ -1356,8 +1356,8 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
                   </div>
                   {placeError ? <p className={styles.formError}>{placeError}</p> : null}
                   <div className={styles.entryDialogActions}>
-                    <TrippyButton disabled={savingPlace} onClick={closePlaceDialog} type="button" variant="secondary">Cancel</TrippyButton>
-                    <TrippyButton disabled={savingPlace || !placeName.trim() || (placeEntryMode === "google" && !googlePlace) || (placeEntryMode === "url" && !placeVerification)} icon={savingPlace ? Save : Plus} type="submit">{savingPlace ? "Saving" : "Save place"}</TrippyButton>
+                    <Button disabled={savingPlace} onClick={closePlaceDialog} type="button" variant="secondary">Cancel</Button>
+                    <Button disabled={savingPlace || !placeName.trim() || (placeEntryMode === "google" && !googlePlace) || (placeEntryMode === "url" && !placeVerification)} icon={savingPlace ? Save : Plus} type="submit">{savingPlace ? "Saving" : "Save place"}</Button>
                   </div>
                 </form>
               </div>
@@ -1404,8 +1404,8 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
                   <p>Display name, category, and notes apply only to this trip. Google provider identity stays protected; clearing an overridden location field restores its provider value.</p>
                   {placeManagementError ? <p className={styles.formError}>{placeManagementError}</p> : null}
                   <div>
-                    <TrippyButton disabled={savingPlaceEdit} onClick={() => setEditingPlace(null)} type="button" variant="secondary">Cancel</TrippyButton>
-                    <TrippyButton disabled={savingPlaceEdit} icon={Save} type="submit">{savingPlaceEdit ? "Saving" : "Save place"}</TrippyButton>
+                    <Button disabled={savingPlaceEdit} onClick={() => setEditingPlace(null)} type="button" variant="secondary">Cancel</Button>
+                    <Button disabled={savingPlaceEdit} icon={Save} type="submit">{savingPlaceEdit ? "Saving" : "Save place"}</Button>
                   </div>
                 </form>
               </div>
@@ -1418,8 +1418,8 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
                   <p>{pendingDestinationDelete.label} will no longer appear in this trip&apos;s globe route. Saved places and timeline items are not removed.</p>
                   {destinationError ? <p className={styles.formError}>{destinationError}</p> : null}
                   <div className={styles.headingActions}>
-                    <TrippyButton disabled={Boolean(deletingDestinationId)} onClick={() => setPendingDestinationDelete(null)} variant="secondary">Cancel</TrippyButton>
-                    <TrippyButton disabled={Boolean(deletingDestinationId)} icon={Trash2} onClick={() => void deleteDestination()} variant="danger">{deletingDestinationId ? "Removing" : "Remove destination"}</TrippyButton>
+                    <Button disabled={Boolean(deletingDestinationId)} onClick={() => setPendingDestinationDelete(null)} variant="secondary">Cancel</Button>
+                    <Button disabled={Boolean(deletingDestinationId)} icon={Trash2} onClick={() => void deleteDestination()} variant="danger">{deletingDestinationId ? "Removing" : "Remove destination"}</Button>
                   </div>
                 </div>
               </div>
@@ -1432,15 +1432,15 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
                   <p>This removes {pendingPlaceDelete.label || pendingPlaceDelete.place.name} from this trip&apos;s place library. Existing timeline items, destinations, and media using the location will remain unchanged.</p>
                   {placeManagementError ? <p className={styles.formError}>{placeManagementError}</p> : null}
                   <div className={styles.headingActions}>
-                    <TrippyButton disabled={deletingPlace} onClick={() => setPendingPlaceDelete(null)} variant="secondary">Cancel</TrippyButton>
-                    <TrippyButton disabled={deletingPlace} icon={Trash2} onClick={() => void deleteSavedPlace()} variant="danger">{deletingPlace ? "Deleting" : "Delete place"}</TrippyButton>
+                    <Button disabled={deletingPlace} onClick={() => setPendingPlaceDelete(null)} variant="secondary">Cancel</Button>
+                    <Button disabled={deletingPlace} icon={Trash2} onClick={() => void deleteSavedPlace()} variant="danger">{deletingPlace ? "Deleting" : "Delete place"}</Button>
                   </div>
                 </div>
               </div>
             ) : null}
           </>
         ) : null}
-      </TrippyShell>
+      </Shell>
     </AuthGuard>
   );
 }

@@ -1,11 +1,11 @@
 import { notFound } from "next/navigation";
 
-import { TrippyDesignSystemView } from "../../components/trippy/ui";
+import { DesignSystemView } from "../../components/trippy/ui";
 
 export default function DesignSystemPage() {
   if (process.env.NODE_ENV !== "development") {
     notFound();
   }
 
-  return <TrippyDesignSystemView />;
+  return <DesignSystemView />;
 }

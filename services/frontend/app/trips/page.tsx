@@ -1,5 +1,5 @@
-import { TrippyTrips } from "../../components/trippy/trips";
+import { Trips } from "../../components/trippy/trips";
 
 export default function TripsPage() {
-  return <TrippyTrips />;
+  return <Trips />;
 }

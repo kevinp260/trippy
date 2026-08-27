@@ -6,16 +6,16 @@ import { useCallback, useEffect, useState } from "react";
 import type { Trip, TripCollaboratorsResponse, TripMembership, TripShareLink } from "../../types";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
-import { TrippyDetailSection, TrippyInlineEmpty, TrippyResourceList, TrippyResourceRow } from "./detail-components";
-import { formatRequestError, TrippyPageHeading, TrippyRequestSurface } from "./integrated-common";
-import styles from "./prototypes.module.css";
-import { TrippyBadge, TrippyButton, TrippyIconButton, TrippyLinkButton, TrippyShell } from "./ui";
+import { DetailSection, InlineEmpty, ResourceList, ResourceRow } from "./detail-components";
+import { formatRequestError, PageHeading, RequestSurface } from "./common";
+import styles from "./styles.module.css";
+import { Badge, Button, IconButton, LinkButton, Shell } from "./ui";
 
 function visibilityTone(visibility: Trip["visibility"]): "neutral" | "warning" {
   return visibility === "shared" ? "warning" : "neutral";
 }
 
-export function TrippySharing({ tripId }: { tripId: string }) {
+export function Sharing({ tripId }: { tripId: string }) {
   const { authorizedRequest } = useAuth();
   const [trip, setTrip] = useState<Trip | null>(null);
   const [collaborators, setCollaborators] = useState<TripCollaboratorsResponse | null>(null);
@@ -160,26 +160,26 @@ export function TrippySharing({ tripId }: { tripId: string }) {
 
   return (
     <AuthGuard>
-      <TrippyShell currentTrip={trip}>
-        <TrippyPageHeading
-          actions={<TrippyLinkButton href={`/trips/${tripId}`} icon={ArrowLeft} variant="secondary">Timeline</TrippyLinkButton>}
+      <Shell currentTrip={trip}>
+        <PageHeading
+          actions={<LinkButton href={`/trips/${tripId}`} icon={ArrowLeft} variant="secondary">Timeline</LinkButton>}
           copy="Invite readers or editors, review active collaborators, and remove access without leaving the upgraded trip workspace."
           eyebrow="Sharing"
           title={trip?.title ?? "Sharing"}
         />
 
-        {loading ? <TrippyRequestSurface noun="sharing settings" state="loading" /> : null}
+        {loading ? <RequestSurface noun="sharing settings" state="loading" /> : null}
         {!loading && error && !trip ? (
-          <TrippyRequestSurface error={error} noun="sharing settings" onRetry={() => void loadTrip()} state="error" />
+          <RequestSurface error={error} noun="sharing settings" onRetry={() => void loadTrip()} state="error" />
         ) : null}
-        {!loading && !error && !trip ? <TrippyRequestSurface noun="trip" state="empty" /> : null}
+        {!loading && !error && !trip ? <RequestSurface noun="trip" state="empty" /> : null}
 
         {!loading && trip ? (
           trip.is_owner ? (
             <div className={styles.editorWorkspace}>
               <main>
-                <TrippyDetailSection
-                  actions={<TrippyBadge tone={visibilityTone(trip.visibility)}>{trip.visibility}</TrippyBadge>}
+                <DetailSection
+                  actions={<Badge tone={visibilityTone(trip.visibility)}>{trip.visibility}</Badge>}
                   eyebrow="Owner controls"
                   title="Invite link"
                 >
@@ -191,31 +191,31 @@ export function TrippySharing({ tripId }: { tripId: string }) {
                         <option value="editor">Editor access</option>
                       </select>
                     </label>
-                    <TrippyButton disabled={submitting} icon={canNativeShare ? Share2 : Copy} onClick={shareInvite}>
+                    <Button disabled={submitting} icon={canNativeShare ? Share2 : Copy} onClick={shareInvite}>
                       {submitting ? "Preparing" : canNativeShare ? "Share invite" : "Copy invite"}
-                    </TrippyButton>
+                    </Button>
                   </div>
                   <p className={styles.mutedCopy}>Invite links expire after 24 hours.</p>
                   {notice ? <p className={styles.formSuccess}>{notice}</p> : null}
                   {error ? <p className={styles.formError}>{error}</p> : null}
-                </TrippyDetailSection>
+                </DetailSection>
 
-                <TrippyDetailSection
-                  actions={<TrippyButton disabled={sharingLoading} icon={RefreshCcw} onClick={() => void loadSharing()} variant="secondary">Refresh</TrippyButton>}
+                <DetailSection
+                  actions={<Button disabled={sharingLoading} icon={RefreshCcw} onClick={() => void loadSharing()} variant="secondary">Refresh</Button>}
                   eyebrow="Access list"
                   title="Collaborators"
                 >
-                  {sharingLoading ? <TrippyRequestSurface noun="collaborators" state="loading" /> : null}
+                  {sharingLoading ? <RequestSurface noun="collaborators" state="loading" /> : null}
                   {!sharingLoading && collaborators ? (
-                    <TrippyResourceList>
-                      <TrippyResourceRow
+                    <ResourceList>
+                      <ResourceRow
                         icon={ShieldCheck}
                         meta={collaborators.owner.email}
                         title={collaborators.owner.username}
-                        trailing={<TrippyBadge tone="info">owner</TrippyBadge>}
+                        trailing={<Badge tone="info">owner</Badge>}
                       />
                       {collaborators.memberships.map((membership) => (
-                        <TrippyResourceRow
+                        <ResourceRow
                           icon={UserRound}
                           key={membership.id}
                           meta={membership.user.email}
@@ -238,30 +238,30 @@ export function TrippySharing({ tripId }: { tripId: string }) {
                                   Editor
                                 </button>
                               </div>
-                              <TrippyIconButton icon={Trash2} label={`Remove ${membership.user.username}`} onClick={() => setPendingRemoval(membership)} />
+                              <IconButton icon={Trash2} label={`Remove ${membership.user.username}`} onClick={() => setPendingRemoval(membership)} />
                             </div>
                           }
                         />
                       ))}
-                    </TrippyResourceList>
+                    </ResourceList>
                   ) : null}
                   {!sharingLoading && collaborators && !collaborators.memberships.length ? (
-                    <TrippyInlineEmpty>No collaborators have joined yet.</TrippyInlineEmpty>
+                    <InlineEmpty>No collaborators have joined yet.</InlineEmpty>
                   ) : null}
-                </TrippyDetailSection>
+                </DetailSection>
               </main>
               <aside>
-                <TrippyDetailSection eyebrow="Permissions" title="Access model">
-                  <TrippyResourceList>
-                    <TrippyResourceRow icon={ShieldCheck} meta="Can change sharing, trip details, and all timeline items." title="Owner" />
-                    <TrippyResourceRow icon={UserRound} meta="Can edit trip and timeline content, but cannot manage sharing." title="Editor" />
-                    <TrippyResourceRow icon={Mail} meta="Can view the itinerary without editing it." title="Reader" />
-                  </TrippyResourceList>
-                </TrippyDetailSection>
+                <DetailSection eyebrow="Permissions" title="Access model">
+                  <ResourceList>
+                    <ResourceRow icon={ShieldCheck} meta="Can change sharing, trip details, and all timeline items." title="Owner" />
+                    <ResourceRow icon={UserRound} meta="Can edit trip and timeline content, but cannot manage sharing." title="Editor" />
+                    <ResourceRow icon={Mail} meta="Can view the itinerary without editing it." title="Reader" />
+                  </ResourceList>
+                </DetailSection>
               </aside>
             </div>
           ) : (
-            <TrippyRequestSurface backHref={`/trips/${tripId}`} noun="owner sharing controls" state="empty" />
+            <RequestSurface backHref={`/trips/${tripId}`} noun="owner sharing controls" state="empty" />
           )
         ) : null}
 
@@ -271,15 +271,15 @@ export function TrippySharing({ tripId }: { tripId: string }) {
               <h2>Remove collaborator?</h2>
               <p>{pendingRemoval.user.username} will lose access to this trip immediately.</p>
               <div className={styles.headingActions}>
-                <TrippyButton onClick={() => setPendingRemoval(null)} variant="secondary">Cancel</TrippyButton>
-                <TrippyButton disabled={removingId === pendingRemoval.id} onClick={() => void removeMembership(pendingRemoval)} variant="danger">
+                <Button onClick={() => setPendingRemoval(null)} variant="secondary">Cancel</Button>
+                <Button disabled={removingId === pendingRemoval.id} onClick={() => void removeMembership(pendingRemoval)} variant="danger">
                   {removingId === pendingRemoval.id ? "Removing" : "Remove"}
-                </TrippyButton>
+                </Button>
               </div>
             </div>
           </div>
         ) : null}
-      </TrippyShell>
+      </Shell>
     </AuthGuard>
   );
 }

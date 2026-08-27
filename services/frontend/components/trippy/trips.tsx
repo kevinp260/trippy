@@ -7,10 +7,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { GlobeResponse, GlobeTrip } from "../../types";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
-import styles from "./prototypes.module.css";
+import styles from "./styles.module.css";
 import { tripDateRange, tripLocationSummary, tripStatus } from "./data";
-import { formatRequestError, TrippyPageHeading, TrippyRequestSurface } from "./integrated-common";
-import { TrippyBadge, TrippyLinkButton, TrippyShell } from "./ui";
+import { formatRequestError, PageHeading, RequestSurface } from "./common";
+import { Badge, LinkButton, Shell } from "./ui";
 
 const statusOptions = ["All", "Current", "Upcoming", "Completed"] as const;
 
@@ -26,7 +26,7 @@ function matchesTrip(trip: GlobeTrip, query: string) {
   return searchText.includes(query);
 }
 
-export function TrippyTrips() {
+export function Trips() {
   const { authorizedRequest, isAuthenticated, ready } = useAuth();
   const [trips, setTrips] = useState<GlobeTrip[]>([]);
   const [loading, setLoading] = useState(true);
@@ -61,16 +61,16 @@ export function TrippyTrips() {
 
   return (
     <AuthGuard>
-      <TrippyShell>
-        <TrippyPageHeading
-          actions={<TrippyLinkButton href="/trips/new" icon={Plus}>New trip</TrippyLinkButton>}
+      <Shell>
+        <PageHeading
+          actions={<LinkButton href="/trips/new" icon={Plus}>New trip</LinkButton>}
           copy="Open a trip, compare dates, or find a destination without changing the globe selection."
           eyebrow="Trip library"
           title="Trips"
         />
 
-        {loading ? <TrippyRequestSurface noun="trips" state="loading" /> : null}
-        {!loading && error ? <TrippyRequestSurface error={error} noun="trips" onRetry={loadTrips} state="error" /> : null}
+        {loading ? <RequestSurface noun="trips" state="loading" /> : null}
+        {!loading && error ? <RequestSurface error={error} noun="trips" onRetry={loadTrips} state="error" /> : null}
         {!loading && !error ? (
           <>
             <section className={styles.libraryToolbar} aria-label="Trip library filters">
@@ -116,14 +116,14 @@ export function TrippyTrips() {
                         <span>{trip.destinations.length} destinations · {trip.items_count ?? 0} items</span>
                       </span>
                       <span className={styles.libraryRowEnd}>
-                        <TrippyBadge>{tripStatus(trip)}</TrippyBadge>
+                        <Badge>{tripStatus(trip)}</Badge>
                         <ArrowRight aria-hidden="true" size={18} />
                       </span>
                     </Link>
                   ))}
                 </div>
               ) : (
-                <TrippyRequestSurface
+                <RequestSurface
                   backHref={trips.length ? "/trips" : "/trips/new"}
                   noun={trips.length ? "matching trips" : "trips"}
                   state="empty"
@@ -132,7 +132,7 @@ export function TrippyTrips() {
             </section>
           </>
         ) : null}
-      </TrippyShell>
+      </Shell>
     </AuthGuard>
   );
 }

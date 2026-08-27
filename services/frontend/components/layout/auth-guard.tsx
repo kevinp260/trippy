@@ -3,8 +3,8 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 
-import { TrippyRequestSurface } from "../trippy/integrated-common";
-import { TrippyShell } from "../trippy/ui";
+import { RequestSurface } from "../trippy/common";
+import { Shell } from "../trippy/ui";
 import { LoadingCard } from "../ui/loading-card";
 import { useAuth } from "./auth-provider";
 
@@ -36,9 +36,9 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
       pathname.startsWith("/trips")
     ) {
       return (
-        <TrippyShell>
-          <TrippyRequestSurface noun="workspace" state="loading" />
-        </TrippyShell>
+        <Shell>
+          <RequestSurface noun="workspace" state="loading" />
+        </Shell>
       );
     }
 

@@ -2,9 +2,9 @@
 
 import { useParams } from "next/navigation";
 
-import { TrippyTrip } from "../../../components/trippy/trip";
+import { TripPage } from "../../../components/trippy/trip";
 
 export default function TripDetailPage() {
   const { tripId } = useParams<{ tripId: string }>();
-  return <TrippyTrip tripId={tripId} />;
+  return <TripPage tripId={tripId} />;
 }

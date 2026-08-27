@@ -55,7 +55,7 @@ const toneClass: Record<TravelTone, string> = {
   slate: styles.toneSlate,
 };
 
-export function TrippyTravelIcon({ type, size = "default" }: { type: TimelineItemType; size?: "default" | "compact" }) {
+export function TravelIcon({ type, size = "default" }: { type: TimelineItemType; size?: "default" | "compact" }) {
   const presentation = typePresentation[type];
   const Icon = presentation.icon;
   return (
@@ -65,7 +65,7 @@ export function TrippyTravelIcon({ type, size = "default" }: { type: TimelineIte
   );
 }
 
-export function TrippyPlaceIcon({ category, size = "default" }: { category: TripPlaceCategory; size?: "default" | "compact" }) {
+export function PlaceIcon({ category, size = "default" }: { category: TripPlaceCategory; size?: "default" | "compact" }) {
   const presentation = placePresentation[category];
   const Icon = presentation.icon;
   return (
@@ -75,7 +75,7 @@ export function TrippyPlaceIcon({ category, size = "default" }: { category: Trip
   );
 }
 
-export function TrippyMetricCard({
+export function MetricCard({
   href,
   icon: Icon,
   label,
