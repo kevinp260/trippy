@@ -1,5 +1,16 @@
 from django.http import HttpResponse
-from django.db.models import Count, Max, Prefetch, Q
+from django.db.models import (
+    Case,
+    Count,
+    DateField,
+    F,
+    IntegerField,
+    Max,
+    Prefetch,
+    Q,
+    Value,
+    When,
+)
 from django.utils import timezone
 from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
@@ -46,9 +57,10 @@ class TripViewSet(viewsets.ModelViewSet):
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ["title", "description", "main_location"]
     ordering_fields = ["start_date", "created_at"]
-    ordering = ["start_date", "-created_at"]
+    ordering = []
 
     def get_queryset(self):
+        today = timezone.localdate()
         current_memberships = Prefetch(
             "memberships",
             queryset=TripMembership.objects.filter(user=self.request.user),
@@ -59,13 +71,35 @@ class TripViewSet(viewsets.ModelViewSet):
             .annotate(
                 items_count=Count("timeline_items", distinct=True),
                 media_count=Count("media_assets", distinct=True),
+                trip_order_priority=Case(
+                    When(start_date__isnull=True, end_date__isnull=True, then=Value(3)),
+                    When(start_date__gt=today, then=Value(1)),
+                    When(end_date__lt=today, then=Value(2)),
+                    default=Value(0),
+                    output_field=IntegerField(),
+                ),
+                upcoming_order_date=Case(
+                    When(start_date__gt=today, then=F("start_date")),
+                    default=Value(None),
+                    output_field=DateField(),
+                ),
+                completed_order_date=Case(
+                    When(end_date__lt=today, then=F("end_date")),
+                    default=Value(None),
+                    output_field=DateField(),
+                ),
             )
             .select_related("owner")
             .prefetch_related(current_memberships)
-            .order_by(*self.ordering)
+            .order_by(
+                "trip_order_priority",
+                F("upcoming_order_date").asc(nulls_last=True),
+                F("completed_order_date").desc(nulls_last=True),
+                F("start_date").desc(nulls_last=True),
+                F("created_at").desc(),
+            )
         )
         status_filter = self.request.query_params.get("status")
-        today = timezone.localdate()
 
         if status_filter == "draft":
             queryset = queryset.filter(start_date__isnull=True, end_date__isnull=True)

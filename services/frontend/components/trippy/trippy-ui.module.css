@@ -1519,6 +1519,22 @@
 }
 
 @media (max-width: 860px) {
+  .rootFullBleed {
+    height: auto;
+    min-height: 100vh;
+    overflow: visible;
+  }
+
+  .rootFullBleed .shell,
+  .rootFullBleed .workspace {
+    height: auto;
+    min-height: 100vh;
+  }
+
+  .rootFullBleed .workspace {
+    overflow: visible;
+  }
+
   .shell {
     grid-template-columns: 1fr;
   }
@@ -1543,7 +1559,9 @@
 
   .content.contentFullBleed {
     width: 100%;
-    height: calc(100vh - 64px);
+    height: auto;
+    min-height: calc(100svh - 64px);
+    overflow: visible;
     padding: 0;
   }
 
@@ -1611,7 +1629,9 @@
 
   .content.contentFullBleed {
     width: 100%;
-    height: calc(100vh - 64px);
+    height: auto;
+    min-height: calc(100svh - 64px);
+    overflow: visible;
     padding: 0;
   }
 

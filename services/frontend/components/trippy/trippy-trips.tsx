@@ -12,7 +12,7 @@ import { tripDateRange, tripLocationSummary, tripStatus } from "./trippy-data";
 import { formatRequestError, TrippyPageHeading, TrippyRequestSurface } from "./trippy-integrated-common";
 import { TrippyBadge, TrippyLinkButton, TrippyShell } from "./trippy-ui";
 
-const statusOptions = ["All", "Current", "Upcoming", "Draft", "Completed"] as const;
+const statusOptions = ["All", "Current", "Upcoming", "Completed"] as const;
 
 function matchesTrip(trip: GlobeTrip, query: string) {
   const searchText = [

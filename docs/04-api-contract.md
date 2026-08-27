@@ -35,6 +35,9 @@ Trip list filters:
 ?ordering=start_date|-start_date|created_at|-created_at
 ```
 
+Without an explicit `ordering`, trip collections use travel priority: current trips,
+nearest upcoming trips, most recently completed trips, then undated trips.
+
 ## Timeline
 
 ```txt

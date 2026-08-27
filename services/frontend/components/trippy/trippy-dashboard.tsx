@@ -119,31 +119,33 @@ export function TrippyDashboard() {
           <>
             <section className={`${styles.globeSection} ${styles.dashboardGlobeSection}`} id="globe">
               <div className={`${styles.globeStage} ${styles.dashboardGlobeStage}`}>
-                {mapMode === "globe" ? (
-                  <MapLibreGlobe
-                    dashboardMode
-                    fallbackReason="provider"
-                    onSelectDestination={selectDestination}
-                    selectedDestinationId={selectedDestinationId}
-                    selectedTripId={selectedTripId}
-                    trips={visibleGlobeTrips}
-                  />
-                ) : mapLoading ? (
-                  <TrippyRequestSurface noun="trip map" state="loading" />
-                ) : detailedPlaces.length ? (
-                  <GoogleTripMap
-                    onBack={() => setMapMode("globe")}
-                    places={detailedPlaces}
-                    tripId={selectedTripId}
-                  />
-                ) : (
-                  <TrippyRequestSurface backHref={`/trips/${selectedTripId}`} noun="located trip places" state="empty" />
-                )}
-
                 <header className={styles.dashboardHeroCopy}>
                   <h1>Your travel world</h1>
                   <p>See everywhere you&apos;ve been,<br />and where to next.</p>
                 </header>
+
+                <div className={styles.dashboardMapViewport}>
+                  {mapMode === "globe" ? (
+                    <MapLibreGlobe
+                      dashboardMode
+                      fallbackReason="provider"
+                      onSelectDestination={selectDestination}
+                      selectedDestinationId={selectedDestinationId}
+                      selectedTripId={selectedTripId}
+                      trips={visibleGlobeTrips}
+                    />
+                  ) : mapLoading ? (
+                    <TrippyRequestSurface noun="trip map" state="loading" />
+                  ) : detailedPlaces.length ? (
+                    <GoogleTripMap
+                      onBack={() => setMapMode("globe")}
+                      places={detailedPlaces}
+                      tripId={selectedTripId}
+                    />
+                  ) : (
+                    <TrippyRequestSurface backHref={`/trips/${selectedTripId}`} noun="located trip places" state="empty" />
+                  )}
+                </div>
 
                 <section aria-label="Travel summary" className={styles.dashboardGlobeStats}>
                   <TrippyMetricCard href="/trips" icon={Plane} label="Total trips" tone="blue" value={trips.length} />
