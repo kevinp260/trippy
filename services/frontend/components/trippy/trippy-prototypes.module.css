@@ -1336,34 +1336,6 @@ button.textLink {
   color: var(--trippy-text);
 }
 
-.memoryTripSwitcher {
-  display: grid;
-  min-width: 220px;
-  gap: 5px;
-  color: var(--trippy-muted);
-  font-size: 10px;
-  font-weight: 850;
-  text-transform: uppercase;
-}
-
-.memoryTripSwitcher select {
-  min-height: 40px;
-  padding: 0 34px 0 10px;
-  border: 1px solid var(--trippy-border);
-  border-radius: 7px;
-  background: var(--trippy-surface);
-  color: var(--trippy-text);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 750;
-  text-transform: none;
-}
-
-.memoryTripSwitcher select:focus-visible {
-  outline: 2px solid var(--trippy-primary);
-  outline-offset: 1px;
-}
-
 .memoryWorkspace {
   display: grid;
   grid-template-columns: 250px minmax(0, 1fr);
@@ -2875,6 +2847,106 @@ button.textLink {
   overflow-y: auto;
 }
 
+.memoryTripDialog {
+  width: min(520px, 100%);
+  max-height: calc(100dvh - 36px);
+  gap: 0;
+  overflow: hidden;
+  padding: 0;
+}
+
+.memoryTripDialog .memoryTripDialogHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px;
+  border-bottom: 1px solid var(--trippy-border);
+}
+
+.memoryTripDialogHeader > div {
+  display: grid;
+  gap: 4px;
+}
+
+.memoryTripDialogHeader h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.memoryTripDialog .memoryTripOptions {
+  display: grid;
+  max-height: min(62dvh, 480px);
+  justify-content: stretch;
+  gap: 4px;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.memoryTripOptions > button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--trippy-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.memoryTripOptions > button:hover,
+.memoryTripOptions > button:focus-visible {
+  border-color: var(--trippy-border);
+  outline: none;
+  background: var(--trippy-primary-soft);
+}
+
+.memoryTripOptions > button:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.memoryTripOptions > .memoryTripOptionCurrent {
+  border-color: var(--trippy-border);
+  background: var(--trippy-surface-subtle);
+}
+
+.memoryTripOptions > button > span:first-child {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.memoryTripOptions strong,
+.memoryTripOptions small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.memoryTripOptions strong {
+  font-size: 13px;
+}
+
+.memoryTripOptions small {
+  color: var(--trippy-muted);
+  font-size: 11px;
+}
+
+.memoryTripCurrent {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--trippy-primary-active);
+  font-size: 10px;
+  font-weight: 800;
+}
+
 .timelineEditor {
   display: grid;
   gap: 16px;
@@ -3411,7 +3483,6 @@ button.textLink {
 
 @media (max-width: 640px) {
   .pageHeading { display: grid; }
-  .memoryTripSwitcher { width: 100%; min-width: 0; }
   .globeStage.dashboardGlobeStage { min-height: calc(100svh - 64px); }
   .dashboardHeroCopy {
     width: 100%;
