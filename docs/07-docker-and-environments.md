@@ -86,6 +86,25 @@ Production:
 docker compose --env-file ./.env.prod -f ./compose.prod.yml up -d --build
 ```
 
+Production builds use persistent BuildKit caches for npm downloads, Next.js
+compilation output, and Python packages. These caches are reused by subsequent
+builds on the same Docker host. The frontend production image uses Next.js
+standalone output, and the backend and media worker share the same built image.
+`TRIPPY_BACKEND_IMAGE` can override the shared backend image tag when a registry
+or versioned deployment tag is required.
+
+Routine deployments can build only the application images before starting the
+stack, avoiding unnecessary work for PostgreSQL:
+
+```bash
+docker compose --env-file ./.env.prod -f ./compose.prod.yml build backend frontend
+docker compose --env-file ./.env.prod -f ./compose.prod.yml up -d
+```
+
+The first build on a new Docker host still downloads dependencies and performs a
+complete Next.js compilation. Do not prune the Docker builder cache between
+deployments if warm rebuild performance is desired.
+
 Use `--env-file` with these commands. Docker Compose only auto-loads a file named `.env`, so `.env.dev`, `.env.staging`, and `.env.prod` must be passed explicitly unless you export the variables in your shell first.
 
 The `env_file:` setting inside each service is still useful because it passes the same variables into the running containers. It does not handle compose-time `${...}` interpolation on its own.

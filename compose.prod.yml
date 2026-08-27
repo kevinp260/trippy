@@ -16,6 +16,7 @@ services:
       - trippy_prod
 
   backend:
+    image: ${TRIPPY_BACKEND_IMAGE:-trippy-backend:prod}
     build:
       context: ./services/backend
       dockerfile: Dockerfile
@@ -47,9 +48,7 @@ services:
       - trippy_prod
 
   media_worker:
-    build:
-      context: ./services/backend
-      dockerfile: Dockerfile
+    image: ${TRIPPY_BACKEND_IMAGE:-trippy-backend:prod}
     container_name: trippy_prod_media_worker
     restart: unless-stopped
     env_file:
