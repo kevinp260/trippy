@@ -2123,20 +2123,20 @@ button.textLink {
 
 .savedPlaceList article {
   display: grid;
-  grid-template-columns: 42px minmax(0, 1fr) auto auto;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   min-height: 64px;
   border-top: 1px solid var(--trippy-border);
 }
 
-.savedPlaceList article > div {
+.savedPlaceBody {
   display: grid;
   min-width: 0;
   gap: 4px;
 }
 
-.savedPlaceList article > div span {
+.savedPlaceBody > span {
   overflow: hidden;
   color: var(--trippy-muted);
   font-size: 11px;
@@ -2144,16 +2144,38 @@ button.textLink {
   white-space: nowrap;
 }
 
-.savedPlaceList article > div small {
+.savedPlaceBody small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
   overflow: hidden;
   color: var(--trippy-primary-active);
   font-size: 10px;
   font-weight: 760;
+}
+
+.savedPlaceUsage {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.savedPlaceCategoryChip {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--trippy-primary-soft);
+  color: var(--trippy-primary-active);
+  font-size: 10px;
+  font-weight: 850;
+  text-transform: capitalize;
+}
+
 .savedPlaceActions {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -2161,10 +2183,10 @@ button.textLink {
 }
 
 .savedPlaceActions a,
-.savedPlaceActions button {
+.savedPlaceMenu summary {
   display: grid;
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
   padding: 0;
   place-items: center;
   border: 1px solid var(--trippy-border);
@@ -2175,12 +2197,61 @@ button.textLink {
 }
 
 .savedPlaceActions a:focus-visible,
-.savedPlaceActions button:focus-visible {
+.savedPlaceMenu summary:focus-visible,
+.savedPlaceMenu > div button:focus-visible {
   outline: 2px solid var(--trippy-primary);
   outline-offset: 1px;
 }
 
-.savedPlaceActions .savedPlaceDelete {
+.savedPlaceMenu {
+  position: relative;
+}
+
+.savedPlaceMenu summary {
+  list-style: none;
+}
+
+.savedPlaceMenu summary::-webkit-details-marker {
+  display: none;
+}
+
+.savedPlaceMenu > div {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  right: 0;
+  display: grid;
+  min-width: 168px;
+  padding: 5px;
+  border: 1px solid var(--trippy-border);
+  border-radius: 7px;
+  background: var(--trippy-surface);
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16);
+}
+
+.savedPlaceMenu > div button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--trippy-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 750;
+  text-align: left;
+  cursor: pointer;
+}
+
+.savedPlaceMenu > div button:hover {
+  background: var(--trippy-surface-subtle);
+}
+
+.savedPlaceMenu > div .savedPlaceMenuDelete {
   color: var(--trippy-danger);
 }
 
@@ -3607,6 +3678,9 @@ button.textLink {
   }
   .locationRailHeading { min-width: 116px; }
   .locationRail > button { min-width: 190px; }
+  .savedPlaceList article { min-height: 72px; }
+  .savedPlaceActions a,
+  .savedPlaceMenu summary { width: 40px; height: 40px; }
 }
 
 @media (max-width: 640px) {
@@ -3760,18 +3834,6 @@ button.textLink {
 
   .coordinateFields {
     grid-template-columns: 1fr;
-  }
-
-  .savedPlaceList article {
-    grid-template-columns: 42px minmax(0, 1fr) auto;
-  }
-
-  .savedPlaceList article > span:nth-of-type(2) {
-    display: none;
-  }
-
-  .savedPlaceActions {
-    grid-column: 2 / -1;
   }
 }
 
