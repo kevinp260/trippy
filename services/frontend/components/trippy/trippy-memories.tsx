@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Camera, ChevronLeft, ChevronRight, Grid2X2, ImageIcon, List, MapPin, Maximize2, Pencil, Sparkles, Trash2, Upload, Video, X } from "lucide-react";
+import { ArrowRight, Camera, Check, ChevronLeft, ChevronRight, Grid2X2, ImageIcon, List, MapPin, Maximize2, Pencil, Repeat2, Sparkles, Trash2, Upload, Video, X } from "lucide-react";
 import type { ChangeEvent, FormEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -11,6 +11,7 @@ import { prepareMediaUpload } from "../../lib/media-images";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import styles from "./trippy-prototypes.module.css";
+import { tripDateRange, tripStatus } from "./trippy-data";
 import { formatRequestError, TrippyPageHeading, TrippyRequestSurface } from "./trippy-integrated-common";
 import { TrippyBadge, TrippyButton, TrippyShell } from "./trippy-ui";
 
@@ -166,6 +167,7 @@ export function TrippyMemories({ tripId }: { tripId: string }) {
   const [pendingDelete, setPendingDelete] = useState<MediaAsset | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [viewerMediaId, setViewerMediaId] = useState<string | null>(null);
+  const [tripSwitcherOpen, setTripSwitcherOpen] = useState(false);
   const uploadInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
   const loadRequest = useRef(0);
@@ -202,6 +204,7 @@ export function TrippyMemories({ tripId }: { tripId: string }) {
     setViewerMediaId(null);
     setEditingMedia(null);
     setPendingDelete(null);
+    setTripSwitcherOpen(false);
     setTitle("");
     setUploadPlace("");
     setFile(null);
@@ -241,6 +244,20 @@ export function TrippyMemories({ tripId }: { tripId: string }) {
   useEffect(() => {
     if (viewerMediaId && viewerIndex < 0) setViewerMediaId(null);
   }, [viewerIndex, viewerMediaId]);
+
+  useEffect(() => {
+    if (!tripSwitcherOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setTripSwitcherOpen(false);
+    }
+    window.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [tripSwitcherOpen]);
 
   const closeViewer = useCallback(() => setViewerMediaId(null), []);
   const moveViewer = useCallback((offset: -1 | 1) => {
@@ -338,6 +355,7 @@ export function TrippyMemories({ tripId }: { tripId: string }) {
 
   function switchTrip(nextTripId: string) {
     if (!nextTripId || nextTripId === tripId) return;
+    setTripSwitcherOpen(false);
     window.dispatchEvent(new Event("trippy:navigation-start"));
     router.push(`/trips/${nextTripId}/memories`);
   }
@@ -349,19 +367,7 @@ export function TrippyMemories({ tripId }: { tripId: string }) {
           <TrippyPageHeading
             actions={(
               <>
-                <label className={styles.memoryTripSwitcher}>
-                  <span>Trip</span>
-                  <select
-                    aria-label="Choose memories trip"
-                    disabled={trips.length < 2}
-                    onChange={(event) => switchTrip(event.target.value)}
-                    value={tripId}
-                  >
-                    {trips.length ? trips.map((availableTrip) => (
-                      <option key={availableTrip.id} value={availableTrip.id}>{availableTrip.title}</option>
-                    )) : <option value={trip.id}>{trip.title}</option>}
-                  </select>
-                </label>
+                <TrippyButton disabled={trips.length < 2} icon={Repeat2} onClick={() => setTripSwitcherOpen(true)} variant="secondary">Change trip</TrippyButton>
                 <TrippyButton disabled icon={Sparkles}>Create recap</TrippyButton>
               </>
             )}
@@ -465,6 +471,41 @@ export function TrippyMemories({ tripId }: { tripId: string }) {
               ) : <TrippyRequestSurface noun="memories for this place" state="empty" />}
             </div>
           </section>
+        ) : null}
+
+        {tripSwitcherOpen && trip ? (
+          <div aria-labelledby="memory-trip-switcher-title" aria-modal="true" className={styles.v2ModalOverlay} role="dialog">
+            <div className={`${styles.v2Modal} ${styles.memoryTripDialog}`}>
+              <div className={styles.memoryTripDialogHeader}>
+                <div>
+                  <span className={styles.eyebrow}>Memories</span>
+                  <h2 id="memory-trip-switcher-title">Change trip</h2>
+                </div>
+                <TrippyButton onClick={() => setTripSwitcherOpen(false)} type="button" variant="secondary">Cancel</TrippyButton>
+              </div>
+              <div className={styles.memoryTripOptions}>
+                {trips.map((availableTrip) => {
+                  const isCurrentTrip = availableTrip.id === tripId;
+                  return (
+                    <button
+                      aria-current={isCurrentTrip ? "page" : undefined}
+                      className={isCurrentTrip ? styles.memoryTripOptionCurrent : ""}
+                      disabled={isCurrentTrip}
+                      key={availableTrip.id}
+                      onClick={() => switchTrip(availableTrip.id)}
+                      type="button"
+                    >
+                      <span>
+                        <strong>{availableTrip.title}</strong>
+                        <small>{tripDateRange(availableTrip)} · {tripStatus(availableTrip)}</small>
+                      </span>
+                      {isCurrentTrip ? <span className={styles.memoryTripCurrent}><Check aria-hidden="true" size={15} />Selected</span> : <ArrowRight aria-hidden="true" size={17} />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
         ) : null}
 
         {editingMedia && mapData ? (
