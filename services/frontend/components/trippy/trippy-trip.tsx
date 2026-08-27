@@ -11,6 +11,7 @@ import {
   ListChecks,
   Map,
   MapPin,
+  MoreVertical,
   Pencil,
   Plus,
   Printer,
@@ -268,8 +269,7 @@ function timelineWindowNoteForCard(item: TimelineItem) {
   return buildTimelineWindowNote(item);
 }
 
-function MissingDetailsIndicator({ missing }: { missing: string[] }) {
-  const [open, setOpen] = useState(false);
+function useDismissOnOutside(open: boolean, close: () => void) {
   const containerRef = useRef<HTMLDetailsElement | null>(null);
 
   useEffect(() => {
@@ -277,18 +277,18 @@ function MissingDetailsIndicator({ missing }: { missing: string[] }) {
 
     function handlePointerDown(event: PointerEvent) {
       if (!containerRef.current?.contains(event.target as Node)) {
-        setOpen(false);
+        close();
       }
     }
 
     function handleFocusIn(event: FocusEvent) {
       if (!containerRef.current?.contains(event.target as Node)) {
-        setOpen(false);
+        close();
       }
     }
 
     function handleEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") close();
     }
 
     document.addEventListener("pointerdown", handlePointerDown);
@@ -300,7 +300,15 @@ function MissingDetailsIndicator({ missing }: { missing: string[] }) {
       document.removeEventListener("focusin", handleFocusIn);
       document.removeEventListener("keydown", handleEscape);
     };
-  }, [open]);
+  }, [close, open]);
+
+  return containerRef;
+}
+
+function MissingDetailsIndicator({ missing }: { missing: string[] }) {
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  const containerRef = useDismissOnOutside(open, close);
 
   if (!missing.length) return null;
   return (
@@ -316,6 +324,33 @@ function MissingDetailsIndicator({ missing }: { missing: string[] }) {
         {missing.map((detail) => (
           <span key={detail}>Needs {detail}</span>
         ))}
+      </div>
+    </details>
+  );
+}
+
+function SavedPlaceMenu({ label, onDelete, onEdit }: { label: string; onDelete: () => void; onEdit: () => void }) {
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  const containerRef = useDismissOnOutside(open, close);
+
+  return (
+    <details className={styles.savedPlaceMenu} onToggle={(event) => setOpen(event.currentTarget.open)} open={open} ref={containerRef}>
+      <summary aria-label={`Actions for ${label}`} onClick={(event) => {
+        event.preventDefault();
+        setOpen((current) => !current);
+      }}>
+        <MoreVertical aria-hidden="true" size={15} />
+      </summary>
+      <div>
+        <button onClick={() => { close(); onEdit(); }} type="button">
+          <Pencil aria-hidden="true" size={14} />
+          Edit place
+        </button>
+        <button className={styles.savedPlaceMenuDelete} onClick={() => { close(); onDelete(); }} type="button">
+          <Trash2 aria-hidden="true" size={14} />
+          Delete place
+        </button>
       </div>
     </details>
   );
@@ -1085,33 +1120,27 @@ export function TrippyTrip({ tripId }: { tripId: string }) {
                       return (
                       <article key={tripPlace.id}>
                         <TrippyPlaceIcon category={tripPlace.category} />
-                        <div>
+                        <div className={styles.savedPlaceBody}>
                           <strong>{tripPlace.label || tripPlace.place.name}</strong>
                           <span>{tripPlace.place.effective_address || tripPlace.place.effective_locality_name || "Address not set"}</span>
-                          <small>{uses ? `Used by ${uses} timeline item${uses === 1 ? "" : "s"}` : "Available for future items"}</small>
+                          <small>
+                            <span className={styles.savedPlaceCategoryChip}>{tripPlace.category}</span>
+                            <span className={styles.savedPlaceUsage}>{uses ? `Used by ${uses} timeline item${uses === 1 ? "" : "s"}` : "Available for future items"}</span>
+                          </small>
                         </div>
-                        <TrippyBadge>{tripPlace.category}</TrippyBadge>
                         <div className={styles.savedPlaceActions}>
                           <a aria-label={`Open ${tripPlace.label || tripPlace.place.name} in Google Maps`} href={googleMapsPlaceHref(tripPlace)} rel="noreferrer" target="_blank">
-                            <ExternalLink aria-hidden="true" size={13} />
+                            <ExternalLink aria-hidden="true" size={14} />
                           </a>
                           {canEdit ? (
-                            <>
-                              <button aria-label={`Edit ${tripPlace.label || tripPlace.place.name}`} onClick={() => openPlaceEdit(tripPlace)} type="button">
-                                <Pencil aria-hidden="true" size={13} />
-                              </button>
-                              <button
-                                aria-label={`Delete ${tripPlace.label || tripPlace.place.name}`}
-                                className={styles.savedPlaceDelete}
-                                onClick={() => {
-                                  setPendingPlaceDelete(tripPlace);
-                                  setPlaceManagementError(null);
-                                }}
-                                type="button"
-                              >
-                                <Trash2 aria-hidden="true" size={13} />
-                              </button>
-                            </>
+                            <SavedPlaceMenu
+                              label={tripPlace.label || tripPlace.place.name}
+                              onDelete={() => {
+                                setPendingPlaceDelete(tripPlace);
+                                setPlaceManagementError(null);
+                              }}
+                              onEdit={() => openPlaceEdit(tripPlace)}
+                            />
                           ) : null}
                         </div>
                       </article>
