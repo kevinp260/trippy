@@ -17,15 +17,16 @@ const COMPACT_EUROPE_CAMERA = { center: [11, 34] as [number, number], zoom: 2.35
 const DASHBOARD_FOCUS_CAMERA = { center: [5, 43] as [number, number], zoom: 2.55, pitch: 0, bearing: 0 };
 const DASHBOARD_MOBILE_CAMERA = DASHBOARD_FOCUS_CAMERA;
 const DASHBOARD_MIN_ZOOM = 2.45;
-const DASHBOARD_MAX_ZOOM = 3.85;
+const DASHBOARD_LAYOUT_ZOOM = 3.85;
+const DASHBOARD_MAX_ZOOM = 8;
 const DASHBOARD_MIN_MAP_ZOOM = 1;
-const DASHBOARD_MAX_MAP_ZOOM = 4.45;
+const DASHBOARD_MAX_MAP_ZOOM = 8.6;
 const DASHBOARD_MIN_LATITUDE = -55;
 const DASHBOARD_MAX_LATITUDE = 72;
 const DASHBOARD_DESTINATION_FOCUS_OFFSET = {
   desktop: { longitude: 7, latitude: -5.5 },
-  tablet: { longitude: 4.5, latitude: -4 },
-  mobile: { longitude: 2.5, latitude: -2.5 },
+  tablet: { longitude: 0, latitude: 0 },
+  mobile: { longitude: 0, latitude: 0 },
 };
 const DEFAULT_SATELLITE_TILES = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg";
 
@@ -40,23 +41,10 @@ function dashboardCamera(width: number) {
 function dashboardPadding(width: number, zoom = DASHBOARD_FOCUS_CAMERA.zoom) {
   const nearProgress = Math.min(
     1,
-    Math.max(0, (zoom - DASHBOARD_FOCUS_CAMERA.zoom) / (DASHBOARD_MAX_ZOOM - DASHBOARD_FOCUS_CAMERA.zoom)),
+    Math.max(0, (zoom - DASHBOARD_FOCUS_CAMERA.zoom) / (DASHBOARD_LAYOUT_ZOOM - DASHBOARD_FOCUS_CAMERA.zoom)),
   );
-  if (width < 640) {
-    return {
-      top: Math.round(48 + (nearProgress * 44)),
-      right: 0,
-      bottom: 0,
-      left: Math.round(32 + (nearProgress * 35)),
-    };
-  }
   if (width < 861) {
-    return {
-      top: Math.round(64 + (nearProgress * 82)),
-      right: 0,
-      bottom: 0,
-      left: Math.round(72 + (nearProgress * 110)),
-    };
+    return { top: 24, right: 24, bottom: 24, left: 24 };
   }
   const baseLeft = Math.min(320, Math.max(250, width * 0.23));
   return {
@@ -389,6 +377,7 @@ export function MapLibreGlobe({
           let pendingLatitude = DASHBOARD_FOCUS_CAMERA.center[1];
           let horizontalDistance = 0;
           let verticalDistance = 0;
+          let dragThreshold = 3;
           let spinFrame: number | null = null;
 
           const applyDashboardApparentZoom = (targetZoom: number, duration: number) => {
@@ -430,7 +419,7 @@ export function MapLibreGlobe({
             event.stopPropagation();
             const center = map.getCenter();
             const currentZoom = dashboardApparentZoom(map.getZoom(), center.lat);
-            applyDashboardApparentZoom(currentZoom + (event.shiftKey ? -0.35 : 0.35), 260);
+            applyDashboardApparentZoom(currentZoom + (event.shiftKey ? -0.5 : 0.5), 260);
           };
 
           const applyPendingOrbit = () => {
@@ -450,7 +439,7 @@ export function MapLibreGlobe({
             activePointerId = null;
             canvas.style.cursor = "grab";
             if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
-            if (Math.hypot(horizontalDistance, verticalDistance) >= 2) {
+            if (Math.hypot(horizontalDistance, verticalDistance) >= dragThreshold) {
               map.jumpTo({
                 center: [pendingLongitude, pendingLatitude],
               });
@@ -486,6 +475,7 @@ export function MapLibreGlobe({
             pendingLatitude = startLatitude;
             horizontalDistance = 0;
             verticalDistance = 0;
+            dragThreshold = event.pointerType === "mouse" ? 3 : 10;
             canvas.setPointerCapture(event.pointerId);
             canvas.style.cursor = "grabbing";
           };
@@ -493,7 +483,7 @@ export function MapLibreGlobe({
             if (event.pointerId !== activePointerId) return;
             horizontalDistance = event.clientX - startX;
             verticalDistance = event.clientY - startY;
-            if (Math.hypot(horizontalDistance, verticalDistance) < 1) return;
+            if (Math.hypot(horizontalDistance, verticalDistance) < dragThreshold) return;
             const apparentZoom = dashboardApparentZoom(map.getZoom(), map.getCenter().lat);
             const degreesPerPixel = 360 / (512 * (2 ** apparentZoom));
             pendingLongitude = startLongitude - (horizontalDistance * degreesPerPixel);
@@ -700,8 +690,8 @@ export function MapLibreGlobe({
             <button className={styles.orbitDown} onClick={() => moveDashboardGlobe("down")} title="Orbit globe south" type="button"><ChevronDown aria-hidden="true" size={17} /><span className={styles.controlLabel}>Orbit globe south</span></button>
           </div>
           <div aria-label="Globe zoom" className={styles.globeZoomControl} role="group">
-            <button disabled={zoom !== null && zoom >= DASHBOARD_MAX_ZOOM - 0.01} onClick={() => changeZoom(0.35)} title="Zoom globe in" type="button"><ZoomIn aria-hidden="true" size={18} /><span className={styles.controlLabel}>Zoom globe in</span></button>
-            <button disabled={zoom !== null && zoom <= DASHBOARD_MIN_ZOOM + 0.01} onClick={() => changeZoom(-0.35)} title="Zoom globe out" type="button"><ZoomOut aria-hidden="true" size={18} /><span className={styles.controlLabel}>Zoom globe out</span></button>
+            <button disabled={zoom !== null && zoom >= DASHBOARD_MAX_ZOOM - 0.01} onClick={() => changeZoom(0.5)} title="Zoom globe in" type="button"><ZoomIn aria-hidden="true" size={18} /><span className={styles.controlLabel}>Zoom globe in</span></button>
+            <button disabled={zoom !== null && zoom <= DASHBOARD_MIN_ZOOM + 0.01} onClick={() => changeZoom(-0.5)} title="Zoom globe out" type="button"><ZoomOut aria-hidden="true" size={18} /><span className={styles.controlLabel}>Zoom globe out</span></button>
           </div>
         </div>
       ) : (

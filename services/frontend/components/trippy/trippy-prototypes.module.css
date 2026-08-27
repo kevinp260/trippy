@@ -190,6 +190,19 @@
   background: linear-gradient(135deg, #fbfdff 0%, #eaf6fb 48%, #d8eef6 100%);
 }
 
+.dashboardMapViewport {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #e9f6fb;
+}
+
+.dashboardMapViewport .stateSurface {
+  height: 100%;
+  min-height: 100%;
+  border: 0;
+}
+
 .dashboardHeroCopy {
   position: absolute;
   top: 44px;
@@ -1321,6 +1334,34 @@ button.textLink {
 
 .fallbackPanel strong {
   color: var(--trippy-text);
+}
+
+.memoryTripSwitcher {
+  display: grid;
+  min-width: 220px;
+  gap: 5px;
+  color: var(--trippy-muted);
+  font-size: 10px;
+  font-weight: 850;
+  text-transform: uppercase;
+}
+
+.memoryTripSwitcher select {
+  min-height: 40px;
+  padding: 0 34px 0 10px;
+  border: 1px solid var(--trippy-border);
+  border-radius: 7px;
+  background: var(--trippy-surface);
+  color: var(--trippy-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 750;
+  text-transform: none;
+}
+
+.memoryTripSwitcher select:focus-visible {
+  outline: 2px solid var(--trippy-primary);
+  outline-offset: 1px;
 }
 
 .memoryWorkspace {
@@ -3304,17 +3345,48 @@ button.textLink {
 
 @media (max-width: 860px) {
   .pageHeading { align-items: flex-start; }
-  .dashboardGlobeSection { margin: 0; }
-  .globeStage.dashboardGlobeStage { height: 100%; min-height: 0; }
-  .dashboardHeroCopy { top: 14px; left: 14px; }
-  .dashboardGlobeStats { top: 150px; left: 14px; width: min(390px, calc(100% - 28px)); }
+  .dashboardGlobeSection { height: auto; margin: 0; }
+  .globeStage.dashboardGlobeStage {
+    display: flex;
+    height: auto;
+    min-height: calc(100svh - 64px);
+    flex-direction: column;
+    gap: 14px;
+    overflow: visible;
+    padding: 16px 14px 28px;
+  }
+  .dashboardHeroCopy {
+    position: static;
+    width: 100%;
+    padding: 0;
+  }
+  .dashboardMapViewport {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: clamp(360px, 58svh, 520px);
+    flex: 0 0 auto;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.78);
+    border-radius: 10px;
+    box-shadow: 0 10px 28px rgba(29, 55, 88, 0.13);
+  }
+  .dashboardGlobeStats {
+    position: static;
+    width: 100%;
+  }
   .dashboardGlobeStats div { min-height: 76px; padding: 8px; }
-  .dashboardTripLibrary { top: 535px; bottom: auto; left: 14px; width: min(390px, calc(100% - 28px)); }
+  .dashboardTripLibrary {
+    position: static;
+    width: 100%;
+  }
   .dashboardTripLibrary > header { min-height: 50px; }
   .dashboardTripLibrary button { min-height: 44px; }
   .dashboardTripAdd { min-height: 38px; }
-  .dashboardTripLibrary button:nth-child(n + 4) { display: none; }
-  .dashboardGlobeStage .globeSelection { top: 336px; right: auto; bottom: auto; left: 14px; width: min(390px, calc(100% - 28px)); }
+  .dashboardGlobeStage .globeSelection {
+    position: static;
+    width: 100%;
+  }
   .tripReferenceHeader { grid-template-columns: 1fr; }
   .tripReferenceMap { min-height: 300px; }
   .tripOverviewBand { grid-template-columns: 1fr; }
@@ -3339,9 +3411,10 @@ button.textLink {
 
 @media (max-width: 640px) {
   .pageHeading { display: grid; }
-  .globeStage.dashboardGlobeStage { height: 100%; min-height: 0; }
+  .memoryTripSwitcher { width: 100%; min-width: 0; }
+  .globeStage.dashboardGlobeStage { min-height: calc(100svh - 64px); }
   .dashboardHeroCopy {
-    width: calc(100% - 82px);
+    width: 100%;
     padding: 10px 12px;
     border-left: 3px solid var(--trippy-primary);
     border-top: 1px solid var(--trippy-glass-border);
@@ -3358,7 +3431,6 @@ button.textLink {
   .dashboardGlobeStats div { min-height: 66px; padding: 5px; }
   .dashboardGlobeStats dt { font-size: 8px; }
   .dashboardGlobeStats dd { font-size: 18px; }
-  .dashboardTripLibrary button:nth-child(n + 4) { display: none; }
   .tripReferenceTitle h1 { font-size: 28px; }
   .tripReferenceActions { width: 100%; }
   .tripReferenceActions > a,

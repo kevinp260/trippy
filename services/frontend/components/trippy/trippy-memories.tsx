@@ -3,8 +3,9 @@
 import { ArrowRight, Camera, ChevronLeft, ChevronRight, Grid2X2, ImageIcon, List, MapPin, Maximize2, Pencil, Sparkles, Trash2, Upload, Video, X } from "lucide-react";
 import type { ChangeEvent, FormEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 
-import type { MediaAsset, PaginatedResponse, Trip, TripMapDataResponse } from "../../types";
+import type { GlobeResponse, GlobeTrip, MediaAsset, PaginatedResponse, Trip, TripMapDataResponse } from "../../types";
 import { formatDateTimeInput, parseDateTimeInput } from "../../lib/formatters";
 import { prepareMediaUpload } from "../../lib/media-images";
 import { AuthGuard } from "../layout/auth-guard";
@@ -140,8 +141,10 @@ function MediaViewer({
 }
 
 export function TrippyMemories({ tripId }: { tripId: string }) {
+  const router = useRouter();
   const { authorizedRequest, isAuthenticated, ready } = useAuth();
   const [trip, setTrip] = useState<Trip | null>(null);
+  const [trips, setTrips] = useState<GlobeTrip[]>([]);
   const [mapData, setMapData] = useState<TripMapDataResponse | null>(null);
   const [media, setMedia] = useState<MediaAsset[]>([]);
   const [loading, setLoading] = useState(true);
@@ -165,25 +168,47 @@ export function TrippyMemories({ tripId }: { tripId: string }) {
   const [viewerMediaId, setViewerMediaId] = useState<string | null>(null);
   const uploadInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
+  const loadRequest = useRef(0);
 
   const loadMemories = useCallback(async () => {
+    const requestId = ++loadRequest.current;
     setLoading(true);
     setError(null);
     try {
-      const [tripResponse, mapResponse, mediaResponse] = await Promise.all([
+      const [tripResponse, mapResponse, mediaResponse, tripsResponse] = await Promise.all([
         authorizedRequest<Trip>(`/trips/${tripId}/`),
         authorizedRequest<TripMapDataResponse>(`/trips/${tripId}/map-data/`),
         authorizedRequest<PaginatedResponse<MediaAsset>>(`/trips/${tripId}/media/?page_size=100`),
+        authorizedRequest<GlobeResponse>("/trips/globe/"),
       ]);
+      if (requestId !== loadRequest.current) return;
       setTrip(tripResponse);
       setMapData(mapResponse);
       setMedia(mediaResponse.results);
+      setTrips(tripsResponse.trips);
     } catch (loadError) {
+      if (requestId !== loadRequest.current) return;
       setError(formatRequestError(loadError, "Unable to load trip memories."));
     } finally {
-      setLoading(false);
+      if (requestId === loadRequest.current) setLoading(false);
     }
   }, [authorizedRequest, tripId]);
+
+  useEffect(() => {
+    setTrip(null);
+    setMapData(null);
+    setMedia([]);
+    setSelectedPlace("all");
+    setViewerMediaId(null);
+    setEditingMedia(null);
+    setPendingDelete(null);
+    setTitle("");
+    setUploadPlace("");
+    setFile(null);
+    setUploadError(null);
+    if (uploadInput.current) uploadInput.current.value = "";
+    if (cameraInput.current) cameraInput.current.value = "";
+  }, [tripId]);
 
   useEffect(() => {
     if (!ready || !isAuthenticated) return;
@@ -311,12 +336,35 @@ export function TrippyMemories({ tripId }: { tripId: string }) {
     }
   }
 
+  function switchTrip(nextTripId: string) {
+    if (!nextTripId || nextTripId === tripId) return;
+    window.dispatchEvent(new Event("trippy:navigation-start"));
+    router.push(`/trips/${nextTripId}/memories`);
+  }
+
   return (
     <AuthGuard>
       <TrippyShell currentTrip={trip}>
         {trip ? (
           <TrippyPageHeading
-            actions={<TrippyButton disabled icon={Sparkles}>Create recap</TrippyButton>}
+            actions={(
+              <>
+                <label className={styles.memoryTripSwitcher}>
+                  <span>Trip</span>
+                  <select
+                    aria-label="Choose memories trip"
+                    disabled={trips.length < 2}
+                    onChange={(event) => switchTrip(event.target.value)}
+                    value={tripId}
+                  >
+                    {trips.length ? trips.map((availableTrip) => (
+                      <option key={availableTrip.id} value={availableTrip.id}>{availableTrip.title}</option>
+                    )) : <option value={trip.id}>{trip.title}</option>}
+                  </select>
+                </label>
+                <TrippyButton disabled icon={Sparkles}>Create recap</TrippyButton>
+              </>
+            )}
             copy={`${media.length} ${media.length === 1 ? "item" : "items"} saved to this trip.`}
             eyebrow={trip.title}
             title="Memories"

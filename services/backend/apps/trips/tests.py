@@ -105,6 +105,85 @@ def test_globe_response_counts_memories_independently_from_timeline_items():
 
 
 @pytest.mark.django_db
+def test_trip_collections_use_travel_priority_order_and_allow_explicit_ordering():
+    user = User.objects.create_user(
+        username="trip-orderer", password="Password123!"
+    )
+    today = date.today()
+    trips = [
+        Trip.objects.create(
+            owner=user,
+            title="Older current",
+            start_date=today - timedelta(days=10),
+            end_date=today + timedelta(days=1),
+        ),
+        Trip.objects.create(
+            owner=user,
+            title="Newer current",
+            start_date=today - timedelta(days=2),
+            end_date=today + timedelta(days=3),
+        ),
+        Trip.objects.create(
+            owner=user,
+            title="Near upcoming",
+            start_date=today + timedelta(days=5),
+            end_date=today + timedelta(days=8),
+        ),
+        Trip.objects.create(
+            owner=user,
+            title="Far upcoming",
+            start_date=today + timedelta(days=30),
+            end_date=today + timedelta(days=35),
+        ),
+        Trip.objects.create(
+            owner=user,
+            title="Recently completed",
+            start_date=today - timedelta(days=12),
+            end_date=today - timedelta(days=3),
+        ),
+        Trip.objects.create(
+            owner=user,
+            title="Older completed",
+            start_date=today - timedelta(days=100),
+            end_date=today - timedelta(days=90),
+        ),
+        Trip.objects.create(owner=user, title="Undated trip"),
+    ]
+    client = auth_client(user)
+
+    globe_response = client.get("/api/v1/trips/globe/")
+    list_response = client.get("/api/v1/trips/")
+    explicitly_ordered_response = client.get("/api/v1/trips/?ordering=start_date")
+
+    expected_titles = [
+        "Newer current",
+        "Older current",
+        "Near upcoming",
+        "Far upcoming",
+        "Recently completed",
+        "Older completed",
+        "Undated trip",
+    ]
+    assert globe_response.status_code == 200
+    assert [trip["title"] for trip in globe_response.json()["trips"]] == expected_titles
+    assert list_response.status_code == 200
+    assert [trip["title"] for trip in list_response.json()["results"]] == expected_titles
+    assert explicitly_ordered_response.status_code == 200
+    explicitly_ordered_titles = [
+        trip["title"] for trip in explicitly_ordered_response.json()["results"]
+    ]
+    assert explicitly_ordered_titles == [
+        trips[5].title,
+        trips[4].title,
+        trips[0].title,
+        trips[1].title,
+        trips[2].title,
+        trips[3].title,
+        trips[6].title,
+    ]
+
+
+@pytest.mark.django_db
 @override_settings(MEDIA_IMAGE_MAX_DIMENSION=500, MEDIA_IMAGE_WEBP_QUALITY=80)
 def test_trip_cover_upload_is_resized_and_compressed(tmp_path):
     user = User.objects.create_user(

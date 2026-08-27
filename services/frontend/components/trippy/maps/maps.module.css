@@ -751,8 +751,8 @@
   }
 
   .dashboardMapControls {
-    top: 246px;
-    right: 14px;
+    top: 12px;
+    right: 12px;
     display: flex;
     align-items: flex-start;
     gap: 8px;

@@ -41,16 +41,16 @@ services/frontend/
 ## Route purpose
 
 - `/` — login/register landing page; authenticated users continue to `/globe` by default.
-- `/globe` — authenticated globe-first travel overview with total trip, destination, and memory counts.
+- `/globe` — authenticated globe-first travel overview with total trip, destination, and memory counts. Mobile uses a scrollable section layout with an unobstructed interactive globe.
 - `/dashboard` — compatibility redirect to `/globe`.
 - `/today` — current/upcoming trip day view.
-- `/trips` — searchable trip library.
+- `/trips` — searchable trip library with current, upcoming, and completed filters.
 - `/trips/new` — create trip.
 - `/trips/[tripId]` — trip guide, timeline, editable saved-place library, destinations, and map. Owners and editors can correct a saved place's name, address, locality, country, and coordinates in place, preserving every existing reference; provider identity fields remain read-only.
 - `/trips/[tripId]/edit` — trip settings.
 - `/trips/[tripId]/timeline/new` — create timeline item or booking plan.
 - `/trips/[tripId]/timeline/[itemId]` — item details with edit mode.
-- `/trips/[tripId]/memories` — access-controlled trip media with grid/list browsing and a responsive full-media viewer.
+- `/trips/[tripId]/memories` — access-controlled trip media with an accessible-trip switcher, grid/list browsing, and a responsive full-media viewer.
 - `/trips/[tripId]/print` — print-friendly itinerary.
 - `/trips/[tripId]/sharing` — owner-managed sharing.
 - `/share/[token]` — invite acceptance flow.
