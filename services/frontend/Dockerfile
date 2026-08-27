@@ -1,9 +1,13 @@
+# syntax=docker/dockerfile:1.7
+
 FROM node:24-alpine AS base
 WORKDIR /app
+ENV NEXT_TELEMETRY_DISABLED=1
 
 FROM base AS deps
 COPY package*.json ./
-RUN npm ci --no-audit --no-fund
+RUN --mount=type=cache,id=trippy-frontend-npm,target=/root/.npm,sharing=locked \
+    npm ci --no-audit --no-fund
 RUN sha256sum package.json | awk '{print $1}' > /app/node_modules/.package-json.sha256
 
 FROM base AS dev
@@ -37,13 +41,21 @@ ENV NEXT_PUBLIC_APP_ENV=$NEXT_PUBLIC_APP_ENV \
     NEXT_PUBLIC_SHOW_LEGACY_TOOLS=$NEXT_PUBLIC_SHOW_LEGACY_TOOLS \
     NEXT_PUBLIC_MEDIA_PREPROCESS_MAX_DIMENSION=$NEXT_PUBLIC_MEDIA_PREPROCESS_MAX_DIMENSION \
     NEXT_PUBLIC_MEDIA_PREPROCESS_QUALITY=$NEXT_PUBLIC_MEDIA_PREPROCESS_QUALITY
-RUN npm run build
+RUN --mount=type=cache,id=trippy-frontend-next-build,target=/app/.next/cache,sharing=locked \
+    npm run build
 
 FROM base AS prod
-ENV NODE_ENV=production
-COPY --from=builder /app/.next ./.next
-COPY --from=builder /app/public ./public
-COPY --from=builder /app/package*.json ./
-COPY --from=builder /app/node_modules ./node_modules
+ENV NODE_ENV=production \
+    HOSTNAME=0.0.0.0 \
+    PORT=3000
+
+RUN addgroup --system --gid 1001 nodejs \
+    && adduser --system --uid 1001 nextjs
+
+COPY --from=builder --chown=nextjs:nodejs /app/public ./public
+COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+
+USER nextjs
 EXPOSE 3000
-CMD ["npm", "run", "start", "--", "--hostname", "0.0.0.0"]
+CMD ["node", "server.js"]
