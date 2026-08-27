@@ -149,7 +149,7 @@ export function TrippyDashboard() {
 
                 <section aria-label="Travel summary" className={styles.dashboardGlobeStats}>
                   <TrippyMetricCard href="/trips" icon={Plane} label="Total trips" tone="blue" value={trips.length} />
-                  <TrippyMetricCard href="/globe" icon={MapPinned} label="Destinations" tone="teal" value={destinationCount} />
+                  <TrippyMetricCard href={selectedTrip ? `/trips/${selectedTrip.id}` : "/trips"} icon={MapPinned} label="Destinations" tone="teal" value={destinationCount} />
                   <TrippyMetricCard href={selectedTrip ? `/trips/${selectedTrip.id}/memories` : "/trips"} icon={ImageIcon} label="Memories" tone="orange" value={memoryCount} />
                 </section>
 

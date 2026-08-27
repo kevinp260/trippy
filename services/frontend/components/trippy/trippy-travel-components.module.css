@@ -40,6 +40,20 @@
   box-shadow: var(--trippy-glass-shadow, 0 14px 34px rgba(29, 55, 88, 0.14));
   backdrop-filter: var(--trippy-glass-filter, blur(16px) saturate(1.16));
   -webkit-backdrop-filter: var(--trippy-glass-filter, blur(16px) saturate(1.16));
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+.metricCard:hover {
+  border-color: rgba(7, 136, 183, 0.42);
+  box-shadow: 0 16px 38px rgba(29, 55, 88, 0.18);
+  transform: translateY(-1px);
+}
+
+.metricCard:focus-visible {
+  outline: 3px solid rgba(7, 136, 183, 0.4);
+  outline-offset: 2px;
 }
 
 .metricIcon {
@@ -57,7 +71,7 @@
   line-height: 1;
 }
 
-.metricCard > span:not(.metricIcon) {
+.metricLabel {
   overflow: hidden;
   color: #66758e;
   font-size: 10px;
@@ -65,7 +79,10 @@
   white-space: nowrap;
 }
 
-.metricCard > a {
+.metricAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   margin-top: auto;
   color: #0b80b3;
   font-size: 10px;
@@ -74,25 +91,32 @@
 
 @media (max-width: 860px) {
   .metricCard {
-    min-height: 82px;
-    place-content: center;
-    justify-items: center;
-    padding: 6px;
+    min-height: 126px;
+    align-content: start;
+    justify-items: start;
+    padding: 10px;
   }
 
-  .metricIcon,
-  .metricCard > a {
-    display: none;
+  .metricIcon {
+    display: inline-grid;
+    width: 32px;
+    height: 32px;
+    margin-bottom: 3px;
   }
 
   .metricCard > strong {
     font-size: 20px;
   }
 
-  .metricCard > span:not(.metricIcon) {
+  .metricLabel {
     font-size: 8px;
     font-weight: 800;
     text-transform: uppercase;
+  }
+
+  .metricAction {
+    display: inline-flex;
+    font-size: 9px;
   }
 }
 
@@ -112,7 +136,7 @@
     font-size: 22px;
   }
 
-  .metricCard > a {
+  .metricAction {
     display: none;
   }
 }
