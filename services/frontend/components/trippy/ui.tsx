@@ -41,9 +41,9 @@ import { usePathname, useRouter } from "next/navigation";
 
 import type { GlobeResponse } from "../../types";
 import { useAuth } from "../layout/auth-provider";
-import { TrippyChecklistRow, TrippyDetailSection, TrippyFact, TrippyFactGrid, TrippyResourceList, TrippyResourceRow } from "./trippy-detail-components";
-import { TrippyPlaceIcon, TrippyTravelIcon } from "./trippy-travel-components";
-import styles from "./trippy-ui.module.css";
+import { TrippyChecklistRow, TrippyDetailSection, TrippyFact, TrippyFactGrid, TrippyResourceList, TrippyResourceRow } from "./detail-components";
+import { TrippyPlaceIcon, TrippyTravelIcon } from "./travel-components";
+import styles from "./ui.module.css";
 
 type ButtonVariant = "primary" | "secondary" | "tertiary" | "danger";
 type BadgeTone = "neutral" | "info" | "success" | "warning" | "danger";

@@ -2,7 +2,7 @@ import { Check, ExternalLink } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-import styles from "./trippy-ui.module.css";
+import styles from "./ui.module.css";
 
 export function TrippyDetailSection({
   title,

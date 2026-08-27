@@ -7,10 +7,10 @@ import type { GlobeResponse, GlobeTrip, TimelineItem, TripDashboardResponse, Tri
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import { GoogleTripMap } from "./maps/google-trip-map";
-import styles from "./trippy-prototypes.module.css";
-import { timelineLocation, timelineTime, tripMapDataToPlaces, tripStatus } from "./trippy-data";
-import { formatRequestError, TrippyPageHeading, TrippyRequestSurface } from "./trippy-integrated-common";
-import { TrippyBadge, TrippyLinkButton, TrippyShell } from "./trippy-ui";
+import styles from "./prototypes.module.css";
+import { timelineLocation, timelineTime, tripMapDataToPlaces, tripStatus } from "./data";
+import { formatRequestError, TrippyPageHeading, TrippyRequestSurface } from "./integrated-common";
+import { TrippyBadge, TrippyLinkButton, TrippyShell } from "./ui";
 
 function weatherLabel(code: number | null | undefined) {
   if (code === 0) return "Clear";

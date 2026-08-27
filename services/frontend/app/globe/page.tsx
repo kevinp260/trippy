@@ -1,4 +1,4 @@
-import { TrippyDashboard } from "../../components/trippy/trippy-dashboard";
+import { TrippyDashboard } from "../../components/trippy/dashboard";
 
 export default function GlobePage() {
   return <TrippyDashboard />;

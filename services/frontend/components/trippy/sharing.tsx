@@ -6,10 +6,10 @@ import { useCallback, useEffect, useState } from "react";
 import type { Trip, TripCollaboratorsResponse, TripMembership, TripShareLink } from "../../types";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
-import { TrippyDetailSection, TrippyInlineEmpty, TrippyResourceList, TrippyResourceRow } from "./trippy-detail-components";
-import { formatRequestError, TrippyPageHeading, TrippyRequestSurface } from "./trippy-integrated-common";
-import styles from "./trippy-prototypes.module.css";
-import { TrippyBadge, TrippyButton, TrippyIconButton, TrippyLinkButton, TrippyShell } from "./trippy-ui";
+import { TrippyDetailSection, TrippyInlineEmpty, TrippyResourceList, TrippyResourceRow } from "./detail-components";
+import { formatRequestError, TrippyPageHeading, TrippyRequestSurface } from "./integrated-common";
+import styles from "./prototypes.module.css";
+import { TrippyBadge, TrippyButton, TrippyIconButton, TrippyLinkButton, TrippyShell } from "./ui";
 
 function visibilityTone(visibility: Trip["visibility"]): "neutral" | "warning" {
   return visibility === "shared" ? "warning" : "neutral";

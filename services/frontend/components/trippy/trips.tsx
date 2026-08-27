@@ -7,10 +7,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { GlobeResponse, GlobeTrip } from "../../types";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
-import styles from "./trippy-prototypes.module.css";
-import { tripDateRange, tripLocationSummary, tripStatus } from "./trippy-data";
-import { formatRequestError, TrippyPageHeading, TrippyRequestSurface } from "./trippy-integrated-common";
-import { TrippyBadge, TrippyLinkButton, TrippyShell } from "./trippy-ui";
+import styles from "./prototypes.module.css";
+import { tripDateRange, tripLocationSummary, tripStatus } from "./data";
+import { formatRequestError, TrippyPageHeading, TrippyRequestSurface } from "./integrated-common";
+import { TrippyBadge, TrippyLinkButton, TrippyShell } from "./ui";
 
 const statusOptions = ["All", "Current", "Upcoming", "Completed"] as const;
 

@@ -44,10 +44,10 @@ import {
   TrippyInlineEmpty,
   TrippyResourceList,
   TrippyResourceRow,
-} from "./trippy-detail-components";
-import styles from "./trippy-prototypes.module.css";
-import { formatRequestError, TrippyPageHeading, TrippyRequestSurface } from "./trippy-integrated-common";
-import { TrippyBadge, TrippyButton, TrippyIconButton, TrippyLinkButton, TrippyShell } from "./trippy-ui";
+} from "./detail-components";
+import styles from "./prototypes.module.css";
+import { formatRequestError, TrippyPageHeading, TrippyRequestSurface } from "./integrated-common";
+import { TrippyBadge, TrippyButton, TrippyIconButton, TrippyLinkButton, TrippyShell } from "./ui";
 
 function detailSectionTitle(type: TimelineItem["type"]) {
   if (["flight", "train", "bus"].includes(type)) return "Route timing";
