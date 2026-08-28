@@ -30,7 +30,7 @@
   min-height: 100vh;
   background: var(--trippy-bg);
   color: var(--trippy-text);
-  font-family: Inter, system-ui, sans-serif;
+  font-family: var(--font-inter), Inter, system-ui, sans-serif;
   letter-spacing: 0;
 }
 

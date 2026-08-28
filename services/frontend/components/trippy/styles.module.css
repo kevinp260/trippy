@@ -233,7 +233,7 @@
 
 .dashboardHeroCopy h1 {
   color: #14294b;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-fraunces), Georgia, serif;
   font-size: 42px;
   font-weight: 600;
   line-height: 1.1;
@@ -436,7 +436,7 @@
 .dashboardGlobeStage .globeSelection h2 {
   margin: 0 0 7px;
   color: #14294b;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-fraunces), Georgia, serif;
   font-size: 20px;
   font-weight: 600;
 }
@@ -886,7 +886,7 @@ button.textLink {
 .tripReferenceTitle h1 {
   margin: 0;
   color: #15294b;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-fraunces), Georgia, serif;
   font-size: 38px;
   font-weight: 600;
   line-height: 1.12;
@@ -1660,7 +1660,7 @@ button.textLink {
 
 .realTimeline > .sectionHeading h2 {
   color: #15294b;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-fraunces), Georgia, serif;
   font-size: 24px;
   font-weight: 600;
 }

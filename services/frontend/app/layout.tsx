@@ -1,6 +1,14 @@
 import type { Metadata, Viewport } from "next";
+import { Fraunces, Inter } from "next/font/google";
+
 import "./globals.css";
 import { Providers } from "./providers";
+
+// Both declared variable (no `weight`), because the app CSS uses 650, 750, 760
+// and 850 alongside the usual cuts. A static face rounds those to the nearest
+// available weight and flattens the hierarchy.
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Trippy",
@@ -35,7 +43,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en-GB">
+    <html className={`${inter.variable} ${fraunces.variable}`} lang="en-GB">
       <body>
         <Providers>{children}</Providers>
       </body>
