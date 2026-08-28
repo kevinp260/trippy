@@ -51,6 +51,7 @@ services/frontend/
 - `/trips/[tripId]/timeline/new` — create timeline item or booking plan.
 - `/trips/[tripId]/timeline/[itemId]` — item details with edit mode.
 - `/trips/[tripId]/memories` — access-controlled trip media with an accessible-trip switcher, grid/list browsing, and a responsive full-media viewer.
+- `/memories` — resolves the current trip and opens its memories.
 - `/trips/[tripId]/print` — print-friendly itinerary.
 - `/trips/[tripId]/sharing` — owner-managed sharing.
 - `/share/[token]` — invite acceptance flow.
