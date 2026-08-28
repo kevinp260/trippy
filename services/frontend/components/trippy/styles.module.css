@@ -1678,6 +1678,7 @@ button.textLink {
 }
 
 .realTimelineItems {
+  --rail-x: 86px;
   position: relative;
   display: grid;
   gap: 12px;
@@ -1687,7 +1688,7 @@ button.textLink {
   position: absolute;
   top: 23px;
   bottom: 23px;
-  left: 86px;
+  left: var(--rail-x);
   width: 2px;
   background: #dbe5ee;
   content: "";
@@ -1732,6 +1733,7 @@ button.textLink {
   padding-top: 13px;
   font-size: 12px;
   font-weight: 850;
+  font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
@@ -1741,42 +1743,70 @@ button.textLink {
   font-weight: 700;
 }
 
-.gapRow {
+.timelineGap {
+  position: relative;
   display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) auto;
+  grid-template-columns: 68px 18px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 9px;
-  min-height: 46px;
-  margin: 3px 0 3px 98px;
-  padding: 7px 11px;
-  border: 1px solid #b8dceb;
-  border-radius: 7px;
-  background: var(--trippy-primary-soft);
-  color: var(--trippy-primary-active);
+  gap: 10px;
+  height: clamp(52px, calc(var(--gap-minutes) * 0.62px), 190px);
 }
 
-.gapRow > svg {
-  justify-self: center;
+/* Masks the continuous rail behind it, then redraws it dashed, so the line
+   reads as waiting rather than travelling. */
+.timelineGapRule {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  left: calc(var(--rail-x) - 3px);
+  width: 7px;
+  background: var(--trippy-bg);
 }
 
-.gapRow > span {
-  display: grid;
-  gap: 2px;
+.timelineGapRule::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  border-left: 2px dashed #b9cbd8;
+  content: "";
 }
 
-.gapRow strong {
+.timelineGapDuration {
+  color: var(--trippy-warning);
+  font-size: 11px;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.timelineGapNote {
+  grid-column: 3;
+  color: var(--trippy-muted);
   font-size: 11px;
 }
 
-.gapRow small {
-  color: var(--trippy-muted);
-  font-size: 10px;
+.timelineGapNote b {
+  color: var(--trippy-warning);
+  font-weight: 850;
 }
 
-.gapWarning {
-  border-color: #f3c89f;
-  background: var(--trippy-warning-soft);
-  color: var(--trippy-warning);
+.timelineGapTight .timelineGapRule::after,
+.timelineGapOverlap .timelineGapRule::after {
+  border-left-style: solid;
+}
+
+.timelineGapTight .timelineGapRule::after {
+  border-left-color: #e2ab72;
+}
+
+.timelineGapOverlap .timelineGapRule::after {
+  border-left-color: #dfa2a2;
+}
+
+.timelineGapOverlap .timelineGapDuration,
+.timelineGapOverlap .timelineGapNote b {
+  color: var(--trippy-danger);
 }
 
 .realTimelineRow > .dayDot {
@@ -3781,7 +3811,7 @@ button.textLink {
   .dayRow > span:last-child { grid-column: 3; }
   .reminders article { grid-template-columns: 38px minmax(0, 1fr); }
   .reminders article > span:last-child { grid-column: 2; }
-  .realTimelineItems::before { left: 63px; }
+  .realTimelineItems { --rail-x: 63px; }
   .timelineDayHeading { margin-left: 51px; }
   .realTimelineRow { grid-template-columns: 47px 16px minmax(0, 1fr); gap: 8px; padding: 6px 0; }
   .realTimelineRow time { padding-top: 12px; }
@@ -3789,8 +3819,12 @@ button.textLink {
   .realTimelineActions { grid-column: 2; justify-content: flex-start; }
   .travelLegMilestones { grid-template-columns: 1fr; }
   .travelLegMilestones > em { align-self: start; }
-  .gapRow { grid-template-columns: 30px minmax(0, 1fr); margin-left: 71px; }
-  .gapRow > a { grid-column: 2; justify-self: start; }
+  .timelineGap {
+    grid-template-columns: 47px 16px minmax(0, 1fr) auto;
+    gap: 8px;
+    height: clamp(44px, calc(var(--gap-minutes) * 0.42px), 150px);
+  }
+  .timelineGapNote { font-size: 10px; }
   .coordinateFields,
   .mediaUploadFields { grid-template-columns: 1fr; }
   .mapUrlField { grid-template-columns: 1fr; }

@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   ArrowRight,
   CalendarDays,
-  Clock3,
   Download,
   ExternalLink,
   ListChecks,
@@ -25,7 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import type { FormEvent } from "react";
+import type { CSSProperties, FormEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { DestinationCandidate, MapsUrlVerification, TimelineItem, TripDestination, TripMapDataResponse, TripOverviewResponse, TripPlace, TripPlaceCategory } from "../../types";
@@ -226,6 +225,14 @@ function travelDuration(departure: TimelineItem, arrival: TimelineItem | undefin
   const remaining = minutes % 60;
   if (!hours) return `${remaining}m in transit`;
   return `${hours}h${remaining ? ` ${remaining}m` : ""} in transit`;
+}
+
+function gapDurationLabel(minutes: number) {
+  const total = Math.abs(minutes);
+  const hours = Math.floor(total / 60);
+  const remaining = total % 60;
+  if (!hours) return `${remaining}m`;
+  return remaining ? `${hours}h ${remaining}m` : `${hours}h`;
 }
 
 function timelineItemTitle(item: TimelineItem) {
@@ -1030,11 +1037,20 @@ export function TripPage({ tripId }: { tripId: string }) {
                                   </div>
                                 </article>
                                 {gap ? (
-                                  <div className={`${styles.gapRow} ${gap.label !== "free_time" ? styles.gapWarning : ""}`}>
-                                    <Clock3 aria-hidden="true" size={16} />
-                                    <span>
-                                      <strong>{gap.label === "free_time" ? "Free time" : gap.label === "overlap" ? "Overlap" : "Tight connection"}</strong>
-                                      <small>{gap.text}</small>
+                                  <div
+                                    className={`${styles.timelineGap} ${gap.label === "tight" ? styles.timelineGapTight : gap.label === "overlap" ? styles.timelineGapOverlap : ""}`}
+                                    style={{ "--gap-minutes": Math.max(0, gap.minutes) } as CSSProperties}
+                                  >
+                                    <span aria-hidden="true" className={styles.timelineGapRule} />
+                                    <span className={styles.timelineGapDuration}>{gapDurationLabel(gap.minutes)}</span>
+                                    <span className={styles.timelineGapNote}>
+                                      {gap.label === "free_time" ? (
+                                        "Free before the next item"
+                                      ) : gap.label === "tight" ? (
+                                        <><b>Tight.</b> Little room to connect.</>
+                                      ) : (
+                                        <><b>Overlaps</b> the next item.</>
+                                      )}
                                     </span>
                                     {canEdit ? (
                                       <LinkButton href={gapActionHref(tripId, entry.gapSource)} icon={gap.label === "free_time" ? Plus : Route} variant="secondary">
