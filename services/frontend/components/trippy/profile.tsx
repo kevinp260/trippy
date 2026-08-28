@@ -82,7 +82,8 @@ export function Profile() {
         <div className={styles.editorWorkspace}>
           <main>
             <DetailSection eyebrow="Personal details" title="Your details">
-              <form className={styles.integrationForm} onSubmit={saveDetails}>
+              <div className={styles.trippyFormBridge}>
+                <form className={styles.profileForm} onSubmit={saveDetails}>
                 <Field label="First name">
                   <TextInput autoComplete="given-name" onChange={(event) => setFirstName(event.target.value)} value={firstName} />
                 </Field>
@@ -102,11 +103,13 @@ export function Profile() {
                     {detailsSaving ? "Saving" : "Save changes"}
                   </Button>
                 </div>
-              </form>
+                </form>
+              </div>
             </DetailSection>
 
             <DetailSection eyebrow="Security" title="Change password">
-              <form className={styles.integrationForm} onSubmit={savePassword}>
+              <div className={styles.trippyFormBridge}>
+                <form className={styles.profileForm} onSubmit={savePassword}>
                 <Field label="Current password">
                   <TextInput
                     autoComplete="current-password"
@@ -134,7 +137,8 @@ export function Profile() {
                     {passwordSaving ? "Changing" : "Change password"}
                   </Button>
                 </div>
-              </form>
+                </form>
+              </div>
             </DetailSection>
           </main>
 
