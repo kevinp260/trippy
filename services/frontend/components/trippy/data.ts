@@ -41,6 +41,18 @@ export function tripStatus(trip: Trip) {
   return "Current";
 }
 
+/**
+ * The trip the app opens when a page needs "the" trip rather than a chosen one:
+ * the trip-scoped nav entries, and Today. Current beats upcoming beats the most
+ * recent, matching the order the globe endpoint returns.
+ */
+export function chooseCurrentTrip(trips: readonly GlobeTrip[]) {
+  return trips.find((trip) => tripStatus(trip) === "Current")
+    ?? trips.find((trip) => tripStatus(trip) === "Upcoming")
+    ?? trips[0]
+    ?? null;
+}
+
 export function tripDateRange(trip: Trip) {
   if (!trip.start_date && !trip.end_date) return "Open dates";
   if (trip.start_date && trip.end_date) {

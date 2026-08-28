@@ -358,10 +358,18 @@ function PrivateSearch() {
 export function Shell({
   children,
   currentTrip,
+  navTripId,
   fullBleed = false,
 }: {
   children: ReactNode;
   currentTrip?: { id: string; title: string } | null;
+  /**
+   * Targets the trip-scoped nav entries on pages that know a trip without
+   * displaying one, so Memories links straight to it instead of bouncing
+   * through /memories to resolve the same trip a second time. Kept apart from
+   * `currentTrip`, which also claims the trip in the sidebar footer.
+   */
+  navTripId?: string;
   fullBleed?: boolean;
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -441,7 +449,7 @@ export function Shell({
       <div className={styles.shell}>
         <aside className={styles.sidebar}>
           <Brand />
-          <AppNavigation currentTripId={currentTrip?.id} />
+          <AppNavigation currentTripId={currentTrip?.id ?? navTripId} />
           <div className={styles.sidebarFooter}>
             <strong>{currentTrip?.title ?? "No trip selected"}</strong>
             <span>{currentTrip ? "Selected trip" : "Open from trip library"}</span>
@@ -468,7 +476,7 @@ export function Shell({
                   <Brand />
                   <IconButton label="Close navigation" icon={X} onClick={() => setDrawerOpen(false)} />
                 </div>
-                <AppNavigation currentTripId={currentTrip?.id} onNavigate={() => setDrawerOpen(false)} />
+                <AppNavigation currentTripId={currentTrip?.id ?? navTripId} onNavigate={() => setDrawerOpen(false)} />
               </aside>
             </>
           ) : null}

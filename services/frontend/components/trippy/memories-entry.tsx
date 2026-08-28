@@ -7,13 +7,16 @@ import type { GlobeResponse } from "../../types";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import styles from "./styles.module.css";
+import { chooseCurrentTrip } from "./data";
 import { formatRequestError, PageHeading, RequestSurface } from "./common";
 import { LinkButton, Shell } from "./ui";
 
 /**
  * Memories is a trip-scoped route, but it is offered as a global nav item.
- * This resolves the trip so the nav entry always leads somewhere: the globe
- * endpoint already orders current, then upcoming, then past.
+ * This resolves the trip so the nav entry always leads somewhere, for the pages
+ * that do not already know one. Pages that do pass `navTripId` to the Shell and
+ * link straight to the trip, skipping this hop; both sides pick the trip with
+ * `chooseCurrentTrip`, so they always agree on which one Memories opens.
  */
 export function MemoriesEntry() {
   const router = useRouter();
@@ -27,7 +30,7 @@ export function MemoriesEntry() {
     setError(null);
     try {
       const response = await authorizedRequest<GlobeResponse>("/trips/globe/");
-      const trip = response.trips[0];
+      const trip = chooseCurrentTrip(response.trips);
       if (!trip) {
         setHasTrips(false);
         setLoading(false);
