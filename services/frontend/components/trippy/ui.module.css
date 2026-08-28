@@ -14,6 +14,10 @@
   --trippy-success: #1b907b;
   --trippy-success-soft: #e4f5f0;
   --trippy-warning: #d97820;
+  /* #d97820 is 3.15:1 on white: fine for an icon or a fill, but short of
+     the 4.5:1 small text needs. Use this for warning text on a light
+     surface. */
+  --trippy-warning-text: #a85a10;
   --trippy-warning-soft: #fff1e3;
   --trippy-danger: #b94747;
   --trippy-danger-soft: #fbe7e7;
