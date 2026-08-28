@@ -17,12 +17,14 @@ import {
   Link2,
   Luggage,
   MapPin,
+  LogOut,
   Menu,
   MoreVertical,
   Navigation,
   Plane,
   Plus,
   Search,
+  UserRound,
   Settings,
   ShieldAlert,
   Sparkles,
@@ -34,7 +36,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, MouseEvent, ReactNode } from "react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -44,6 +46,7 @@ import { useAuth } from "../layout/auth-provider";
 import { ChecklistRow, DetailSection, Fact, FactGrid, ResourceList, ResourceRow } from "./detail-components";
 import { PlaceIcon, TravelIcon } from "./travel-components";
 import styles from "./ui.module.css";
+import { useDismissOnOutside } from "./use-dismiss-on-outside";
 
 type ButtonVariant = "primary" | "secondary" | "tertiary" | "danger";
 type BadgeTone = "neutral" | "info" | "success" | "warning" | "danger";
@@ -152,6 +155,43 @@ function navigation(currentTripId?: string) {
   }
 
   return items;
+}
+
+function ProfileMenu({ initials, name, compact = false }: { initials: string; name: string; compact?: boolean }) {
+  const { logout } = useAuth();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  const containerRef = useDismissOnOutside(open, close);
+
+  async function handleLogout() {
+    close();
+    await logout();
+    router.replace("/");
+  }
+
+  return (
+    <details className={styles.profileMenu} onToggle={(event) => setOpen(event.currentTarget.open)} open={open} ref={containerRef}>
+      <summary aria-label={`Account menu for ${name}`} onClick={(event) => {
+        event.preventDefault();
+        setOpen((current) => !current);
+      }}>
+        <span className={styles.avatar}>{initials}</span>
+        {compact ? null : <span className={styles.profileName}>{name}</span>}
+      </summary>
+      <div>
+        <span className={styles.profileMenuHeader}>{name}</span>
+        <Link className={styles.profileMenuItem} href="/profile" onClick={close}>
+          <UserRound aria-hidden="true" size={15} />
+          Profile
+        </Link>
+        <button className={styles.profileMenuItem} onClick={() => void handleLogout()} type="button">
+          <LogOut aria-hidden="true" size={15} />
+          Log out
+        </button>
+      </div>
+    </details>
+  );
 }
 
 function AppNavigation({ onNavigate, currentTripId }: { onNavigate?: () => void; currentTripId?: string }) {
@@ -412,7 +452,7 @@ export function Shell({
           <div className={styles.mobileBar}>
             <IconButton label="Open navigation" icon={Menu} onClick={() => setDrawerOpen(true)} />
             <Brand />
-            <span className={styles.avatar}>{initials}</span>
+            <ProfileMenu compact initials={initials} name={displayName} />
           </div>
 
           {drawerOpen ? (
@@ -437,10 +477,7 @@ export function Shell({
             <PrivateSearch />
             <div className={styles.topActions}>
               <IconButton label="Notifications" icon={Bell} />
-              <div className={styles.profile}>
-                <span className={styles.avatar}>{initials}</span>
-                <span>{displayName}</span>
-              </div>
+              <ProfileMenu initials={initials} name={displayName} />
             </div>
           </header>
 

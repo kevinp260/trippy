@@ -329,14 +329,98 @@
   gap: 10px;
 }
 
-.profile {
+/* Account menu. Same <details> popover idiom as the saved-place menu on the
+   trip page, right-anchored so it never leaves the viewport. */
+.profileMenu {
+  position: relative;
+}
+
+.profileMenu summary {
   display: flex;
   align-items: center;
   gap: 10px;
   min-height: 40px;
+  padding: 0 4px;
+  border-radius: 999px;
   color: var(--trippy-text);
   font-size: 14px;
   font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+
+.profileMenu summary::-webkit-details-marker {
+  display: none;
+}
+
+.profileName {
+  overflow: hidden;
+  max-width: 18ch;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profileMenu summary:hover {
+  background: var(--trippy-surface-subtle);
+}
+
+.profileMenu summary:focus-visible {
+  outline: 3px solid rgba(7, 136, 183, 0.4);
+  outline-offset: 2px;
+}
+
+.profileMenu > div {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 6px);
+  right: 0;
+  display: grid;
+  min-width: 190px;
+  padding: 5px;
+  border: 1px solid var(--trippy-border);
+  border-radius: 8px;
+  background: var(--trippy-surface);
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16);
+}
+
+.profileMenuHeader {
+  padding: 7px 9px 9px;
+  border-bottom: 1px solid var(--trippy-border);
+  margin-bottom: 5px;
+  overflow: hidden;
+  color: var(--trippy-muted);
+  font-size: 11px;
+  font-weight: 750;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profileMenuItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--trippy-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.profileMenuItem:hover {
+  background: var(--trippy-surface-subtle);
+}
+
+.profileMenuItem:focus-visible {
+  outline: 2px solid var(--trippy-primary);
+  outline-offset: -2px;
 }
 
 .avatar {
@@ -1742,7 +1826,8 @@
     min-height: 112px;
   }
 
-  .profile span:last-child {
+  /* Narrow topbar: the avatar alone, no name beside it. */
+  .profileName {
     display: none;
   }
 
