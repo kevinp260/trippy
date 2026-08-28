@@ -1688,7 +1688,10 @@ button.textLink {
 }
 
 .realTimelineItems {
-  --rail-x: 86px;
+  /* Centre of the rail. Must match the centre of the stop dot's grid column
+     (68px col + 10px gap + 18px/2 = 87px), because the dots sit in that
+     column and the drawn lines are positioned around this value. */
+  --rail-x: 87px;
   position: relative;
   display: grid;
   gap: 12px;
@@ -1698,7 +1701,7 @@ button.textLink {
   position: absolute;
   top: 23px;
   bottom: 23px;
-  left: var(--rail-x);
+  left: calc(var(--rail-x) - 1px);
   width: 2px;
   background: #dbe5ee;
   content: "";
@@ -1768,8 +1771,8 @@ button.textLink {
   position: absolute;
   top: 1px;
   bottom: 1px;
-  left: calc(var(--rail-x) - 3px);
-  width: 7px;
+  left: calc(var(--rail-x) - 4px);
+  width: 8px;
   background: var(--trippy-bg);
 }
 
@@ -1777,7 +1780,7 @@ button.textLink {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 2px;
+  left: 3px;
   border-left: 2px dashed #b9cbd8;
   content: "";
 }
@@ -1821,6 +1824,7 @@ button.textLink {
 
 .realTimelineRow > .dayDot {
   position: relative;
+  justify-self: center;
   z-index: 1;
   width: 14px;
   height: 14px;
@@ -3821,6 +3825,7 @@ button.textLink {
   .dayRow > span:last-child { grid-column: 3; }
   .reminders article { grid-template-columns: 38px minmax(0, 1fr); }
   .reminders article > span:last-child { grid-column: 2; }
+  /* 47px col + 8px gap + 16px/2 = 63px, the mobile dot column's centre. */
   .realTimelineItems { --rail-x: 63px; }
   .timelineDayHeading { margin-left: 51px; }
   .realTimelineRow { grid-template-columns: 47px 16px minmax(0, 1fr); gap: 8px; padding: 6px 0; }
