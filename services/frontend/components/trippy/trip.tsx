@@ -1018,7 +1018,7 @@ export function TripPage({ tripId }: { tripId: string }) {
                                       <MissingDetailsIndicator missing={missing} />
                                     </div>
                                     <div className={styles.realTimelineActions}>
-                                      <LinkButton href={`/trips/${tripId}/timeline/${item.id}`} icon={ArrowRight} variant="tertiary">Details</LinkButton>
+                                      <LinkButton compact href={`/trips/${tripId}/timeline/${item.id}`} icon={ArrowRight} title="Details" variant="tertiary">Details</LinkButton>
                                       {item.primary_ticket_url ? (
                                         <LinkButton href={item.primary_ticket_url} icon={Ticket} rel="noreferrer" target="_blank" variant="secondary">Ticket</LinkButton>
                                       ) : item.primary_ticket_attachment ? (
@@ -1047,7 +1047,13 @@ export function TripPage({ tripId }: { tripId: string }) {
                                       )}
                                     </span>
                                     {canEdit ? (
-                                      <LinkButton href={gapActionHref(tripId, entry.gapSource)} icon={gap.label === "free_time" ? Plus : Route} variant="tertiary">
+                                      <LinkButton
+                                        compact
+                                        href={gapActionHref(tripId, entry.gapSource)}
+                                        icon={gap.label === "free_time" ? Plus : Route}
+                                        title={gap.label === "free_time" ? "Add activity" : "Plan transfer"}
+                                        variant="tertiary"
+                                      >
                                         {gap.label === "free_time" ? "Add activity" : "Plan transfer"}
                                       </LinkButton>
                                     ) : null}
