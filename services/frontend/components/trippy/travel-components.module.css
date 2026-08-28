@@ -91,7 +91,9 @@ a.metricCard:focus-visible {
 
 @media (max-width: 860px) {
   .metricCard {
-    min-height: 126px;
+    /* 126px was sized around the removed "View all" row and left 30px empty
+       below the label. Matches the short-viewport block's 96px. */
+    min-height: 96px;
     align-content: start;
     justify-items: start;
     padding: 10px;
