@@ -240,9 +240,14 @@ export function MapLibreGlobe({
         dashboardResizeObserver.observe(resizeTarget);
       }
 
+      // A slow style load is not a failed one. Initialisation can take ten
+      // seconds or more on a loaded machine, and the old 12s cutoff called
+      // that an error, which unmounts the container and destroys a map that
+      // was about to finish. Keep waiting and let styledata promote it; only
+      // give up at a deadline far outside normal initialisation.
       loadTimer = setTimeout(() => {
         if (!styleLoaded) setStatus("error");
-      }, 12000);
+      }, 45000);
 
       map.on("styledata", () => {
         if (cancelled || styleLoaded) return;
@@ -534,6 +539,8 @@ export function MapLibreGlobe({
         setStatus("ready");
       });
 
+      // A genuine failure before the style loads is terminal; a single bad
+      // tile afterwards is not worth throwing the whole globe away for.
       map.on("error", () => {
         if (!styleLoaded) setStatus("error");
       });
