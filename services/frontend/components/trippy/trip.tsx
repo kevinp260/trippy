@@ -163,6 +163,58 @@ function buildTimelineEntries(items: TimelineItem[]) {
   return entries;
 }
 
+/**
+ * Where the current moment sits in the timeline. Gaps are drawn at a height
+ * proportional to their duration, so when now falls inside one it is placed at
+ * the real fraction through it rather than merely between two items.
+ */
+type NowPlacement =
+  | { kind: "before" }
+  | { kind: "gap"; entryKey: string; fraction: number }
+  | { kind: "after"; entryKey: string }
+  | { kind: "tail" }
+  | null;
+
+function itemStartMs(item: TimelineItem) {
+  const value = item.start_at || item.be_there_at;
+  return value ? new Date(value).getTime() : null;
+}
+
+function itemEndMs(item: TimelineItem) {
+  const value = item.end_at || item.start_at;
+  return value ? new Date(value).getTime() : null;
+}
+
+function resolveNowPlacement(entries: TimelineDisplayEntry[], now: number): NowPlacement {
+  const timed = entries.filter((entry) => itemStartMs(entry.primary) !== null);
+  if (!timed.length) return null;
+
+  const firstStart = itemStartMs(timed[0].primary);
+  if (firstStart !== null && now < firstStart) return { kind: "before" };
+
+  for (let index = 0; index < timed.length; index += 1) {
+    const entry = timed[index];
+    const source = entry.gapSource;
+    const end = itemEndMs(source);
+    const start = itemStartMs(entry.primary);
+
+    // Inside the item's own span: sit right under it rather than in a gap.
+    if (start !== null && end !== null && now >= start && now < end) {
+      return { kind: "after", entryKey: entry.key };
+    }
+
+    const minutes = source.gap_after?.minutes ?? null;
+    if (end === null || minutes === null || minutes <= 0) continue;
+
+    const gapEnd = end + minutes * 60000;
+    if (now >= end && now < gapEnd) {
+      return { kind: "gap", entryKey: entry.key, fraction: (now - end) / (gapEnd - end) };
+    }
+  }
+
+  return { kind: "tail" };
+}
+
 function entryAnchor(entry: TimelineDisplayEntry) {
   const activeItem = entry.kind === "travel_leg" && entry.primary.status === "completed" && entry.secondary?.status !== "completed"
     ? entry.secondary ?? entry.primary
@@ -336,6 +388,18 @@ function MissingDetailsIndicator({ missing }: { missing: string[] }) {
   );
 }
 
+function NowMarker({ label }: { label: string }) {
+  return (
+    <div className={styles.timelineNow}>
+      <span className={styles.timelineNowMeta}>
+        <strong>Now</strong>
+        <span>{label}</span>
+      </span>
+      <span aria-hidden="true" className={styles.timelineNowTick} />
+    </div>
+  );
+}
+
 function SavedPlaceMenu({ label, onDelete, onEdit }: { label: string; onDelete: () => void; onEdit: () => void }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
@@ -491,6 +555,21 @@ export function TripPage({ tripId }: { tripId: string }) {
   const trip = overview?.trip ?? null;
   const canEdit = trip ? trip.access_role !== "reader" : false;
   const timelineGroups = useMemo(() => groupTimelineByDay(overview?.items ?? []), [overview?.items]);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const interval = window.setInterval(() => setNow(Date.now()), 60000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  const nowPlacement = useMemo(
+    () => resolveNowPlacement(buildTimelineEntries(overview?.items ?? []), now),
+    [overview?.items, now],
+  );
+  const nowLabel = useMemo(
+    () => new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(now)),
+    [now],
+  );
   const missingDetailCount = useMemo(
     () => (overview?.items ?? []).reduce((sum, item) => sum + missingDetails(item).length, 0),
     [overview?.items],
@@ -963,6 +1042,7 @@ export function TripPage({ tripId }: { tripId: string }) {
                   </div>
                   {overview.items.length ? (
                     <div className={styles.realTimelineItems}>
+                      {nowPlacement?.kind === "before" ? <NowMarker label={nowLabel} /> : null}
                       {timelineGroups.map((group) => (
                         <section className={styles.timelineDayGroup} key={group.key}>
                           <div className={styles.timelineDayHeading}>
@@ -1030,12 +1110,23 @@ export function TripPage({ tripId }: { tripId: string }) {
                                     </div>
                                   </div>
                                 </article>
+                                {nowPlacement?.kind === "after" && nowPlacement.entryKey === entry.key ? (
+                                  <NowMarker label={nowLabel} />
+                                ) : null}
                                 {gap ? (
                                   <div
-                                    className={`${styles.timelineGap} ${gap.label === "tight" ? styles.timelineGapTight : gap.label === "overlap" ? styles.timelineGapOverlap : ""}`}
+                                    className={`${styles.timelineGap} ${gap.label === "tight" ? styles.timelineGapTight : gap.label === "overlap" ? styles.timelineGapOverlap : ""} ${nowPlacement?.kind === "gap" && nowPlacement.entryKey === entry.key ? styles.timelineGapNow : ""}`}
                                     style={{ "--gap-minutes": Math.max(0, gap.minutes) } as CSSProperties}
                                   >
                                     <span aria-hidden="true" className={styles.timelineGapRule} />
+                                    {nowPlacement?.kind === "gap" && nowPlacement.entryKey === entry.key ? (
+                                      <div
+                                        className={styles.timelineNowInGap}
+                                        style={{ "--now-fraction": nowPlacement.fraction } as CSSProperties}
+                                      >
+                                        <NowMarker label={nowLabel} />
+                                      </div>
+                                    ) : null}
                                     <span className={styles.timelineGapDuration}>{gapDurationLabel(gap.minutes)}</span>
                                     <span className={styles.timelineGapNote}>
                                       {gap.label === "free_time" ? (
@@ -1064,6 +1155,7 @@ export function TripPage({ tripId }: { tripId: string }) {
                           })}
                         </section>
                       ))}
+                      {nowPlacement?.kind === "tail" ? <NowMarker label={nowLabel} /> : null}
                     </div>
                   ) : <RequestSurface noun="timeline items" state="empty" />}
                 </div>
