@@ -1,5 +1,4 @@
 import {
-  ArrowRight,
   BedDouble,
   BellRing,
   BusFront,
@@ -94,7 +93,6 @@ export function MetricCard({
       <span aria-hidden="true" className={`${styles.metricIcon} ${toneClass[tone]}`}><Icon size={18} strokeWidth={1.8} /></span>
       <strong>{value}</strong>
       <span className={styles.metricLabel}>{label}</span>
-      {href ? <span className={styles.metricAction}>View all <ArrowRight aria-hidden="true" size={12} /></span> : null}
     </>
   );
 
