@@ -910,18 +910,12 @@ export function TripPage({ tripId }: { tripId: string }) {
                 <LinkButton href={`/trips/${trip.id}/print`} icon={Printer} variant="secondary">Print</LinkButton>
                 {trip.is_owner ? <LinkButton href={`/trips/${trip.id}/sharing`} icon={Share2} variant="secondary">Share</LinkButton> : null}
                 <LinkButton href={`/trips/${trip.id}/memories`} icon={Map} variant="secondary">Memories</LinkButton>
-                {canEdit ? <LinkButton href={`/trips/${trip.id}/edit`} icon={Pencil}>Edit trip</LinkButton> : null}
+                {canEdit ? <LinkButton href={`/trips/${trip.id}/edit`} icon={Pencil} variant="secondary">Edit trip</LinkButton> : null}
               </div>
               {calendarError ? <span className={styles.formError}>{calendarError}</span> : null}
 
               {overview && mapData ? (
                 <>
-                  {overview.summary.missing_information.length || overview.summary.tight_gap_warnings.length ? (
-                    <div className={styles.tripReferenceAttention}>
-                      <strong>Needs attention</strong>
-                      <span>{overview.summary.missing_information[0] || overview.summary.tight_gap_warnings[0]?.text}</span>
-                    </div>
-                  ) : null}
                 </>
               ) : null}
             </div>
@@ -1012,7 +1006,7 @@ export function TripPage({ tripId }: { tripId: string }) {
                                         </div>
                                       ) : (
                                         <div className={styles.timelineActionRows}>
-                                          {actionRows.map((row) => (
+                                          {actionRows.slice(1).map((row) => (
                                             <span className={styles[`timelineAction${row.tone === "warning" ? "Warning" : row.tone === "accent" ? "Accent" : "Neutral"}`]} key={`${row.label}-${row.timestamp}`}>
                                               {row.label}: <strong>{row.value}</strong>
                                             </span>
@@ -1024,7 +1018,7 @@ export function TripPage({ tripId }: { tripId: string }) {
                                       <MissingDetailsIndicator missing={missing} />
                                     </div>
                                     <div className={styles.realTimelineActions}>
-                                      <LinkButton href={`/trips/${tripId}/timeline/${item.id}`} icon={ArrowRight} variant="secondary">Details</LinkButton>
+                                      <LinkButton href={`/trips/${tripId}/timeline/${item.id}`} icon={ArrowRight} variant="tertiary">Details</LinkButton>
                                       {item.primary_ticket_url ? (
                                         <LinkButton href={item.primary_ticket_url} icon={Ticket} rel="noreferrer" target="_blank" variant="secondary">Ticket</LinkButton>
                                       ) : item.primary_ticket_attachment ? (
@@ -1053,7 +1047,7 @@ export function TripPage({ tripId }: { tripId: string }) {
                                       )}
                                     </span>
                                     {canEdit ? (
-                                      <LinkButton href={gapActionHref(tripId, entry.gapSource)} icon={gap.label === "free_time" ? Plus : Route} variant="secondary">
+                                      <LinkButton href={gapActionHref(tripId, entry.gapSource)} icon={gap.label === "free_time" ? Plus : Route} variant="tertiary">
                                         {gap.label === "free_time" ? "Add activity" : "Plan transfer"}
                                       </LinkButton>
                                     ) : null}

@@ -944,24 +944,6 @@ button.textLink {
   font-weight: 850;
 }
 
-.tripReferenceAttention {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 36px;
-  padding: 6px 10px;
-  border-left: 3px solid var(--trippy-warning);
-  background: var(--trippy-warning-soft);
-  color: var(--trippy-muted);
-  font-size: 11px;
-}
-
-.tripReferenceAttention strong {
-  flex: 0 0 auto;
-  color: var(--trippy-warning);
-}
-
 .tripReferenceMap {
   position: relative;
   min-height: 235px;
@@ -1207,7 +1189,7 @@ button.textLink {
   padding: 14px;
   border: 1px solid var(--trippy-border);
   border-radius: 8px;
-  background: linear-gradient(180deg, #ffffff 0%, #f6fbfd 100%);
+  background: var(--trippy-surface);
 }
 
 .tripGuideStrip article > span {
@@ -1232,13 +1214,9 @@ button.textLink {
   line-height: 1.4;
 }
 
-.tripGuideStrip .guideWarning {
-  border-color: #f1d2ae;
-  background: linear-gradient(180deg, #fffaf5 0%, #fff2e4 100%);
-}
-
-.tripGuideStrip .guideWarning > span {
-  color: var(--trippy-warning);
+.tripGuideStrip .guideWarning > span,
+.tripGuideStrip .guideWarning > strong {
+  color: var(--trippy-warning-text);
 }
 
 .fallbackPanel {
@@ -1688,6 +1666,11 @@ button.textLink {
 }
 
 .realTimelineItems {
+  /* Without the per-item card boundary, an uncapped row strands its action
+     button far from the item it belongs to. Capping the list keeps the row
+     cohesive and holds the text to a readable measure. The rail is positioned
+     from --rail-x, so this does not move it. */
+  max-width: 820px;
   /* Centre of the rail. Must match the centre of the stop dot's grid column
      (68px col + 10px gap + 18px/2 = 87px), because the dots sit in that
      column and the drawn lines are positioned around this value. */
@@ -1841,9 +1824,15 @@ button.textLink {
   gap: 12px;
   min-height: 70px;
   padding: 9px 11px;
-  border: 1px solid var(--trippy-border);
   border-radius: 8px;
-  background: var(--trippy-surface);
+  transition: background-color 140ms ease;
+}
+
+/* Always-on affordance rather than a hover-only reveal, which does not exist
+   on touch. */
+.realTimelineCard:hover,
+.realTimelineCard:focus-within {
+  background: var(--trippy-surface-subtle);
 }
 
 .travelLegTimelineCard {
