@@ -3819,8 +3819,9 @@ button.textLink {
   .timelineDayHeading { margin-left: 51px; }
   .realTimelineRow { grid-template-columns: 47px 16px minmax(0, 1fr); gap: 8px; padding: 6px 0; }
   .realTimelineRow time { padding-top: 12px; }
-  .realTimelineCard { grid-template-columns: 42px minmax(0, 1fr); gap: 9px; padding: 8px; }
-  .realTimelineActions { grid-column: 2; justify-content: flex-start; }
+  /* The action is a 34px square here, so it fits beside the copy instead of
+     wrapping onto a row of its own. */
+  .realTimelineCard { grid-template-columns: 42px minmax(0, 1fr) auto; gap: 9px; padding: 8px; }
   .travelLegMilestones { grid-template-columns: 1fr; }
   .travelLegMilestones > em { align-self: start; }
   .timelineGap {

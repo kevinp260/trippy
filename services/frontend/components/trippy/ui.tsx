@@ -66,17 +66,24 @@ const badgeStyles: Record<BadgeTone, string> = {
 export function Button({
   variant = "primary",
   icon: Icon,
+  compact = false,
   children,
   className = "",
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant;
   icon?: LucideIcon;
+  /** Inline action sized for a dense row; collapses to an icon below 640px. */
+  compact?: boolean;
 }) {
   return (
-    <button className={`${styles.button} ${buttonStyles[variant]} ${className}`} type="button" {...props}>
-      {Icon ? <Icon aria-hidden="true" size={16} /> : null}
-      {children}
+    <button
+      className={`${styles.button} ${buttonStyles[variant]} ${compact ? styles.buttonCompact : ""} ${className}`}
+      type="button"
+      {...props}
+    >
+      {Icon ? <Icon aria-hidden="true" size={compact ? 14 : 16} /> : null}
+      {compact ? <span className={styles.buttonLabel}>{children}</span> : children}
     </button>
   );
 }
@@ -84,6 +91,7 @@ export function Button({
 export function LinkButton({
   variant = "primary",
   icon: Icon,
+  compact = false,
   children,
   className = "",
   ...props
@@ -91,11 +99,16 @@ export function LinkButton({
   href: string;
   variant?: ButtonVariant;
   icon?: LucideIcon;
+  /** Inline action sized for a dense row; collapses to an icon below 640px. */
+  compact?: boolean;
 }) {
   return (
-    <Link className={`${styles.button} ${buttonStyles[variant]} ${className}`} {...props}>
-      {Icon ? <Icon aria-hidden="true" size={16} /> : null}
-      {children}
+    <Link
+      className={`${styles.button} ${buttonStyles[variant]} ${compact ? styles.buttonCompact : ""} ${className}`}
+      {...props}
+    >
+      {Icon ? <Icon aria-hidden="true" size={compact ? 14 : 16} /> : null}
+      {compact ? <span className={styles.buttonLabel}>{children}</span> : children}
     </Link>
   );
 }

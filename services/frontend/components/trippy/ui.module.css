@@ -449,6 +449,25 @@
   padding: 0 15px;
 }
 
+/* Inline action for a dense row. Must sit after .button: both are single
+   classes, so source order is what lets min-height win. .button inherits the
+   root 16px, which made these labels the largest text in the timeline. */
+.buttonCompact {
+  position: relative;
+  min-height: 30px;
+  padding: 0 10px;
+  gap: 6px;
+  font-size: 12px;
+}
+
+/* Holds a ~42px touch target under a 30px control. Safe here because these
+   actions sit alone at the end of their row and overlap no other target. */
+.buttonCompact::after {
+  position: absolute;
+  inset: -6px;
+  content: "";
+}
+
 .iconButton {
   width: 40px;
   padding: 0;
@@ -1779,5 +1798,33 @@
   .iconButton,
   .toggle::after {
     transition: none;
+  }
+}
+
+/* Below the timeline's own breakpoint the label is hidden and the control
+   becomes the same icon-action square already used by the Place Library
+   (.savedPlaceActions a), so icon-only actions share one idiom. */
+@media (max-width: 640px) {
+  .buttonCompact {
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
+    padding: 0;
+    gap: 0;
+    border: 1px solid var(--trippy-border);
+    border-radius: 6px;
+    background: var(--trippy-surface);
+  }
+
+  /* Clipped rather than display:none, so the label stays the control's
+     accessible name and no aria-label is needed. */
+  .buttonCompact .buttonLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
   }
 }
