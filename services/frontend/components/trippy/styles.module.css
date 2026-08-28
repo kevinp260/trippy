@@ -16,7 +16,11 @@
 
 .pageHeading h1 {
   margin: 6px 0 7px;
+  /* Weight 600, matching the other page titles: the trip title at 38px and the
+     globe hero at 42px. Fraunces at the default bold would sit heavier. */
+  font-family: var(--font-fraunces), Georgia, serif;
   font-size: 32px;
+  font-weight: 600;
   line-height: 1.16;
 }
 
