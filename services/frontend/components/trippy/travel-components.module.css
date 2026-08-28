@@ -29,7 +29,7 @@
 .metricCard {
   display: grid;
   min-width: 0;
-  min-height: 148px;
+  min-height: 118px;
   align-content: start;
   justify-items: start;
   gap: 5px;
@@ -89,16 +89,6 @@ a.metricCard:focus-visible {
   white-space: nowrap;
 }
 
-.metricAction {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: auto;
-  color: #0b80b3;
-  font-size: 10px;
-  font-weight: 750;
-}
-
 @media (max-width: 860px) {
   .metricCard {
     min-height: 126px;
@@ -123,11 +113,6 @@ a.metricCard:focus-visible {
     font-weight: 800;
     text-transform: uppercase;
   }
-
-  .metricAction {
-    display: inline-flex;
-    font-size: 9px;
-  }
 }
 
 @media (max-height: 850px) and (min-width: 861px) {
@@ -144,9 +129,5 @@ a.metricCard:focus-visible {
 
   .metricCard > strong {
     font-size: 22px;
-  }
-
-  .metricAction {
-    display: none;
   }
 }

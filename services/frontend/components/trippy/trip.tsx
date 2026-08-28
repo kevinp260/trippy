@@ -291,14 +291,6 @@ function timelineItemTitle(item: TimelineItem) {
   return item.title_override || (item.occurrence_kind === "legacy" ? item.title : item.display_title);
 }
 
-function usageCountForPlace(place: TripPlace, items: TimelineItem[]) {
-  return items.filter((item) =>
-    item.place === place.place.id ||
-    item.origin_place === place.place.id ||
-    item.destination_place === place.place.id,
-  ).length;
-}
-
 function googleMapsPlaceHref(place: TripPlace) {
   const latitude = place.place.effective_latitude;
   const longitude = place.place.effective_longitude;
@@ -1224,17 +1216,15 @@ export function TripPage({ tripId }: { tripId: string }) {
                   ) : null}
                   <div className={styles.savedPlaceList}>
                     {visiblePlaces.map((tripPlace) => {
-                      const uses = usageCountForPlace(tripPlace, overview.items);
                       return (
                       <article key={tripPlace.id}>
                         <PlaceIcon category={tripPlace.category} />
                         <div className={styles.savedPlaceBody}>
                           <strong>{tripPlace.label || tripPlace.place.name}</strong>
-                          <span>{tripPlace.place.effective_address || tripPlace.place.effective_locality_name || "Address not set"}</span>
-                          <small>
+                          <span>
                             <span className={styles.savedPlaceCategoryChip}>{tripPlace.category}</span>
-                            <span className={styles.savedPlaceUsage}>{uses ? `Used by ${uses} timeline item${uses === 1 ? "" : "s"}` : "Available for future items"}</span>
-                          </small>
+                            {tripPlace.place.effective_address || tripPlace.place.effective_locality_name || "Address not set"}
+                          </span>
                         </div>
                         <div className={styles.savedPlaceActions}>
                           <a aria-label={`Open ${tripPlace.label || tripPlace.place.name} in Google Maps`} href={googleMapsPlaceHref(tripPlace)} rel="noreferrer" target="_blank">

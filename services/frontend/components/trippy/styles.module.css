@@ -2234,27 +2234,11 @@ button.textLink {
   white-space: nowrap;
 }
 
-.savedPlaceBody small {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--trippy-primary-active);
-  font-size: 10px;
-  font-weight: 760;
-}
-
-.savedPlaceUsage {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .savedPlaceCategoryChip {
   display: inline-flex;
   align-items: center;
   flex: 0 0 auto;
+  margin-right: 6px;
   padding: 1px 6px;
   border-radius: 999px;
   background: var(--trippy-primary-soft);
