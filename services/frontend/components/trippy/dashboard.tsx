@@ -14,7 +14,7 @@ import styles from "./styles.module.css";
 import { globeTripFallback, globeTripsToMapTrips, tripDateRange, tripMapDataToPlaces, tripStatus } from "./data";
 import { formatRequestError, RequestSurface } from "./common";
 import { MetricCard } from "./travel-components";
-import { Badge, Shell } from "./ui";
+import { Badge, LinkButton, Shell } from "./ui";
 
 function statusTone(status: string): "neutral" | "info" | "success" {
   if (status === "Current") return "info";
@@ -108,6 +108,7 @@ export function Dashboard() {
 
   const destinationCount = trips.reduce((count, trip) => count + trip.destinations.length, 0);
   const memoryCount = trips.reduce((count, trip) => count + (trip.media_count ?? 0), 0);
+  const hasTrips = trips.length > 0;
   return (
     <AuthGuard>
       <Shell currentTrip={selectedTrip} fullBleed>
@@ -121,7 +122,11 @@ export function Dashboard() {
               <div className={`${styles.globeStage} ${styles.dashboardGlobeStage}`}>
                 <header className={styles.dashboardHeroCopy}>
                   <h1>Your travel world</h1>
-                  <p>See everywhere you&apos;ve been,<br />and where to next.</p>
+                  {hasTrips ? (
+                    <p>See everywhere you&apos;ve been,<br />and where to next.</p>
+                  ) : (
+                    <p>The globe fills in as you add trips.<br />Start with one.</p>
+                  )}
                 </header>
 
                 <div className={styles.dashboardMapViewport}>
@@ -148,9 +153,9 @@ export function Dashboard() {
                 </div>
 
                 <section aria-label="Travel summary" className={styles.dashboardGlobeStats}>
-                  <MetricCard href="/trips" icon={Plane} label="Total trips" tone="blue" value={trips.length} />
-                  <MetricCard href={selectedTrip ? `/trips/${selectedTrip.id}` : "/trips"} icon={MapPinned} label="Destinations" tone="teal" value={destinationCount} />
-                  <MetricCard href={selectedTrip ? `/trips/${selectedTrip.id}/memories` : "/trips"} icon={ImageIcon} label="Memories" tone="orange" value={memoryCount} />
+                  <MetricCard href={hasTrips ? "/trips" : null} icon={Plane} label="Total trips" tone="blue" value={hasTrips ? trips.length : "\u2014"} />
+                  <MetricCard href={hasTrips ? (selectedTrip ? `/trips/${selectedTrip.id}` : "/trips") : null} icon={MapPinned} label="Destinations" tone="teal" value={hasTrips ? destinationCount : "\u2014"} />
+                  <MetricCard href={hasTrips ? (selectedTrip ? `/trips/${selectedTrip.id}/memories` : "/trips") : null} icon={ImageIcon} label="Memories" tone="orange" value={hasTrips ? memoryCount : "\u2014"} />
                 </section>
 
                 {mapMode === "globe" && selectedTrip ? (
@@ -175,16 +180,14 @@ export function Dashboard() {
                     </div>
                   </article>
                 ) : mapMode === "globe" ? (
-                  <article className={styles.globeSelection}>
-                    <div className={styles.selectionTop}>
-                      <Badge tone="info">Start here</Badge>
-                    </div>
-                    <h2>No trips yet</h2>
-                    <p>Create a trip to place its destinations on your travel world.</p>
+                  <article className={`${styles.globeSelection} ${styles.globeSelectionEmpty}`}>
+                    <h2>Add your first trip</h2>
+                    <p>
+                      You don&apos;t need the whole itinerary. A city and rough dates are enough, and
+                      flights, stays and tickets can follow later.
+                    </p>
                     <div className={styles.globeSelectionActions}>
-                      <Link className={styles.textLink} href="/trips/new">
-                        Create trip <ArrowRight aria-hidden="true" size={16} />
-                      </Link>
+                      <LinkButton href="/trips/new" icon={Plus}>New trip</LinkButton>
                     </div>
                   </article>
                 ) : null}

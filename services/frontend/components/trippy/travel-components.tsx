@@ -82,18 +82,25 @@ export function MetricCard({
   tone,
   value,
 }: {
-  href: string;
+  /** Null renders a non-interactive placeholder: there is nothing to view yet. */
+  href: string | null;
   icon: LucideIcon;
   label: string;
   tone: TravelTone;
   value: number | string;
 }) {
-  return (
-    <Link className={styles.metricCard} href={href}>
+  const body = (
+    <>
       <span aria-hidden="true" className={`${styles.metricIcon} ${toneClass[tone]}`}><Icon size={18} strokeWidth={1.8} /></span>
       <strong>{value}</strong>
       <span className={styles.metricLabel}>{label}</span>
-      <span className={styles.metricAction}>View all <ArrowRight aria-hidden="true" size={12} /></span>
-    </Link>
+      {href ? <span className={styles.metricAction}>View all <ArrowRight aria-hidden="true" size={12} /></span> : null}
+    </>
   );
+
+  if (!href) {
+    return <div className={`${styles.metricCard} ${styles.metricCardEmpty}`}>{body}</div>;
+  }
+
+  return <Link className={styles.metricCard} href={href}>{body}</Link>;
 }

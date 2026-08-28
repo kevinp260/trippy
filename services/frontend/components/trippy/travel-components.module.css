@@ -45,15 +45,25 @@
   transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
 
-.metricCard:hover {
+a.metricCard:hover {
   border-color: rgba(7, 136, 183, 0.42);
   box-shadow: 0 16px 38px rgba(29, 55, 88, 0.18);
   transform: translateY(-1px);
 }
 
-.metricCard:focus-visible {
+a.metricCard:focus-visible {
   outline: 3px solid rgba(7, 136, 183, 0.4);
   outline-offset: 2px;
+}
+
+.metricCardEmpty {
+  border-color: var(--trippy-border);
+  background: rgba(255, 255, 255, 0.62);
+  box-shadow: none;
+}
+
+.metricCardEmpty > strong {
+  color: var(--trippy-muted);
 }
 
 .metricIcon {
