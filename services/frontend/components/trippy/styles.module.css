@@ -613,6 +613,16 @@
   font-size: 21px;
 }
 
+/* No eyebrow row above the heading in the first-run panel, so it does not
+   need the offset that clears one. */
+.globeSelectionEmpty h2 {
+  margin-top: 0;
+}
+
+.globeSelectionEmpty p {
+  margin-bottom: 18px;
+}
+
 .globeSelection p {
   margin: 0 0 16px;
   color: var(--trippy-muted);
