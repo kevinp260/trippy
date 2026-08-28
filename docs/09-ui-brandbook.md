@@ -39,6 +39,7 @@ Primary routes:
 - `/trips/[tripId]/timeline/new` — create timeline item/booking plan.
 - `/trips/[tripId]/timeline/[itemId]` — timeline item details and edit mode.
 - `/trips/[tripId]/memories` — private trip media.
+- `/memories` — resolves the current trip and opens its memories.
 - `/trips/[tripId]/print` — print-friendly itinerary.
 - `/trips/[tripId]/sharing` — owner-managed sharing.
 - `/profile` — account details, username, and password.

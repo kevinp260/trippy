@@ -146,7 +146,7 @@ function navigation(currentTripId?: string) {
   const items = [
     { label: "Globe", icon: Globe2, href: "/globe" },
     { label: "Trips", icon: Luggage, href: "/trips" },
-    { label: "Memories", icon: ImageIcon, href: tripPath ? `${tripPath}/memories` : "/trips" },
+    { label: "Memories", icon: ImageIcon, href: tripPath ? `${tripPath}/memories` : "/memories" },
     { label: "Today", icon: Clock3, href: "/today" },
   ];
 
