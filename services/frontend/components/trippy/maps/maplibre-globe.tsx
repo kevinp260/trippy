@@ -176,6 +176,7 @@ export function MapLibreGlobe({
 
     let cancelled = false;
     let styleLoaded = false;
+    let failed = false;
     let loadTimer: ReturnType<typeof setTimeout> | null = null;
     let removeDashboardSpinHandlers: (() => void) | null = null;
     let removeDashboardZoomHandlers: (() => void) | null = null;
@@ -242,15 +243,22 @@ export function MapLibreGlobe({
 
       // A slow style load is not a failed one. Initialisation can take ten
       // seconds or more on a loaded machine, and the old 12s cutoff called
-      // that an error, which unmounts the container and destroys a map that
-      // was about to finish. Keep waiting and let styledata promote it; only
-      // give up at a deadline far outside normal initialisation.
-      loadTimer = setTimeout(() => {
-        if (!styleLoaded) setStatus("error");
-      }, 45000);
+      // that an error. Giving up has to tear the map down: rendering the
+      // fallback unmounts the container the canvas lives in, so a map left
+      // running is orphaned. It later fires styledata, flips status back to
+      // "ready", and remounts an empty container with no canvas in it.
+      const giveUp = () => {
+        if (styleLoaded || failed) return;
+        failed = true;
+        map.remove();
+        if (mapRef.current === map) mapRef.current = null;
+        setStatus("error");
+      };
+
+      loadTimer = setTimeout(giveUp, 45000);
 
       map.on("styledata", () => {
-        if (cancelled || styleLoaded) return;
+        if (cancelled || failed || styleLoaded) return;
         styleLoaded = true;
         if (loadTimer) clearTimeout(loadTimer);
 
@@ -542,7 +550,7 @@ export function MapLibreGlobe({
       // A genuine failure before the style loads is terminal; a single bad
       // tile afterwards is not worth throwing the whole globe away for.
       map.on("error", () => {
-        if (!styleLoaded) setStatus("error");
+        if (!styleLoaded) giveUp();
       });
     }).catch(() => setStatus("error"));
 
