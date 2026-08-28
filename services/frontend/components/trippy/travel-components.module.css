@@ -75,7 +75,7 @@ a.metricCard:focus-visible {
 
 .metricCard > strong {
   color: #14294b;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--font-fraunces), Georgia, serif;
   font-size: 28px;
   font-weight: 600;
   line-height: 1;

@@ -87,7 +87,17 @@ Danger:            #b94747
 
 ## Typography
 
-Use Inter/system sans for the interface. Use the established editorial heading treatment only where the current component system already applies it.
+Both faces are loaded and self-hosted through `next/font/google` in
+`app/layout.tsx`. They are not assumed to be present on the reader's machine:
+the previous `Inter, system-ui` and `Georgia, "Times New Roman", serif` stacks
+were never loaded, so every user saw whatever their OS supplied.
+
+- **Inter** for the interface, as a variable font. The UI uses weights 650, 750,
+  760 and 850 as well as the usual cuts, and a static face rounds those to the
+  nearest available weight, flattening the hierarchy.
+- **Fraunces** for the editorial heading treatment, applied only where the
+  component system already calls for it: the dashboard hero, the globe selection
+  and trip titles, the timeline section heading, and the metric card figures.
 
 ```txt
 Caption:       12px
