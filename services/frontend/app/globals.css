@@ -642,234 +642,524 @@ textarea {
   gap: 16px;
 }
 
-.landing-page {
+/* =========================================================================
+   Landing page. Fully scoped under .landing so none of it reaches the
+   product UI, which stays on the brandbook tokens and Inter/system stack.
+   ========================================================================= */
+
+.landing {
+  --ink: #0b1f2a;
+  --ink-raised: #12303f;
+  --ink-line: #21455a;
+  --paper: #eef5f7;
+  --live: #35c2e8;
+  --gap: #e8a33d;
+  --muted: #7d96a2;
+
+  --rail-x: 92px;
+  --stop-dot: 11px;
+
   min-height: 100vh;
-  padding: 28px 16px;
+  padding: 0 24px 96px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--landing-body), system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
 }
 
-.landing-frame {
-  width: min(1200px, 100%);
+.landing-shell {
+  width: min(880px, 100%);
   margin: 0 auto;
-  display: grid;
-  grid-template-columns: minmax(0, 1.14fr) minmax(360px, 0.86fr);
-  gap: 22px;
-  align-items: stretch;
 }
 
-.landing-story,
-.landing-auth {
-  padding: 24px;
-}
+/* --- bar --------------------------------------------------------------- */
 
-.landing-story {
-  display: grid;
-  gap: 22px;
-}
-
-.landing-copy {
-  display: grid;
-  gap: 16px;
-}
-
-.landing-copy h1 {
-  margin: 0;
-  font-size: clamp(2.6rem, 6vw, 4.9rem);
-  line-height: 0.96;
-  max-width: 11ch;
-}
-
-.landing-lead {
-  margin: 0;
-  max-width: 56ch;
-  color: var(--text-secondary);
-  font-size: 1.04rem;
-  line-height: 1.65;
-}
-
-.landing-feature-list {
+.landing-bar {
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.landing-feature-chip {
-  display: inline-flex;
   align-items: center;
-  gap: 9px;
-  min-height: 40px;
-  padding: 0 14px;
-  border: 1px solid rgba(37, 99, 235, 0.12);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.84);
-  color: var(--text-primary);
-  font-size: 0.92rem;
-  font-weight: 650;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 26px 0 72px;
 }
 
-.landing-feature-chip svg {
-  color: var(--primary);
+.landing-wordmark {
+  font-family: var(--landing-display), system-ui, sans-serif;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
 }
 
-.landing-visual {
-  position: relative;
-  min-height: 320px;
-  border-radius: 28px;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.36);
-  background: #dbeafe;
+.landing-bar-link {
+  color: var(--live);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(53, 194, 232, 0.36);
+  padding-bottom: 2px;
 }
 
-.landing-visual-image,
-.landing-visual-overlay {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+.landing-bar-link:hover {
+  border-bottom-color: var(--live);
 }
 
-.landing-visual-image {
-  object-fit: cover;
+/* --- hero -------------------------------------------------------------- */
+
+.landing-hero {
+  max-width: 820px;
+  padding-bottom: 84px;
 }
 
-.landing-visual-overlay {
-  background:
-    linear-gradient(180deg, rgba(15, 23, 42, 0.08) 0%, rgba(15, 23, 42, 0.28) 100%),
-    radial-gradient(circle at top left, rgba(37, 99, 235, 0.28), transparent 42%);
-}
-
-.landing-visual-card {
-  position: absolute;
-  left: 18px;
-  right: 18px;
-  bottom: 18px;
-  z-index: 1;
-  display: grid;
-  gap: 12px;
-  padding: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 22px;
-  background: rgba(248, 250, 252, 0.9);
-  backdrop-filter: blur(10px);
-}
-
-.landing-visual-kicker,
-.landing-auth-kicker {
-  color: var(--text-secondary);
-  font-size: 0.8rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+.landing-kicker {
+  margin: 0 0 20px;
+  color: var(--muted);
+  font-family: var(--landing-data), ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 
-.landing-visual-stop {
+.landing-headline {
+  margin: 0;
+  font-family: var(--landing-display), system-ui, sans-serif;
+  font-size: clamp(2.5rem, 6vw, 4.4rem);
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: -0.028em;
+}
+
+.landing-lead {
+  margin: 26px 0 0;
+  max-width: 54ch;
+  color: var(--muted);
+  font-size: 1.05rem;
+  line-height: 1.62;
+}
+
+/* --- the day rail ------------------------------------------------------ */
+
+.landing-day-heading {
+  margin: 0;
+  font-family: var(--landing-display), system-ui, sans-serif;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.landing-day-note {
+  margin: 10px 0 40px;
+  max-width: 48ch;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.rail {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rail-stop {
+  position: relative;
   display: grid;
-  gap: 4px;
+  grid-template-columns: var(--rail-x) minmax(0, 1fr);
+  align-items: start;
+  padding: 4px 0;
 }
 
-.landing-visual-stop strong {
-  font-size: 1.02rem;
+.rail-dot {
+  position: absolute;
+  top: 11px;
+  left: calc(var(--rail-x) - 26px);
+  width: var(--stop-dot);
+  height: var(--stop-dot);
+  border-radius: 50%;
+  background: var(--live);
+  box-shadow: 0 0 0 4px rgba(53, 194, 232, 0.16);
 }
 
-.landing-visual-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+.rail-time {
+  font-family: var(--landing-data), ui-monospace, monospace;
+  font-size: 0.95rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--paper);
 }
 
-.landing-visual-chip {
-  display: inline-flex;
+.rail-detail {
+  display: grid;
+  gap: 5px;
+  padding-left: 4px;
+}
+
+.rail-detail strong {
+  font-family: var(--landing-display), system-ui, sans-serif;
+  font-size: 1.06rem;
+  font-weight: 700;
+  letter-spacing: -0.008em;
+}
+
+.rail-detail span {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+/* The signature: gap height is proportional to its real duration. */
+.rail-gap {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--rail-x) minmax(0, 1fr);
   align-items: center;
-  min-height: 28px;
-  padding: 0 10px;
-  border: 1px solid rgba(37, 99, 235, 0.1);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.82);
-  color: var(--text-secondary);
-  font-size: 0.8rem;
-  font-weight: 650;
+  height: clamp(58px, calc(var(--minutes) * 0.62px), 170px);
 }
 
-.landing-visual-stop span,
-.landing-visual-route span,
-.landing-auth-footnote {
-  color: var(--text-secondary);
+.rail-gap-rule {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--rail-x) - 21px);
+  width: 1px;
+  border-left: 1px dashed var(--ink-line);
 }
 
-.landing-visual-route {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  width: fit-content;
-  min-height: 36px;
-  padding: 0 12px;
-  border-radius: 999px;
-  background: var(--surface-muted);
-  font-size: 0.9rem;
+.rail-gap-duration {
+  font-family: var(--landing-data), ui-monospace, monospace;
+  font-size: 0.78rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--gap);
+}
+
+.rail-gap-note {
+  padding-left: 4px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.rail-gap.is-tight .rail-gap-rule {
+  border-left-style: solid;
+  border-left-color: rgba(232, 163, 61, 0.5);
+}
+
+.rail-gap.is-tight .rail-gap-note b {
+  color: var(--gap);
   font-weight: 600;
 }
 
+/* --- auth: the last stop on the rail ----------------------------------- */
+
 .landing-auth {
-  display: grid;
-  align-content: start;
-  gap: 16px;
-  background:
-    radial-gradient(circle at top, rgba(37, 99, 235, 0.08), transparent 32%),
-    var(--surface);
+  position: relative;
+  margin-top: 4px;
+  padding-left: var(--rail-x);
+}
+
+.rail-dot-terminal {
+  top: 30px;
+  box-shadow: 0 0 0 5px rgba(53, 194, 232, 0.2);
+}
+
+.landing-auth-inner {
+  margin-left: 4px;
+  padding: 26px;
+  border: 1px solid var(--ink-line);
+  border-radius: 10px;
+  background: var(--ink-raised);
 }
 
 .landing-auth-header {
-  display: grid;
-  gap: 14px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.landing-auth-kicker {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-family: var(--landing-data), ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
 }
 
 .landing-auth-header h2 {
-  margin: 6px 0 0;
-  font-size: clamp(2rem, 4vw, 2.5rem);
-  line-height: 1;
-}
-
-.landing-auth-copy,
-.landing-auth-footnote {
   margin: 0;
+  font-family: var(--landing-display), system-ui, sans-serif;
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: -0.018em;
+  color: var(--paper);
 }
 
-.auth-mode-switch {
-  display: inline-grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  width: fit-content;
-  padding: 6px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface-muted);
-}
-
-.auth-mode-button {
-  min-height: 38px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text-secondary);
+.landing-auth-copy {
+  margin: 14px 0 22px;
+  color: var(--muted);
   font-size: 0.92rem;
-  font-weight: 700;
+}
+
+.landing .auth-mode-switch {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--ink-line);
+  border-radius: 8px;
+  background: rgba(11, 31, 42, 0.6);
+}
+
+.landing .auth-mode-button {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
   cursor: pointer;
 }
 
-.auth-mode-button.is-active {
-  background: var(--surface);
-  color: var(--text-primary);
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+.landing .auth-mode-button.is-active {
+  background: var(--live);
+  color: #06202b;
+}
+
+/* Restyle the shared form primitives, scoped so the app keeps its own. */
+.landing .field {
+  display: grid;
+  gap: 7px;
+}
+
+.landing .field-label {
+  color: var(--muted);
+  font-family: var(--landing-data), ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.landing .field-control {
+  padding: 0;
+  border: 1px solid var(--ink-line);
+  border-radius: 8px;
+  background: rgba(11, 31, 42, 0.72);
+}
+
+.landing .field-input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 13px;
+  border: 0;
+  background: transparent;
+  color: var(--paper);
+  font: inherit;
+  font-size: 0.95rem;
+}
+
+.landing .field-input:focus {
+  outline: 0;
+}
+
+.landing .field-input:-webkit-autofill,
+.landing .field-input:-webkit-autofill:hover,
+.landing .field-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--paper);
+  -webkit-box-shadow: 0 0 0 1000px #0d2532 inset;
+  caret-color: var(--paper);
+}
+
+.landing .field-control:focus-within {
+  border-color: var(--live);
+  box-shadow: 0 0 0 3px rgba(53, 194, 232, 0.22);
+}
+
+.landing .auth-form {
+  display: grid;
+  gap: 16px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.landing .form-message {
+  margin: 0;
+  padding: 11px 13px;
+  border-radius: 8px;
+  font-size: 0.87rem;
+}
+
+.landing .form-message.error {
+  border: 1px solid rgba(224, 122, 95, 0.42);
+  background: rgba(224, 122, 95, 0.12);
+  color: #f0b5a4;
+}
+
+.landing .form-message.success {
+  border: 1px solid rgba(53, 194, 232, 0.4);
+  background: rgba(53, 194, 232, 0.11);
+  color: #9adcf0;
 }
 
 .landing-auth-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
+  margin-top: 2px;
 }
 
-.landing-auth-actions .button-primary {
-  min-width: 140px;
+.landing-button {
+  min-height: 46px;
+  padding: 0 20px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.landing-button-primary {
+  min-width: 150px;
+  background: var(--live);
+  color: #06202b;
+}
+
+.landing-button-primary:hover:not(:disabled) {
+  background: #5ad0f0;
+}
+
+.landing-button-quiet {
+  border-color: var(--ink-line);
+  background: transparent;
+  color: var(--paper);
+}
+
+.landing-button-quiet:hover {
+  border-color: var(--muted);
+}
+
+.landing-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.landing-auth-footnote {
+  margin: 20px 0 0;
+  color: var(--muted);
+  font-size: 0.87rem;
+}
+
+.landing-auth-footnote a {
+  color: var(--live);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(53, 194, 232, 0.35);
+}
+
+.landing-auth-footnote a:hover {
+  border-bottom-color: var(--live);
+}
+
+.landing a:focus-visible,
+.landing button:focus-visible {
+  outline: 2px solid var(--live);
+  outline-offset: 3px;
+}
+
+/* --- one orchestrated load sequence, and nothing else ------------------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing-hero > *,
+  .landing-day-heading,
+  .landing-day-note {
+    animation: landing-rise 620ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+  }
+
+  .landing-kicker { animation-delay: 60ms; }
+  .landing-headline { animation-delay: 130ms; }
+  .landing-lead { animation-delay: 210ms; }
+  .landing-day-heading { animation-delay: 290ms; }
+  .landing-day-note { animation-delay: 340ms; }
+
+  .rail-stop,
+  .rail-gap {
+    animation: landing-rise 560ms cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+    animation-delay: calc(400ms + var(--i) * 85ms);
+  }
+
+  .rail-gap-rule {
+    transform-origin: top;
+    animation: landing-draw 420ms ease-out backwards;
+    animation-delay: calc(440ms + var(--i) * 85ms);
+  }
+
+  .landing-auth {
+    animation: landing-rise 620ms cubic-bezier(0.2, 0.7, 0.3, 1) 1000ms backwards;
+  }
+}
+
+@keyframes landing-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes landing-draw {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+
+@media (max-width: 720px) {
+  .landing {
+    /* Must clear the time text, or the stop dot lands on top of it. */
+    --rail-x: 80px;
+    padding: 0 18px 64px;
+  }
+
+  .landing-headline {
+    font-size: clamp(2.05rem, 8.2vw, 3rem);
+  }
+
+  .rail-time {
+    font-size: 0.82rem;
+  }
+
+  .rail-gap-duration {
+    font-size: 0.72rem;
+  }
+
+  .landing-bar { padding: 20px 0 52px; }
+  .landing-hero { padding-bottom: 60px; }
+  .landing-lead { font-size: 1rem; }
+  .landing-day-note { margin-bottom: 30px; }
+
+  .rail-gap {
+    /* Floor stays low enough that a short gap still reads shorter than a
+       long one; flattening them would lose the whole point of the rail. */
+    height: clamp(38px, calc(var(--minutes) * 0.42px), 118px);
+  }
+
+  .landing-auth {
+    padding-left: 0;
+  }
+
+  .landing-auth .rail-dot-terminal {
+    display: none;
+  }
+
+  .landing-auth-inner {
+    margin-left: 0;
+    padding: 20px;
+  }
+
+  .landing .auth-mode-switch { width: 100%; }
+  .landing .auth-mode-button { flex: 1 1 0; }
+
+  .landing-auth-actions .landing-button {
+    width: 100%;
+  }
 }
 
 .auth-form {
@@ -3103,14 +3393,6 @@ textarea {
 }
 
 @media (max-width: 900px) {
-  .landing-frame {
-    grid-template-columns: 1fr;
-  }
-
-  .landing-copy h1 {
-    max-width: 13ch;
-  }
-
   .hero-card,
   .content-grid,
   .card-grid,
@@ -3240,45 +3522,6 @@ textarea {
   }
 
   .map-url-input-row > .button {
-    width: 100%;
-  }
-
-  .landing-page {
-    padding: 16px 12px 28px;
-  }
-
-  .landing-story,
-  .landing-auth {
-    padding: 18px;
-  }
-
-  .landing-copy h1 {
-    font-size: clamp(2.2rem, 9vw, 3rem);
-    max-width: none;
-  }
-
-  .landing-visual {
-    min-height: 420px;
-  }
-
-  .landing-visual-card {
-    left: 12px;
-    right: 12px;
-    bottom: 12px;
-    padding: 14px;
-    gap: 10px;
-  }
-
-  .landing-visual-route {
-    width: 100%;
-  }
-
-  .auth-mode-switch {
-    width: 100%;
-  }
-
-  .landing-auth-actions .button,
-  .landing-auth-actions .button-primary {
     width: 100%;
   }
 
