@@ -8,7 +8,7 @@ import type { GlobeResponse, GlobeTrip } from "../../types";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import styles from "./styles.module.css";
-import { tripDateRange, tripLocationSummary, tripStatus } from "./data";
+import { chooseCurrentTrip, tripDateRange, tripLocationSummary, tripStatus } from "./data";
 import { formatRequestError, PageHeading, RequestSurface } from "./common";
 import { Badge, LinkButton, Shell } from "./ui";
 
@@ -61,7 +61,9 @@ export function Trips() {
 
   return (
     <AuthGuard>
-      <Shell>
+      {/* The library already holds the trips, so Memories can link straight to
+          one rather than sending the reader through /memories to fetch them again. */}
+      <Shell navTripId={chooseCurrentTrip(trips)?.id}>
         <PageHeading
           actions={<LinkButton href="/trips/new" icon={Plus}>New trip</LinkButton>}
           copy="Open a trip, compare dates, or find a destination without changing the globe selection."

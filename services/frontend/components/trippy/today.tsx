@@ -8,7 +8,7 @@ import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import { GoogleTripMap } from "./maps/google-trip-map";
 import styles from "./styles.module.css";
-import { timelineLocation, timelineTime, tripMapDataToPlaces, tripStatus } from "./data";
+import { chooseCurrentTrip, timelineLocation, timelineTime, tripMapDataToPlaces } from "./data";
 import { formatRequestError, PageHeading, RequestSurface } from "./common";
 import { Badge, LinkButton, Shell } from "./ui";
 
@@ -19,13 +19,6 @@ function weatherLabel(code: number | null | undefined) {
   if (code !== null && code !== undefined && code >= 71 && code <= 77) return "Snow";
   if (code !== null && code !== undefined && code >= 95) return "Thunderstorms";
   return "Conditions available";
-}
-
-function chooseCurrentTrip(trips: GlobeTrip[]) {
-  return trips.find((trip) => tripStatus(trip) === "Current")
-    ?? trips.find((trip) => tripStatus(trip) === "Upcoming")
-    ?? trips[0]
-    ?? null;
 }
 
 function nextImportantItem(items: TimelineItem[], lodging: TimelineItem | null) {
