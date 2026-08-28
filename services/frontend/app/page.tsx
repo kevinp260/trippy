@@ -1,4 +1,12 @@
+import { Archivo, Instrument_Sans, Martian_Mono } from "next/font/google";
+
 import { AuthLanding } from "../components/auth/auth-landing";
+
+// Landing-only faces. The product UI stays on the brandbook's Inter/system
+// stack, so these are declared on this route rather than in the root layout.
+const display = Archivo({ subsets: ["latin"], variable: "--landing-display", display: "swap" });
+const body = Instrument_Sans({ subsets: ["latin"], variable: "--landing-body", display: "swap" });
+const data = Martian_Mono({ subsets: ["latin"], variable: "--landing-data", display: "swap" });
 
 function getSingleParam(
   value: string | string[] | undefined,
@@ -39,6 +47,7 @@ export default async function HomePage({
 
   return (
     <AuthLanding
+      fontClassName={`${display.variable} ${body.variable} ${data.variable}`}
       initialMode={mode}
       initialNextPath={nextPath}
       initialNotice={getInitialNotice(verified, registered)}
