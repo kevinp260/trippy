@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -8,6 +9,7 @@ import { Field, TextInput } from "../forms/field-controls";
 import { useAuth } from "../layout/auth-provider";
 import { FormMessage } from "../ui/form-message";
 import { ApiError } from "../../lib/api/client";
+import globeEurope from "../../public/trippy/globe-europe.png";
 
 // One real Friday. Gap heights on the rail are driven by `minutes`, so the
 // page's vertical rhythm is the trip's actual timing.
@@ -147,15 +149,46 @@ export function AuthLanding({
         </header>
 
         <section className="landing-hero">
-          <p className="landing-kicker">Personal trip timelines</p>
-          <h1 className="landing-headline">
-            Everything you booked,<br />
-            and the time in between.
-          </h1>
-          <p className="landing-lead">
-            Trippy lays your flights, stays, transfers and tickets on one timeline, then shows you the
-            gaps you would otherwise discover at the gate.
-          </p>
+          <div className="landing-hero-copy">
+            <p className="landing-kicker">Personal trip timelines</p>
+            <h1 className="landing-headline">Everything you booked, and the time in between.</h1>
+            <p className="landing-lead">
+              Trippy lays your flights, stays, transfers and tickets on one timeline, then shows you
+              the gaps you would otherwise discover at the gate.
+            </p>
+            <button
+              className="landing-button landing-button-primary landing-hero-cta"
+              onClick={() => {
+                switchMode("register");
+                document.getElementById("get-started")?.scrollIntoView({ behavior: "smooth", block: "center" });
+              }}
+              type="button"
+            >
+              Create account
+            </button>
+          </div>
+
+          <div className="landing-hero-visual">
+            <Image
+              alt="Western Europe seen from orbit, with the route from Paris to Barcelona marked."
+              className="landing-hero-image"
+              placeholder="blur"
+              priority
+              sizes="(max-width: 860px) 100vw, 520px"
+              src={globeEurope}
+            />
+            {/* Same viewBox and fit as the photo, so the route stays locked to the geography. */}
+            <svg
+              aria-hidden="true"
+              className="landing-hero-route"
+              preserveAspectRatio="xMidYMid slice"
+              viewBox="0 0 1568 980"
+            >
+              <path className="landing-route-arc" d="M 951 350 Q 968 500 830 645" />
+              <circle className="landing-route-pin" cx="951" cy="350" r="9" />
+              <circle className="landing-route-pin" cx="830" cy="645" r="9" />
+            </svg>
+          </div>
         </section>
 
         <section className="landing-day" aria-labelledby="landing-day-heading">
