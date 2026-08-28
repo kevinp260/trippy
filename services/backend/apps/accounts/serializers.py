@@ -55,6 +55,42 @@ class UserSerializer(serializers.ModelSerializer):
         return is_email_verified(obj)
 
 
+class ProfileUpdateSerializer(serializers.ModelSerializer):
+    """Writable counterpart to UserSerializer. Email is deliberately excluded:
+    changing it has to reset verification and re-send the confirmation, which is
+    a separate flow."""
+
+    class Meta:
+        model = User
+        fields = ("first_name", "last_name", "username")
+
+    def validate_username(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("Username cannot be blank.")
+        taken = User.objects.filter(username__iexact=value)
+        if self.instance is not None:
+            taken = taken.exclude(pk=self.instance.pk)
+        if taken.exists():
+            raise serializers.ValidationError("That username is already taken.")
+        return value
+
+
+class PasswordChangeSerializer(serializers.Serializer):
+    current_password = serializers.CharField(write_only=True)
+    new_password = serializers.CharField(write_only=True, min_length=8)
+
+    def validate_current_password(self, value):
+        user = self.context["request"].user
+        if not user.check_password(value):
+            raise serializers.ValidationError("Does not match your current password.")
+        return value
+
+    def validate_new_password(self, value):
+        validate_password(value, self.context["request"].user)
+        return value
+
+
 class LogoutSerializer(serializers.Serializer):
     refresh = serializers.CharField()
 

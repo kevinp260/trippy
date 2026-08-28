@@ -54,6 +54,7 @@ services/frontend/
 - `/trips/[tripId]/print` — print-friendly itinerary.
 - `/trips/[tripId]/sharing` — owner-managed sharing.
 - `/share/[token]` — invite acceptance flow.
+- `/profile` — account details, username, and password.
 - `/design-system` — development-only component catalog.
 - Do not add versioned product route trees; the upgrade has been merged into the primary route tree.
 

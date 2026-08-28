@@ -46,9 +46,22 @@ type AuthContextValue = {
   login: (payload: LoginPayload) => Promise<void>;
   register: (payload: RegisterPayload) => Promise<RegisterResult>;
   logout: () => Promise<void>;
+  updateProfile: (payload: ProfileUpdatePayload) => Promise<User>;
+  changePassword: (payload: PasswordChangePayload) => Promise<void>;
   authorizedRequest: <T>(path: string, options?: RequestInit) => Promise<T>;
   refreshProfile: () => Promise<void>;
   resendVerificationEmail: (login?: string) => Promise<string>;
+};
+
+type ProfileUpdatePayload = {
+  first_name?: string;
+  last_name?: string;
+  username?: string;
+};
+
+type PasswordChangePayload = {
+  current_password: string;
+  new_password: string;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -161,6 +174,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [applySignedOutState]);
 
+  const updateProfile = useCallback(async (payload: ProfileUpdatePayload) => {
+    const user = await appRequest<User>("/api/auth/me", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+    // Feed the response straight back so the shell's name and initials update
+    // without a second round trip.
+    applySignedInState(user);
+    return user;
+  }, [applySignedInState]);
+
+  // The route re-authenticates after the change, so it needs the identifier
+  // to sign back in with.
+  const currentUsername = authState.user?.username;
+  const changePassword = useCallback(async (payload: PasswordChangePayload) => {
+    await appRequest("/api/auth/password", {
+      method: "POST",
+      body: JSON.stringify({ ...payload, login: currentUsername }),
+    });
+  }, [currentUsername]);
+
   const resendVerificationEmail = useCallback(async (login?: string) => {
     const response = await appRequest<{ detail: string }>("/api/auth/resend-verification", {
       method: "POST",
@@ -193,6 +227,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       login,
       register,
       logout,
+      updateProfile,
+      changePassword,
       authorizedRequest,
       refreshProfile,
       resendVerificationEmail,
@@ -200,11 +236,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [
       authState,
       authorizedRequest,
+      changePassword,
       login,
       logout,
       refreshProfile,
       register,
       resendVerificationEmail,
+      updateProfile,
     ],
   );
 

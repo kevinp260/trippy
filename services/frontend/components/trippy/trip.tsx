@@ -35,6 +35,7 @@ import { normalizeCoordinate, normalizeCoordinatePair } from "../../lib/coordina
 import { GoogleTripMap } from "./maps/google-trip-map";
 import { GooglePlaceAutocomplete, type GooglePlaceSelection } from "./maps/google-place-autocomplete";
 import styles from "./styles.module.css";
+import { useDismissOnOutside } from "./use-dismiss-on-outside";
 import { timelineDate, timelineLocation, timelineTime, tripDateRange, tripMapDataToPlaces, tripStatus } from "./data";
 import { formatRequestError, RequestSurface } from "./common";
 import { PlaceIcon, TravelIcon } from "./travel-components";
@@ -318,42 +319,6 @@ function categoryForGoogleTypes(types: readonly string[]): TripPlaceCategory {
 
 function timelineWindowNoteForCard(item: TimelineItem) {
   return buildTimelineWindowNote(item);
-}
-
-function useDismissOnOutside(open: boolean, close: () => void) {
-  const containerRef = useRef<HTMLDetailsElement | null>(null);
-
-  useEffect(() => {
-    if (!open) return;
-
-    function handlePointerDown(event: PointerEvent) {
-      if (!containerRef.current?.contains(event.target as Node)) {
-        close();
-      }
-    }
-
-    function handleFocusIn(event: FocusEvent) {
-      if (!containerRef.current?.contains(event.target as Node)) {
-        close();
-      }
-    }
-
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") close();
-    }
-
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("focusin", handleFocusIn);
-    document.addEventListener("keydown", handleEscape);
-
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("focusin", handleFocusIn);
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, [close, open]);
-
-  return containerRef;
 }
 
 function MissingDetailsIndicator({ missing }: { missing: string[] }) {

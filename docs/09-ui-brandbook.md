@@ -41,6 +41,7 @@ Primary routes:
 - `/trips/[tripId]/memories` — private trip media.
 - `/trips/[tripId]/print` — print-friendly itinerary.
 - `/trips/[tripId]/sharing` — owner-managed sharing.
+- `/profile` — account details, username, and password.
 - `/design-system` — development-only component catalog.
 
 ## Visual Principles
