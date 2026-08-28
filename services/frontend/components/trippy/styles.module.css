@@ -3392,6 +3392,13 @@ button.textLink {
   clip: rect(0, 0, 0, 0);
 }
 
+/* Layout only. The field styling comes from the shared form components via
+   .trippyFormBridge, so this must not touch input at all. */
+.profileForm {
+  display: grid;
+  gap: 16px;
+}
+
 .trippyFormBridge {
   --background: var(--trippy-bg);
   --surface: var(--trippy-surface);
