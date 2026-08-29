@@ -113,6 +113,28 @@ Use the committed `.env.example` as the complete starting point for each local
 environment file. It contains safe placeholders only and must not be populated
 with real deployment secrets in Git.
 
+## Email in development
+
+`compose.dev.yml` runs **mailpit**, a local mail catcher. Django posts to it
+over SMTP (`EMAIL_HOST=mailpit`, `EMAIL_PORT=1025`) and its web inbox is on
+`MAILPIT_HTTP_HOST_PORT`, so verification and password-reset mail can be opened
+and read exactly as it will arrive. Nothing leaves the machine.
+
+Staging and production use the same variables against a real provider:
+`EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`,
+`EMAIL_USE_TLS`, `EMAIL_USE_SSL`, `EMAIL_TIMEOUT`, `DEFAULT_FROM_EMAIL` and
+`SERVER_EMAIL`. For Gmail that is `smtp.gmail.com` on port 587 with TLS, and an
+**App Password** — Google rejects the account password for SMTP.
+
+## Google Sign-In credentials
+
+One Google Cloud OAuth 2.0 **Web application** client covers both sides.
+`GOOGLE_OAUTH_CLIENT_ID` is read by the backend to verify the token's audience,
+and `NEXT_PUBLIC_GOOGLE_CLIENT_ID` is the same value baked into the frontend
+bundle at build time. Add the app origin to the client's authorised JavaScript
+origins. Leaving them blank simply hides the Google button; email sign-in is
+unaffected.
+
 ## Service naming
 
 Use simple service names:

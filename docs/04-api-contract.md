@@ -11,11 +11,35 @@ Base path:
 ```txt
 POST /auth/register/
 POST /auth/login/
-POST /auth/resend-verification/
+POST /auth/google/
 POST /auth/refresh/
 POST /auth/logout/
 GET  /auth/me/
+PATCH /auth/me/
+POST /auth/password/
+POST /auth/password/reset/
+POST /auth/password/reset/confirm/
+POST /auth/resend-verification/
+GET  /auth/verify-email/{key}/
 ```
+
+`POST /auth/google/` takes `{"credential": "<google id token>"}` from Google
+Identity Services and returns the same `{access, refresh}` pair as
+`/auth/login/`. The token is verified server-side against Google's certificates,
+including its audience, and the sign-in is refused unless Google reports the
+address as verified. A Google identity for an address that already has an
+account is linked to it.
+
+`POST /auth/password/reset/` takes `{"email": ...}` and always answers `200`
+with the same body, whether or not an account exists. `POST
+/auth/password/reset/confirm/` takes `{"key", "new_password"}`, where the key is
+the opaque value from the emailed link, and returns `204`. Both a password
+change and a password reset revoke every refresh token the account holds.
+
+Email verification is mandatory when `REQUIRE_VERIFIED_EMAIL` is on: login
+returns `403` with `code: "email_verification_required"`, and every other
+authenticated endpoint returns the same through the default permission class.
+Accounts created through Google skip it, having already proved the address.
 
 ## Trips
 

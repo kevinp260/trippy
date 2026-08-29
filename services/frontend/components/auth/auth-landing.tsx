@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { Field, TextInput } from "../forms/field-controls";
+import { GoogleSignInButton, googleSignInConfigured } from "./google-sign-in-button";
 import { useAuth } from "../layout/auth-provider";
 import { FormMessage } from "../ui/form-message";
 import { ApiError } from "../../lib/api/client";
@@ -40,7 +41,7 @@ export function AuthLanding({
   initialNextPath?: string;
   initialNotice?: string | null;
 }) {
-  const { login, register, ready, isAuthenticated, resendVerificationEmail } = useAuth();
+  const { login, loginWithGoogle, register, ready, isAuthenticated, resendVerificationEmail } = useAuth();
   const router = useRouter();
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [nextPath] = useState(initialNextPath);
@@ -56,6 +57,7 @@ export function AuthLanding({
   const [verificationLogin, setVerificationLogin] = useState<string | null>(null);
   const [loginSubmitting, setLoginSubmitting] = useState(false);
   const [registerSubmitting, setRegisterSubmitting] = useState(false);
+  const [googleSubmitting, setGoogleSubmitting] = useState(false);
 
   useEffect(() => {
     setMode(initialMode);
@@ -125,6 +127,21 @@ export function AuthLanding({
       setError(submitError instanceof Error ? submitError.message : "Unable to create your account.");
     } finally {
       setRegisterSubmitting(false);
+    }
+  }
+
+  async function handleGoogleCredential(credential: string) {
+    setGoogleSubmitting(true);
+    setError(null);
+    setNotice(null);
+
+    try {
+      await loginWithGoogle(credential);
+      router.replace(nextPath);
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : "Unable to sign in with Google.");
+    } finally {
+      setGoogleSubmitting(false);
     }
   }
 
@@ -268,6 +285,17 @@ export function AuthLanding({
                 : "Start with one booking. The timeline fills in as you add the rest."}
             </p>
 
+            {googleSignInConfigured ? (
+              <div className="landing-social" aria-busy={googleSubmitting}>
+                <GoogleSignInButton
+                  onCredential={(credential) => void handleGoogleCredential(credential)}
+                  onError={setError}
+                  text={mode === "login" ? "signin_with" : "signup_with"}
+                />
+                <p className="landing-social-divider"><span>or</span></p>
+              </div>
+            ) : null}
+
             {mode === "login" ? (
               <form className="auth-form" onSubmit={handleLogin}>
                 <Field label="Username or email">
@@ -276,6 +304,9 @@ export function AuthLanding({
                 <Field label="Password">
                   <TextInput type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
                 </Field>
+                <p className="landing-auth-aside">
+                  <Link href="/auth/forgot-password">Forgot your password?</Link>
+                </p>
                 {notice ? <FormMessage tone="success">{notice}</FormMessage> : null}
                 {error ? <FormMessage>{error}</FormMessage> : null}
                 <div className="landing-auth-actions">

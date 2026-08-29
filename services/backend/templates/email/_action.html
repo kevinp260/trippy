@@ -1,0 +1,27 @@
+{% comment %}
+The call to action, as button plus the same link in plain text. Some clients
+and corporate gateways strip or rewrite anchors, so the URL is always readable.
+
+Include with: {% include "email/_action.html" with url=... label=... %}
+{% endcomment %}
+<tr>
+  <td style="padding:0 0 20px;">
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+      <tr>
+        <td style="background-color:#0788b7; border-radius:8px;">
+          <a href="{{ url }}" style="display:inline-block; padding:13px 22px; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; font-size:16px; font-weight:700; line-height:1; color:#ffffff; text-decoration:none;">{{ label }}</a>
+        </td>
+      </tr>
+    </table>
+  </td>
+</tr>
+<tr>
+  <td style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; font-size:13px; line-height:1.5; color:#66758e; padding:0 0 4px;">
+    If the button does not work, paste this into your browser:
+  </td>
+</tr>
+<tr>
+  <td style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif; font-size:13px; line-height:1.5; word-break:break-all;">
+    <a href="{{ url }}" style="color:#086f9c;">{{ url }}</a>
+  </td>
+</tr>

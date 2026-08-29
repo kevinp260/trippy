@@ -1,0 +1,6 @@
+{% extends "email/base.html" %}
+{% block preheader %}There is no Trippy account for this address.{% endblock %}
+{% block heading %}No account for this address{% endblock %}
+{% block body %}Someone asked to reset a Trippy password for {{ email }}, but there is no account with that address.{% endblock %}
+{% block action %}{% include "email/_action.html" with url=signup_url label="Create an account" %}{% endblock %}
+{% block footnote %}If it was not you, ignore this email. Nothing has changed.{% endblock %}

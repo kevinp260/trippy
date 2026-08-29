@@ -46,6 +46,10 @@ if MEDIA_PROCESSING_MAX_ATTEMPTS <= 0:
     raise ValueError("MEDIA_PROCESSING_MAX_ATTEMPTS must be greater than zero.")
 FRONTEND_APP_URL = os.getenv("NEXT_PUBLIC_APP_URL", "http://localhost:3000")
 REQUIRE_VERIFIED_EMAIL = env_bool("REQUIRE_VERIFIED_EMAIL", False)
+# Must match NEXT_PUBLIC_GOOGLE_CLIENT_ID: the browser mints the ID token with it
+# and allauth verifies it as the token's audience.
+GOOGLE_OAUTH_CLIENT_ID = os.getenv("GOOGLE_OAUTH_CLIENT_ID", "")
+GOOGLE_OAUTH_CLIENT_SECRET = os.getenv("GOOGLE_OAUTH_CLIENT_SECRET", "")
 WEATHER_PROVIDER_URL = os.getenv("WEATHER_PROVIDER_URL", "")
 WEATHER_ATTRIBUTION_URL = os.getenv("WEATHER_ATTRIBUTION_URL", "")
 WEATHER_CACHE_SECONDS = int(os.getenv("WEATHER_CACHE_SECONDS", "1800"))
@@ -64,6 +68,7 @@ INSTALLED_APPS = [
     "allauth",
     "allauth.account",
     "allauth.socialaccount",
+    "allauth.socialaccount.providers.google",
     "storages",
     "apps.common",
     "apps.accounts",
@@ -90,7 +95,7 @@ ROOT_URLCONF = "config.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -181,12 +186,37 @@ ACCOUNT_CONFIRM_EMAIL_ON_GET = True
 ACCOUNT_LOGIN_ON_EMAIL_CONFIRMATION = False
 ACCOUNT_UNIQUE_EMAIL = True
 ACCOUNT_DEFAULT_HTTP_PROTOCOL = "https" if not DEBUG else "http"
-ACCOUNT_ADAPTER = "apps.accounts.adapters.TriplineAccountAdapter"
+ACCOUNT_ADAPTER = "apps.accounts.adapters.TrippyAccountAdapter"
+# Without this allauth prefixes every subject with "[{site.name}] ", and the
+# Site row is still Django's default. The subject templates carry the wording.
+ACCOUNT_EMAIL_SUBJECT_PREFIX = ""
+
+# Credentials come from the environment rather than a SocialApp row, which
+# allauth blends into the same lookup. That keeps secrets out of the database
+# and means no Site association to maintain.
+SOCIALACCOUNT_PROVIDERS = {
+    "google": {
+        "APP": {
+            "client_id": GOOGLE_OAUTH_CLIENT_ID,
+            "secret": GOOGLE_OAUTH_CLIENT_SECRET,
+            "key": "",
+        },
+    },
+}
+
 EMAIL_BACKEND = os.getenv(
     "EMAIL_BACKEND",
     "django.core.mail.backends.console.EmailBackend",
 )
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "noreply@trippy.local")
+SERVER_EMAIL = os.getenv("SERVER_EMAIL", DEFAULT_FROM_EMAIL)
+EMAIL_HOST = os.getenv("EMAIL_HOST", "")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "25"))
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", False)
+EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", False)
+EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "10"))
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
@@ -199,6 +229,17 @@ REST_FRAMEWORK = {
     "DEFAULT_PAGINATION_CLASS": "apps.common.pagination.StandardResultsSetPagination",
     "PAGE_SIZE": 20,
     "EXCEPTION_HANDLER": "apps.common.exceptions.custom_exception_handler",
+    "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
+    "DEFAULT_THROTTLE_RATES": {
+        # These two send mail to an address the caller chose, so they are rate
+        # limited per IP. The provider's daily quota is finite.
+        "password-reset": os.getenv("THROTTLE_PASSWORD_RESET", "5/hour"),
+        "resend-verification": os.getenv("THROTTLE_RESEND_VERIFICATION", "5/hour"),
+        # Completing a reset sends nothing, and someone who fumbles a new
+        # password twice must not be locked out of the link they were sent.
+        "password-reset-confirm": os.getenv("THROTTLE_PASSWORD_RESET_CONFIRM", "20/hour"),
+        "social-login": os.getenv("THROTTLE_SOCIAL_LOGIN", "20/hour"),
+    },
 }
 
 SIMPLE_JWT = {

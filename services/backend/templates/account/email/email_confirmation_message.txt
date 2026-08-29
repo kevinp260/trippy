@@ -1,0 +1,6 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate %}Here is a fresh confirmation link for your Trippy account:{% endblocktranslate %}
+
+{{ activate_url }}
+
+{% blocktranslate %}The link works for {{ confirmation_expiry_days }} days. If you did not ask for it, ignore this email and nothing will happen.{% endblocktranslate %}
+{% endautoescape %}

@@ -1,0 +1,6 @@
+{% extends "email/base.html" %}
+{% block preheader %}A fresh confirmation link for your Trippy account.{% endblock %}
+{% block heading %}Confirm your email address{% endblock %}
+{% block body %}Here is a fresh confirmation link for your Trippy account.{% endblock %}
+{% block action %}{% include "email/_action.html" with url=activate_url label="Confirm email" %}{% endblock %}
+{% block footnote %}The link works for {{ confirmation_expiry_days }} days. If you did not ask for it, ignore this email and nothing will happen.{% endblock %}

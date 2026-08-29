@@ -25,11 +25,11 @@ export default function VerifyEmailPage() {
   }, [params.key]);
 
   return (
-    <main className="page-shell auth-page">
-      <section className="auth-card surface-card">
-        <span className="eyebrow">Trippy</span>
+    <main className="auth-screen">
+      <section className="auth-screen-card">
+        <span className="auth-screen-eyebrow">Trippy</span>
         <h1>Verify email</h1>
-        <p className="muted-copy">{message}</p>
+        <p>{message}</p>
       </section>
     </main>
   );

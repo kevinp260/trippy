@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.http import HttpResponseRedirect
 from django.db.models import Q
 from rest_framework import status
@@ -14,14 +15,28 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from .authentication import EmailOrUsernameTokenSerializer
 from .serializers import (
+    GoogleLoginSerializer,
     LogoutSerializer,
     PasswordChangeSerializer,
+    PasswordResetConfirmSerializer,
+    PasswordResetSerializer,
     ProfileUpdateSerializer,
     RegisterSerializer,
     ResendVerificationSerializer,
     UserSerializer,
 )
-from .services import issue_auth_tokens, is_email_verified, send_verification_email
+from .services import (
+    create_user_for_google,
+    find_user_for_google,
+    is_email_verified,
+    issue_auth_tokens,
+    link_google_account,
+    resolve_google_identity,
+    reset_user_password,
+    send_password_reset,
+    send_verification_email,
+    users_for_password_reset,
+)
 
 
 User = get_user_model()
@@ -93,7 +108,18 @@ class RefreshView(APIView):
 
     def post(self, request):
         serializer = TokenRefreshSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
+        try:
+            serializer.is_valid(raise_exception=True)
+        except TokenError as exc:
+            # A revoked or expired refresh token is an authentication failure,
+            # not a server error, and this used to surface as a 500. Returned
+            # rather than raised because the view carries no authenticators, so
+            # DRF would rewrite a raised 401 into a 403 and the frontend proxy
+            # would not clear its cookies.
+            return Response(
+                {"detail": str(exc), "code": "token_not_valid"},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
         return Response(serializer.validated_data)
 
 
@@ -150,6 +176,7 @@ class PasswordChangeView(APIView):
 
 class ResendVerificationView(APIView):
     permission_classes = [AllowAny]
+    throttle_scope = "resend-verification"
 
     def post(self, request):
         serializer = ResendVerificationSerializer(data=request.data)
@@ -193,3 +220,96 @@ class VerifyEmailView(APIView):
 
         confirmation.confirm(request)
         return HttpResponseRedirect(f"{redirect_base}/login?verified=success")
+
+
+class GoogleLoginView(APIView):
+    """Signs in with a Google ID token, returning the same pair as /auth/login/.
+
+    The browser obtains the credential from Google Identity Services; this
+    verifies it server-side and never trusts anything the page claims about who
+    the user is.
+    """
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_scope = "social-login"
+
+    def post(self, request):
+        serializer = GoogleLoginSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            claims = resolve_google_identity(
+                request, serializer.validated_data["credential"]
+            )
+        except Exception:
+            # Anything the provider rejects is the same answer to the caller:
+            # signature, issuer, audience and expiry are not their business.
+            return Response(
+                {"detail": "Could not verify that Google sign-in. Try again."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        uid = claims.get("sub")
+        email = (claims.get("email") or "").strip()
+        if not uid or not email:
+            return Response(
+                {"detail": "Google did not return an email address for that account."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Linking by address is only safe while Google vouches for it.
+        if claims.get("email_verified") is not True:
+            return Response(
+                {"detail": "Verify your email address with Google, then try again."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        with transaction.atomic():
+            user = find_user_for_google(uid, email)
+            if user is None:
+                user = create_user_for_google(
+                    email, claims.get("given_name"), claims.get("family_name")
+                )
+            elif not user.is_active:
+                return Response(
+                    {"detail": "This account is not active."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            link_google_account(user, uid, email, claims)
+
+        return Response(issue_auth_tokens(user))
+
+
+class PasswordResetView(APIView):
+    """Starts a reset. Answers identically whether or not the account exists."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_scope = "password-reset"
+
+    def post(self, request):
+        serializer = PasswordResetSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data["email"]
+
+        send_password_reset(request, email, users_for_password_reset(email))
+
+        return Response(
+            {"detail": "If that address has an account, a reset link is on its way."}
+        )
+
+
+class PasswordResetConfirmView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_scope = "password-reset-confirm"
+
+    def post(self, request):
+        serializer = PasswordResetConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        reset_user_password(
+            serializer.reset_user, serializer.validated_data["new_password"]
+        )
+        return Response(status=status.HTTP_204_NO_CONTENT)
