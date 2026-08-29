@@ -1,3 +1,5 @@
+import logging
+
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
@@ -26,6 +28,7 @@ from .serializers import (
     UserSerializer,
 )
 from .services import (
+    EMAIL_TRANSPORT_ERRORS,
     create_user_for_google,
     find_user_for_google,
     is_email_verified,
@@ -40,6 +43,11 @@ from .services import (
 
 
 User = get_user_model()
+logger = logging.getLogger(__name__)
+
+MAIL_UNAVAILABLE_DETAIL = (
+    "We could not send that email just now. Try again in a few minutes."
+)
 
 
 def build_verification_required_response(email):
@@ -61,7 +69,21 @@ class RegisterView(APIView):
     def post(self, request):
         serializer = RegisterSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
-        user = serializer.save()
+
+        try:
+            # The account and its verification email have to succeed or fail
+            # together. Without the rollback a send failure leaves a user who
+            # cannot log in, because verification is mandatory, and cannot
+            # register again, because the address is now taken.
+            with transaction.atomic():
+                user = serializer.save()
+        except EMAIL_TRANSPORT_ERRORS:
+            logger.exception("Verification email failed during registration")
+            return Response(
+                {"detail": MAIL_UNAVAILABLE_DETAIL},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
         response_data = {
             "user": UserSerializer(user).data,
             "requires_verification": settings.REQUIRE_VERIFIED_EMAIL,
@@ -196,7 +218,13 @@ class ResendVerificationView(APIView):
             )
 
         if user is not None and not is_email_verified(user):
-            send_verification_email(request, user, signup=False)
+            try:
+                send_verification_email(request, user, signup=False)
+            except EMAIL_TRANSPORT_ERRORS:
+                # Deliberately still answers 200. Mail is only sent when the
+                # account exists and is unverified, so surfacing the failure
+                # here would tell an anonymous caller which addresses are real.
+                logger.exception("Verification email resend failed")
 
         return Response(
             {
@@ -293,7 +321,18 @@ class PasswordResetView(APIView):
         serializer.is_valid(raise_exception=True)
         email = serializer.validated_data["email"]
 
-        send_password_reset(request, email, users_for_password_reset(email))
+        try:
+            send_password_reset(request, email, users_for_password_reset(email))
+        except EMAIL_TRANSPORT_ERRORS:
+            # Both branches of send_password_reset send mail, so a transport
+            # failure looks the same whether or not the account exists. The
+            # address is left out of the log: it is the one thing worth not
+            # writing down.
+            logger.exception("Password reset email failed")
+            return Response(
+                {"detail": MAIL_UNAVAILABLE_DETAIL},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
 
         return Response(
             {"detail": "If that address has an account, a reset link is on its way."}
