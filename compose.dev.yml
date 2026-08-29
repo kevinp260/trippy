@@ -35,6 +35,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     healthcheck:
       test:
         [
@@ -99,6 +101,20 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
+    networks:
+      - trippy_dev
+
+  # Dev-only mail catcher. Nothing leaves the machine, so verification and
+  # reset emails can be opened and read as they will actually arrive.
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: trippy_dev_mailpit
+    restart: unless-stopped
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+    ports:
+      - "127.0.0.1:${MAILPIT_HTTP_HOST_PORT:-8225}:8025"
     networks:
       - trippy_dev
 

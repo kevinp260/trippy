@@ -43,6 +43,10 @@ Primary routes:
 - `/trips/[tripId]/print` — print-friendly itinerary.
 - `/trips/[tripId]/sharing` — owner-managed sharing.
 - `/profile` — account details, username, and password.
+- `/auth/forgot-password` — request a password reset link.
+- `/auth/reset-password/[key]` — choose a new password.
+- `/auth/verify-email/[key]` — confirm an emailed address.
+- `/verify-email-required` — unverified-account gate.
 - `/design-system` — development-only component catalog.
 
 ## Visual Principles

@@ -21,6 +21,7 @@ function getSingleParam(
 function getInitialNotice(
   verified: string,
   registered: string,
+  reset: string,
 ) {
   if (verified === "success") {
     return "Your email is verified. You can log in now.";
@@ -30,6 +31,9 @@ function getInitialNotice(
   }
   if (registered === "1") {
     return "Verification email sent. Confirm your email before logging in.";
+  }
+  if (reset === "success") {
+    return "Your password is set. Log in with it now.";
   }
   return null;
 }
@@ -44,13 +48,14 @@ export default async function HomePage({
   const nextPath = getSingleParam(params.next, "/globe");
   const verified = getSingleParam(params.verified, "");
   const registered = getSingleParam(params.registered, "");
+  const reset = getSingleParam(params.reset, "");
 
   return (
     <AuthLanding
       fontClassName={`${display.variable} ${body.variable} ${data.variable}`}
       initialMode={mode}
       initialNextPath={nextPath}
-      initialNotice={getInitialNotice(verified, registered)}
+      initialNotice={getInitialNotice(verified, registered, reset)}
     />
   );
 }

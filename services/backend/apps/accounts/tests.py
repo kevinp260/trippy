@@ -8,6 +8,7 @@ from django.test import override_settings
 from django.conf import settings
 from rest_framework.test import APIClient
 from allauth.account.models import EmailAddress
+from allauth.socialaccount.models import SocialAccount
 
 
 User = get_user_model()
@@ -233,3 +234,309 @@ def test_password_change_sets_password_and_revokes_refresh_tokens():
     assert outstanding.exists()
     for token in outstanding:
         assert BlacklistedToken.objects.filter(token=token).exists()
+
+
+# --- Google sign-in -------------------------------------------------------
+#
+# The ID token is verified by allauth against Google's live certificates, so
+# these patch the verification and assert what the view does with the claims.
+
+
+def _google_claims(**overrides):
+    claims = {
+        "sub": "google-uid-1",
+        "email": "traveler@example.com",
+        "email_verified": True,
+        "given_name": "Ada",
+        "family_name": "Lovelace",
+    }
+    claims.update(overrides)
+    return claims
+
+
+@pytest.fixture
+def google_identity(monkeypatch):
+    """Patches token verification, returning a setter for the claims."""
+    state = {"claims": _google_claims()}
+
+    def fake_resolve(request, credential):
+        if credential == "bad-token":
+            raise ValueError("invalid token")
+        return state["claims"]
+
+    monkeypatch.setattr("apps.accounts.views.resolve_google_identity", fake_resolve)
+    return state
+
+
+@pytest.mark.django_db
+def test_google_login_creates_a_verified_account(google_identity):
+    client = APIClient()
+    response = client.post(
+        "/api/v1/auth/google/", {"credential": "good-token"}, format="json"
+    )
+
+    assert response.status_code == 200, response.data
+    assert "access" in response.data and "refresh" in response.data
+
+    user = User.objects.get(email="traveler@example.com")
+    assert user.first_name == "Ada"
+    assert user.last_name == "Lovelace"
+    # Google is the credential, so there is no password to guess.
+    assert not user.has_usable_password()
+
+    address = EmailAddress.objects.get(user=user)
+    assert address.verified is True
+
+    # Verified from the start, so the mandatory-verification gate lets it past.
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {response.data['access']}")
+    with override_settings(REQUIRE_VERIFIED_EMAIL=True):
+        assert client.get("/api/v1/auth/me/").status_code == 200
+
+
+@pytest.mark.django_db
+def test_google_login_is_idempotent(google_identity):
+    client = APIClient()
+    first = client.post("/api/v1/auth/google/", {"credential": "t"}, format="json")
+    second = client.post("/api/v1/auth/google/", {"credential": "t"}, format="json")
+
+    assert first.status_code == 200 and second.status_code == 200
+    assert User.objects.filter(email="traveler@example.com").count() == 1
+    assert SocialAccount.objects.filter(provider="google").count() == 1
+
+
+@pytest.mark.django_db
+def test_google_login_links_an_existing_password_account(google_identity):
+    existing = User.objects.create_user(
+        username="traveler", email="Traveler@Example.com", password="ExistingPass123"
+    )
+    EmailAddress.objects.create(
+        user=existing, email=existing.email, primary=True, verified=False
+    )
+
+    client = APIClient()
+    response = client.post("/api/v1/auth/google/", {"credential": "t"}, format="json")
+
+    assert response.status_code == 200, response.data
+    assert User.objects.count() == 1
+    assert SocialAccount.objects.get(provider="google").user_id == existing.pk
+    # Google proved the address, so the pending verification is now settled.
+    assert EmailAddress.objects.get(user=existing).verified is True
+
+    # The original password still works: linking adds a way in, it does not
+    # replace the one that was already there.
+    login = client.post(
+        "/api/v1/auth/login/",
+        {"login": "traveler", "password": "ExistingPass123"},
+        format="json",
+    )
+    assert login.status_code == 200, login.data
+
+
+@pytest.mark.django_db
+def test_google_login_refuses_an_unverified_google_address(google_identity):
+    google_identity["claims"] = _google_claims(email_verified=False)
+
+    response = APIClient().post(
+        "/api/v1/auth/google/", {"credential": "t"}, format="json"
+    )
+
+    assert response.status_code == 400
+    assert User.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_google_login_rejects_a_token_the_provider_refuses(google_identity):
+    response = APIClient().post(
+        "/api/v1/auth/google/", {"credential": "bad-token"}, format="json"
+    )
+
+    assert response.status_code == 400
+    assert User.objects.count() == 0
+
+
+# --- Password reset -------------------------------------------------------
+
+
+@pytest.mark.django_db
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+def test_password_reset_sets_the_password_and_revokes_refresh_tokens():
+    user = User.objects.create_user(
+        username="forgetful", email="forgetful@example.com", password="OriginalPass123"
+    )
+    EmailAddress.objects.create(
+        user=user, email=user.email, primary=True, verified=True
+    )
+
+    client = APIClient()
+    signed_in = client.post(
+        "/api/v1/auth/login/",
+        {"login": "forgetful", "password": "OriginalPass123"},
+        format="json",
+    )
+    old_refresh = signed_in.data["refresh"]
+
+    requested = client.post(
+        "/api/v1/auth/password/reset/", {"email": user.email}, format="json"
+    )
+    assert requested.status_code == 200
+    assert len(mail.outbox) == 1
+
+    message = mail.outbox[0]
+    assert message.subject == "Reset your Trippy password"
+    # Both parts are sent, and the text part is what carries the link.
+    assert message.alternatives and message.alternatives[0][1] == "text/html"
+
+    key = re.search(r"/auth/reset-password/(?P<key>[-\w]+)", message.body).group("key")
+
+    confirmed = client.post(
+        "/api/v1/auth/password/reset/confirm/",
+        {"key": key, "new_password": "BrandNewPass456"},
+        format="json",
+    )
+    assert confirmed.status_code == 204, confirmed.data
+
+    assert (
+        client.post(
+            "/api/v1/auth/login/",
+            {"login": "forgetful", "password": "OriginalPass123"},
+            format="json",
+        ).status_code
+        == 400
+    )
+    assert (
+        client.post(
+            "/api/v1/auth/login/",
+            {"login": "forgetful", "password": "BrandNewPass456"},
+            format="json",
+        ).status_code
+        == 200
+    )
+    # A reset is a credential change, so sessions opened before it are over.
+    assert (
+        client.post(
+            "/api/v1/auth/refresh/", {"refresh": old_refresh}, format="json"
+        ).status_code
+        == 401
+    )
+
+
+@pytest.mark.django_db
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+def test_password_reset_key_works_only_once():
+    user = User.objects.create_user(
+        username="onceonly", email="onceonly@example.com", password="OriginalPass123"
+    )
+    EmailAddress.objects.create(
+        user=user, email=user.email, primary=True, verified=True
+    )
+
+    client = APIClient()
+    client.post("/api/v1/auth/password/reset/", {"email": user.email}, format="json")
+    key = re.search(
+        r"/auth/reset-password/(?P<key>[-\w]+)", mail.outbox[0].body
+    ).group("key")
+
+    first = client.post(
+        "/api/v1/auth/password/reset/confirm/",
+        {"key": key, "new_password": "BrandNewPass456"},
+        format="json",
+    )
+    second = client.post(
+        "/api/v1/auth/password/reset/confirm/",
+        {"key": key, "new_password": "ThirdTimePass789"},
+        format="json",
+    )
+
+    assert first.status_code == 204
+    assert second.status_code == 400
+    assert "key" in second.data["errors"]
+
+
+@pytest.mark.django_db
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+def test_password_reset_does_not_reveal_whether_an_account_exists():
+    known = User.objects.create_user(
+        username="known", email="known@example.com", password="OriginalPass123"
+    )
+    EmailAddress.objects.create(
+        user=known, email=known.email, primary=True, verified=True
+    )
+
+    client = APIClient()
+    for_known = client.post(
+        "/api/v1/auth/password/reset/", {"email": known.email}, format="json"
+    )
+    for_stranger = client.post(
+        "/api/v1/auth/password/reset/", {"email": "stranger@example.com"}, format="json"
+    )
+
+    assert for_known.status_code == for_stranger.status_code == 200
+    assert for_known.data == for_stranger.data
+
+    # Both addresses get mail; only the wording differs, and only the owner of
+    # the inbox ever sees which one arrived.
+    assert len(mail.outbox) == 2
+    assert mail.outbox[1].subject == "Password reset attempted for this address"
+    assert "/auth/reset-password/" not in mail.outbox[1].body
+
+
+@pytest.mark.django_db
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+def test_password_reset_confirm_enforces_password_validation():
+    user = User.objects.create_user(
+        username="weakpick", email="weakpick@example.com", password="OriginalPass123"
+    )
+    EmailAddress.objects.create(
+        user=user, email=user.email, primary=True, verified=True
+    )
+
+    client = APIClient()
+    client.post("/api/v1/auth/password/reset/", {"email": user.email}, format="json")
+    key = re.search(
+        r"/auth/reset-password/(?P<key>[-\w]+)", mail.outbox[0].body
+    ).group("key")
+
+    response = client.post(
+        "/api/v1/auth/password/reset/confirm/",
+        {"key": key, "new_password": "password"},
+        format="json",
+    )
+
+    assert response.status_code == 400
+    assert "new_password" in response.data["errors"]
+    user.refresh_from_db()
+    assert user.check_password("OriginalPass123")
+
+
+# --- Email templates ------------------------------------------------------
+
+
+@pytest.mark.django_db
+@override_settings(
+    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+    REQUIRE_VERIFIED_EMAIL=True,
+)
+def test_verification_email_is_branded_and_multipart():
+    APIClient().post(
+        "/api/v1/auth/register/",
+        {
+            "username": "brandcheck",
+            "email": "brandcheck@example.com",
+            "password": "StrongPass123",
+        },
+        format="json",
+    )
+
+    message = mail.outbox[0]
+    # The Site row is Django's default, so an unset prefix would read
+    # "[example.com] ..." on every email that goes out.
+    assert message.subject == "Confirm your email to start using Trippy"
+    assert "example.com]" not in message.subject
+
+    assert message.alternatives, "expected an HTML alternative"
+    html = message.alternatives[0][0]
+    assert message.alternatives[0][1] == "text/html"
+    assert "/auth/verify-email/" in message.body
+    assert "/auth/verify-email/" in html
+    # The button is unusable in some clients, so the link is repeated as text.
+    assert html.count("/auth/verify-email/") >= 2

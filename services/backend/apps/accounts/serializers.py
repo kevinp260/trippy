@@ -3,7 +3,12 @@ from django.contrib.auth.password_validation import validate_password
 from django.conf import settings
 from rest_framework import serializers
 
-from .services import ensure_primary_email_address, is_email_verified, send_verification_email
+from .services import (
+    ensure_primary_email_address,
+    is_email_verified,
+    send_verification_email,
+    user_for_password_reset_key,
+)
 
 
 User = get_user_model()
@@ -97,3 +102,34 @@ class LogoutSerializer(serializers.Serializer):
 
 class ResendVerificationSerializer(serializers.Serializer):
     login = serializers.CharField(required=False, allow_blank=False)
+
+
+class GoogleLoginSerializer(serializers.Serializer):
+    credential = serializers.CharField(write_only=True)
+
+
+class PasswordResetSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    """Takes allauth's opaque "{uidb36}-{token}" key straight from the link."""
+
+    key = serializers.CharField(write_only=True)
+    new_password = serializers.CharField(write_only=True, min_length=8)
+
+    reset_user = None
+
+    def validate_key(self, value):
+        self.reset_user = user_for_password_reset_key(value)
+        if self.reset_user is None:
+            raise serializers.ValidationError(
+                "This reset link is invalid or has expired. Request a new one."
+            )
+        return value
+
+    def validate_new_password(self, value):
+        # Fields validate in declaration order, so the user resolved from the
+        # key is already available for the similarity and common-password checks.
+        validate_password(value, self.reset_user)
+        return value

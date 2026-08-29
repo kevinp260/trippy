@@ -40,7 +40,11 @@ services/frontend/
 
 ## Route purpose
 
-- `/` — login/register landing page; authenticated users continue to `/globe` by default.
+- `/` — login/register landing page; authenticated users continue to `/globe` by default. Offers Google sign-in when `NEXT_PUBLIC_GOOGLE_CLIENT_ID` is set.
+- `/auth/forgot-password` — request a password reset link.
+- `/auth/reset-password/[key]` — choose a new password from an emailed link.
+- `/auth/verify-email/[key]` — hands an emailed confirmation key to the backend.
+- `/verify-email-required` — gate shown while an account is unverified.
 - `/globe` — authenticated globe-first travel overview with total trip, destination, and memory counts. Mobile uses a scrollable section layout with an unobstructed interactive globe.
 - `/dashboard` — compatibility redirect to `/globe`.
 - `/today` — current/upcoming trip day view.

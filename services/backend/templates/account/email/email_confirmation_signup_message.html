@@ -1,0 +1,6 @@
+{% extends "email/base.html" %}
+{% block preheader %}Confirm your address to activate your Trippy account.{% endblock %}
+{% block heading %}Welcome to Trippy{% endblock %}
+{% block body %}Confirm this address to activate your account. You will not be able to sign in until you do.{% endblock %}
+{% block action %}{% include "email/_action.html" with url=activate_url label="Confirm email" %}{% endblock %}
+{% block footnote %}The link works for {{ confirmation_expiry_days }} days. If you did not create a Trippy account, ignore this email and nothing will happen.{% endblock %}

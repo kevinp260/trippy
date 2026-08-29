@@ -44,7 +44,10 @@ type AuthContextValue = {
   ready: boolean;
   isAuthenticated: boolean;
   login: (payload: LoginPayload) => Promise<void>;
+  loginWithGoogle: (credential: string) => Promise<void>;
   register: (payload: RegisterPayload) => Promise<RegisterResult>;
+  requestPasswordReset: (email: string) => Promise<string>;
+  confirmPasswordReset: (payload: PasswordResetConfirmPayload) => Promise<void>;
   logout: () => Promise<void>;
   updateProfile: (payload: ProfileUpdatePayload) => Promise<User>;
   changePassword: (payload: PasswordChangePayload) => Promise<void>;
@@ -61,6 +64,11 @@ type ProfileUpdatePayload = {
 
 type PasswordChangePayload = {
   current_password: string;
+  new_password: string;
+};
+
+type PasswordResetConfirmPayload = {
+  key: string;
   new_password: string;
 };
 
@@ -147,6 +155,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     applySignedInState(response.user);
   }, [applySignedInState]);
 
+  const loginWithGoogle = useCallback(async (credential: string) => {
+    const response = await appRequest<LoginResponse>("/api/auth/google", {
+      method: "POST",
+      body: JSON.stringify({ credential }),
+    });
+    applySignedInState(response.user);
+  }, [applySignedInState]);
+
+  const requestPasswordReset = useCallback(async (email: string) => {
+    const response = await appRequest<{ detail: string }>("/api/auth/password-reset", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    });
+    return response.detail;
+  }, []);
+
+  // Deliberately does not sign the reader in: the backend revokes every token
+  // issued before the change, so they log in with the new password.
+  const confirmPasswordReset = useCallback(async (payload: PasswordResetConfirmPayload) => {
+    await appRequest("/api/auth/password-reset-confirm", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  }, []);
+
   const register = useCallback(async (payload: RegisterPayload) => {
     const response = await appRequest<RegisterResponse>("/api/auth/register", {
       method: "POST",
@@ -225,7 +258,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       ready: authState.ready,
       isAuthenticated: authState.hasSession,
       login,
+      loginWithGoogle,
       register,
+      requestPasswordReset,
+      confirmPasswordReset,
       logout,
       updateProfile,
       changePassword,
@@ -237,8 +273,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       authState,
       authorizedRequest,
       changePassword,
+      confirmPasswordReset,
       login,
+      loginWithGoogle,
       logout,
+      requestPasswordReset,
       refreshProfile,
       register,
       resendVerificationEmail,

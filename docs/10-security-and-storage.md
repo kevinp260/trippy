@@ -16,6 +16,14 @@ Treat all trip data as private by default.
 ## Security requirements
 
 - Authentication required for private trips.
+- Email verification is required before an account can use the API, enforced on
+  login and by the default permission class. Google accounts arrive verified.
+- Password reset uses allauth's single-use, time-limited key and answers
+  identically whether or not the address has an account.
+- Changing or resetting a password revokes every refresh token the account holds.
+- The endpoints that send mail on unauthenticated input are rate limited per IP
+  (`THROTTLE_PASSWORD_RESET`, `THROTTLE_RESEND_VERIFICATION`,
+  `THROTTLE_SOCIAL_LOGIN`).
 - Object-level permissions for every trip, item, file, and link.
 - Protected downloads for attachments.
 - Share tokens must be random, high entropy, and stored hashed.

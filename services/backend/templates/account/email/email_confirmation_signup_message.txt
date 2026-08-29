@@ -1,0 +1,8 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate %}Welcome to Trippy.
+
+Confirm this address to activate your account:{% endblocktranslate %}
+
+{{ activate_url }}
+
+{% blocktranslate %}The link works for {{ confirmation_expiry_days }} days. If you did not create a Trippy account, ignore this email and nothing will happen.{% endblocktranslate %}
+{% endautoescape %}

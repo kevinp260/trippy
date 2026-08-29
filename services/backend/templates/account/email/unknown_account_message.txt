@@ -1,0 +1,8 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate %}Someone asked to reset a Trippy password for {{ email }}, but there is no account with that address.
+
+If it was you, you can create one here:{% endblocktranslate %}
+
+{{ signup_url }}
+
+{% blocktranslate %}If it was not you, ignore this email. Nothing has changed.{% endblocktranslate %}
+{% endautoescape %}

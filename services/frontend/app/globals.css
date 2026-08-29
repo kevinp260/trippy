@@ -1068,6 +1068,223 @@ textarea {
   color: #075f86;
 }
 
+/* Standalone auth screens: forgot password, choose a new password, and the
+   verification gate. The global :root palette predates the Trippy brand — its
+   --primary is indigo and --accent is teal — so these declare the brandbook
+   colours locally, the way the landing block does, rather than restyling
+   tokens the older component tree still depends on. */
+.auth-screen {
+  --a-ground: #f7f9fc;
+  --a-surface: #ffffff;
+  --a-ink: #15294b;
+  --a-muted: #66758e;
+  --a-border: #dbe3ed;
+  --a-primary: #0788b7;
+  --a-primary-active: #086f9c;
+
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  padding: 32px 16px;
+  background: var(--a-ground);
+  color: var(--a-ink);
+}
+
+.auth-screen-card {
+  width: min(460px, 100%);
+  padding: 32px;
+  border: 1px solid var(--a-border);
+  border-radius: 8px;
+  background: var(--a-surface);
+}
+
+.auth-screen-eyebrow {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--a-primary-active);
+  font-size: 11px;
+  font-weight: 850;
+  text-transform: uppercase;
+}
+
+.auth-screen h1 {
+  margin: 0 0 10px;
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.16;
+}
+
+.auth-screen p {
+  margin: 0 0 18px;
+  color: var(--a-muted);
+  line-height: 1.5;
+}
+
+.auth-screen .auth-form {
+  display: grid;
+  gap: 16px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.auth-screen .field {
+  display: grid;
+  gap: 7px;
+}
+
+.auth-screen .field-label {
+  color: var(--a-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.auth-screen .field-control {
+  padding: 0;
+  border: 1px solid var(--a-border);
+  border-radius: 8px;
+  background: var(--a-surface);
+}
+
+.auth-screen .field-input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 13px;
+  border: 0;
+  background: transparent;
+  color: var(--a-ink);
+  font: inherit;
+}
+
+.auth-screen .field-input:focus {
+  outline: 0;
+}
+
+.auth-screen .field-control:focus-within {
+  border-color: var(--a-primary);
+  box-shadow: 0 0 0 3px rgba(8, 111, 156, 0.16);
+}
+
+.auth-screen-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.auth-screen-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 20px;
+  border: 1px solid var(--a-primary);
+  border-radius: 8px;
+  background: var(--a-primary);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.auth-screen-button:hover {
+  border-color: var(--a-primary-active);
+  background: var(--a-primary-active);
+}
+
+.auth-screen-button.is-quiet {
+  border-color: var(--a-border);
+  background: transparent;
+  color: var(--a-ink);
+}
+
+.auth-screen-button.is-quiet:hover {
+  border-color: var(--a-primary);
+  background: transparent;
+  color: var(--a-primary-active);
+}
+
+.auth-screen-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.auth-screen-footer {
+  margin: 18px 0 0;
+  font-size: 14px;
+}
+
+.auth-screen a {
+  color: var(--a-primary-active);
+  font-weight: 600;
+}
+
+.auth-screen .form-message {
+  margin: 0 0 14px;
+  padding: 11px 13px;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.auth-screen .form-message.error {
+  border: 1px solid #f0cfcf;
+  background: #fbe7e7;
+  color: #94393c;
+}
+
+.auth-screen .form-message.success {
+  border: 1px solid #bfe3ef;
+  background: #e6f5fa;
+  color: #075f86;
+}
+
+/* Google renders its own button into .google-signin, so this block sizes the
+   slot and the divider around it rather than styling the control itself. */
+.landing-social {
+  display: grid;
+  gap: 14px;
+  margin: 4px 0 18px;
+}
+
+.google-signin {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+}
+
+.google-signin-note,
+.landing-social-divider {
+  margin: 0;
+  color: var(--l-muted);
+  font-size: 13px;
+}
+
+.landing-social-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.landing-social-divider::before,
+.landing-social-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--l-border);
+}
+
+.landing-auth-aside {
+  margin: -6px 0 0;
+  font-size: 13px;
+}
+
+.landing-auth-aside a {
+  color: var(--l-live);
+  font-weight: 600;
+}
+
 .landing-auth-actions {
   display: flex;
   flex-wrap: wrap;

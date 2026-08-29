@@ -96,39 +96,39 @@ export default function VerifyEmailRequiredPage() {
 
   if (!ready) {
     return (
-      <main className="page-shell auth-page">
+      <main className="auth-screen">
         <LoadingCard message="Checking your verification status..." />
       </main>
     );
   }
 
   return (
-    <main className="page-shell auth-page">
-      <section className="auth-card surface-card">
-        <span className="eyebrow">Trippy</span>
+    <main className="auth-screen">
+      <section className="auth-screen-card">
+        <span className="auth-screen-eyebrow">Trippy</span>
         <h1>Verify your email to continue</h1>
-        <p className="muted-copy">
+        <p>
           Email verification is now required for account access. We&apos;ll keep the process here so it doesn&apos;t feel like a broken session.
         </p>
         {verificationEmail ? (
-          <p className="muted-copy">
+          <p>
             Waiting for verification from <strong>{verificationEmail}</strong>.
           </p>
         ) : null}
         {notice ? <FormMessage tone="success">{notice}</FormMessage> : null}
         {error ? <FormMessage>{error}</FormMessage> : null}
-        <div className="hero-actions">
-          <button className="button button-primary" disabled={submitting} onClick={() => void handleVerified()} type="button">
+        <div className="auth-screen-actions">
+          <button className="auth-screen-button" disabled={submitting} onClick={() => void handleVerified()} type="button">
             I verified my email
           </button>
-          <button className="button button-secondary" disabled={submitting} onClick={() => void handleResend()} type="button">
+          <button className="auth-screen-button is-quiet" disabled={submitting} onClick={() => void handleResend()} type="button">
             Resend verification email
           </button>
-          <button className="button button-ghost" disabled={submitting} onClick={() => void handleLogout()} type="button">
+          <button className="auth-screen-button is-quiet" disabled={submitting} onClick={() => void handleLogout()} type="button">
             Log out
           </button>
         </div>
-        <p className="auth-footer">
+        <p className="auth-screen-footer">
           Need to use a different account? <Link href="/login">Back to login</Link>.
         </p>
       </section>
