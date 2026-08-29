@@ -159,20 +159,21 @@ function navigation(currentTripId?: string) {
 
 function ProfileMenu({ initials, name, compact = false }: { initials: string; name: string; compact?: boolean }) {
   const { logout } = useAuth();
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   const containerRef = useDismissOnOutside(open, close);
 
   async function handleLogout() {
     close();
+    // No navigation here. Signing out drops hasSession, and AuthGuard sends
+    // the reader on; doing it here as well raced that with a second, different
+    // destination.
     await logout();
-    router.replace("/");
   }
 
   return (
     <details className={styles.profileMenu} onToggle={(event) => setOpen(event.currentTarget.open)} open={open} ref={containerRef}>
-      <summary aria-label={`Account menu for ${name}`} onClick={(event) => {
+      <summary aria-label={name ? `Account menu for ${name}` : "Account menu"} onClick={(event) => {
         event.preventDefault();
         setOpen((current) => !current);
       }}>
@@ -359,10 +360,17 @@ export function Shell({
   children,
   currentTrip,
   navTripId,
+  busy = false,
   fullBleed = false,
 }: {
   children: ReactNode;
   currentTrip?: { id: string; title: string } | null;
+  /**
+   * The page is fetching its own data. Shows the same top-edge line as a route
+   * change rather than replacing the content with a panel, so the heading and
+   * chrome stay put and nothing jumps when the data lands.
+   */
+  busy?: boolean;
   /**
    * Targets the trip-scoped nav entries on pages that know a trip without
    * displaying one, so Memories links straight to it instead of bouncing
@@ -376,9 +384,14 @@ export function Shell({
   const [routePending, setRoutePending] = useState(false);
   const routePendingTimer = useRef<number | null>(null);
   const pathname = usePathname();
-  const { user } = useAuth();
-  const displayName = user?.first_name || user?.username || "Traveler";
+  const { user, ready } = useAuth();
+  // Before the session check settles there is no name to show. "Traveler" would
+  // paint and then change, so the account button stays wordless until it lands.
+  const displayName = user?.first_name || user?.username || "";
   const initials = displayName.slice(0, 2).toUpperCase();
+  // Three sources, one indicator: a click heading elsewhere, the session check
+  // on a cold load, and the page's own fetch.
+  const showProgress = routePending || !ready || busy;
 
   useEffect(() => {
     function finishRoutePending() {
@@ -440,10 +453,10 @@ export function Shell({
 
   return (
     <div className={`${styles.root} ${fullBleed ? styles.rootFullBleed : ""}`} onClickCapture={handleRouteIntent}>
-      {routePending ? (
+      {showProgress ? (
         <div aria-live="polite" className={styles.routeProgress} role="status">
           <span aria-hidden="true" />
-          Opening page
+          <span className={styles.visuallyHidden}>Loading</span>
         </div>
       ) : null}
       <div className={styles.shell}>
@@ -716,8 +729,9 @@ export function Media({ view }: { view: "grid" | "list" }) {
 }
 
 export function SystemStates() {
+  // Waiting is not in this catalogue on purpose: it is the top-edge progress
+  // line, not a panel. These are the states that have somewhere to go.
   const states = [
-    { title: "Loading trip", copy: "", icon: Clock3, iconClass: "", action: null },
     { title: "No memories yet", copy: "Add the first photo from this trip.", icon: Camera, iconClass: styles.stateIconInfo, action: "Upload media" },
     { title: "Trip could not load", copy: "Your saved trips are unchanged. Try the request again.", icon: CircleAlert, iconClass: styles.stateIconDanger, action: "Try again" },
     { title: "Map unavailable", copy: "Places and external map links remain available.", icon: CloudOff, iconClass: styles.stateIconWarning, action: "View places" },
@@ -726,20 +740,14 @@ export function SystemStates() {
 
   return (
     <div className={styles.stateGrid}>
-      {states.map(({ title, copy, icon: Icon, iconClass, action }, index) => (
+      {states.map(({ title, copy, icon: Icon, iconClass, action }) => (
         <article className={`${styles.card} ${styles.stateCard}`} key={title}>
           <div className={styles.stateTitle}>
             <span className={`${styles.stateIcon} ${iconClass}`}><Icon aria-hidden="true" size={19} /></span>
             {title === "Map unavailable" ? <Badge tone="warning">Offline</Badge> : null}
           </div>
           <h3>{title}</h3>
-          {index === 0 ? (
-            <div aria-label="Loading" className={styles.skeleton}>
-              <span className={styles.skeletonLine} />
-              <span className={`${styles.skeletonLine} ${styles.skeletonLineShort}`} />
-              <span className={styles.skeletonLine} />
-            </div>
-          ) : <p>{copy}</p>}
+          <p>{copy}</p>
           {action ? <Button variant="secondary">{action}</Button> : null}
         </article>
       ))}
@@ -904,7 +912,7 @@ export function DesignSystemView() {
       </section>
 
       <section className={styles.section}>
-        <div className={styles.sectionHeader}><h2>System states</h2><span>Loading, empty, error, unavailable, restricted</span></div>
+        <div className={styles.sectionHeader}><h2>System states</h2><span>Empty, error, unavailable, restricted</span></div>
         <SystemStates />
       </section>
     </Shell>

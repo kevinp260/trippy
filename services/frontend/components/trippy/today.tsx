@@ -79,7 +79,7 @@ export function Today() {
 
   return (
     <AuthGuard>
-      <Shell currentTrip={trip}>
+      <Shell busy={loading} currentTrip={trip}>
         {trip && dashboard ? (
           <PageHeading
             actions={weather?.status === "ready" && weather.current ? (
@@ -93,7 +93,6 @@ export function Today() {
           />
         ) : null}
 
-        {loading ? <RequestSurface noun="today's plans" state="loading" /> : null}
         {!loading && error ? (
           <RequestSurface error={error} noun="today's plans" onRetry={() => setReloadKey((value) => value + 1)} state="error" />
         ) : null}

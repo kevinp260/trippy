@@ -111,8 +111,7 @@ export function Dashboard() {
   const hasTrips = trips.length > 0;
   return (
     <AuthGuard>
-      <Shell currentTrip={selectedTrip} fullBleed>
-        {loading ? <RequestSurface noun="trips" state="loading" /> : null}
+      <Shell busy={loading || mapLoading} currentTrip={selectedTrip} fullBleed>
         {!loading && error && !trips.length ? (
           <RequestSurface error={error} noun="trips" onRetry={() => setReloadKey((value) => value + 1)} state="error" />
         ) : null}
@@ -139,9 +138,7 @@ export function Dashboard() {
                       selectedTripId={selectedTripId}
                       trips={visibleGlobeTrips}
                     />
-                  ) : mapLoading ? (
-                    <RequestSurface noun="trip map" state="loading" />
-                  ) : detailedPlaces.length ? (
+                  ) : mapLoading ? null : detailedPlaces.length ? (
                     <GoogleTripMap
                       onBack={() => setMapMode("globe")}
                       places={detailedPlaces}

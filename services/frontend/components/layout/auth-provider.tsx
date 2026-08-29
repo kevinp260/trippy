@@ -29,6 +29,12 @@ type AuthState = {
   verificationEmail: string | null;
   ready: boolean;
   hasSession: boolean;
+  /**
+   * A session that existed and then stopped being accepted, as opposed to never
+   * having signed in. Lets the landing explain what happened instead of leaving
+   * the reader at a login form they did not ask for.
+   */
+  sessionExpired: boolean;
 };
 
 type RegisterResult = {
@@ -43,6 +49,7 @@ type AuthContextValue = {
   verificationEmail: string | null;
   ready: boolean;
   isAuthenticated: boolean;
+  sessionExpired: boolean;
   login: (payload: LoginPayload) => Promise<void>;
   loginWithGoogle: (credential: string) => Promise<void>;
   register: (payload: RegisterPayload) => Promise<RegisterResult>;
@@ -89,6 +96,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     verificationEmail: null,
     ready: false,
     hasSession: false,
+    sessionExpired: false,
   });
 
   const applySignedInState = useCallback((user: User | null) => {
@@ -98,16 +106,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       verificationEmail: null,
       ready: true,
       hasSession: true,
+      sessionExpired: false,
     });
   }, []);
 
-  const applySignedOutState = useCallback(() => {
+  const applySignedOutState = useCallback((expired = false) => {
     setAuthState({
       user: null,
       verificationRequired: false,
       verificationEmail: null,
       ready: true,
       hasSession: false,
+      sessionExpired: expired,
     });
   }, []);
 
@@ -118,6 +128,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       verificationEmail: email ?? current.user?.email ?? current.verificationEmail,
       ready: true,
       hasSession: true,
+      sessionExpired: false,
     }));
   }, []);
 
@@ -244,7 +255,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         applyVerificationRequiredState(error.email);
       }
       if (error instanceof ApiError && error.status === 401) {
-        applySignedOutState();
+        // Mid-session, so this is an expiry rather than never having signed in.
+        applySignedOutState(true);
       }
       throw error;
     }
@@ -257,6 +269,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       verificationEmail: authState.verificationEmail,
       ready: authState.ready,
       isAuthenticated: authState.hasSession,
+      sessionExpired: authState.sessionExpired,
       login,
       loginWithGoogle,
       register,

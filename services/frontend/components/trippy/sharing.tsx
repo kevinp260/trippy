@@ -160,7 +160,7 @@ export function Sharing({ tripId }: { tripId: string }) {
 
   return (
     <AuthGuard>
-      <Shell currentTrip={trip}>
+      <Shell busy={loading || sharingLoading} currentTrip={trip}>
         <PageHeading
           actions={<LinkButton href={`/trips/${tripId}`} icon={ArrowLeft} variant="secondary">Timeline</LinkButton>}
           copy="Invite readers or editors, review active collaborators, and remove access without leaving the upgraded trip workspace."
@@ -168,7 +168,6 @@ export function Sharing({ tripId }: { tripId: string }) {
           title={trip?.title ?? "Sharing"}
         />
 
-        {loading ? <RequestSurface noun="sharing settings" state="loading" /> : null}
         {!loading && error && !trip ? (
           <RequestSurface error={error} noun="sharing settings" onRetry={() => void loadTrip()} state="error" />
         ) : null}
@@ -205,7 +204,6 @@ export function Sharing({ tripId }: { tripId: string }) {
                   eyebrow="Access list"
                   title="Collaborators"
                 >
-                  {sharingLoading ? <RequestSurface noun="collaborators" state="loading" /> : null}
                   {!sharingLoading && collaborators ? (
                     <ResourceList>
                       <ResourceRow

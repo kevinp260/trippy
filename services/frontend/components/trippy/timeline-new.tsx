@@ -72,14 +72,13 @@ export function TimelineNew({ tripId }: { tripId: string }) {
 
   return (
     <AuthGuard>
-      <Shell currentTrip={overview?.trip}>
+      <Shell busy={loading} currentTrip={overview?.trip}>
         <PageHeading
           actions={<LinkButton href={`/trips/${tripId}`} icon={ArrowLeft} variant="secondary">Timeline</LinkButton>}
           copy="Add the next stop, ride, booking, stay, or reminder. Unconfirmed details can remain flexible."
           eyebrow="Timeline"
           title="Add an item"
         />
-        {loading ? <RequestSurface noun="trip defaults" state="loading" /> : null}
         {!loading && error ? <RequestSurface error={error} noun="trip defaults" state="error" /> : null}
         {!loading && !error && overview ? (
           <div className={styles.editorWorkspace}>

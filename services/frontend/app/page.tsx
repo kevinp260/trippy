@@ -22,6 +22,7 @@ function getInitialNotice(
   verified: string,
   registered: string,
   reset: string,
+  expired: string,
 ) {
   if (verified === "success") {
     return "Your email is verified. You can log in now.";
@@ -34,6 +35,9 @@ function getInitialNotice(
   }
   if (reset === "success") {
     return "Your password is set. Log in with it now.";
+  }
+  if (expired === "1") {
+    return "Your session ended. Log in to pick up where you left off.";
   }
   return null;
 }
@@ -49,13 +53,14 @@ export default async function HomePage({
   const verified = getSingleParam(params.verified, "");
   const registered = getSingleParam(params.registered, "");
   const reset = getSingleParam(params.reset, "");
+  const expired = getSingleParam(params.expired, "");
 
   return (
     <AuthLanding
       fontClassName={`${display.variable} ${body.variable} ${data.variable}`}
       initialMode={mode}
       initialNextPath={nextPath}
-      initialNotice={getInitialNotice(verified, registered, reset)}
+      initialNotice={getInitialNotice(verified, registered, reset, expired)}
     />
   );
 }
