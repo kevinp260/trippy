@@ -1,9 +1,11 @@
 import re
+import smtplib
 from datetime import timedelta
 
 import pytest
 from django.contrib.auth import get_user_model
 from django.core import mail
+from django.core.cache import cache
 from django.test import override_settings
 from django.conf import settings
 from rest_framework.test import APIClient
@@ -12,6 +14,18 @@ from allauth.socialaccount.models import SocialAccount
 
 
 User = get_user_model()
+
+
+@pytest.fixture(autouse=True)
+def reset_throttles():
+    """DRF keeps throttle history in the default cache, which outlives a test.
+
+    Without this, whichever test happens to run first spends the budget and the
+    next one sees a 429 instead of the behaviour it is asserting.
+    """
+    cache.clear()
+    yield
+    cache.clear()
 
 
 def test_jwt_lifetimes_match_browser_session_policy():
@@ -540,3 +554,84 @@ def test_verification_email_is_branded_and_multipart():
     assert "/auth/verify-email/" in html
     # The button is unusable in some clients, so the link is repeated as text.
     assert html.count("/auth/verify-email/") >= 2
+
+
+# --- Mail transport failures ----------------------------------------------
+#
+# The SMTP backend raises when the server refuses us or cannot be reached.
+# These assert what each endpoint does when that happens, which is the
+# difference between a confusing 500 and a state the caller can recover from.
+
+
+@pytest.fixture
+def broken_mail(monkeypatch):
+    def refuse(*args, **kwargs):
+        raise smtplib.SMTPSenderRefused(553, b"Sender address rejected", "x@y.z")
+
+    monkeypatch.setattr(
+        "django.core.mail.backends.smtp.EmailBackend.send_messages", refuse
+    )
+
+
+@pytest.mark.django_db
+@override_settings(REQUIRE_VERIFIED_EMAIL=True, EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend")
+def test_registration_is_rolled_back_when_the_email_cannot_be_sent(broken_mail):
+    response = APIClient().post(
+        "/api/v1/auth/register/",
+        {"username": "stranded", "email": "stranded@example.com", "password": "StrongPass123"},
+        format="json",
+    )
+
+    assert response.status_code == 503, response.data
+
+    # Nothing is left behind. Verification is mandatory, so a committed user
+    # here could never log in, and the taken address would block a retry.
+    assert not User.objects.filter(username="stranded").exists()
+    assert not EmailAddress.objects.filter(email="stranded@example.com").exists()
+
+    # Which means registering again works once mail is back.
+    monkeypatched = APIClient()
+    with override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend"):
+        retry = monkeypatched.post(
+            "/api/v1/auth/register/",
+            {"username": "stranded", "email": "stranded@example.com", "password": "StrongPass123"},
+            format="json",
+        )
+    assert retry.status_code == 201, retry.data
+
+
+@pytest.mark.django_db
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend")
+def test_password_reset_reports_a_mail_outage_without_revealing_the_account(broken_mail):
+    user = User.objects.create_user(
+        username="outage", email="outage@example.com", password="OriginalPass123"
+    )
+    EmailAddress.objects.create(user=user, email=user.email, primary=True, verified=True)
+
+    client = APIClient()
+    known = client.post("/api/v1/auth/password/reset/", {"email": user.email}, format="json")
+    unknown = client.post(
+        "/api/v1/auth/password/reset/", {"email": "nobody@example.com"}, format="json"
+    )
+
+    # Both branches send mail, so the outage looks identical either way and
+    # saying so leaks nothing.
+    assert known.status_code == unknown.status_code == 503
+    assert known.data == unknown.data
+
+
+@pytest.mark.django_db
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend")
+def test_resend_verification_stays_quiet_when_mail_is_down(broken_mail):
+    user = User.objects.create_user(
+        username="quiet", email="quiet@example.com", password="OriginalPass123"
+    )
+    EmailAddress.objects.create(user=user, email=user.email, primary=True, verified=False)
+
+    client = APIClient()
+    real = client.post("/api/v1/auth/resend-verification/", {"login": "quiet"}, format="json")
+    fake = client.post("/api/v1/auth/resend-verification/", {"login": "ghost"}, format="json")
+
+    # Only the real account triggers a send, so a 503 here would identify it.
+    assert real.status_code == fake.status_code == 200
+    assert real.data == fake.data

@@ -1,3 +1,5 @@
+import smtplib
+
 from django.conf import settings
 from django.contrib.auth.models import User
 
@@ -14,6 +16,12 @@ from rest_framework_simplejwt.token_blacklist.models import (
     OutstandingToken,
 )
 from rest_framework_simplejwt.tokens import RefreshToken
+
+
+# What a broken or unreachable mail transport raises: smtplib for a server that
+# refuses us, OSError for DNS and connection failures. Callers that create or
+# change state need to tell these apart from a bug.
+EMAIL_TRANSPORT_ERRORS = (OSError, smtplib.SMTPException)
 
 
 def get_primary_email_address(user):
