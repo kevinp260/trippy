@@ -153,23 +153,6 @@
   color: var(--trippy-primary-active);
 }
 
-.loadingRows {
-  display: grid;
-  width: min(360px, 72vw);
-  gap: 10px;
-  margin-top: 6px;
-}
-
-.loadingRows span {
-  height: 10px;
-  border-radius: 4px;
-  background: var(--trippy-surface-strong);
-}
-
-.loadingRows span:nth-child(2) {
-  width: 68%;
-}
-
 .globeSection {
   margin-top: 0;
 }

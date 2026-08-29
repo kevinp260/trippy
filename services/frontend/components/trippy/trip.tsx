@@ -927,7 +927,7 @@ export function TripPage({ tripId }: { tripId: string }) {
 
   return (
     <AuthGuard>
-      <Shell currentTrip={trip}>
+      <Shell busy={loading} currentTrip={trip}>
         {trip ? (
           <section className={styles.tripReferenceHeader}>
             <div className={styles.tripReferenceCopy}>
@@ -965,7 +965,6 @@ export function TripPage({ tripId }: { tripId: string }) {
           </section>
         ) : null}
 
-        {loading ? <RequestSurface noun="trip" state="loading" /> : null}
         {!loading && error ? (
           <RequestSurface error={error} noun="trip" onRetry={() => setReloadKey((value) => value + 1)} state="error" />
         ) : null}

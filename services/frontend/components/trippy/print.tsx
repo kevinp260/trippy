@@ -64,7 +64,7 @@ export function Print({ tripId }: { tripId: string }) {
 
   return (
     <AuthGuard>
-      <Shell currentTrip={trip}>
+      <Shell busy={loading} currentTrip={trip}>
         <PageHeading
           actions={
             <div className={`${styles.headingActions} ${styles.v2PrintToolbar}`}>
@@ -77,7 +77,6 @@ export function Print({ tripId }: { tripId: string }) {
           title={trip?.title ?? "Print itinerary"}
         />
 
-        {loading ? <RequestSurface noun="itinerary" state="loading" /> : null}
         {!loading && error ? <RequestSurface error={error} noun="itinerary" onRetry={() => void loadPrintData()} state="error" /> : null}
 
         {!loading && !error && trip ? (

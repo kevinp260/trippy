@@ -362,7 +362,7 @@ export function Memories({ tripId }: { tripId: string }) {
 
   return (
     <AuthGuard>
-      <Shell currentTrip={trip}>
+      <Shell busy={loading} currentTrip={trip}>
         {trip ? (
           <PageHeading
             actions={(
@@ -377,7 +377,6 @@ export function Memories({ tripId }: { tripId: string }) {
           />
         ) : null}
 
-        {loading ? <RequestSurface noun="memories" state="loading" /> : null}
         {!loading && error ? (
           <RequestSurface error={error} noun="memories" onRetry={() => setReloadKey((value) => value + 1)} state="error" />
         ) : null}

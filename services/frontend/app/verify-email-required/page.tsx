@@ -37,7 +37,7 @@ export default function VerifyEmailRequiredPage() {
     }
 
     if (!isAuthenticated) {
-      router.replace(`/login?next=${encodeURIComponent(nextPath)}`);
+      router.replace(`/?mode=login&next=${encodeURIComponent(nextPath)}`);
       return;
     }
 
@@ -91,7 +91,7 @@ export default function VerifyEmailRequiredPage() {
 
   async function handleLogout() {
     await logout();
-    router.replace("/login");
+    router.replace("/?mode=login");
   }
 
   if (!ready) {

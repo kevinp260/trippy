@@ -310,7 +310,7 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
 
   return (
     <AuthGuard>
-      <Shell currentTrip={item ? { id: tripId, title: item.trip_title } : null}>
+      <Shell busy={loading} currentTrip={item ? { id: tripId, title: item.trip_title } : null}>
         <PageHeading
           actions={
             <>
@@ -326,7 +326,6 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
           eyebrow="Timeline item"
           title={plan?.display_title ?? item?.display_title ?? "Item details"}
         />
-        {loading ? <RequestSurface noun="timeline item" state="loading" /> : null}
         {!loading && error ? <RequestSurface error={error} noun="timeline item" onRetry={() => void loadItem()} state="error" /> : null}
 
         {!loading && !error && item && source ? (

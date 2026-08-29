@@ -3,50 +3,51 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 
-import { RequestSurface } from "../trippy/common";
 import { Shell } from "../trippy/ui";
-import { LoadingCard } from "../ui/loading-card";
 import { useAuth } from "./auth-provider";
 
+/**
+ * Three different situations used to share one screen: still checking, signed
+ * out, and unverified all rendered "Loading workspace". Only the first is a
+ * wait, and it is a short one, so it shows the app frame with the top-edge
+ * line rather than a panel. The other two are leaving, so they render nothing.
+ */
 export function AuthGuard({ children }: { children: React.ReactNode }) {
-  const { ready, isAuthenticated, verificationRequired } = useAuth();
+  const { ready, isAuthenticated, verificationRequired, sessionExpired } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
-    if (ready && !isAuthenticated) {
-      router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    if (!ready) {
+      return;
     }
-    if (
-      ready &&
-      isAuthenticated &&
-      verificationRequired &&
-      pathname !== "/verify-email-required"
-    ) {
+
+    if (!isAuthenticated) {
+      // Straight to the landing rather than /login, which is only a server
+      // redirect to the same place and made signing out a two-hop exit.
+      const next = encodeURIComponent(pathname);
+      router.replace(
+        sessionExpired
+          ? `/?mode=login&expired=1&next=${next}`
+          : `/?mode=login&next=${next}`,
+      );
+      return;
+    }
+
+    if (verificationRequired && pathname !== "/verify-email-required") {
       router.replace(`/verify-email-required?next=${encodeURIComponent(pathname)}`);
     }
-  }, [ready, isAuthenticated, verificationRequired, pathname, router]);
+  }, [ready, isAuthenticated, verificationRequired, sessionExpired, pathname, router]);
 
-  if (!ready || !isAuthenticated || verificationRequired) {
-    if (
-      pathname === "/globe" ||
-      pathname === "/dashboard" ||
-      pathname === "/today" ||
-      pathname === "/design-system" ||
-      pathname.startsWith("/trips")
-    ) {
-      return (
-        <Shell>
-          <RequestSurface noun="workspace" state="loading" />
-        </Shell>
-      );
-    }
+  // Still checking. The chrome does not depend on the answer, so it paints now
+  // and `Shell` runs the progress line off `ready`.
+  if (!ready) {
+    return <Shell>{null}</Shell>;
+  }
 
-    return (
-      <main className="page-shell">
-        <LoadingCard message="Loading your workspace..." />
-      </main>
-    );
+  // On the way out. Nothing is loading, so nothing says it is.
+  if (!isAuthenticated || verificationRequired) {
+    return null;
   }
 
   return <>{children}</>;

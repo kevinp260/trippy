@@ -3416,12 +3416,14 @@ textarea {
   box-shadow: 0 8px 24px rgba(29, 55, 88, 0.08);
 }
 
+/* Brand palette, not the legacy :root one: --accent-soft is the old teal and
+   read as a different product next to everything else on these screens. */
 .loading-card-pulse {
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 10px rgba(15, 118, 110, 0.16);
+  background: #e6f5fa;
+  box-shadow: inset 0 0 0 10px rgba(7, 136, 183, 0.16);
   animation: loading-card-pulse 900ms ease-in-out infinite;
 }
 
@@ -3434,7 +3436,7 @@ textarea {
 .loading-card-lines span {
   height: 8px;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--surface-muted), #e6eef5, var(--surface-muted));
+  background: #e6eef5;
 }
 
 .loading-card-lines span:nth-child(2) {
@@ -3457,6 +3459,13 @@ textarea {
   50% {
     opacity: 1;
     transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-card-pulse {
+    animation: none;
+    opacity: 0.85;
   }
 }
 

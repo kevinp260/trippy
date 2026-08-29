@@ -63,7 +63,7 @@ export function Trips() {
     <AuthGuard>
       {/* The library already holds the trips, so Memories can link straight to
           one rather than sending the reader through /memories to fetch them again. */}
-      <Shell navTripId={chooseCurrentTrip(trips)?.id}>
+      <Shell busy={loading} navTripId={chooseCurrentTrip(trips)?.id}>
         <PageHeading
           actions={<LinkButton href="/trips/new" icon={Plus}>New trip</LinkButton>}
           copy="Open a trip, compare dates, or find a destination without changing the globe selection."
@@ -71,7 +71,6 @@ export function Trips() {
           title="Trips"
         />
 
-        {loading ? <RequestSurface noun="trips" state="loading" /> : null}
         {!loading && error ? <RequestSurface error={error} noun="trips" onRetry={loadTrips} state="error" /> : null}
         {!loading && !error ? (
           <>

@@ -151,4 +151,12 @@ Technical map/provider data belongs in collapsed advanced details.
 - Color must not be the only meaning indicator.
 - Buttons must have visible labels or accessible labels.
 - Text must fit within controls across mobile and desktop widths.
-- Loading, empty, error, permission, offline, and provider-unavailable states must use the shared system surfaces.
+- Empty, error, permission, offline, and provider-unavailable states use the
+  shared system surface: a panel with an icon, a heading, and one action.
+- Waiting is not one of them. A wait is shown on the top edge of the workspace
+  as a 2px progress line, never as a panel. Loading used to borrow the error
+  panel, which made every fetch look like a status report and left a 480px box
+  that jumped when the content arrived.
+- Do not show a blocking screen for a wait that is normally under a second.
+  Render the chrome, which does not depend on the answer, and let the line carry
+  the wait.

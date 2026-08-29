@@ -54,14 +54,13 @@ export function TripFormPage({ tripId }: { tripId?: string }) {
   const backHref = tripId ? `/trips/${tripId}` : "/globe";
   return (
     <AuthGuard>
-      <Shell currentTrip={trip}>
+      <Shell busy={loading} currentTrip={trip}>
         <PageHeading
           actions={<LinkButton href={backHref} icon={ArrowLeft} variant="secondary">Back</LinkButton>}
           copy="Keep dates, location, timezone, and trip defaults aligned with the timeline."
           eyebrow={tripId ? "Trip settings" : "New trip"}
           title={tripId ? trip?.title ?? "Edit trip" : "Create a trip"}
         />
-        {loading ? <RequestSurface noun="trip" state="loading" /> : null}
         {!loading && error ? <RequestSurface error={error} noun="trip" state="error" /> : null}
         {!loading && !error && (!tripId || trip) ? (
           trip?.access_role === "reader" ? <RequestSurface noun="editable trip" state="empty" /> : (

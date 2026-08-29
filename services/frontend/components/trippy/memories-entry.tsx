@@ -49,8 +49,7 @@ export function MemoriesEntry() {
 
   return (
     <AuthGuard>
-      <Shell>
-        {loading ? <RequestSurface noun="memories" state="loading" /> : null}
+      <Shell busy={loading}>
         {!loading && error ? (
           <RequestSurface error={error} noun="memories" onRetry={() => void resolveTrip()} state="error" />
         ) : null}
