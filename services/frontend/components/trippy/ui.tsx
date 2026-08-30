@@ -35,7 +35,7 @@ import {
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import type { AnchorHTMLAttributes, ButtonHTMLAttributes, MouseEvent, ReactNode } from "react";
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, CSSProperties, MouseEvent, ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -195,21 +195,31 @@ function ProfileMenu({ initials, name, compact = false }: { initials: string; na
   );
 }
 
+/** Which nav entry owns the current path. Shared by the sidebar and the phone
+ *  tab bar so the two can never disagree about where you are. */
+function isNavItemActive(label: string, href: string, pathname: string) {
+  if (label === "Globe") {
+    return pathname === "/globe" || pathname === "/dashboard";
+  }
+  if (label === "Trips") {
+    return pathname === href || (pathname.startsWith(`${href}/`) && !pathname.endsWith("/memories"));
+  }
+  if (label === "Memories") {
+    return pathname.endsWith("/memories");
+  }
+  return pathname === href;
+}
+
 function AppNavigation({ onNavigate, currentTripId }: { onNavigate?: () => void; currentTripId?: string }) {
   const pathname = usePathname();
 
   return (
     <nav aria-label="Trippy navigation" className={styles.nav}>
       {navigation(currentTripId).map(({ label, icon: Icon, href }) => {
-        const active = label === "Globe"
-          ? pathname === "/globe" || pathname === "/dashboard"
-          : label === "Trips"
-              ? pathname === href || (pathname.startsWith(`${href}/`) && !pathname.endsWith("/memories"))
-              : label === "Memories"
-                ? pathname.endsWith("/memories")
-                : pathname === href;
+        const active = isNavItemActive(label, href, pathname);
         return (
           <Link
+            aria-current={active ? "page" : undefined}
             className={`${styles.navItem} ${active ? styles.navItemActive : ""}`}
             href={href}
             key={label}
@@ -217,6 +227,45 @@ function AppNavigation({ onNavigate, currentTripId }: { onNavigate?: () => void;
           >
             <Icon aria-hidden="true" size={18} />
             {label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+/**
+ * Phone navigation. Floats above the content so every section is one thumb
+ * away, and marks the active tab with a rail segment that travels to it: the
+ * same figure as the loading line and the timeline rail.
+ */
+function MobileTabBar({ currentTripId }: { currentTripId?: string }) {
+  const pathname = usePathname();
+  const items = navigation(currentTripId);
+  const activeIndex = items.findIndex(({ label, href }) => isNavItemActive(label, href, pathname));
+
+  return (
+    <nav aria-label="Trippy sections" className={styles.tabBar}>
+      <span
+        aria-hidden="true"
+        className={styles.tabBarRail}
+        style={{
+          "--tab-count": items.length,
+          "--tab-index": Math.max(activeIndex, 0),
+          opacity: activeIndex < 0 ? 0 : 1,
+        } as CSSProperties}
+      />
+      {items.map(({ label, icon: Icon, href }) => {
+        const active = isNavItemActive(label, href, pathname);
+        return (
+          <Link
+            aria-current={active ? "page" : undefined}
+            className={`${styles.tabBarItem} ${active ? styles.tabBarItemActive : ""}`}
+            href={href}
+            key={label}
+          >
+            <Icon aria-hidden="true" size={20} />
+            <span>{label}</span>
           </Link>
         );
       })}
@@ -471,28 +520,31 @@ export function Shell({
 
         <div className={styles.workspace}>
           <div className={styles.mobileBar}>
-            <IconButton label="Open navigation" icon={Menu} onClick={() => setDrawerOpen(true)} />
+            {/* Tablets open the drawer from here. Phones navigate from the tab
+                bar instead, so this is hidden at the phone breakpoint. */}
+            <span className={styles.mobileMenuButton}>
+              <IconButton label="Open navigation" icon={Menu} onClick={() => setDrawerOpen(true)} />
+            </span>
             <Brand />
             <ProfileMenu compact initials={initials} name={displayName} />
           </div>
 
-          {drawerOpen ? (
-            <>
-              <button
-                aria-label="Close navigation"
-                className={styles.mobileOverlay}
-                onClick={() => setDrawerOpen(false)}
-                type="button"
-              />
-              <aside className={styles.mobileDrawer}>
-                <div className={styles.mobileDrawerHeader}>
-                  <Brand />
-                  <IconButton label="Close navigation" icon={X} onClick={() => setDrawerOpen(false)} />
-                </div>
-                <AppNavigation currentTripId={currentTrip?.id ?? navTripId} onNavigate={() => setDrawerOpen(false)} />
-              </aside>
-            </>
-          ) : null}
+          {/* Kept mounted rather than conditionally rendered so it can animate
+              out as well as in. CSS hides it from the tab order when closed. */}
+          <button
+            aria-label="Close navigation"
+            className={`${styles.mobileOverlay} ${drawerOpen ? styles.mobileOverlayOpen : ""}`}
+            onClick={() => setDrawerOpen(false)}
+            tabIndex={drawerOpen ? undefined : -1}
+            type="button"
+          />
+          <aside className={`${styles.mobileDrawer} ${drawerOpen ? styles.mobileDrawerOpen : ""}`}>
+            <div className={styles.mobileDrawerHeader}>
+              <Brand />
+              <IconButton label="Close navigation" icon={X} onClick={() => setDrawerOpen(false)} />
+            </div>
+            <AppNavigation currentTripId={currentTrip?.id ?? navTripId} onNavigate={() => setDrawerOpen(false)} />
+          </aside>
 
           <header className={styles.topbar}>
             <PrivateSearch />
@@ -503,6 +555,8 @@ export function Shell({
           </header>
 
           <main className={`${styles.content} ${fullBleed ? styles.contentFullBleed : ""}`}>{children}</main>
+
+          <MobileTabBar currentTripId={currentTrip?.id ?? navTripId} />
         </div>
       </div>
     </div>

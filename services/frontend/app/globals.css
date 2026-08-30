@@ -16,6 +16,13 @@
   --danger-soft: #fee2e2;
   --success: #16a34a;
   --success-soft: #dcfce7;
+
+  /* Mirrors the trippy motion tokens so the landing and the legacy shell move
+     on the same curve. See components/trippy/ui.module.css. */
+  --trippy-ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+  --trippy-motion-fast: 140ms;
+  --trippy-motion-base: 220ms;
+  --trippy-motion-slow: 320ms;
 }
 
 * {
@@ -575,7 +582,10 @@ textarea {
   font-size: 0.95rem;
   font-weight: 650;
   cursor: pointer;
-  transition: transform 120ms ease, background-color 120ms ease, border-color 120ms ease;
+  transition:
+    transform var(--trippy-motion-fast) var(--trippy-ease),
+    background-color var(--trippy-motion-fast) var(--trippy-ease),
+    border-color var(--trippy-motion-fast) var(--trippy-ease);
 }
 
 .button:hover,
@@ -2263,7 +2273,9 @@ textarea {
   opacity: 0;
   transform: translate(-50%, 4px);
   pointer-events: none;
-  transition: opacity 120ms ease, transform 120ms ease;
+  transition:
+    opacity var(--trippy-motion-fast) var(--trippy-ease),
+    transform var(--trippy-motion-fast) var(--trippy-ease);
 }
 
 .timeline-marker-tooltip.is-visible {
@@ -2860,9 +2872,9 @@ textarea {
   background: var(--surface);
   color: var(--text-primary);
   transition:
-    border-color 0.18s ease,
-    box-shadow 0.18s ease,
-    background-color 0.18s ease;
+    border-color var(--trippy-motion-fast) var(--trippy-ease),
+    box-shadow var(--trippy-motion-fast) var(--trippy-ease),
+    background-color var(--trippy-motion-fast) var(--trippy-ease);
 }
 
 .field-control:focus-within {
@@ -3466,6 +3478,24 @@ textarea {
   .loading-card-pulse {
     animation: none;
     opacity: 0.85;
+  }
+
+  /* These four move or fade and had no reduced-motion cover. The .button lift
+     is the notable one: ui.module.css suppresses its own .button, but this is
+     a separate rule and kept animating. */
+  .button,
+  .quick-action,
+  .link-button,
+  .field-control,
+  .timeline-marker-tooltip {
+    transition: none;
+  }
+
+  .button:hover,
+  .quick-action:hover,
+  .trip-card:hover,
+  .nav-link:hover {
+    transform: none;
   }
 }
 

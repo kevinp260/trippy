@@ -538,7 +538,9 @@
   color: white;
   cursor: pointer;
   transform: translate(-50%, -50%);
-  transition: opacity 150ms ease, transform 150ms ease;
+  transition:
+    opacity var(--trippy-motion-fast) var(--trippy-ease),
+    transform var(--trippy-motion-fast) var(--trippy-ease);
 }
 
 .destinationMarker > span {
@@ -1873,7 +1875,7 @@ button.textLink {
   min-height: 70px;
   padding: 9px 11px;
   border-radius: 8px;
-  transition: background-color 140ms ease;
+  transition: background-color var(--trippy-motion-fast) var(--trippy-ease);
 }
 
 /* Always-on affordance rather than a hover-only reveal, which does not exist
@@ -2764,7 +2766,7 @@ button.textLink {
   color: white;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 150ms ease;
+  transition: opacity var(--trippy-motion-fast) var(--trippy-ease);
 }
 
 .mediaPreviewButton:hover .mediaExpandHint,
@@ -3492,6 +3494,37 @@ button.textLink {
   background: var(--trippy-surface);
 }
 
+/* Modals are mounted on open and removed on close, so only the entrance can be
+   animated without restructuring six call sites. @starting-style gives that
+   with no JavaScript; browsers without it get today's instant appearance. */
+@starting-style {
+  .v2ModalOverlay {
+    opacity: 0;
+  }
+
+  .v2Modal {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.v2ModalOverlay {
+  transition: opacity var(--trippy-motion-base) var(--trippy-ease);
+}
+
+.v2Modal {
+  transition:
+    opacity var(--trippy-motion-base) var(--trippy-ease),
+    transform var(--trippy-motion-base) var(--trippy-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v2ModalOverlay,
+  .v2Modal {
+    transition: none;
+  }
+}
+
 .v2Modal h2,
 .v2Modal p {
   margin: 0;
@@ -4041,5 +4074,9 @@ button.textLink {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .destinationMarker { transition: none; }
+  .destinationMarker,
+  .realTimelineCard,
+  .mediaExpandHint {
+    transition: none;
+  }
 }
