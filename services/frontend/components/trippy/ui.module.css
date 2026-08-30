@@ -36,9 +36,10 @@
   --trippy-motion-base: 220ms;
   --trippy-motion-slow: 320ms;
 
-  /* What the floating tab bar occupies on phones: its height, its offset from
-     the bottom, a gap, and the home indicator. Content clears it with this. */
-  --trippy-tabbar-space: calc(58px + 10px + 12px + env(safe-area-inset-bottom, 0px));
+  /* What the phone tab dock occupies. Zero until the phone breakpoint turns
+     the dock on, so layouts can add it unconditionally and get nothing on the
+     widths that have no bar. */
+  --trippy-tabbar-space: 0px;
 
   min-height: 100vh;
   background: var(--trippy-bg);
@@ -203,6 +204,10 @@
   color: var(--trippy-muted);
   font-weight: 700;
   text-align: left;
+}
+
+.navItem:active {
+  background: var(--trippy-surface-subtle);
 }
 
 .navItemActive {
@@ -444,7 +449,8 @@
   cursor: pointer;
 }
 
-.profileMenuItem:hover {
+.profileMenuItem:hover,
+.profileMenuItem:active {
   background: var(--trippy-surface-subtle);
 }
 
@@ -468,7 +474,7 @@
   display: none;
 }
 
-.tabBar {
+.tabDock {
   display: none;
 }
 
@@ -621,7 +627,8 @@
   color: white;
 }
 
-.buttonPrimary:hover {
+.buttonPrimary:hover,
+.buttonPrimary:active {
   background: var(--trippy-primary-active);
 }
 
@@ -633,7 +640,9 @@
 }
 
 .buttonSecondary:hover,
-.iconButton:hover {
+.buttonSecondary:active,
+.iconButton:hover,
+.iconButton:active {
   border-color: #b5c7cb;
   background: var(--trippy-surface-subtle);
 }
@@ -839,7 +848,9 @@
 }
 
 .resourceRow > a:hover,
+.resourceRow > a:active,
 .resourceRow > button:hover,
+.resourceRow > button:active,
 .resourceRow > a:focus-visible,
 .resourceRow > button:focus-visible {
   outline: none;
@@ -1928,7 +1939,7 @@
   .mobileBar,
   .mobileOverlay,
   .mobileDrawer,
-  .tabBar,
+  .tabDock,
   .routeProgress {
     display: none !important;
   }
@@ -1944,7 +1955,7 @@
   .iconButton,
   .toggle::after,
   .segment,
-  .tabBarRail,
+  .tabBarPill,
   .tabBarItem svg,
   .mobileOverlay,
   .mobileDrawer {
@@ -1963,21 +1974,50 @@
     display: none;
   }
 
-  /* Floating rather than docked: inset from the edges, clear of the home
-     indicator, above the content it scrolls over. z-index 25 puts it over the
+  /* The dock spans the full width so a tap in the gap beside or below the
+     floating bar cannot reach the page underneath. z-index 25 puts it over the
      page and under every modal (30), so full-screen dialogs still cover it. */
-  .tabBar {
+  .root {
+    /* The bar, the dock's padding above and below it, a little breathing room,
+       and the home indicator. */
+    --trippy-tabbar-space: calc(58px + 32px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .tabDock {
     position: fixed;
-    right: 12px;
-    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
-    left: 12px;
+    right: 0;
+    bottom: 0;
+    left: 0;
     z-index: 25;
+    display: block;
+    padding: 14px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Blurs and fades whatever passes behind the bar, so the bar reads as chrome
+     rather than another card in the page, and so a page whose background ends
+     partway down does not show a hard seam beside it. Masked at the top so the
+     effect dissolves instead of drawing an edge of its own. Kept on this layer
+     rather than the bar, which stays opaque and crisp. */
+  .tabDock::before {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, var(--trippy-bg) 38%, rgba(247, 249, 252, 0));
+    content: "";
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    mask-image: linear-gradient(to top, #000 58%, transparent);
+    -webkit-mask-image: linear-gradient(to top, #000 58%, transparent);
+    pointer-events: none;
+  }
+
+  .tabBar {
+    position: relative;
     display: grid;
     grid-auto-columns: 1fr;
     grid-auto-flow: column;
     align-items: stretch;
     min-height: 58px;
-    padding: 6px 6px 4px;
+    padding: 6px;
     border: 1px solid var(--trippy-border);
     /* 20px, not the standard 8px. At 8px a detached bar reads as a card that
        slipped down the page rather than a floating control. */
@@ -1986,16 +2026,19 @@
     box-shadow: var(--trippy-shadow);
   }
 
-  /* One segment sized to a tab, moved rather than redrawn, so the marker
-     travels along the bar the way the loading line travels the top edge. */
-  .tabBarRail {
+  /* The active tab is filled rather than underlined: the same soft fill and
+     text colour the sidebar uses for its active item, so the two navigations
+     mark "you are here" the same way. Inset by the bar's padding, so unlike
+     the rule it replaces it never reaches the 20px corners and cannot overhang
+     the first or last tab. It still slides between tabs. */
+  .tabBarPill {
     position: absolute;
-    top: 0;
+    top: 6px;
+    bottom: 6px;
     left: 6px;
     width: calc((100% - 12px) / var(--tab-count, 4));
-    height: 2px;
-    border-radius: 0 0 2px 2px;
-    background: var(--trippy-primary);
+    border-radius: 14px;
+    background: var(--trippy-primary-soft);
     transform: translateX(calc(100% * var(--tab-index, 0)));
     transition:
       transform var(--trippy-motion-base) var(--trippy-ease),
@@ -2003,11 +2046,13 @@
   }
 
   .tabBarItem {
+    position: relative;
+    z-index: 1;
     display: grid;
     justify-items: center;
     align-content: center;
     gap: 4px;
-    min-height: 48px;
+    min-height: 46px;
     padding: 4px 2px;
     border-radius: 14px;
     color: var(--trippy-muted);
@@ -2033,9 +2078,8 @@
     padding-bottom: var(--trippy-tabbar-space);
   }
 
-  .content.contentFullBleed {
-    padding-bottom: var(--trippy-tabbar-space);
-  }
+  /* .contentFullBleed keeps padding: 0. The globe page's own stage carries the
+     clearance instead, so its background reaches under the bar. */
 
   .buttonCompact {
     width: 34px;

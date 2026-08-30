@@ -143,15 +143,25 @@ mirrored on `:root` in `app/globals.css`:
   from the edges, clears the home indicator with `env(safe-area-inset-bottom)`,
   and sits at `z-index: 25` — above the page, below every modal, so full-screen
   dialogs and the media viewer still cover it.
-- Pages clear it with `--trippy-tabbar-space`. Any new full-height or
-  full-bleed layout must apply that padding or content will hide behind the bar.
-- The active tab is marked by a rail segment that travels to it, the same figure
-  as the loading line and the timeline rail. Colour is never the only signal:
-  `aria-current="page"` carries it too.
+- The bar sits inside a full-width dock. A floating bar leaves gaps at its
+  sides and below it, and a tap in one of those gaps would otherwise reach the
+  page underneath; the dock catches them.
+- Pages clear it with `--trippy-tabbar-space`, which is `0` above the phone
+  breakpoint so a layout can add it unconditionally. A page that paints its own
+  background must apply the clearance to *that* element, not to the content
+  wrapper, or its background stops above the bar and leaves a visible seam.
+- The active tab is filled, using the same soft fill and text colour the sidebar
+  uses for its active item, so both navigations mark "you are here" the same
+  way. It slides between tabs. Colour is never the only signal: `aria-current`
+  carries it too.
 - The bar is the one component that uses a 20px radius rather than the standard
   8px. This is the "specific functional reason" the radius rule allows: at 8px a
-  detached bar reads as a card that slipped down the page. It is opaque, not
-  glass, because glass stays restricted to map and globe overlays.
+  detached bar reads as a card that slipped down the page. The bar itself stays
+  opaque.
+- The dock is the one place outside a map or globe that uses a blur. It is on
+  the dock, never the bar, and exists to separate chrome from content: page
+  elements passing behind are blurred and faded, and the effect is masked at the
+  top so it dissolves rather than drawing an edge of its own.
 
 ## Components
 

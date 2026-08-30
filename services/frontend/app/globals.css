@@ -30,6 +30,11 @@
 }
 
 html {
+  /* The browser's own tap flash draws a translucent rectangle over the border
+     box, ignoring the radius, so it never matches the control it is
+     highlighting. Removed in favour of the :active states below, which touch
+     honours and which follow the shapes we actually drew. */
+  -webkit-tap-highlight-color: transparent;
   font-family: var(--font-inter), Inter, system-ui, sans-serif;
   background: var(--background);
 }
@@ -586,6 +591,13 @@ textarea {
     transform var(--trippy-motion-fast) var(--trippy-ease),
     background-color var(--trippy-motion-fast) var(--trippy-ease),
     border-color var(--trippy-motion-fast) var(--trippy-ease);
+}
+
+.button:active,
+.quick-action:active,
+.link-button:active {
+  transform: translateY(0);
+  filter: brightness(0.96);
 }
 
 .button:hover,

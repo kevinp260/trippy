@@ -3747,7 +3747,10 @@ button.textLink {
     flex-direction: column;
     gap: 14px;
     overflow: visible;
-    padding: 16px 14px 28px;
+    /* Reaches under the tab dock rather than stopping short of it. The stage
+       carries the globe page's gradient, so ending it above the bar left the
+       bar sitting on a seam between that gradient and the page background. */
+    padding: 16px 14px calc(28px + var(--trippy-tabbar-space, 0px));
   }
   .dashboardHeroCopy {
     position: static;
