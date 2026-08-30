@@ -121,6 +121,26 @@
   display: none;
 }
 
+/* The globe owns its gestures.
+
+   Dashboard mode disables MapLibre's dragPan and drives the orbit from its own
+   pointer handlers, but MapLibre only sets touch-action when dragPan is on, so
+   nothing here claimed the touch. The browser took it for a page scroll a few
+   pixels in, fired pointercancel, and the orbit stopped dead: a swipe moved the
+   globe a little and then needed lifting and repeating. It also meant a
+   downward drag on the globe triggered pull-to-refresh.
+
+   Scoped to the dashboard globe, so the rest of the page scrolls and refreshes
+   normally. Pinch still works: touch-action: none hands every touch to
+   MapLibre's touchZoomRotate rather than to the browser. */
+.providerFrame.dashboardGlobeProvider,
+.dashboardGlobeProvider .maplibreCanvas,
+.dashboardGlobeProvider :global(.maplibregl-canvas-container),
+.dashboardGlobeProvider :global(.maplibregl-canvas) {
+  touch-action: none;
+  overscroll-behavior: contain;
+}
+
 .providerFrame.dashboardGlobeProvider {
   left: 0;
   background: transparent;
