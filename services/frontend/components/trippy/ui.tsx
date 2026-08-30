@@ -245,31 +245,36 @@ function MobileTabBar({ currentTripId }: { currentTripId?: string }) {
   const activeIndex = items.findIndex(({ label, href }) => isNavItemActive(label, href, pathname));
 
   return (
-    <nav aria-label="Trippy sections" className={styles.tabBar}>
-      <span
-        aria-hidden="true"
-        className={styles.tabBarRail}
-        style={{
-          "--tab-count": items.length,
-          "--tab-index": Math.max(activeIndex, 0),
-          opacity: activeIndex < 0 ? 0 : 1,
-        } as CSSProperties}
-      />
-      {items.map(({ label, icon: Icon, href }) => {
-        const active = isNavItemActive(label, href, pathname);
-        return (
-          <Link
-            aria-current={active ? "page" : undefined}
-            className={`${styles.tabBarItem} ${active ? styles.tabBarItemActive : ""}`}
-            href={href}
-            key={label}
-          >
-            <Icon aria-hidden="true" size={20} />
-            <span>{label}</span>
-          </Link>
-        );
-      })}
-    </nav>
+    /* The dock spans the full width beneath the bar. It exists so taps in the
+       gaps around a floating bar cannot reach whatever is underneath, and it
+       carries the blur that separates the bar from the page. */
+    <div className={styles.tabDock}>
+      <nav aria-label="Trippy sections" className={styles.tabBar}>
+        <span
+          aria-hidden="true"
+          className={styles.tabBarPill}
+          style={{
+            "--tab-count": items.length,
+            "--tab-index": Math.max(activeIndex, 0),
+            opacity: activeIndex < 0 ? 0 : 1,
+          } as CSSProperties}
+        />
+        {items.map(({ label, icon: Icon, href }) => {
+          const active = isNavItemActive(label, href, pathname);
+          return (
+            <Link
+              aria-current={active ? "page" : undefined}
+              className={`${styles.tabBarItem} ${active ? styles.tabBarItemActive : ""}`}
+              href={href}
+              key={label}
+            >
+              <Icon aria-hidden="true" size={20} />
+              <span>{label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
   );
 }
 
