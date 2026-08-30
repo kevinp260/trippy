@@ -472,7 +472,11 @@
   display: none;
 }
 
-.mobileOverlay {
+/* Both are display:none until the tablet breakpoint turns them on. The drawer
+   needs this explicitly: it is always mounted now, so without a base rule it
+   sat in the desktop flow as an invisible block above the topbar. */
+.mobileOverlay,
+.mobileDrawer {
   display: none;
 }
 
