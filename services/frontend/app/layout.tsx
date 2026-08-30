@@ -35,6 +35,10 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: "#0788b7",
+  // Required for env(safe-area-inset-*) to resolve to anything but zero. The
+  // phone tab bar needs it to clear the home indicator, and it also switches on
+  // the safe-area padding already written for the full-screen dialogs.
+  viewportFit: "cover",
 };
 
 export default function RootLayout({

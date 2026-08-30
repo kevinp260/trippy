@@ -115,6 +115,44 @@ Hero heading:  40–48px
 
 Do not scale font size with viewport width. Letter spacing stays at `0`.
 
+## Motion
+
+Four tokens, defined on `.root` in `components/trippy/ui.module.css` and
+mirrored on `:root` in `app/globals.css`:
+
+```txt
+--trippy-ease:        cubic-bezier(0.2, 0.7, 0.3, 1)
+--trippy-motion-fast: 140ms   hover and press colour changes
+--trippy-motion-base: 220ms   popovers, tab indicator, segmented controls
+--trippy-motion-slow: 320ms   drawer, modals, scrims
+```
+
+- One curve. It is the one the landing page load sequence already used, so the
+  product moves a single way rather than several.
+- Three durations, not five. Before this the app had 120/140/150/160/180ms —
+  five names for one perceived speed — and no token at all.
+- Do not hardcode a duration or an easing in a `transition`. Longer, staged
+  animations (the landing sequence, the loading line) keep their own timings.
+- Every transition must be covered by `prefers-reduced-motion: reduce`. Anything
+  that moves or fades needs it, not just the obvious ones.
+
+## Navigation
+
+- Desktop and tablet use the sidebar; below 860px it collapses to a drawer.
+- **Phones (≤640px) use a floating bottom tab bar** and no drawer. It is inset
+  from the edges, clears the home indicator with `env(safe-area-inset-bottom)`,
+  and sits at `z-index: 25` — above the page, below every modal, so full-screen
+  dialogs and the media viewer still cover it.
+- Pages clear it with `--trippy-tabbar-space`. Any new full-height or
+  full-bleed layout must apply that padding or content will hide behind the bar.
+- The active tab is marked by a rail segment that travels to it, the same figure
+  as the loading line and the timeline rail. Colour is never the only signal:
+  `aria-current="page"` carries it too.
+- The bar is the one component that uses a 20px radius rather than the standard
+  8px. This is the "specific functional reason" the radius rule allows: at 8px a
+  detached bar reads as a card that slipped down the page. It is opaque, not
+  glass, because glass stays restricted to map and globe overlays.
+
 ## Components
 
 - Use Lucide as the icon set.
