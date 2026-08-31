@@ -282,12 +282,25 @@ def _sync_single_plan(plan: TimelinePlan) -> None:
 
 
 def sync_plan_occurrences(plan: TimelinePlan) -> None:
-    plan = TimelinePlan.objects.prefetch_related("legs", "timeline_items").get(
+    # A local copy, prefetched the way the sync helpers below want to read it.
+    # The caller keeps its own handle on the same row.
+    synced = TimelinePlan.objects.prefetch_related("legs", "timeline_items").get(
         id=plan.id
     )
-    if plan.type in TRAVEL_TYPES:
-        _sync_travel_plan(plan)
-    elif plan.type == TimelinePlan.ItemType.HOTEL:
-        _sync_hotel_plan(plan)
+    if synced.type in TRAVEL_TYPES:
+        _sync_travel_plan(synced)
+    elif synced.type == TimelinePlan.ItemType.HOTEL:
+        _sync_hotel_plan(synced)
     else:
-        _sync_single_plan(plan)
+        _sync_single_plan(synced)
+
+    # The occurrences were just rewritten against that copy, so the caller's
+    # instance still describes the plan as it was. A request arriving through
+    # the viewset carries a prefetched `timeline_items` loaded before this ran,
+    # and anything reading it inside the same save sees the old occurrence set.
+    #
+    # DRF clears that cache itself, but only after `serializer.save()` returns,
+    # which is too late for work happening within `update()`. Adding a return
+    # leg failed exactly there: placement validation could not see the new
+    # occurrences and rejected valid placements as unavailable.
+    plan.refresh_from_db()

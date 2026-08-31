@@ -1744,3 +1744,84 @@ def test_transfer_plan_preserves_manual_maps_url_with_known_places():
     body = response.json()
     assert body["maps_url"] == manual_url
     assert body["timeline_items"][0]["maps_url"] == manual_url
+
+
+@pytest.mark.django_db
+def test_adding_a_return_leg_accepts_placements_for_the_new_occurrences():
+    """Adding a second leg to a saved flight must not reject its placements.
+
+    The plan arrives from the viewset with `timeline_items` prefetched. Adding
+    a leg regenerates the occurrences, but `sync_plan_occurrences` works on its
+    own re-fetched copy, so the instance the serializer still holds keeps the
+    prefetch cache it was loaded with. Placement validation read that cache and
+    could not see the return leg's occurrences, rejecting a payload describing
+    the plan the request had just created.
+    """
+    user = User.objects.create_user(username="return-leg", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Spain")
+    client = auth_client(user)
+    base = timezone.now().replace(minute=0, second=0, microsecond=0)
+
+    outbound = client.post(
+        f"/api/v1/trips/{trip.id}/plans/",
+        {
+            "type": "flight",
+            "status": "booked",
+            "legs": [
+                {
+                    "sequence": 0,
+                    "origin_name": "Tirana",
+                    "destination_name": "Madrid",
+                    "depart_at": (base + timedelta(hours=2)).isoformat(),
+                    "arrive_at": (base + timedelta(hours=5)).isoformat(),
+                }
+            ],
+        },
+        format="json",
+    )
+    assert outbound.status_code == 201
+    plan_id = outbound.json()["id"]
+
+    response = client.patch(
+        f"/api/v1/timeline-plans/{plan_id}/",
+        {
+            "legs": [
+                {
+                    "sequence": 0,
+                    "origin_name": "Tirana",
+                    "destination_name": "Madrid",
+                    "depart_at": (base + timedelta(hours=2)).isoformat(),
+                    "arrive_at": (base + timedelta(hours=5)).isoformat(),
+                },
+                {
+                    "sequence": 1,
+                    "origin_name": "Madrid",
+                    "destination_name": "Tirana",
+                    "depart_at": (base + timedelta(days=4, hours=8)).isoformat(),
+                    "arrive_at": (base + timedelta(days=4, hours=11)).isoformat(),
+                },
+            ],
+            "placements": [
+                {"occurrence_kind": "departure", "sequence": 0, "mode": "auto", "anchor_item": None},
+                {"occurrence_kind": "arrival", "sequence": 1, "mode": "auto", "anchor_item": None},
+                {"occurrence_kind": "departure", "sequence": 2, "mode": "auto", "anchor_item": None},
+                {"occurrence_kind": "arrival", "sequence": 3, "mode": "auto", "anchor_item": None},
+            ],
+        },
+        format="json",
+    )
+
+    assert response.status_code == 200, response.json()
+    body = response.json()
+    assert len(body["legs"]) == 2
+    assert TimelineItem.objects.filter(plan_id=plan_id).count() == 4
+
+    # DRF resets the prefetch cache after save, so the response was never the
+    # symptom here; asserted anyway to pin the end state both legs should reach.
+    assert [item["occurrence_kind"] for item in body["timeline_items"]] == [
+        "departure",
+        "arrival",
+        "departure",
+        "arrival",
+    ]
+    assert len(body["placements"]) == 4
