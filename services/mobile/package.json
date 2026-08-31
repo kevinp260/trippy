@@ -1,0 +1,23 @@
+{
+  "name": "trippy-mobile",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Capacitor shell around the Trippy web frontend.",
+  "scripts": {
+    "cap": "cap",
+    "sync": "cap sync android",
+    "open:android": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/app": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/preferences": "^7.0.0",
+    "@capacitor/splash-screen": "^7.0.0",
+    "@capacitor/status-bar": "^7.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.0.0",
+    "typescript": "^5.9.3"
+  }
+}

@@ -104,6 +104,23 @@ services:
     networks:
       - trippy_dev
 
+  # Serves the exported mobile bundle the way the Android shell serves it, so
+  # the native build can be exercised in a desktop browser. Profile-gated: it
+  # is not part of the normal dev stack. Run `make mobile-bundle` first.
+  mobile_preview:
+    image: python:3.12-alpine
+    container_name: trippy_dev_mobile_preview
+    profiles: ["mobile"]
+    restart: unless-stopped
+    command: python /srv/scripts/serve-bundle.py /srv/www 3300
+    volumes:
+      - ./services/mobile/www:/srv/www:ro
+      - ./services/mobile/scripts:/srv/scripts:ro
+    ports:
+      - "127.0.0.1:${MOBILE_PREVIEW_PORT:-3300}:3300"
+    networks:
+      - trippy_dev
+
   # Dev-only mail catcher. Nothing leaves the machine, so verification and
   # reset emails can be opened and read as they will actually arrive.
   mailpit:
