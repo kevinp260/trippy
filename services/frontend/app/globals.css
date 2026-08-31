@@ -17,6 +17,28 @@
   --success: #16a34a;
   --success-soft: #dcfce7;
 
+  /* Mirrors the brandbook palette from components/trippy/ui.module.css, where
+     it is scoped to the Shell's .root. Form styles below are global and can be
+     rendered outside that scope, so the tokens are repeated here rather than
+     inherited. Keep the two lists in step. */
+  --trippy-bg: #f7f9fc;
+  --trippy-surface: #ffffff;
+  --trippy-surface-subtle: #f1f5f9;
+  --trippy-surface-strong: #e6eef5;
+  --trippy-text: #15294b;
+  --trippy-muted: #66758e;
+  --trippy-border: #dbe3ed;
+  --trippy-primary: #0788b7;
+  --trippy-primary-active: #086f9c;
+  --trippy-primary-soft: #e6f5fa;
+  --trippy-success: #1b907b;
+  --trippy-success-soft: #e4f5f0;
+  --trippy-warning: #d97820;
+  --trippy-warning-soft: #fff1e3;
+  --trippy-danger: #b94747;
+  --trippy-danger-soft: #fbe7e7;
+
+
   /* Mirrors the trippy motion tokens so the landing and the legacy shell move
      on the same curve. See components/trippy/ui.module.css. */
   --trippy-ease: cubic-bezier(0.2, 0.7, 0.3, 1);
@@ -285,23 +307,23 @@ textarea {
 
 .map-url-result {
   padding: 8px 10px;
-  border-left: 3px solid var(--warning);
-  background: var(--warning-soft);
-  color: var(--warning);
+  border-left: 3px solid var(--trippy-warning);
+  background: var(--trippy-warning-soft);
+  color: var(--trippy-warning);
   font-size: 12px;
   line-height: 1.45;
 }
 
 .map-url-result.is-success {
-  border-left-color: var(--primary);
-  background: var(--primary-soft);
-  color: var(--primary);
+  border-left-color: var(--trippy-primary);
+  background: var(--trippy-primary-soft);
+  color: var(--trippy-primary);
 }
 
 .map-url-result.is-error {
-  border-left-color: var(--danger);
-  background: var(--danger-soft);
-  color: var(--danger);
+  border-left-color: var(--trippy-danger);
+  background: var(--trippy-danger-soft);
+  color: var(--trippy-danger);
 }
 
 .plan-form-actions {
@@ -353,10 +375,10 @@ textarea {
   width: fit-content;
   min-height: 42px;
   padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-  color: var(--text-secondary);
+  border: 1px solid var(--trippy-border);
+  border-radius: 8px;
+  background: var(--trippy-surface);
+  color: var(--trippy-muted);
   font-size: 0.88rem;
   font-weight: 750;
   cursor: pointer;
@@ -364,20 +386,20 @@ textarea {
 
 .timeline-type-option:hover,
 .timeline-type-option.is-active {
-  border-color: rgba(37, 99, 235, 0.35);
-  background: var(--primary-soft);
-  color: var(--primary);
+  border-color: var(--trippy-primary);
+  background: var(--trippy-primary-soft);
+  color: var(--trippy-primary);
 }
 
 .plan-advanced-details {
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: var(--surface);
+  border: 1px solid var(--trippy-border);
+  border-radius: 8px;
+  background: var(--trippy-surface);
 }
 
 .plan-advanced-details summary {
   padding: 12px 14px;
-  color: var(--text-secondary);
+  color: var(--trippy-muted);
   font-size: 0.86rem;
   font-weight: 800;
   cursor: pointer;
@@ -412,7 +434,7 @@ textarea {
 }
 
 .be-there-offset-row > span {
-  color: var(--text-secondary);
+  color: var(--trippy-muted);
   font-size: 0.76rem;
   font-weight: 800;
 }
@@ -420,19 +442,19 @@ textarea {
 .be-there-offset-row button {
   min-height: 26px;
   padding: 3px 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--trippy-border);
   border-radius: 999px;
-  background: var(--surface);
-  color: var(--text-secondary);
+  background: var(--trippy-surface);
+  color: var(--trippy-muted);
   font-size: 0.76rem;
   font-weight: 800;
   cursor: pointer;
 }
 
 .be-there-offset-row button:hover:not(:disabled) {
-  border-color: rgba(37, 99, 235, 0.35);
-  background: var(--primary-soft);
-  color: var(--primary);
+  border-color: var(--trippy-primary);
+  background: var(--trippy-primary-soft);
+  color: var(--trippy-primary);
 }
 
 .be-there-offset-row button:disabled {
@@ -447,7 +469,7 @@ textarea {
 
 .form-section-intro p {
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--trippy-muted);
   font-size: 0.86rem;
   line-height: 1.45;
 }
@@ -456,18 +478,29 @@ textarea {
   display: grid;
   gap: 16px;
   padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  background: var(--surface-muted);
+  border: 1px solid var(--trippy-border);
+  /* The one standard radius. This was 18px, which read as a different
+     component family from every card elsewhere in the app. */
+  border-radius: 8px;
+  background: var(--trippy-surface-subtle);
 }
 
+/* A field group is the second and last visual level the brandbook allows, and
+   it is expressed with space and a heading rather than another box: it used to
+   draw its own border and surface inside .plan-section-card, which is the
+   card-in-card the brandbook rules out. The rule that separated one group from
+   the next is kept, because a leg needs a visible boundary from the next leg. */
 .plan-field-group {
   display: grid;
   gap: 14px;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
+  padding: 14px 0 0;
+  border-top: 1px solid var(--trippy-border);
+  background: none;
+}
+
+.plan-field-group:first-of-type {
+  padding-top: 0;
+  border-top: none;
 }
 
 .plan-section-heading {
@@ -477,7 +510,7 @@ textarea {
 .plan-section-heading p,
 .plan-field-group-heading p {
   margin: 4px 0 0;
-  color: var(--text-secondary);
+  color: var(--trippy-muted);
   font-size: 0.86rem;
   line-height: 1.45;
 }
@@ -488,7 +521,7 @@ textarea {
 
 .plan-field-group-heading h3 {
   margin: 0;
-  color: var(--text-primary);
+  color: var(--trippy-text);
   font-size: 0.98rem;
   line-height: 1.25;
 }
@@ -503,6 +536,78 @@ textarea {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+}
+
+/* Values already entered on an earlier leg, offered rather than applied. The
+   pill shape marks these as suggestions and not as fields of their own; it is
+   the same shape the be-there offset row uses for the same reason. */
+.value-suggestions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.value-suggestions-label {
+  color: var(--trippy-muted);
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.value-suggestion {
+  min-height: 26px;
+  max-width: 100%;
+  padding: 3px 10px;
+  overflow: hidden;
+  border: 1px solid var(--trippy-border);
+  border-radius: 999px;
+  background: var(--trippy-surface);
+  color: var(--trippy-muted);
+  font-size: 0.76rem;
+  font-weight: 800;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition:
+    border-color var(--trippy-motion-fast) var(--trippy-ease),
+    background var(--trippy-motion-fast) var(--trippy-ease),
+    color var(--trippy-motion-fast) var(--trippy-ease);
+}
+
+.value-suggestion:hover,
+.value-suggestion:active {
+  border-color: var(--trippy-primary);
+  background: var(--trippy-primary-soft);
+  color: var(--trippy-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .value-suggestion {
+    transition: none;
+  }
+}
+
+/* A field plus the suggestions that belong to it, as one grid cell. The chips
+   sit outside the Field's <label> on purpose: a button inside a label takes the
+   label's click and focuses the input instead of firing. */
+.plan-field-stack {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+}
+
+.plan-leg-ticket {
+  display: grid;
+  gap: 10px;
+}
+
+.plan-subgroup-label {
+  color: var(--trippy-muted);
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .plan-section-subgroup {
@@ -522,9 +627,9 @@ textarea {
 }
 
 .plan-section-status-button.is-complete {
-  background: var(--accent-soft);
-  border-color: rgba(13, 148, 136, 0.18);
-  color: var(--accent);
+  background: var(--trippy-success-soft);
+  border-color: var(--trippy-success);
+  color: var(--trippy-success);
 }
 
 .compact-grid {
@@ -2943,45 +3048,6 @@ textarea {
   justify-content: center;
   color: var(--text-secondary);
   pointer-events: none;
-}
-
-.native-date-time-control {
-  grid-template-columns: minmax(0, 1fr) 36px;
-  padding-right: 8px;
-}
-
-.native-date-time-input {
-  color-scheme: light;
-  cursor: pointer;
-}
-
-.native-date-time-input::-webkit-calendar-picker-indicator {
-  display: none;
-}
-
-.native-date-time-input::-webkit-inner-spin-button {
-  display: none;
-}
-
-.native-date-time-button {
-  width: 36px;
-  min-width: 36px;
-  height: 36px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  cursor: pointer;
-  pointer-events: auto;
-}
-
-.native-date-time-button:hover:not(:disabled) {
-  background: var(--surface-muted);
-  color: var(--primary);
-}
-
-.native-date-time-button:disabled {
-  cursor: default;
-  opacity: 0.55;
 }
 
 .select-field-shell {

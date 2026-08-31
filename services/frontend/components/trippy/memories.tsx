@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import type { GlobeResponse, GlobeTrip, MediaAsset, PaginatedResponse, Trip, TripMapDataResponse } from "../../types";
 import { formatDateTimeInput, parseDateTimeInput } from "../../lib/formatters";
 import { prepareMediaUpload } from "../../lib/media-images";
+import { DateTimeInput } from "../forms/field-controls";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import styles from "./styles.module.css";
@@ -513,7 +514,7 @@ export function Memories({ tripId }: { tripId: string }) {
               <h2>Edit media details</h2>
               <label><span>Title</span><input onChange={(event) => setEditTitle(event.target.value)} value={editTitle} /></label>
               <label><span>Place</span><select onChange={(event) => setEditPlace(event.target.value)} value={editPlace}><option value="">Unassigned</option>{mapData.places.map((tripPlace) => <option key={tripPlace.id} value={tripPlace.place.id}>{tripPlace.label || tripPlace.place.name}</option>)}</select></label>
-              <label><span>Captured at</span><input onChange={(event) => setEditCapturedAt(event.target.value)} type="datetime-local" value={editCapturedAt} /></label>
+              <div className={styles.modalField}><span>Captured at</span><DateTimeInput onChange={setEditCapturedAt} value={editCapturedAt} /></div>
               <p>The image file cannot be replaced. Delete this item and upload a new image if the file needs to change.</p>
               {uploadError ? <p className={styles.formError}>{uploadError}</p> : null}
               <div><Button disabled={savingEdit} onClick={() => setEditingMedia(null)} type="button" variant="secondary">Cancel</Button><Button disabled={savingEdit} type="submit">{savingEdit ? "Saving" : "Save details"}</Button></div>
