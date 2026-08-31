@@ -17,7 +17,7 @@ import {
   Heading,
   Popover,
 } from "react-aria-components";
-import { parseDate } from "@internationalized/date";
+import { parseDate, parseDateTime } from "@internationalized/date";
 import type {
   InputHTMLAttributes,
   KeyboardEvent,
@@ -178,6 +178,18 @@ export function DateInput({
   );
 }
 
+/**
+ * Reads a `datetime-local`-shaped string, but does not use a native input.
+ *
+ * `<input type="datetime-local">` takes its field order from the operating
+ * system, ignoring the `I18nProvider` the rest of the app is wrapped in, so it
+ * rendered MM/dd/yyyy beside a `DateInput` showing dd/MM/yyyy on the same page,
+ * with the browser's own popup instead of ours. Built on the same picker as
+ * `DateInput`, it inherits the app locale and calendar.
+ *
+ * The value contract is unchanged — `"YYYY-MM-DDTHH:mm"` in and out — so
+ * `formatDateTimeInput` and `parseDateTimeInput` still apply.
+ */
 export function DateTimeInput({
   value,
   onChange,
@@ -185,45 +197,106 @@ export function DateTimeInput({
   name,
   id,
 }: DatePickerProps) {
-  const inputRef = useRef<HTMLInputElement | null>(null);
-
-  function openNativePicker() {
-    const input = inputRef.current as (HTMLInputElement & { showPicker?: () => void }) | null;
-
-    if (!input || disabled) {
-      return;
+  // `parseDateTime` throws on anything malformed, and a half-typed value is a
+  // normal state for a controlled field, so an unparseable string reads as
+  // empty rather than breaking the render.
+  const parsed = useMemo(() => {
+    if (!value) {
+      return null;
     }
-
-    input.focus();
-
     try {
-      input.showPicker?.();
+      return parseDateTime(value);
     } catch {
-      // Some browsers only allow showPicker from direct user gestures.
+      return null;
     }
+  }, [value]);
+
+  return (
+    <AriaDatePicker
+      className="tripline-aria-picker"
+      granularity="minute"
+      hideTimeZone
+      id={id}
+      isDisabled={disabled}
+      name={name}
+      shouldForceLeadingZeros
+      value={parsed}
+      onChange={(nextValue) => {
+        if (!nextValue) {
+          onChange("");
+          return;
+        }
+        // A minute-granularity value still stringifies with seconds, which the
+        // formatters do not expect; keep it to "YYYY-MM-DDTHH:mm".
+        onChange(nextValue.toString().slice(0, 16));
+      }}
+    >
+      <AriaGroup className="field-control has-icon tripline-aria-picker-group">
+        <AriaDateInput className="tripline-aria-date-input">
+          {(segment) => <DateSegment className="tripline-aria-date-segment" segment={segment} />}
+        </AriaDateInput>
+        <AriaButton className="tripline-aria-picker-button">
+          <CalendarDays size={18} strokeWidth={1.75} />
+        </AriaButton>
+      </AriaGroup>
+      <CalendarPopover />
+    </AriaDatePicker>
+  );
+}
+
+/**
+ * Offers values already entered elsewhere on the same form, as one-tap chips.
+ *
+ * Built for legs of one booking, where the carrier and reference usually repeat
+ * — but a single booking can also be two tickets across four legs, and which
+ * legs pair up is not something the form can know. So nothing is ever filled in
+ * automatically: the values are offered, and the choice stays with the person
+ * who has the tickets in front of them.
+ *
+ * Renders nothing once the field has a value, so it never competes with what is
+ * already there.
+ */
+export function ValueSuggestions({
+  value,
+  suggestions,
+  onSelect,
+  label = "Use again",
+}: {
+  value: string;
+  suggestions: string[];
+  onSelect: (next: string) => void;
+  label?: string;
+}) {
+  const options = useMemo(() => {
+    const seen = new Set<string>();
+    return suggestions
+      .map((entry) => entry.trim())
+      .filter((entry) => {
+        if (!entry || seen.has(entry.toLowerCase())) {
+          return false;
+        }
+        seen.add(entry.toLowerCase());
+        return true;
+      });
+  }, [suggestions]);
+
+  if (value.trim() || options.length === 0) {
+    return null;
   }
 
   return (
-    <div className="field-control has-icon native-date-time-control">
-      <input
-        ref={inputRef}
-        className="field-input native-date-time-input"
-        disabled={disabled}
-        id={id}
-        name={name}
-        type="datetime-local"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      />
-      <button
-        aria-label="Open date and time picker"
-        className="field-control-icon native-date-time-button"
-        disabled={disabled}
-        type="button"
-        onClick={openNativePicker}
-      >
-        <CalendarDays size={18} strokeWidth={1.75} />
-      </button>
+    <div className="value-suggestions">
+      <span className="value-suggestions-label">{label}</span>
+      {options.map((option) => (
+        <button
+          key={option}
+          className="value-suggestion"
+          type="button"
+          onClick={() => onSelect(option)}
+        >
+          {option}
+        </button>
+      ))}
     </div>
   );
 }

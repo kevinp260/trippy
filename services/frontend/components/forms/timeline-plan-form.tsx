@@ -39,6 +39,7 @@ import {
   SelectInput,
   TextInput,
   TextareaInput,
+  ValueSuggestions,
 } from "./field-controls";
 import { TimezoneField } from "./timezone-field";
 import {
@@ -280,6 +281,22 @@ function blankLeg(sequence: number, source?: Partial<LegValues>): LegValues {
     reference_code: source?.reference_code ?? "",
     timezone: source?.timezone ?? "",
   };
+}
+
+/**
+ * Values used on legs before this one, for the suggestion chips.
+ *
+ * Earlier legs only, deliberately. A four-leg booking is usually two tickets,
+ * so by leg 3 the first ticket's carrier is still on offer and the person can
+ * pick the right one; nothing is applied for them, because the form cannot know
+ * which legs pair up.
+ */
+function earlierLegValues(
+  legs: LegValues[],
+  index: number,
+  field: "provider_name" | "reference_code",
+) {
+  return legs.slice(0, index).map((leg) => leg[field]);
 }
 
 function resequenceLegs(legs: LegValues[]) {
@@ -1203,19 +1220,38 @@ export function TimelinePlanForm({
                     </Field>
                   </div>
                 </details>
-                <div className="field-pair-row field-full">
-                  <Field label="Provider">
-                    <TextInput
-                      value={leg.provider_name}
-                      onChange={(event) => updateLeg(index, "provider_name", event.target.value)}
-                    />
-                  </Field>
-                  <Field label="Reference code">
-                    <TextInput
-                      value={leg.reference_code}
-                      onChange={(event) => updateLeg(index, "reference_code", event.target.value)}
-                    />
-                  </Field>
+                {/* Secondary under the brandbook's timeline hierarchy: the
+                    route and its timing come first, the ticket identifies it. */}
+                <div className="plan-leg-ticket field-full">
+                  <span className="plan-subgroup-label">Ticket</span>
+                  <div className="field-pair-row">
+                    <div className="plan-field-stack">
+                      <Field label="Provider">
+                        <TextInput
+                          value={leg.provider_name}
+                          onChange={(event) => updateLeg(index, "provider_name", event.target.value)}
+                        />
+                      </Field>
+                      <ValueSuggestions
+                        suggestions={earlierLegValues(legs, index, "provider_name")}
+                        value={leg.provider_name}
+                        onSelect={(next) => updateLeg(index, "provider_name", next)}
+                      />
+                    </div>
+                    <div className="plan-field-stack">
+                      <Field label="Reference code">
+                        <TextInput
+                          value={leg.reference_code}
+                          onChange={(event) => updateLeg(index, "reference_code", event.target.value)}
+                        />
+                      </Field>
+                      <ValueSuggestions
+                        suggestions={earlierLegValues(legs, index, "reference_code")}
+                        value={leg.reference_code}
+                        onSelect={(next) => updateLeg(index, "reference_code", next)}
+                      />
+                    </div>
+                  </div>
                 </div>
               </PlanFieldGroup>
             ))}

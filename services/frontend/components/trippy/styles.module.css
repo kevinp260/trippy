@@ -2967,7 +2967,10 @@ button.textLink {
   line-height: 1.4;
 }
 
-.mediaEditModal label {
+.mediaEditModal label,
+/* The date picker is a composite widget with its own button, so it cannot sit
+   inside a <label> — the label would forward the button's click to the input. */
+.mediaEditModal .modalField {
   display: grid;
   gap: 6px;
   color: var(--trippy-muted);
@@ -3442,21 +3445,32 @@ button.textLink {
   border-top: 0;
 }
 
+/* Embedded, the section above is flattened to a rule, so a filled group is the
+   only box on screen and marks one leg from the next. It states its own border
+   and padding rather than relying on the global rule, which describes the
+   standalone form where the section is the card and groups stay flat. */
 .trippyFormBridge :global(.trippy-embedded-form .plan-field-group) {
-  border-color: var(--trippy-border);
+  padding: 14px;
+  border: 1px solid var(--trippy-border);
   background: var(--trippy-surface-subtle);
   box-shadow: none;
+}
+
+.trippyFormBridge :global(.trippy-embedded-form .plan-field-group:first-of-type) {
+  padding-top: 14px;
 }
 
 .trippyFormBridge :global(.form-card) {
   padding: 18px;
 }
 
+/* The brandbook's single radius. These were 6px, which read as a slightly
+   different control family from every card and button around them. */
 .trippyFormBridge :global(.field-control),
 .trippyFormBridge :global(.button),
 .trippyFormBridge :global(.plan-field-group),
 .trippyFormBridge :global(.plan-section-card) {
-  border-radius: 6px;
+  border-radius: 8px;
 }
 
 .trippyFormBridge :global(.field-control:focus-within) {
