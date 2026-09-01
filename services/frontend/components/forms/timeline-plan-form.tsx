@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowUp, Check, Plus, Search, Trash2, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { formatDateTime, formatDateTimeInput, parseDateTimeInput } from "../../lib/formatters";
 import type {
@@ -340,11 +340,27 @@ function placeCategoryForType(type: TimelineItemType): TripPlaceCategory {
   return "other";
 }
 
+/**
+ * The city label for one end of a leg.
+ *
+ * The form used to carry editable "city and route label" overrides, which meant
+ * a leg could name a city its selected place disagreed with. Places are now the
+ * only source: a saved place resolves server-side, so `null` lets the backend
+ * derive the label from it. A typed endpoint has no place to derive from, so
+ * its own name is sent and the leg still gets a title.
+ */
+function legEndpointLabel(endpoint: EndpointPlaceDraft) {
+  if (endpoint.placeId) {
+    return null;
+  }
+  return nullable(endpoint.localityName || endpoint.name);
+}
+
 function buildLegPayload(leg: LegValues, index: number, type: TimelineItemType) {
   return {
     sequence: index,
-    origin_name: nullable(leg.origin_name),
-    destination_name: nullable(leg.destination_name),
+    origin_name: legEndpointLabel(leg.origin_place),
+    destination_name: legEndpointLabel(leg.destination_place),
     depart_at: parseDateTimeInput(leg.depart_at),
     arrive_at: parseDateTimeInput(leg.arrive_at),
     be_there_at: parseDateTimeInput(leg.be_there_at),
@@ -391,7 +407,7 @@ function buildPlacementTargets(
           key: placementKey("departure", departureSequence),
           occurrence_kind: "departure",
           sequence: departureSequence,
-          title: `Leg ${index + 1} departure placement`,
+          title: "Departure placement",
           helperText: leg.depart_at || leg.be_there_at
             ? "Exact time controls chronology."
             : "Use placement when the departure belongs near a known timeline item.",
@@ -402,7 +418,7 @@ function buildPlacementTargets(
           key: placementKey("arrival", arrivalSequence),
           occurrence_kind: "arrival",
           sequence: arrivalSequence,
-          title: `Leg ${index + 1} arrival placement`,
+          title: "Arrival placement",
           helperText: leg.arrive_at
             ? "Exact time controls chronology."
             : "Use placement when the arrival belongs near a known timeline item.",
@@ -577,13 +593,12 @@ function PlacementSection({
 }) {
   return (
     <div className="plan-section-subgroup">
-      <div className="hotel-placement-heading">
-        <h3>{title}</h3>
-        {helperText ? <p>{helperText}</p> : null}
-      </div>
-      <Field label="Placement" fullWidth>
+      {/* One label, then the control, then the help — the heading and its
+          paragraph used to push the select three lines down the page. `Field`
+          renders helpText after its children, which is where it belongs. */}
+      <Field fullWidth helpText={helperText} label={title}>
         <SelectInput
-          ariaLabel={`${title} placement`}
+          ariaLabel={title}
           options={PLACEMENT_OPTIONS}
           value={placement.mode}
           onValueChange={(nextMode) =>
@@ -866,6 +881,22 @@ export function TimelinePlanForm({
   const [placementCandidates, setPlacementCandidates] = useState<TimelineItem[]>([]);
   const [placementLoading, setPlacementLoading] = useState(false);
   const [timezoneInherited, setTimezoneInherited] = useState(Boolean(!plan?.timezone && tripTimezone));
+  // Places added through the endpoint dialog are not in `tripPlaces`, which the
+  // page fetched before this form mounted. Holding them here means a place
+  // added on one leg is searchable on the next without waiting for a refetch.
+  const [addedPlaces, setAddedPlaces] = useState<TripPlace[]>([]);
+  const availablePlaces = useMemo(
+    () => [...tripPlaces, ...addedPlaces.filter(
+      (added) => !tripPlaces.some((existing) => existing.place.id === added.place.id),
+    )],
+    [addedPlaces, tripPlaces],
+  );
+  const registerPlace = useCallback((place: TripPlace) => {
+    setAddedPlaces((current) => (
+      current.some((entry) => entry.place.id === place.place.id) ? current : [...current, place]
+    ));
+  }, []);
+
   const [dirty, setDirty] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [statusSavingId, setStatusSavingId] = useState<string | null>(null);
@@ -973,11 +1004,12 @@ export function TimelinePlanForm({
     setDirty(true);
     setLegs((current) => current.map((leg, legIndex) => {
       if (legIndex !== index) return leg;
-      const prefix = key === "origin_place" ? "origin" : "destination";
+      // No longer copies the locality into origin_name/destination_name: the
+      // label is derived from the place at save time instead, so the two can
+      // never drift apart.
       return {
         ...leg,
         [key]: value,
-        [`${prefix}_name`]: leg[`${prefix}_name` as "origin_name" | "destination_name"] || value.localityName || value.name,
         [key === "origin_place" ? "depart_location_name" : "arrive_location_name"]: value.name,
         maps_url: value.mapsUrl || leg.maps_url,
       };
@@ -1179,51 +1211,50 @@ export function TimelinePlanForm({
                     label="Departure"
                     onChange={(value) => updateLegPlace(index, "origin_place", value)}
                     tripId={tripId}
-                    tripPlaces={tripPlaces}
+                    tripPlaces={availablePlaces}
+                    onPlaceCreated={registerPlace}
                     value={leg.origin_place}
                   />
                 ) : null}
-                <BeThereDateTimeField
-                  anchorLabel="before departure"
-                  anchorValue={leg.depart_at}
-                  value={leg.be_there_at}
-                  onChange={(value) => updateLeg(index, "be_there_at", value)}
-                />
-                <Field label="Departs at">
-                  <DateTimeInput
-                    value={leg.depart_at}
-                    onChange={(value) => updateLeg(index, "depart_at", value)}
+                {/* The three times read as one decision, so they share a row
+                    rather than wrapping and leaving a half-empty column. */}
+                <div className="leg-time-row field-full">
+                  <BeThereDateTimeField
+                    anchorLabel="before departure"
+                    anchorValue={leg.depart_at}
+                    value={leg.be_there_at}
+                    onChange={(value) => updateLeg(index, "be_there_at", value)}
                   />
-                </Field>
-                <Field label="Arrives at">
-                  <DateTimeInput
-                    value={leg.arrive_at}
-                    onChange={(value) => updateLeg(index, "arrive_at", value)}
-                  />
-                </Field>
+                  <Field label="Departs at">
+                    <DateTimeInput
+                      value={leg.depart_at}
+                      onChange={(value) => updateLeg(index, "depart_at", value)}
+                    />
+                  </Field>
+                  <Field label="Arrives at">
+                    <DateTimeInput
+                      value={leg.arrive_at}
+                      onChange={(value) => updateLeg(index, "arrive_at", value)}
+                    />
+                  </Field>
+                </div>
                 {placementTargets
-                  .filter((target) => target.sequence === index * 2 || target.sequence === index * 2 + 1)
+                  .filter((target) => target.sequence === index * 2)
                   .map((target) => renderPlacementTarget(target))}
                 {tripId ? (
                   <PlaceEndpointField
                     label="Arrival"
                     onChange={(value) => updateLegPlace(index, "destination_place", value)}
                     tripId={tripId}
-                    tripPlaces={tripPlaces}
+                    tripPlaces={availablePlaces}
+                    onPlaceCreated={registerPlace}
                     value={leg.destination_place}
                   />
                 ) : null}
-                <details className="field-full route-label-overrides">
-                  <summary>City and route labels</summary>
-                  <div className="field-pair-row">
-                    <Field label="Departure city label">
-                      <TextInput value={leg.origin_name} onChange={(event) => updateLeg(index, "origin_name", event.target.value)} />
-                    </Field>
-                    <Field label="Arrival city label">
-                      <TextInput value={leg.destination_name} onChange={(event) => updateLeg(index, "destination_name", event.target.value)} />
-                    </Field>
-                  </div>
-                </details>
+                {/* Each placement sits under the thing it places. */}
+                {placementTargets
+                  .filter((target) => target.sequence === index * 2 + 1)
+                  .map((target) => renderPlacementTarget(target))}
                 {/* Secondary under the brandbook's timeline hierarchy: the
                     route and its timing come first, the ticket identifies it. */}
                 <div className="plan-leg-ticket field-full">
@@ -1295,7 +1326,8 @@ export function TimelinePlanForm({
                     }));
                   }}
                   tripId={tripId}
-                  tripPlaces={tripPlaces}
+                  tripPlaces={availablePlaces}
+                    onPlaceCreated={registerPlace}
                   value={locationPlace}
                 />
               ) : null}
@@ -1406,12 +1438,14 @@ export function TimelinePlanForm({
                   setDirty(true);
                   setOriginPlace(value);
                   setValues((current) => ({ ...current, origin_name: value.localityName || value.name, maps_url: value.mapsUrl || current.maps_url }));
-                }} tripId={tripId} tripPlaces={tripPlaces} value={originPlace} /> : null}
+                }} tripId={tripId} tripPlaces={availablePlaces}
+                    onPlaceCreated={registerPlace} value={originPlace} /> : null}
                 {tripId ? <PlaceEndpointField label="To" onChange={(value) => {
                   setDirty(true);
                   setDestinationPlace(value);
                   setValues((current) => ({ ...current, destination_name: value.localityName || value.name, maps_url: value.mapsUrl || current.maps_url }));
-                }} tripId={tripId} tripPlaces={tripPlaces} value={destinationPlace} /> : null}
+                }} tripId={tripId} tripPlaces={availablePlaces}
+                    onPlaceCreated={registerPlace} value={destinationPlace} /> : null}
               </>
             ) : null}
             <Field label={isReminder ? "Due at" : "Start at"}>
@@ -1439,7 +1473,8 @@ export function TimelinePlanForm({
                   setValues((current) => ({ ...current, location_name: value.name, address: value.address, maps_url: value.mapsUrl }));
                 }}
                 tripId={tripId}
-                tripPlaces={tripPlaces}
+                tripPlaces={availablePlaces}
+                    onPlaceCreated={registerPlace}
                 value={locationPlace}
               /> : null
             ) : null}

@@ -14,8 +14,9 @@ import {
   DateSegment,
   Dialog,
   Group as AriaGroup,
-  Heading,
+  CalendarStateContext,
   Popover,
+  useLocale,
 } from "react-aria-components";
 import { parseDate, parseDateTime } from "@internationalized/date";
 import type {
@@ -24,7 +25,7 @@ import type {
   ReactNode,
   TextareaHTMLAttributes,
 } from "react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 
 function joinClasses(...values: Array<string | false | null | undefined>) {
   return values.filter(Boolean).join(" ");
@@ -108,6 +109,90 @@ type DatePickerProps = {
   id?: string;
 };
 
+
+/** How far the year list reaches: enough to file an old trip, or plan ahead. */
+const YEARS_BACK = 50;
+const YEARS_AHEAD = 10;
+
+/**
+ * The calendar's month and year, as two lists instead of a label.
+ *
+ * The header used to be a static heading between two arrows, so reaching a date
+ * a few years out meant clicking "next" once per month.
+ *
+ * These are native selects rather than the app's SelectInput because
+ * `.tripline-aria-calendar-shell` sets `overflow: hidden`, which would clip a
+ * dropdown rendered inside the popover. A native list is drawn by the browser
+ * and cannot be clipped — and on a phone it opens the platform's own wheel,
+ * which is the behaviour being asked for here.
+ */
+function CalendarJump() {
+  const state = useContext(CalendarStateContext);
+  const { locale } = useLocale();
+  const focused = state?.focusedDate ?? null;
+  const timeZone = state?.timeZone ?? "UTC";
+
+  const monthFormatter = useMemo(
+    () => new Intl.DateTimeFormat(locale, { month: "long", timeZone }),
+    [locale, timeZone],
+  );
+
+  const months = useMemo(() => {
+    if (!focused) return [];
+    const count = focused.calendar.getMonthsInYear(focused);
+    return Array.from({ length: count }, (_, index) => {
+      const month = index + 1;
+      return { month, label: monthFormatter.format(focused.set({ month }).toDate(timeZone)) };
+    });
+  }, [focused, monthFormatter, timeZone]);
+
+  const years = useMemo(() => {
+    const current = new Date().getFullYear();
+    const first = current - YEARS_BACK;
+    const last = current + YEARS_AHEAD;
+    const span = Array.from({ length: last - first + 1 }, (_, index) => first + index);
+    // A value outside the range would otherwise silently show as blank.
+    if (focused && !span.includes(focused.year)) {
+      span.push(focused.year);
+      span.sort((a, b) => a - b);
+    }
+    return span;
+  }, [focused]);
+
+  if (!state || !focused) {
+    return <span className="tripline-aria-calendar-heading" />;
+  }
+
+  return (
+    <div className="tripline-aria-calendar-jump">
+      <select
+        aria-label="Month"
+        className="tripline-aria-jump-select"
+        value={focused.month}
+        onChange={(event) => state.setFocusedDate(focused.set({ month: Number(event.target.value) }))}
+      >
+        {months.map((entry) => (
+          <option key={entry.month} value={entry.month}>
+            {entry.label}
+          </option>
+        ))}
+      </select>
+      <select
+        aria-label="Year"
+        className="tripline-aria-jump-select"
+        value={focused.year}
+        onChange={(event) => state.setFocusedDate(focused.set({ year: Number(event.target.value) }))}
+      >
+        {years.map((year) => (
+          <option key={year} value={year}>
+            {year}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 function CalendarPopover({
   sideContent,
 }: {
@@ -127,7 +212,7 @@ function CalendarPopover({
               <AriaButton className="tripline-aria-nav-button" slot="previous">
                 <ChevronLeft size={22} strokeWidth={2.4} />
               </AriaButton>
-              <Heading className="tripline-aria-calendar-heading" />
+              <CalendarJump />
               <AriaButton className="tripline-aria-nav-button" slot="next">
                 <ChevronRight size={22} strokeWidth={2.4} />
               </AriaButton>

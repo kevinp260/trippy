@@ -610,6 +610,23 @@ textarea {
   text-transform: uppercase;
 }
 
+/* The three leg times are one decision — be there, depart, arrive — so they
+   share a row. They used to be separate cells in the leg's two-column grid,
+   which wrapped and left "Arrives at" beside an empty half column. Collapses at
+   the same 900px the surrounding .form-grid uses. */
+.leg-time-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .leg-time-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .plan-section-subgroup {
   display: grid;
   gap: 10px;
@@ -3351,8 +3368,8 @@ textarea {
   align-items: center;
   min-height: 58px;
   padding: 0 10px;
-  border-bottom: 1px solid var(--border);
-  background: linear-gradient(180deg, #f8fbff 0%, #eef4ff 100%);
+  border-bottom: 1px solid var(--trippy-border);
+  background: var(--trippy-surface-subtle);
 }
 
 .tripline-aria-nav-button {
@@ -3364,13 +3381,14 @@ textarea {
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: #64748b;
+  color: var(--trippy-muted);
   cursor: pointer;
 }
 
 .tripline-aria-nav-button[data-hovered],
 .tripline-aria-nav-button[data-pressed] {
-  background: rgba(37, 99, 235, 0.08);
+  background: var(--trippy-primary-soft);
+  color: var(--trippy-primary);
 }
 
 .tripline-aria-calendar-heading {
@@ -3378,6 +3396,50 @@ textarea {
   text-align: center;
   font-size: 0.95rem;
   font-weight: 700;
+}
+
+/* Month and year as lists rather than a label, so a date years away is one
+   choice instead of one click per month. Native selects: the shell above sets
+   overflow: hidden, which would clip a dropdown drawn inside it. */
+.tripline-aria-calendar-jump {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.tripline-aria-jump-select {
+  max-width: 100%;
+  padding: 5px 4px 5px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--trippy-text);
+  font-size: 0.95rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition:
+    border-color var(--trippy-motion-fast) var(--trippy-ease),
+    background var(--trippy-motion-fast) var(--trippy-ease);
+}
+
+.tripline-aria-jump-select:hover {
+  border-color: var(--trippy-border);
+  background: var(--trippy-surface);
+}
+
+.tripline-aria-jump-select:focus-visible {
+  outline: none;
+  border-color: var(--trippy-primary);
+  box-shadow: 0 0 0 2px var(--trippy-primary-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tripline-aria-jump-select {
+    transition: none;
+  }
 }
 
 .tripline-aria-calendar-grid {
@@ -4234,22 +4296,39 @@ textarea {
   align-items: center;
   gap: 7px;
   margin: 0;
-  color: var(--text-primary);
+  color: var(--trippy-text);
   font-size: 0.92rem;
   font-weight: 800;
 }
 
-.place-endpoint-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.place-endpoint-saved,
-.place-endpoint-google,
-.place-endpoint-manual {
+.place-endpoint-saved {
   display: grid;
   gap: 10px;
+}
+
+/* The search and the way out of it sit together: if nothing saved matches,
+   adding a place is the next thing you need. */
+.place-endpoint-search-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+
+.place-endpoint-add {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+@media (max-width: 680px) {
+  .place-endpoint-search-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .place-endpoint-add {
+    width: 100%;
+    justify-content: center;
+  }
 }
 
 .place-endpoint-results {
@@ -4257,100 +4336,166 @@ textarea {
   gap: 8px;
 }
 
-.place-endpoint-results button,
-.place-endpoint-selection {
+.place-endpoint-results button {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   min-width: 0;
   padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--text-primary);
+  border: 1px solid var(--trippy-border);
+  border-radius: 8px;
+  background: var(--trippy-surface);
+  color: var(--trippy-text);
   text-align: left;
-}
-
-.place-endpoint-results button {
   cursor: pointer;
+  transition:
+    border-color var(--trippy-motion-fast) var(--trippy-ease),
+    background var(--trippy-motion-fast) var(--trippy-ease);
 }
 
-.place-endpoint-results button:hover {
-  border-color: rgba(37, 99, 235, 0.35);
-  background: var(--primary-soft);
+.place-endpoint-results button:hover,
+.place-endpoint-results button:active {
+  border-color: var(--trippy-primary);
+  background: var(--trippy-primary-soft);
 }
 
-.place-endpoint-results strong,
-.place-endpoint-selection strong {
+.place-endpoint-results strong {
   display: block;
   font-size: 0.88rem;
 }
 
-.place-endpoint-results span,
-.place-endpoint-selection small,
-.place-endpoint-results p {
+.place-endpoint-results span {
+  color: var(--trippy-muted);
+  font-size: 0.8rem;
+  text-align: right;
+}
+
+.place-endpoint-empty {
   margin: 0;
-  color: var(--text-secondary);
-  font-size: 0.78rem;
+  color: var(--trippy-muted);
+  font-size: 0.82rem;
 }
 
-.place-endpoint-google {
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
+/* A chosen endpoint is one card and nothing else — no search, no add button,
+   no details block. The extra place data lives inside it, one tap away. */
+.place-endpoint-card {
+  display: grid;
+  gap: 0;
+  border: 1px solid var(--trippy-border);
+  border-radius: 8px;
+  background: var(--trippy-surface);
+  overflow: hidden;
 }
 
-.place-endpoint-google > .button {
-  width: fit-content;
-}
-
-.place-endpoint-manual {
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
-}
-
-.place-endpoint-manual summary {
-  color: var(--text-secondary);
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.place-endpoint-grid .map-url-field,
-.place-endpoint-save,
-.place-endpoint-unresolved {
-  grid-column: 1 / -1;
-}
-
-.place-endpoint-save {
+.place-endpoint-card-main {
   display: flex;
   align-items: center;
-  gap: 8px;
-  color: var(--text-secondary);
-  font-weight: 700;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px 12px;
 }
 
-.place-endpoint-unresolved {
-  color: var(--warning, #9a5b00);
+.place-endpoint-card-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
 }
 
-.route-label-overrides {
-  border-top: 1px solid var(--border);
-  padding-top: 10px;
+.place-endpoint-card-text strong {
+  color: var(--trippy-text);
+  font-size: 0.88rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.route-label-overrides summary {
-  color: var(--text-secondary);
-  font-weight: 750;
+.place-endpoint-card-text small {
+  color: var(--trippy-muted);
+  font-size: 0.8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.place-endpoint-card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+
+.place-endpoint-card-toggle,
+.place-endpoint-card-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--trippy-muted);
   cursor: pointer;
+  transition:
+    border-color var(--trippy-motion-fast) var(--trippy-ease),
+    background var(--trippy-motion-fast) var(--trippy-ease),
+    color var(--trippy-motion-fast) var(--trippy-ease),
+    transform var(--trippy-motion-fast) var(--trippy-ease);
 }
 
-.route-label-overrides .field-pair-row {
-  margin-top: 12px;
+.place-endpoint-card-toggle:hover,
+.place-endpoint-card-clear:hover,
+.place-endpoint-card-toggle:active,
+.place-endpoint-card-clear:active {
+  border-color: var(--trippy-border);
+  background: var(--trippy-surface-subtle);
+  color: var(--trippy-text);
+}
+
+.place-endpoint-card-toggle[data-open="true"] svg {
+  transform: rotate(180deg);
+}
+
+.place-endpoint-card-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+  margin: 0;
+  padding: 10px 12px 12px;
+  border-top: 1px solid var(--trippy-border);
+  background: var(--trippy-surface-subtle);
+}
+
+.place-endpoint-card-details dt {
+  color: var(--trippy-muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.place-endpoint-card-details dd {
+  margin: 0;
+  color: var(--trippy-text);
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 680px) {
-  .place-endpoint-grid,
+  .place-endpoint-card-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .plan-advanced-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .place-endpoint-results button,
+  .place-endpoint-card-toggle,
+  .place-endpoint-card-clear,
+  .place-endpoint-card-toggle svg {
+    transition: none;
   }
 }
