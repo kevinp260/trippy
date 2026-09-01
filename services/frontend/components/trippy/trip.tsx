@@ -28,6 +28,8 @@ import type { CSSProperties, FormEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type { DestinationCandidate, MapsUrlVerification, TimelineItem, TripDestination, TripMapDataResponse, TripOverviewResponse, TripPlace, TripPlaceCategory } from "../../types";
+import { PlaceDialog } from "../forms/place-dialog";
+import { placeCategories as categories } from "../../lib/place-categories";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import { buildPrimaryTimelineAction, buildTimelineActionRows, buildTimelineWindowNote } from "../../lib/timeline-action-language";
@@ -41,21 +43,9 @@ import { formatRequestError, RequestSurface } from "./common";
 import { PlaceIcon, TravelIcon } from "./travel-components";
 import { Badge, Button, LinkButton, Shell } from "./ui";
 
-const categories: TripPlaceCategory[] = [
-  "city",
-  "airport",
-  "station",
-  "hotel",
-  "venue",
-  "restaurant",
-  "activity",
-  "other",
-];
-
 const compactListLimit = 5;
 
 type DestinationEntryMode = "saved" | "google" | "url" | "manual";
-type PlaceEntryMode = "google" | "url" | "manual";
 
 function EntryModeSwitch<T extends string>({
   label,
@@ -306,17 +296,6 @@ function gapActionHref(tripId: string, item: TimelineItem) {
   return `/trips/${tripId}/timeline/new?template=${template}`;
 }
 
-function categoryForGoogleTypes(types: readonly string[]): TripPlaceCategory {
-  if (types.includes("airport")) return "airport";
-  if (types.some((type) => ["train_station", "transit_station", "bus_station"].includes(type))) return "station";
-  if (types.some((type) => ["lodging", "hotel"].includes(type))) return "hotel";
-  if (types.some((type) => ["restaurant", "cafe", "bar"].includes(type))) return "restaurant";
-  if (types.some((type) => ["stadium", "event_venue", "performing_arts_theater"].includes(type))) return "venue";
-  if (types.some((type) => ["tourist_attraction", "museum", "amusement_park"].includes(type))) return "activity";
-  if (types.some((type) => ["locality", "administrative_area_level_1", "country"].includes(type))) return "city";
-  return "other";
-}
-
 function timelineWindowNoteForCard(item: TimelineItem) {
   return buildTimelineWindowNote(item);
 }
@@ -393,17 +372,6 @@ export function TripPage({ tripId }: { tripId: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [savingPlace, setSavingPlace] = useState(false);
-  const [placeError, setPlaceError] = useState<string | null>(null);
-  const [placeName, setPlaceName] = useState("");
-  const [placeAddress, setPlaceAddress] = useState("");
-  const [placeMapsUrl, setPlaceMapsUrl] = useState("");
-  const [placeLatitude, setPlaceLatitude] = useState("");
-  const [placeLongitude, setPlaceLongitude] = useState("");
-  const [placeCategory, setPlaceCategory] = useState<TripPlaceCategory>("other");
-  const [verifyingPlace, setVerifyingPlace] = useState(false);
-  const [placeVerification, setPlaceVerification] = useState<MapsUrlVerification | null>(null);
-  const [googlePlace, setGooglePlace] = useState<GooglePlaceSelection | null>(null);
   const [editingPlace, setEditingPlace] = useState<TripPlace | null>(null);
   const [editPlaceName, setEditPlaceName] = useState("");
   const [editPlaceAddress, setEditPlaceAddress] = useState("");
@@ -436,7 +404,6 @@ export function TripPage({ tripId }: { tripId: string }) {
   const [destinationListExpanded, setDestinationListExpanded] = useState(false);
   const [destinationSearch, setDestinationSearch] = useState("");
   const [placeDialogOpen, setPlaceDialogOpen] = useState(false);
-  const [placeEntryMode, setPlaceEntryMode] = useState<PlaceEntryMode>("manual");
   const [placeListExpanded, setPlaceListExpanded] = useState(false);
   const [placeSearch, setPlaceSearch] = useState("");
   const [calendarLoading, setCalendarLoading] = useState(false);
@@ -543,7 +510,10 @@ export function TripPage({ tripId }: { tripId: string }) {
   const nextItem = overview?.summary.next_upcoming_item ?? null;
 
   useEffect(() => {
-    if (!destinationDialogOpen && !placeDialogOpen) return;
+    // Only the destination dialog now: PlaceDialog brings its own trap, and
+    // two effects managing body overflow and focus left the page unscrollable
+    // after the place dialog closed.
+    if (!destinationDialogOpen) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const frame = window.requestAnimationFrame(() => {
@@ -556,7 +526,6 @@ export function TripPage({ tripId }: { tripId: string }) {
       if (event.key === "Escape") {
         event.preventDefault();
         if (destinationDialogOpen) closeDestinationDialog();
-        if (placeDialogOpen) closePlaceDialog();
         return;
       }
       if (event.key !== "Tab") return;
@@ -580,7 +549,7 @@ export function TripPage({ tripId }: { tripId: string }) {
       window.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = previousOverflow;
     };
-  }, [destinationDialogOpen, placeDialogOpen]);
+  }, [destinationDialogOpen]);
 
   function resetDestinationDraft() {
     setDestinationPlaceId("");
@@ -613,75 +582,8 @@ export function TripPage({ tripId }: { tripId: string }) {
     window.requestAnimationFrame(() => document.getElementById("add-destination-button")?.focus());
   }
 
-  function resetPlaceDraft() {
-    setPlaceName("");
-    setPlaceAddress("");
-    setPlaceMapsUrl("");
-    setPlaceLatitude("");
-    setPlaceLongitude("");
-    setPlaceCategory("other");
-    setPlaceVerification(null);
-    setGooglePlace(null);
-    setPlaceError(null);
-  }
-
-  function changePlaceMode(mode: PlaceEntryMode) {
-    resetPlaceDraft();
-    setPlaceEntryMode(mode);
-  }
-
   function openPlaceDialog() {
-    resetPlaceDraft();
-    setPlaceEntryMode(googleMapsApiKey ? "google" : "url");
     setPlaceDialogOpen(true);
-  }
-
-  function closePlaceDialog() {
-    if (savingPlace) return;
-    setPlaceDialogOpen(false);
-    window.requestAnimationFrame(() => document.getElementById("add-place-button")?.focus());
-  }
-
-  async function addPlace(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSavingPlace(true);
-    setPlaceError(null);
-    try {
-      const coordinates = normalizeCoordinatePair(placeLatitude, placeLongitude);
-      const placeInput: Record<string, string | string[]> = googlePlace ? {
-        name: placeName,
-        provider: "google",
-        provider_place_id: googlePlace.id,
-        provider_formatted_address: googlePlace.address,
-        provider_locality_name: googlePlace.locality,
-        provider_country_code: googlePlace.countryCode.toUpperCase(),
-        provider_latitude: coordinates?.latitude ?? normalizeCoordinate(googlePlace.latitude, "latitude"),
-        provider_longitude: coordinates?.longitude ?? normalizeCoordinate(googlePlace.longitude, "longitude"),
-        provider_types: googlePlace.types,
-      } : { name: placeName, provider: "custom" };
-      if (!googlePlace && placeAddress) placeInput.address = placeAddress;
-      if (!googlePlace && coordinates) {
-        placeInput.latitude = coordinates.latitude;
-        placeInput.longitude = coordinates.longitude;
-      }
-      await authorizedRequest(`/trips/${tripId}/places/`, {
-        method: "POST",
-        body: JSON.stringify({
-          category: placeCategory,
-          place_input: placeInput,
-          sequence: mapData?.places.length ?? 0,
-        }),
-      });
-      const refreshed = await authorizedRequest<TripMapDataResponse>(`/trips/${tripId}/map-data/`);
-      setMapData(refreshed);
-      resetPlaceDraft();
-      setPlaceDialogOpen(false);
-      window.requestAnimationFrame(() => document.getElementById("add-place-button")?.focus());
-    } catch (saveError) {
-      setPlaceError(formatRequestError(saveError, "Unable to save this place."));
-    } finally {
-      setSavingPlace(false);
-    }
   }
 
   function openPlaceEdit(tripPlace: TripPlace) {
@@ -753,16 +655,6 @@ export function TripPage({ tripId }: { tripId: string }) {
     }
   }
 
-  const selectGooglePlace = useCallback((selection: GooglePlaceSelection) => {
-    setGooglePlace(selection);
-    setPlaceName(selection.name);
-    setPlaceAddress(selection.address);
-    setPlaceLatitude(normalizeCoordinate(selection.latitude, "latitude"));
-    setPlaceLongitude(normalizeCoordinate(selection.longitude, "longitude"));
-    setPlaceCategory(categoryForGoogleTypes(selection.types));
-    setPlaceVerification(null);
-    setPlaceError(null);
-  }, []);
 
   const selectGoogleDestination = useCallback((selection: GooglePlaceSelection) => {
     setDestinationPlaceId("");
@@ -773,27 +665,6 @@ export function TripPage({ tripId }: { tripId: string }) {
     setDestinationVerification(null);
     setDestinationError(null);
   }, []);
-
-  async function verifyPlaceMapsUrl() {
-    setVerifyingPlace(true);
-    setPlaceError(null);
-    try {
-      const result = await authorizedRequest<MapsUrlVerification>(`/trips/${tripId}/places/verify-url/`, {
-        method: "POST",
-        body: JSON.stringify({ maps_url: placeMapsUrl }),
-      });
-      setPlaceVerification(result);
-      if (result.name && !placeName) setPlaceName(result.name);
-      if (result.address && !placeAddress) setPlaceAddress(result.address);
-      if (result.latitude && !placeLatitude) setPlaceLatitude(result.latitude);
-      if (result.longitude && !placeLongitude) setPlaceLongitude(result.longitude);
-    } catch (verifyError) {
-      setPlaceVerification(null);
-      setPlaceError(formatRequestError(verifyError, "Unable to verify this Maps URL."));
-    } finally {
-      setVerifyingPlace(false);
-    }
-  }
 
   async function confirmDestination(candidate: DestinationCandidate) {
     setSavingDestination(true);
@@ -1355,75 +1226,22 @@ export function TripPage({ tripId }: { tripId: string }) {
               </div>
             ) : null}
 
-            {placeDialogOpen ? (
-              <div className={`${styles.v2ModalOverlay} ${styles.entryDialogOverlay}`} onMouseDown={(event) => { if (event.target === event.currentTarget) closePlaceDialog(); }}>
-                <form
-                  aria-label="Add saved place"
-                  aria-modal="true"
-                  className={`${styles.v2Modal} ${styles.entryDialog} ${styles.integrationForm}`}
-                  data-entry-dialog="open"
-                  onSubmit={addPlace}
-                  role="dialog"
-                >
-                  <div className={styles.entryDialogHeader}>
-                    <div><span className={styles.eyebrow}>Place library</span><h2>Add saved place</h2><p>Save an exact point so it can be reused by timeline items.</p></div>
-                    <button aria-label="Close add saved place" className={styles.dialogCloseButton} onClick={closePlaceDialog} type="button"><X aria-hidden="true" size={18} /></button>
-                  </div>
-                  <EntryModeSwitch
-                    label="Saved place source"
-                    modes={[
-                      ...(googleMapsApiKey ? [{ value: "google" as const, label: "Google" }] : []),
-                      { value: "url", label: "Maps URL" },
-                      { value: "manual", label: "Manual" },
-                    ]}
-                    onChange={changePlaceMode}
-                    value={placeEntryMode}
-                  />
-                  <div className={styles.entryDialogBody}>
-                    {placeEntryMode === "google" && googleMapsApiKey ? (
-                      <div className={styles.googlePlaceField}><span>Search Google Places</span><GooglePlaceAutocomplete apiKey={googleMapsApiKey} onSelect={selectGooglePlace} /></div>
-                    ) : null}
-                    {placeEntryMode === "url" ? (
-                      <label>
-                        <span>Maps URL</span>
-                        <div className={styles.mapUrlField}>
-                          <input onChange={(event) => {
-                            setPlaceMapsUrl(event.target.value);
-                            setPlaceVerification(null);
-                            setGooglePlace(null);
-                            setPlaceName("");
-                            setPlaceAddress("");
-                            setPlaceLatitude("");
-                            setPlaceLongitude("");
-                          }} placeholder="https://maps.google.com/..." type="url" value={placeMapsUrl} />
-                          <Button disabled={!placeMapsUrl || verifyingPlace} icon={ScanSearch} onClick={verifyPlaceMapsUrl} type="button" variant="secondary">{verifyingPlace ? "Checking" : "Verify"}</Button>
-                        </div>
-                      </label>
-                    ) : null}
-                    {placeVerification ? <p className={placeVerification.status === "coordinates" ? styles.verificationSuccess : styles.verificationNotice}>{placeVerification.message}</p> : null}
-                    {(placeEntryMode === "manual" || googlePlace || placeVerification) ? (
-                      <div className={styles.entryReviewFields}>
-                        <label><span>Name</span><input onChange={(event) => setPlaceName(event.target.value)} required value={placeName} /></label>
-                        <label><span>Address</span><input onChange={(event) => setPlaceAddress(event.target.value)} value={placeAddress} /></label>
-                        <label><span>Category</span><select onChange={(event) => setPlaceCategory(event.target.value as TripPlaceCategory)} value={placeCategory}>{categories.map((category) => <option key={category} value={category}>{category}</option>)}</select></label>
-                        <details className={styles.advancedPlaceFields}>
-                          <summary>Coordinates</summary>
-                          <div className={styles.coordinateFields}>
-                            <label><span>Latitude</span><input inputMode="decimal" onChange={(event) => setPlaceLatitude(event.target.value)} value={placeLatitude} /></label>
-                            <label><span>Longitude</span><input inputMode="decimal" onChange={(event) => setPlaceLongitude(event.target.value)} value={placeLongitude} /></label>
-                          </div>
-                        </details>
-                      </div>
-                    ) : null}
-                  </div>
-                  {placeError ? <p className={styles.formError}>{placeError}</p> : null}
-                  <div className={styles.entryDialogActions}>
-                    <Button disabled={savingPlace} onClick={closePlaceDialog} type="button" variant="secondary">Cancel</Button>
-                    <Button disabled={savingPlace || !placeName.trim() || (placeEntryMode === "google" && !googlePlace) || (placeEntryMode === "url" && !placeVerification)} icon={savingPlace ? Save : Plus} type="submit">{savingPlace ? "Saving" : "Save place"}</Button>
-                  </div>
-                </form>
-              </div>
-            ) : null}
+            <PlaceDialog
+              open={placeDialogOpen}
+              sequence={mapData?.places.length ?? 0}
+              tripId={tripId}
+              onClose={() => setPlaceDialogOpen(false)}
+              onCreated={async () => {
+                // Refetch rather than splice: the map data carries ordering and
+                // derived fields this page renders from, not just the place.
+                try {
+                  const refreshed = await authorizedRequest<TripMapDataResponse>(`/trips/${tripId}/map-data/`);
+                  setMapData(refreshed);
+                } catch (refreshError) {
+                  setPlaceManagementError(formatRequestError(refreshError, "Place saved, but the map did not refresh."));
+                }
+              }}
+            />
 
             {editingPlace ? (
               <div aria-label={`Edit ${editingPlace.label || editingPlace.place.name}`} aria-modal="true" className={styles.v2ModalOverlay} role="dialog">

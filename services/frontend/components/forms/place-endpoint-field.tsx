@@ -1,13 +1,12 @@
 "use client";
 
-import { MapPin, Search } from "lucide-react";
+import { ChevronDown, MapPin, Plus, X } from "lucide-react";
 import { useMemo, useState } from "react";
 
-import { normalizeCoordinate, normalizeCoordinatePair } from "../../lib/coordinates";
+import { normalizeCoordinatePair } from "../../lib/coordinates";
 import type { TripPlace, TripPlaceCategory } from "../../types";
-import { GooglePlaceAutocomplete, type GooglePlaceSelection } from "../trippy/maps/google-place-autocomplete";
-import { Field, SearchInput, TextInput } from "./field-controls";
-import { MapsUrlField } from "./maps-url-field";
+import { Field, SearchInput } from "./field-controls";
+import { PlaceDialog } from "./place-dialog";
 
 export type EndpointPlaceDraft = {
   placeId: string;
@@ -101,25 +100,26 @@ function draftFromTripPlace(tripPlace: TripPlace): EndpointPlaceDraft {
     providerTypes: tripPlace.place.provider_types,
   });
 }
-
 export function PlaceEndpointField({
   label,
   tripId,
   tripPlaces,
   value,
   onChange,
+  onPlaceCreated,
 }: {
   label: string;
   tripId: string;
   tripPlaces: TripPlace[];
   value: EndpointPlaceDraft;
   onChange: (value: EndpointPlaceDraft) => void;
+  /** Lets the parent add a new place to the list every endpoint searches. */
+  onPlaceCreated?: (place: TripPlace) => void;
 }) {
-  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const [savedQuery, setSavedQuery] = useState("");
-  const [googleSearchOpen, setGoogleSearchOpen] = useState(false);
-  const [manualOpen, setManualOpen] = useState(Boolean(value.name && !value.placeId));
-  const [coordinateError, setCoordinateError] = useState<string | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+
   const filteredTripPlaces = useMemo(() => {
     const query = savedQuery.trim().toLowerCase();
     if (!query) return tripPlaces.slice(0, 6);
@@ -139,139 +139,146 @@ export function PlaceEndpointField({
         .includes(query);
     }).slice(0, 8);
   }, [savedQuery, tripPlaces]);
+
   const selectedTripPlace = value.placeId
     ? tripPlaces.find((tripPlace) => tripPlace.place.id === value.placeId) ?? null
     : null;
 
-  function update(patch: Partial<EndpointPlaceDraft>) {
-    setCoordinateError(null);
-    onChange({ ...value, ...patch });
+  // An endpoint entered as plain text before saved places were required. It is
+  // still a chosen endpoint, so it gets a card too — just one that says it is
+  // not in the library.
+  const unsavedName = !selectedTripPlace && value.name.trim() ? value.name.trim() : null;
+  const hasSelection = Boolean(selectedTripPlace || unsavedName);
+
+  function clearSelection() {
+    setDetailsOpen(false);
+    onChange(emptyEndpointDraft());
   }
 
-  function normalizeManualCoordinates() {
-    try {
-      const coordinates = normalizeCoordinatePair(value.latitude, value.longitude);
-      setCoordinateError(null);
-      if (coordinates) update(coordinates);
-    } catch (error) {
-      setCoordinateError(error instanceof Error ? error.message : "Enter valid coordinates.");
-    }
+  function selectTripPlace(tripPlace: TripPlace) {
+    setSavedQuery("");
+    setDetailsOpen(false);
+    onChange(draftFromTripPlace(tripPlace));
   }
 
-  function selectGooglePlace(selection: GooglePlaceSelection) {
-    onChange(emptyEndpointDraft({
-      saveAsPlace: true,
-      name: selection.name,
-      address: selection.address,
-      latitude: normalizeCoordinate(selection.latitude, "latitude"),
-      longitude: normalizeCoordinate(selection.longitude, "longitude"),
-      localityName: selection.locality,
-      countryCode: selection.countryCode,
-      provider: "google",
-      providerPlaceId: selection.id,
-      providerTypes: selection.types,
-    }));
-    setManualOpen(true);
-  }
+  const place = selectedTripPlace?.place;
+  const detailRows = place
+    ? ([
+        ["Category", selectedTripPlace?.category],
+        ["City or region", place.effective_locality_name],
+        ["Country", place.effective_country_code],
+        ["Coordinates",
+          place.effective_latitude && place.effective_longitude
+            ? `${place.effective_latitude}, ${place.effective_longitude}`
+            : null],
+      ] as const).filter(([, detail]) => Boolean(detail))
+    : [];
 
   return (
     <section aria-label={label} className="place-endpoint field-full">
       <h3><MapPin aria-hidden="true" size={16} />{label}</h3>
-      <div className="place-endpoint-saved">
-        <Field
-          label="Saved trip places"
-          helpText="Search exact places already attached to this trip before adding a new one."
-          fullWidth
-        >
-          <SearchInput
-            aria-label={`${label} saved place search`}
-            placeholder="Search saved places"
-            value={savedQuery}
-            onChange={(event) => setSavedQuery(event.target.value)}
-          />
-        </Field>
-        {selectedTripPlace ? (
-          <div className="place-endpoint-selection">
-            <span>
-              <strong>{selectedTripPlace.label || selectedTripPlace.place.name}</strong>
-              <small>{selectedTripPlace.place.effective_address || selectedTripPlace.place.effective_locality_name || selectedTripPlace.category}</small>
+
+      {hasSelection ? (
+        /* Once a place is chosen the search, the results and the add button all
+           go. A finished endpoint used to look exactly like an unfinished one. */
+        <div className="place-endpoint-card">
+          <div className="place-endpoint-card-main">
+            <span className="place-endpoint-card-text">
+              <strong>{selectedTripPlace ? selectedTripPlace.label || place?.name : unsavedName}</strong>
+              <small>
+                {selectedTripPlace
+                  ? place?.effective_address || place?.effective_locality_name || selectedTripPlace.category
+                  : "Not saved to this trip"}
+              </small>
             </span>
-            <button
-              className="button button-secondary"
-              type="button"
-              onClick={() => onChange(emptyEndpointDraft({ name: value.name, mapsUrl: value.mapsUrl }))}
+            <div className="place-endpoint-card-actions">
+              {detailRows.length > 0 ? (
+                <button
+                  aria-expanded={detailsOpen}
+                  aria-label={detailsOpen ? "Hide place details" : "Show place details"}
+                  className="place-endpoint-card-toggle"
+                  data-open={detailsOpen ? "true" : "false"}
+                  type="button"
+                  onClick={() => setDetailsOpen((current) => !current)}
+                >
+                  <ChevronDown aria-hidden="true" size={16} />
+                </button>
+              ) : null}
+              <button
+                aria-label={`Clear ${label.toLowerCase()} place`}
+                className="place-endpoint-card-clear"
+                type="button"
+                onClick={clearSelection}
+              >
+                <X aria-hidden="true" size={16} />
+              </button>
+            </div>
+          </div>
+          {detailsOpen && detailRows.length > 0 ? (
+            <dl className="place-endpoint-card-details">
+              {detailRows.map(([term, detail]) => (
+                <div key={term}>
+                  <dt>{term}</dt>
+                  <dd>{detail}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+        </div>
+      ) : (
+        <div className="place-endpoint-saved">
+          <div className="place-endpoint-search-row">
+            <Field
+              fullWidth
+              helpText="Search places already saved on this trip, or add a new one."
+              label="Saved trip places"
             >
-              Clear
+              <SearchInput
+                placeholder="Search saved places"
+                value={savedQuery}
+                onChange={(event) => setSavedQuery(event.target.value)}
+              />
+            </Field>
+            <button
+              className="button button-secondary place-endpoint-add"
+              type="button"
+              onClick={() => setDialogOpen(true)}
+            >
+              <Plus aria-hidden="true" size={16} />
+              Add a place
             </button>
           </div>
-        ) : (
-          <div className="place-endpoint-results" aria-label={`${label} saved place results`}>
-            {filteredTripPlaces.map((tripPlace) => (
-              <button
-                key={tripPlace.id}
-                type="button"
-                onClick={() => {
-                  onChange(draftFromTripPlace(tripPlace));
-                  setSavedQuery("");
-                }}
-              >
-                <strong>{tripPlace.label || tripPlace.place.name}</strong>
-                <span>{tripPlace.place.effective_address || tripPlace.place.effective_locality_name || tripPlace.category}</span>
-              </button>
-            ))}
-            {!filteredTripPlaces.length ? (
-              <p>No saved places match.</p>
-            ) : null}
+          <div className="place-endpoint-results">
+            {filteredTripPlaces.length === 0 ? (
+              <p className="place-endpoint-empty">
+                No saved places match. Add one to use it here and on other items.
+              </p>
+            ) : (
+              filteredTripPlaces.map((tripPlace) => (
+                <button key={tripPlace.id} type="button" onClick={() => selectTripPlace(tripPlace)}>
+                  <strong>{tripPlace.label || tripPlace.place.name}</strong>
+                  <span>
+                    {tripPlace.place.effective_address
+                      || tripPlace.place.effective_locality_name
+                      || tripPlace.category}
+                  </span>
+                </button>
+              ))
+            )}
           </div>
-        )}
-      </div>
-
-      {apiKey ? (
-        <div className="place-endpoint-google">
-          <button
-            className="button button-secondary"
-            type="button"
-            onClick={() => setGoogleSearchOpen((current) => !current)}
-          >
-            <Search aria-hidden="true" size={16} />
-            {googleSearchOpen ? "Hide Google search" : "Search Google"}
-          </button>
-          {googleSearchOpen ? <GooglePlaceAutocomplete apiKey={apiKey} onSelect={selectGooglePlace} /> : null}
         </div>
-      ) : null}
+      )}
 
-      <details
-        className="place-endpoint-manual"
-        onToggle={(event) => setManualOpen(event.currentTarget.open)}
-        open={manualOpen}
-      >
-        <summary>Maps URL or manual place details</summary>
-        <div className="place-endpoint-grid">
-          <MapsUrlField
-            onChange={(mapsUrl) => update({ mapsUrl, placeId: "", provider: "custom", providerPlaceId: "" })}
-            onResolved={(result) => update({
-              saveAsPlace: true,
-              name: value.name || result.name || "",
-              address: value.address || result.address || "",
-              latitude: result.latitude || value.latitude,
-              longitude: result.longitude || value.longitude,
-            })}
-            tripId={tripId}
-            value={value.mapsUrl}
-          />
-          <Field label="Place name"><TextInput value={value.name} onChange={(event) => update({ name: event.target.value, placeId: "" })} /></Field>
-          <Field label="Address"><TextInput value={value.address} onChange={(event) => update({ address: event.target.value, placeId: "" })} /></Field>
-          <Field label="City or region"><TextInput value={value.localityName} onChange={(event) => update({ localityName: event.target.value, placeId: "" })} /></Field>
-          <Field label="Country code"><TextInput maxLength={2} value={value.countryCode} onChange={(event) => update({ countryCode: event.target.value.toUpperCase(), placeId: "" })} /></Field>
-          <Field label="Latitude" helpText={coordinateError ?? "Stored to 7 decimal places."}><TextInput inputMode="decimal" value={value.latitude} onBlur={normalizeManualCoordinates} onChange={(event) => update({ latitude: event.target.value, placeId: "" })} /></Field>
-          <Field label="Longitude" helpText={coordinateError ?? "Stored to 7 decimal places."}><TextInput inputMode="decimal" value={value.longitude} onBlur={normalizeManualCoordinates} onChange={(event) => update({ longitude: event.target.value, placeId: "" })} /></Field>
-          <label className="place-endpoint-save">
-            <input checked={value.saveAsPlace} onChange={(event) => update({ saveAsPlace: event.target.checked })} type="checkbox" />
-            <span>Save this exact point in the trip place library</span>
-          </label>
-          {!value.saveAsPlace && value.name ? <small className="place-endpoint-unresolved">This endpoint will remain text only until it is resolved.</small> : null}
-        </div>
-      </details>
+      <PlaceDialog
+        open={dialogOpen}
+        sequence={tripPlaces.length}
+        tripId={tripId}
+        onClose={() => setDialogOpen(false)}
+        onCreated={(created) => {
+          onPlaceCreated?.(created);
+          selectTripPlace(created);
+        }}
+      />
     </section>
   );
 }
