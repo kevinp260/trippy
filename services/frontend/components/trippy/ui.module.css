@@ -1802,7 +1802,12 @@
 @media (max-width: 560px) {
   .content {
     width: calc(100% - 28px);
-    padding: 22px 0 44px;
+    /* Not the shorthand: the phone block below sets padding-bottom to the tab
+       bar clearance, and a shorthand here would silently undo it depending on
+       which rule the cascade happened to reach last. */
+    padding-top: 22px;
+    padding-right: 0;
+    padding-left: 0;
   }
 
   .content.contentFullBleed {

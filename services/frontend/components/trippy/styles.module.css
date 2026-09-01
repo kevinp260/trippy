@@ -1975,6 +1975,15 @@ button.textLink {
   text-transform: uppercase;
 }
 
+/* The time carries the milestone, so it is set apart from the place below it
+   rather than sharing one clipped line with it. */
+.travelLegTime {
+  color: var(--trippy-text);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
 .travelLegMilestones > span small {
   overflow: hidden;
   color: var(--trippy-muted);
@@ -3917,25 +3926,89 @@ button.textLink {
   .dayRow > span:last-child { grid-column: 3; }
   .reminders article { grid-template-columns: 38px minmax(0, 1fr); }
   .reminders article > span:last-child { grid-column: 2; }
-  /* 47px col + 8px gap + 16px/2 = 63px, the mobile dot column's centre. */
-  .realTimelineItems { --rail-x: 63px; }
-  .timelineDayHeading { margin-left: 51px; }
-  .realTimelineRow { grid-template-columns: 47px 16px minmax(0, 1fr); gap: 8px; padding: 6px 0; }
-  .realTimelineRow time { padding-top: 12px; }
-  /* The action is a 34px square here, so it fits beside the copy instead of
-     wrapping onto a row of its own. */
-  .realTimelineCard { grid-template-columns: 42px minmax(0, 1fr) auto; gap: 9px; padding: 8px; }
+  /* The time gutter is gone at this width: a 47px column could not hold
+     "6:30 PM" on one line, and the three columns it started left the title
+     about 90px to wrap in. Only the rail stays beside the card, and the time
+     moves inside, above the title. 18px/2 = 9px is the dot column's centre. */
+  .realTimelineItems { --rail-x: 9px; }
+  .timelineDayHeading { margin-left: 28px; }
+  .realTimelineRow {
+    grid-template-columns: 18px minmax(0, 1fr);
+    gap: 4px 10px;
+    padding: 6px 0;
+  }
+  .realTimelineRow > .dayDot { grid-column: 1; grid-row: 1; margin-top: 4px; }
+
+  /* The time reads as a heading for the card rather than a column of its own,
+     so it sits on one line: "6:30 PM · Be there". */
+  .realTimelineRow time {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding-top: 0;
+    text-align: left;
+  }
+
+  .realTimelineRow time > span::before {
+    margin-right: 6px;
+    /* The border token is invisible as text on a white card. */
+    color: var(--trippy-muted);
+    content: "·";
+  }
+
+  .realTimelineCard {
+    grid-column: 2;
+    grid-row: 2;
+    grid-template-columns: 32px minmax(0, 1fr);
+    align-items: start;
+    gap: 8px 10px;
+    padding: 10px;
+  }
+
+  /* Full width under the copy: in the auto track they used to take about a
+     hundred pixels each from the title. */
+  .realTimelineActions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+
   .travelLegMilestones { grid-template-columns: 1fr; }
   .travelLegMilestones > em { align-self: start; }
+
+  /* Room to wrap instead of clipping "08:30 · Tirana International Airport"
+     down to "08:30…". */
+  .travelLegMilestones > span small {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+  }
+
+  /* A long pill used to overflow its line and wrap inside itself. Full-width
+     rows keep the label and its value on one line each. */
+  .timelineActionRows > span {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  /* A row, not a grid, at this width. The duration auto-places into the first
+     track and the note carries an explicit `grid-column: 3`, so any narrower
+     column set crushes the duration into the rail. Flex just lays them out in
+     order, with the padding clearing the rail the gap rule is drawn on. */
   .timelineGap {
-    grid-template-columns: 47px 16px minmax(0, 1fr) auto;
-    gap: 8px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-left: 28px;
     height: clamp(44px, calc(var(--gap-minutes) * 0.42px), 150px);
   }
+
+  .timelineGapDuration { flex: 0 0 auto; text-align: left; }
+  .timelineGapNote { flex: 1 1 auto; min-width: 0; }
   .timelineGapNote { font-size: 10px; }
-  /* Match .realTimelineRow's mobile grid so the Now label stays in the
-     time column. */
-  .timelineNow { grid-template-columns: 47px 16px minmax(0, 1fr); gap: 8px; }
+  /* Match .realTimelineRow's mobile grid so the Now label stays beside the rail. */
+  .timelineNow { grid-template-columns: 18px minmax(0, 1fr); gap: 10px; }
   .coordinateFields,
   .mediaUploadFields { grid-template-columns: 1fr; }
   .mapUrlField { grid-template-columns: 1fr; }

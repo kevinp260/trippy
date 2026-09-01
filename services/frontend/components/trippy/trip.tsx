@@ -237,6 +237,29 @@ function groupTimelineByDay(items: TimelineItem[]) {
   return groups;
 }
 
+/**
+ * The place line under a title, when it says something the title does not.
+ *
+ * A stay entered with the hotel name as both its title and its location printed
+ * that name twice, one line under the other. A travel leg was worse: the title
+ * already reads "Tirana to Valencia flight", this line repeated "Tirana →
+ * Valencia", and the depart/arrive milestones named both endpoints again — the
+ * same city pair three times in one card. The milestones carry the endpoints
+ * with their times, so they win and this line is dropped for travel.
+ */
+function timelineSubtitle(entry: TimelineDisplayEntry, item: TimelineItem): string | null {
+  if (entry.kind === "travel_leg") {
+    return null;
+  }
+  const title = timelineItemTitle(item);
+  const place = timelinePrimaryPlace(item);
+  if (!place) {
+    return null;
+  }
+  const normalize = (value: string) => value.toLowerCase().replace(/\s+/g, " ").trim();
+  return normalize(title).includes(normalize(place)) ? null : place;
+}
+
 function timelinePrimaryPlace(item: TimelineItem) {
   if (item.origin_name && item.destination_name) return `${item.origin_name} → ${item.destination_name}`;
   return timelineLocation(item);
@@ -882,6 +905,7 @@ export function TripPage({ tripId }: { tripId: string }) {
                               : entry.primary;
                             const actionRows = entry.kind === "travel_leg" ? [] : buildTimelineActionRows(item);
                             const primaryAction = buildPrimaryTimelineAction(item);
+                            const subtitle = timelineSubtitle(entry, item);
                             const missing = missingDetailsForEntry(entry);
                             const windowNote = entry.kind === "travel_leg" ? null : timelineWindowNoteForCard(item);
                             const gap = entry.gapSource.gap_after;
@@ -898,16 +922,22 @@ export function TripPage({ tripId }: { tripId: string }) {
                                     <TravelIcon type={item.type} />
                                     <div className={styles.realTimelineCopy}>
                                       <strong>{entry.kind === "travel_leg" ? timelineItemTitle(entry.primary) : timelineItemTitle(item)}</strong>
-                                      <span>{entry.kind === "travel_leg" ? timelinePrimaryPlace(entry.primary) : timelinePrimaryPlace(item)}</span>
+                                      {subtitle ? <span>{subtitle}</span> : null}
                                       {entry.kind === "travel_leg" ? (
                                         <div className={styles.travelLegMilestones}>
                                           <span data-complete={entry.primary.status === "completed" || undefined}>
                                             <strong>Depart</strong>
-                                            <small>{entry.primary.start_at ? guideTimeFormatter.format(new Date(entry.primary.start_at)) : "Time open"} · {timelineLocation(entry.primary)}</small>
+                                            <span className={styles.travelLegTime}>
+                                              {entry.primary.start_at ? guideTimeFormatter.format(new Date(entry.primary.start_at)) : "Time open"}
+                                            </span>
+                                            <small>{timelineLocation(entry.primary)}</small>
                                           </span>
                                           <span data-complete={entry.secondary?.status === "completed" || undefined}>
                                             <strong>Arrive</strong>
-                                            <small>{entry.secondary?.start_at ? guideTimeFormatter.format(new Date(entry.secondary.start_at)) : "Time open"} · {entry.secondary ? timelineLocation(entry.secondary) : "Arrival not set"}</small>
+                                            <span className={styles.travelLegTime}>
+                                              {entry.secondary?.start_at ? guideTimeFormatter.format(new Date(entry.secondary.start_at)) : "Time open"}
+                                            </span>
+                                            <small>{entry.secondary ? timelineLocation(entry.secondary) : "Arrival not set"}</small>
                                           </span>
                                           {duration ? <em>{duration}</em> : null}
                                         </div>
@@ -927,12 +957,12 @@ export function TripPage({ tripId }: { tripId: string }) {
                                     <div className={styles.realTimelineActions}>
                                       <LinkButton compact href={`/trips/${tripId}/timeline/${item.id}`} icon={ArrowRight} title="Details" variant="tertiary">Details</LinkButton>
                                       {item.primary_ticket_url ? (
-                                        <LinkButton href={item.primary_ticket_url} icon={Ticket} rel="noreferrer" target="_blank" variant="secondary">Ticket</LinkButton>
+                                        <LinkButton compact href={item.primary_ticket_url} icon={Ticket} rel="noreferrer" target="_blank" title="Ticket" variant="secondary">Ticket</LinkButton>
                                       ) : item.primary_ticket_attachment ? (
-                                        <LinkButton href={`/api/proxy/attachments/${item.primary_ticket_attachment.id}/download/`} icon={Ticket} target="_blank" variant="secondary">Ticket</LinkButton>
+                                        <LinkButton compact href={`/api/proxy/attachments/${item.primary_ticket_attachment.id}/download/`} icon={Ticket} target="_blank" title="Ticket" variant="secondary">Ticket</LinkButton>
                                       ) : null}
                                       {item.maps_url ? (
-                                        <LinkButton href={item.maps_url} icon={MapPin} rel="noreferrer" target="_blank" variant="secondary">Map</LinkButton>
+                                        <LinkButton compact href={item.maps_url} icon={MapPin} rel="noreferrer" target="_blank" title="Map" variant="secondary">Map</LinkButton>
                                       ) : null}
                                     </div>
                                   </div>
