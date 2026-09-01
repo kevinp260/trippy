@@ -2860,21 +2860,35 @@ button.textLink {
   place-items: center;
 }
 
+/* Positioned, not just sized. The stage is a grid item in a `minmax(0, 1fr)`
+   row, and a percentage height on a child of that does not resolve — so
+   `max-height: 100%` never constrained anything, and the desktop rule below
+   (which set width and height to auto to stop small images being blown up)
+   left a portrait photo at its natural height, overflowing the stage and
+   getting clipped top and bottom by its `overflow: hidden`. Measured: an
+   800x1400 image drew 1400px tall inside a 694px stage, hiding 706px.
+
+   Absolute inset against the relatively positioned stage gives a definite box,
+   which is what object-fit needs to letterbox against. */
 .mediaViewerStage > img,
 .mediaViewerStage > video {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
 }
 
-@media (min-width: 641px) and (min-height: 521px) {
-  .mediaViewerStage > img {
-    width: auto;
-    height: auto;
-  }
+/* scale-down rather than contain: it fits the whole photo like contain, but
+   never enlarges one beyond its own pixels, which is what the old auto sizing
+   was protecting and worth keeping. */
+.mediaViewerStage > img {
+  object-fit: scale-down;
+}
+
+/* A video is expected to fill its player, so it may scale up. */
+.mediaViewerStage > video {
+  object-fit: contain;
 }
 
 .mediaViewerNavigation {
