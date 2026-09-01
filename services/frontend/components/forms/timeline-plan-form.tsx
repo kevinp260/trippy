@@ -290,6 +290,10 @@ function blankLeg(sequence: number, source?: Partial<LegValues>): LegValues {
  * so by leg 3 the first ticket's carrier is still on offer and the person can
  * pick the right one; nothing is applied for them, because the form cannot know
  * which legs pair up.
+ *
+ * Callers put the booking's own provider and reference ahead of these. Those
+ * live on the plan, under "Booking and status", and are the values a return
+ * ticket most often repeats — offering only the legs missed the common case.
  */
 function earlierLegValues(
   legs: LegValues[],
@@ -1233,7 +1237,7 @@ export function TimelinePlanForm({
                         />
                       </Field>
                       <ValueSuggestions
-                        suggestions={earlierLegValues(legs, index, "provider_name")}
+                        suggestions={[values.provider_name, ...earlierLegValues(legs, index, "provider_name")]}
                         value={leg.provider_name}
                         onSelect={(next) => updateLeg(index, "provider_name", next)}
                       />
@@ -1246,7 +1250,7 @@ export function TimelinePlanForm({
                         />
                       </Field>
                       <ValueSuggestions
-                        suggestions={earlierLegValues(legs, index, "reference_code")}
+                        suggestions={[values.reference_code, ...earlierLegValues(legs, index, "reference_code")]}
                         value={leg.reference_code}
                         onSelect={(next) => updateLeg(index, "reference_code", next)}
                       />
