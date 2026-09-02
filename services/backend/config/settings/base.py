@@ -44,6 +44,30 @@ if MEDIA_PROCESSING_STALE_SECONDS <= 0:
     raise ValueError("MEDIA_PROCESSING_STALE_SECONDS must be greater than zero.")
 if MEDIA_PROCESSING_MAX_ATTEMPTS <= 0:
     raise ValueError("MEDIA_PROCESSING_MAX_ATTEMPTS must be greater than zero.")
+# Web Push. The keypair signs every notification so the push service knows the
+# sender. Generate one with `python manage.py generate_vapid_keys`.
+#
+# The public key must be the uncompressed X9.62 point and the private key PKCS8
+# DER, both base64url — that is what `pushManager.subscribe` and `pywebpush`
+# each expect, and the shapes py-vapid writes to a PEM file are not it.
+#
+# Only the public half ever reaches a browser. VAPID_SUBJECT must be a mailto:
+# or https: URL the push service can use to contact you about abuse.
+VAPID_PUBLIC_KEY = os.getenv("VAPID_PUBLIC_KEY", "")
+VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY", "")
+VAPID_SUBJECT = os.getenv("VAPID_SUBJECT", "mailto:hello@trippy.app")
+
+REMINDER_POLL_SECONDS = float(os.getenv("REMINDER_POLL_SECONDS", "30"))
+# A reminder this far past due is stale rather than late: a worker that was
+# down overnight should not wake anyone about things that already happened.
+REMINDER_MAX_LATENESS_SECONDS = int(
+    os.getenv("REMINDER_MAX_LATENESS_SECONDS", str(60 * 60))
+)
+if REMINDER_POLL_SECONDS <= 0:
+    raise ValueError("REMINDER_POLL_SECONDS must be greater than zero.")
+if REMINDER_MAX_LATENESS_SECONDS <= 0:
+    raise ValueError("REMINDER_MAX_LATENESS_SECONDS must be greater than zero.")
+
 GIGABYTE = 1024 ** 3
 
 # Storage plans.
@@ -113,6 +137,7 @@ INSTALLED_APPS = [
     "apps.trips",
     "apps.timeline",
     "apps.attachments",
+    "apps.notifications",
     "apps.sharing",
 ]
 

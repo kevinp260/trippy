@@ -64,6 +64,23 @@ services:
     networks:
       - trippy_prod
 
+  reminder_worker:
+    image: ${TRIPPY_BACKEND_IMAGE:-trippy-backend:prod}
+    container_name: trippy_prod_reminder_worker
+    restart: unless-stopped
+    env_file:
+      - ./.env.prod
+    environment:
+      SKIP_DJANGO_STARTUP_TASKS: "true"
+    command: python manage.py send_due_reminders
+    volumes:
+      - trippy_prod_backend_media:/app/media
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - trippy_prod
+
   frontend:
     build:
       context: ./services/frontend

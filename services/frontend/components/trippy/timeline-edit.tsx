@@ -20,6 +20,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { SelectInput } from "../forms/field-controls";
+import { ItemReminderSection } from "./item-reminder";
 import { TimelineItemForm } from "../forms/timeline-item-form";
 import { TimelinePlanForm } from "../forms/timeline-plan-form";
 import { AuthGuard } from "../layout/auth-guard";
@@ -450,6 +451,8 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
                       </div>
                     </DetailSection>
                   ) : null}
+
+                  <ItemReminderSection item={item} />
 
                   <DetailSection
                     actions={<Badge>{links.length}</Badge>}

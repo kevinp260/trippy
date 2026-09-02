@@ -1,4 +1,4 @@
-const CACHE_NAME = "trippy-shell-v2";
+const CACHE_NAME = "trippy-shell-v3";
 const APP_SHELL = [
   "/",
   "/today",
@@ -75,6 +75,53 @@ self.addEventListener("fetch", (event) => {
         });
         return networkResponse;
       });
+    }),
+  );
+});
+
+// --- Reminders ------------------------------------------------------------
+// The payload is written by apps/notifications/services/reminders.py. A push
+// event must show a notification: browsers permit `userVisibleOnly` pushes
+// only, and silently swallowing one costs the site its permission.
+
+self.addEventListener("push", (event) => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch (error) {
+    payload = {};
+  }
+
+  const title = payload.title || "Trippy";
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: payload.body || "Something on your trip is coming up.",
+      icon: "/pwa/icon-192.png",
+      badge: "/pwa/icon-192.png",
+      // Tagged per reminder so re-sending replaces rather than stacks.
+      tag: payload.tag || "trippy-reminder",
+      data: { url: payload.url || "/today" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = (event.notification.data && event.notification.data.url) || "/today";
+
+  // Reuse a tab that is already open rather than stacking another copy of the
+  // app, which is what happens if you just call openWindow every time.
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if (new URL(client.url).origin === self.location.origin && "focus" in client) {
+          if ("navigate" in client) {
+            return client.navigate(target).then((navigated) => navigated && navigated.focus());
+          }
+          return client.focus();
+        }
+      }
+      return self.clients.openWindow(target);
     }),
   );
 });

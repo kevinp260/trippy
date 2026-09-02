@@ -9,4 +9,5 @@ urlpatterns = [
     path("", include("apps.timeline.urls")),
     path("", include("apps.attachments.urls")),
     path("", include("apps.sharing.urls")),
+    path("", include("apps.notifications.urls")),
 ]
