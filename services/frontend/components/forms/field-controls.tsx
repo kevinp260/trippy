@@ -386,6 +386,9 @@ export function ValueSuggestions({
   );
 }
 
+/** Below this the list is too cramped to be worth keeping on that side. */
+const MIN_DROPDOWN_HEIGHT = 180;
+
 export type SelectOption = {
   value: string;
   label: string;
@@ -414,6 +417,8 @@ export function SelectInput({
   const listboxId = useId();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [isOpen, setIsOpen] = useState(false);
+  const [placement, setPlacement] = useState<"below" | "above">("below");
+  const [availableHeight, setAvailableHeight] = useState<number | null>(null);
   const selectedOption = useMemo(
     () => options.find((option) => option.value === value) ?? null,
     [options, value],
@@ -444,8 +449,44 @@ export function SelectInput({
   function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     if (event.key === "Enter" || event.key === " " || event.key === "ArrowDown") {
       event.preventDefault();
-      setIsOpen(true);
+      openList();
     }
+  }
+
+  /**
+   * Opens the list where there is actually room for it.
+   *
+   * A native select draws its popup at the OS level, so it never gets cut off.
+   * This one is a positioned element, so inside a scrolling dialog it hung 263
+   * of its 320 pixels below the panel and only the first option could be
+   * reached. Measure the space the nearest clipping ancestor allows, drop the
+   * list upward when there is more room there, and cap its height either way.
+   */
+  function openList() {
+    const shell = containerRef.current;
+    if (shell) {
+      const trigger = shell.getBoundingClientRect();
+      let limit = { top: 0, bottom: window.innerHeight };
+      for (let node = shell.parentElement; node; node = node.parentElement) {
+        const overflow = getComputedStyle(node).overflow;
+        if (overflow !== "visible") {
+          const clip = node.getBoundingClientRect();
+          limit = { top: Math.max(limit.top, clip.top), bottom: Math.min(limit.bottom, clip.bottom) };
+          break;
+        }
+      }
+
+      const GAP = 8;
+      const below = limit.bottom - trigger.bottom - GAP;
+      const above = trigger.top - limit.top - GAP;
+      // The threshold picks the side; the cap is whatever that side really has.
+      // Rounding the cap up to the threshold instead would push the list back
+      // out of the panel it was just moved to fit inside.
+      const dropUp = below < MIN_DROPDOWN_HEIGHT && above > below;
+      setPlacement(dropUp ? "above" : "below");
+      setAvailableHeight(Math.max(0, Math.round(dropUp ? above : below)));
+    }
+    setIsOpen(true);
   }
 
   return (
@@ -466,7 +507,7 @@ export function SelectInput({
           className="select-trigger"
           disabled={disabled}
           type="button"
-          onClick={() => setIsOpen((current) => !current)}
+          onClick={() => (isOpen ? setIsOpen(false) : openList())}
           onKeyDown={handleKeyDown}
         >
           <span className="select-trigger-content">
@@ -486,7 +527,13 @@ export function SelectInput({
         </span>
       </div>
       {isOpen ? (
-        <div className="select-dropdown" id={listboxId} role="listbox">
+        <div
+          className="select-dropdown"
+          data-placement={placement}
+          id={listboxId}
+          role="listbox"
+          style={availableHeight ? { maxHeight: `${availableHeight}px` } : undefined}
+        >
           {options.map((option) => (
             <button
               aria-selected={option.value === value}

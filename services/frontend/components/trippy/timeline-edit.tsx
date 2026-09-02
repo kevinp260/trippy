@@ -19,6 +19,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { SelectInput } from "../forms/field-controls";
 import { TimelineItemForm } from "../forms/timeline-item-form";
 import { TimelinePlanForm } from "../forms/timeline-plan-form";
 import { AuthGuard } from "../layout/auth-guard";
@@ -473,9 +474,12 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
                       <form className={styles.detailComposer} onSubmit={createLink}>
                         <input aria-label="Link label" onChange={(event) => setLinkDraft((current) => ({ ...current, label: event.target.value }))} placeholder="Label" required value={linkDraft.label} />
                         <input aria-label="Link URL" onChange={(event) => setLinkDraft((current) => ({ ...current, url: event.target.value }))} placeholder="https://..." required type="url" value={linkDraft.url} />
-                        <select aria-label="Link type" onChange={(event) => setLinkDraft((current) => ({ ...current, link_type: event.target.value as LinkType }))} value={linkDraft.link_type}>
-                          {linkTypes.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                        </select>
+                        <SelectInput
+                          ariaLabel="Link type"
+                          options={linkTypes}
+                          value={linkDraft.link_type}
+                          onValueChange={(value) => setLinkDraft((current) => ({ ...current, link_type: value as LinkType }))}
+                        />
                         <Button icon={Plus} type="submit" variant="secondary">Add link</Button>
                       </form>
                     ) : null}

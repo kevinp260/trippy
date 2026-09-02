@@ -8,12 +8,18 @@ import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import { DetailSection, InlineEmpty, ResourceList, ResourceRow } from "./detail-components";
 import { formatRequestError, PageHeading, RequestSurface } from "./common";
+import { SelectInput, type SelectOption } from "../forms/field-controls";
 import styles from "./styles.module.css";
 import { Badge, Button, IconButton, LinkButton, Shell } from "./ui";
 
 function visibilityTone(visibility: Trip["visibility"]): "neutral" | "warning" {
   return visibility === "shared" ? "warning" : "neutral";
 }
+
+const SHARE_ROLE_OPTIONS: SelectOption[] = [
+  { value: "reader", label: "Reader access" },
+  { value: "editor", label: "Editor access" },
+];
 
 export function Sharing({ tripId }: { tripId: string }) {
   const { authorizedRequest } = useAuth();
@@ -185,10 +191,12 @@ export function Sharing({ tripId }: { tripId: string }) {
                   <div className={styles.shareBuilder}>
                     <label>
                       <span>Invite role</span>
-                      <select onChange={(event) => setShareRole(event.target.value as "reader" | "editor")} value={shareRole}>
-                        <option value="reader">Reader access</option>
-                        <option value="editor">Editor access</option>
-                      </select>
+                      <SelectInput
+                        ariaLabel="Invite role"
+                        options={SHARE_ROLE_OPTIONS}
+                        value={shareRole}
+                        onValueChange={(value) => setShareRole(value as "reader" | "editor")}
+                      />
                     </label>
                     <Button disabled={submitting} icon={canNativeShare ? Share2 : Copy} onClick={shareInvite}>
                       {submitting ? "Preparing" : canNativeShare ? "Share invite" : "Copy invite"}
