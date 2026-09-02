@@ -16,6 +16,9 @@ export async function loadGoogleMapLibraries(apiKey: string) {
   return Promise.all([
     importLibrary("maps") as Promise<google.maps.MapsLibrary>,
     importLibrary("marker") as Promise<google.maps.MarkerLibrary>,
+    // LatLngBounds lives in core, not maps, and the trip map needs it to frame
+    // its places rather than average them.
+    importLibrary("core") as Promise<google.maps.CoreLibrary>,
   ]);
 }
 
