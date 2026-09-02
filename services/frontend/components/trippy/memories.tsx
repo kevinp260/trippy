@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import type { GlobeResponse, GlobeTrip, MediaAsset, PaginatedResponse, Trip, TripMapDataResponse } from "../../types";
 import { formatDateTimeInput, parseDateTimeInput } from "../../lib/formatters";
 import { prepareMediaUpload } from "../../lib/media-images";
-import { DateTimeInput } from "../forms/field-controls";
+import { DateTimeInput, SelectInput, type SelectOption } from "../forms/field-controls";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import styles from "./styles.module.css";
@@ -234,6 +234,17 @@ export function Memories({ tripId }: { tripId: string }) {
     () => selectedPlace === "all" ? media : media.filter((item) => item.place === selectedPlace),
     [media, selectedPlace],
   );
+  // The upload form and the edit form offer the same list, so it is built once.
+  const placeOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: "", label: "Unassigned" },
+      ...(mapData?.places ?? []).map((tripPlace) => ({
+        value: tripPlace.place.id,
+        label: tripPlace.label || tripPlace.place.name,
+      })),
+    ],
+    [mapData],
+  );
   const viewerItems = useMemo(
     () => filteredMedia.filter((item) => item.processing_status === "ready"),
     [filteredMedia],
@@ -413,7 +424,7 @@ export function Memories({ tripId }: { tripId: string }) {
                   <div className={styles.mediaUploadFields}>
                     <label><span>Selected file</span><strong>{file?.name || "None"}</strong></label>
                     <label><span>Title</span><input onChange={(event) => setTitle(event.target.value)} value={title} /></label>
-                    <label><span>Place</span><select onChange={(event) => setUploadPlace(event.target.value)} value={uploadPlace}><option value="">Unassigned</option>{mapData.places.map((tripPlace) => <option key={tripPlace.id} value={tripPlace.place.id}>{tripPlace.label || tripPlace.place.name}</option>)}</select></label>
+                    <label><span>Place</span><SelectInput ariaLabel="Place" options={placeOptions} value={uploadPlace} onValueChange={setUploadPlace} /></label>
                     <Button disabled={uploading || !file} icon={Upload} type="submit">{uploadStage === "preparing" ? "Preparing image" : uploadStage === "uploading" ? "Uploading" : "Save media"}</Button>
                   </div>
                   {uploadError ? <p className={styles.formError}>{uploadError}</p> : null}
@@ -513,7 +524,7 @@ export function Memories({ tripId }: { tripId: string }) {
             <form className={`${styles.v2Modal} ${styles.mediaEditModal}`} onSubmit={saveMediaDetails}>
               <h2>Edit media details</h2>
               <label><span>Title</span><input onChange={(event) => setEditTitle(event.target.value)} value={editTitle} /></label>
-              <label><span>Place</span><select onChange={(event) => setEditPlace(event.target.value)} value={editPlace}><option value="">Unassigned</option>{mapData.places.map((tripPlace) => <option key={tripPlace.id} value={tripPlace.place.id}>{tripPlace.label || tripPlace.place.name}</option>)}</select></label>
+              <label><span>Place</span><SelectInput ariaLabel="Place" options={placeOptions} value={editPlace} onValueChange={setEditPlace} /></label>
               <div className={styles.modalField}><span>Captured at</span><DateTimeInput onChange={setEditCapturedAt} value={editCapturedAt} /></div>
               <p>The image file cannot be replaced. Delete this item and upload a new image if the file needs to change.</p>
               {uploadError ? <p className={styles.formError}>{uploadError}</p> : null}

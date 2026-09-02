@@ -3561,3 +3561,10 @@ but this is
     transition: none;
   }
 }
+
+/* Dropped upward when the space below is too tight — inside a scrolling
+   dialog the list would otherwise hang past the panel and lose its options. */
+.select-dropdown[data-placement="above"] {
+  top: auto;
+  bottom: calc(100% + 8px);
+}

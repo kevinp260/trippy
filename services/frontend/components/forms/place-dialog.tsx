@@ -9,6 +9,7 @@ import { normalizeCoordinate, normalizeCoordinatePair } from "../../lib/coordina
 import { categoryForGoogleTypes, placeCategories } from "../../lib/place-categories";
 import type { MapsUrlVerification, TripPlace, TripPlaceCategory } from "../../types";
 import { useAuth } from "../layout/auth-provider";
+import { SelectInput, type SelectOption } from "./field-controls";
 import { formatRequestError } from "../trippy/common";
 import type { GooglePlaceSelection } from "../trippy/maps/google-place-autocomplete";
 import { GooglePlaceAutocomplete } from "../trippy/maps/google-place-autocomplete";
@@ -59,6 +60,11 @@ function EntryModeSwitch({
     </div>
   );
 }
+
+const categoryOptions: SelectOption[] = placeCategories.map((category) => ({
+  value: category,
+  label: category,
+}));
 
 export function PlaceDialog({
   open,
@@ -380,16 +386,12 @@ export function PlaceDialog({
               </label>
               <label>
                 <span>Category</span>
-                <select
-                  onChange={(event) => setCategory(event.target.value as TripPlaceCategory)}
+                <SelectInput
+                  ariaLabel="Category"
+                  options={categoryOptions}
                   value={category}
-                >
-                  {placeCategories.map((option) => (
-                    <option key={option} value={option}>
-                      {option}
-                    </option>
-                  ))}
-                </select>
+                  onValueChange={(value) => setCategory(value as TripPlaceCategory)}
+                />
               </label>
               <details className={styles.advancedPlaceFields}>
                 <summary>Coordinates</summary>

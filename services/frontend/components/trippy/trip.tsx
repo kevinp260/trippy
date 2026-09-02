@@ -36,6 +36,7 @@ import { buildTimelineActionRows } from "../../lib/timeline-action-language";
 import type { TimelineActionRow } from "../../lib/timeline-action-language";
 import { normalizeCoordinate, normalizeCoordinatePair } from "../../lib/coordinates";
 import { zoneAbbreviation } from "../../lib/formatters";
+import { SelectInput, type SelectOption } from "../forms/field-controls";
 import { GoogleTripMap } from "./maps/google-trip-map";
 import { GooglePlaceAutocomplete, type GooglePlaceSelection } from "./maps/google-place-autocomplete";
 import styles from "./styles.module.css";
@@ -446,6 +447,11 @@ function spanZoneLabels(from: TimelineActionRow, to: TimelineActionRow) {
  * span owns it, and the gutter drops its label so the same words are not read
  * twice.
  */
+const categoryOptions: SelectOption[] = categories.map((category) => ({
+  value: category,
+  label: category,
+}));
+
 function buildTimelineSegments(rows: TimelineActionRow[]) {
   const segments: TimelineSegment[] = [];
   let consumedFirst = false;
@@ -692,6 +698,13 @@ export function TripPage({ tripId }: { tripId: string }) {
     const suggestedIds = new Set(destinationCandidates.map((candidate) => candidate.place_id));
     return availableDestinationPlaces.filter((tripPlace) => !suggestedIds.has(tripPlace.place.id));
   }, [availableDestinationPlaces, destinationCandidates]);
+  const savedDestinationOptions = useMemo<SelectOption[]>(
+    () => otherAvailableDestinationPlaces.map((tripPlace) => ({
+      value: tripPlace.place.id,
+      label: tripPlace.place.effective_locality_name || tripPlace.label || tripPlace.place.name,
+    })),
+    [otherAvailableDestinationPlaces],
+  );
   const visibleDestinations = useMemo(() => {
     const destinations = mapData?.destinations ?? [];
     if (!destinationListExpanded) return destinations.slice(0, compactListLimit);
@@ -1395,14 +1408,13 @@ export function TripPage({ tripId }: { tripId: string }) {
                         {otherAvailableDestinationPlaces.length ? (
                           <label>
                             <span>{destinationCandidates.length ? "Other saved places" : "Saved place"}</span>
-                            <select onChange={(event) => selectDestinationPlace(event.target.value)} value={destinationPlaceId}>
-                              <option value="">Choose a located place</option>
-                              {otherAvailableDestinationPlaces.map((tripPlace) => (
-                                  <option key={tripPlace.id} value={tripPlace.place.id}>
-                                    {tripPlace.place.effective_locality_name || tripPlace.label || tripPlace.place.name}
-                                  </option>
-                              ))}
-                            </select>
+                            <SelectInput
+                              ariaLabel="Saved place"
+                              options={savedDestinationOptions}
+                              placeholder="Choose a located place"
+                              value={destinationPlaceId}
+                              onValueChange={selectDestinationPlace}
+                            />
                           </label>
                         ) : null}
                         {!otherAvailableDestinationPlaces.length && !destinationCandidates.length ? <p className={styles.mutedCopy}>No located saved places are available. Choose Google, Maps URL, or Manual instead.</p> : null}
@@ -1523,9 +1535,12 @@ export function TripPage({ tripId }: { tripId: string }) {
                   </label>
                   <label>
                     <span>Category</span>
-                    <select onChange={(event) => setEditPlaceCategory(event.target.value as TripPlaceCategory)} value={editPlaceCategory}>
-                      {categories.map((category) => <option key={category} value={category}>{category}</option>)}
-                    </select>
+                    <SelectInput
+                      ariaLabel="Category"
+                      options={categoryOptions}
+                      value={editPlaceCategory}
+                      onValueChange={(value) => setEditPlaceCategory(value as TripPlaceCategory)}
+                    />
                   </label>
                   <label>
                     <span>Notes</span>
