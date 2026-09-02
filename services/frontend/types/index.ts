@@ -533,3 +533,34 @@ export interface ApiErrorShape {
   email?: string | null;
   can_resend?: boolean;
 }
+
+
+/** One person's reminder about one timeline item. */
+export interface ItemReminder {
+  id: string;
+  item: string;
+  send_at: string;
+  status: "pending" | "sent" | "failed";
+  sent_at: string | null;
+  error: string;
+  created_at: string;
+}
+
+/** A browser that has agreed to receive notifications. */
+export interface PushDevice {
+  id: string;
+  endpoint: string;
+  user_agent: string;
+  last_seen_at: string | null;
+  created_at: string;
+}
+
+export interface NotificationSettings {
+  reminders_enabled: boolean;
+  devices: PushDevice[];
+}
+
+export interface VapidKeyResponse {
+  public_key: string;
+  configured: boolean;
+}
