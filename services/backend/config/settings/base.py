@@ -44,6 +44,44 @@ if MEDIA_PROCESSING_STALE_SECONDS <= 0:
     raise ValueError("MEDIA_PROCESSING_STALE_SECONDS must be greater than zero.")
 if MEDIA_PROCESSING_MAX_ATTEMPTS <= 0:
     raise ValueError("MEDIA_PROCESSING_MAX_ATTEMPTS must be greater than zero.")
+GIGABYTE = 1024 ** 3
+
+# Storage plans.
+#
+# Two numbers per plan, and both matter. `per_trip_bytes` is the allowance a
+# person sees while filling one trip. `account_bytes` is the ceiling across
+# every trip they own, and it is what stops a single subscription holding
+# twenty maxed-out trips: without it, starting "Italy part 2" is a free refill.
+#
+# Prices are recorded here so the admin and any future checkout read the same
+# table, but nothing in the code charges anyone yet.
+STORAGE_PLANS = {
+    "free": {
+        "label": "Free",
+        "per_trip_bytes": 2 * GIGABYTE,
+        "account_bytes": 5 * GIGABYTE,
+        "price_monthly_eur": 0,
+        "price_yearly_eur": 0,
+    },
+    "traveller": {
+        "label": "Traveller",
+        "per_trip_bytes": 25 * GIGABYTE,
+        "account_bytes": 100 * GIGABYTE,
+        "price_monthly_eur": 399,
+        "price_yearly_eur": 3900,
+    },
+    "archivist": {
+        "label": "Archivist",
+        "per_trip_bytes": 100 * GIGABYTE,
+        "account_bytes": 400 * GIGABYTE,
+        "price_monthly_eur": 999,
+        "price_yearly_eur": 9900,
+    },
+}
+DEFAULT_STORAGE_PLAN = os.getenv("DEFAULT_STORAGE_PLAN", "free")
+if DEFAULT_STORAGE_PLAN not in STORAGE_PLANS:
+    raise ValueError("DEFAULT_STORAGE_PLAN must name a plan in STORAGE_PLANS.")
+
 FRONTEND_APP_URL = os.getenv("NEXT_PUBLIC_APP_URL", "http://localhost:3000")
 REQUIRE_VERIFIED_EMAIL = env_bool("REQUIRE_VERIFIED_EMAIL", False)
 # Must match NEXT_PUBLIC_GOOGLE_CLIENT_ID: the browser mints the ID token with it

@@ -484,9 +484,39 @@ export interface MediaAsset {
   processing_error: string;
   processing_started_at: string | null;
   processing_attempts: number;
+  /** Which version the uploader chose to store. Nothing keeps the others. */
+  compression: "original" | "balanced" | "space_saver";
   download_url: string;
   created_at: string;
   updated_at: string;
+}
+
+/** A trip's storage, as `GET /trips/{id}/storage/` reports it. */
+export interface TripStorage {
+  plan: string;
+  trip: StorageScope;
+  account: StorageScope;
+  /** The tighter of the two, so the client never has to work out which binds. */
+  remaining_bytes: number;
+  is_over: boolean;
+  can_upload: boolean;
+}
+
+export interface StorageScope {
+  used_bytes: number;
+  allowance_bytes: number;
+  remaining_bytes: number;
+}
+
+/** The 409 body when an upload will not fit. Numbers, not a sentence. */
+export interface StorageQuotaError {
+  code: "storage_quota_exceeded";
+  scope: "trip" | "account";
+  plan: string;
+  used_bytes: number;
+  allowance_bytes: number;
+  remaining_bytes: number;
+  required_bytes: number;
 }
 
 export interface PaginatedResponse<T> {

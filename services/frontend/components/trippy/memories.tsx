@@ -1,20 +1,119 @@
 "use client";
 
-import { ArrowRight, Camera, Check, ChevronLeft, ChevronRight, Grid2X2, ImageIcon, List, MapPin, Maximize2, Pencil, Repeat2, Sparkles, Trash2, Upload, Video, X } from "lucide-react";
+import { ArrowRight, Camera, Check, ChevronLeft, ChevronRight, Download, Grid2X2, ImageIcon, List, MapPin, Maximize2, Pencil, Repeat2, Sparkles, Trash2, Upload, Video, X } from "lucide-react";
 import type { ChangeEvent, FormEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import type { GlobeResponse, GlobeTrip, MediaAsset, PaginatedResponse, Trip, TripMapDataResponse } from "../../types";
+import type { GlobeResponse, GlobeTrip, MediaAsset, PaginatedResponse, StorageQuotaError, Trip, TripMapDataResponse, TripStorage } from "../../types";
 import { formatDateTimeInput, parseDateTimeInput } from "../../lib/formatters";
-import { prepareMediaUpload } from "../../lib/media-images";
-import { DateTimeInput, SelectInput, type SelectOption } from "../forms/field-controls";
+import { buildUploadVariants, formatBytes, type CompressionId, type UploadVariant } from "../../lib/media-images";
+import { DateTimeInput, Field, SelectInput, TextInput, type SelectOption } from "../forms/field-controls";
+import { ApiError } from "../../lib/api/client";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import styles from "./styles.module.css";
 import { tripDateRange, tripStatus } from "./data";
 import { formatRequestError, PageHeading, RequestSurface } from "./common";
 import { Badge, Button, Shell } from "./ui";
+
+/**
+ * How full this trip is, and where the file being added would land.
+ *
+ * The pending segment is the point of the whole thing: "4.2 MB" means nothing
+ * on its own, and "1.2 GB of 2 GB" still leaves the person doing arithmetic.
+ * Showing the upload sitting on the end of the bar answers the actual question,
+ * which is whether it fits.
+ */
+function StorageMeter({ storage, pendingBytes }: { storage: TripStorage; pendingBytes: number }) {
+  const { allowance_bytes: allowance, used_bytes: used } = storage.trip;
+  const usedShare = allowance ? Math.min(100, (used / allowance) * 100) : 0;
+  const pendingShare = allowance ? Math.min(100 - usedShare, (pendingBytes / allowance) * 100) : 0;
+  // The account ceiling only earns space on screen when it is the binding one:
+  // saying "and also 41 GB of 100 GB" is noise until it is the reason.
+  const accountBinds = storage.account.remaining_bytes < storage.trip.remaining_bytes;
+
+  return (
+    <div className={styles.storageMeter}>
+      <div className={styles.storageMeterHead}>
+        <strong>{`${formatBytes(used)} of ${formatBytes(allowance)}`}</strong>
+        <span>{storage.is_over ? "Over the limit" : `${formatBytes(storage.remaining_bytes)} left`}</span>
+      </div>
+      <div
+        aria-label="Trip storage used"
+        aria-valuemax={allowance}
+        aria-valuenow={used}
+        aria-valuemin={0}
+        className={styles.storageMeterTrack}
+        role="progressbar"
+      >
+        <span className={styles.storageMeterUsed} style={{ width: `${usedShare}%` }} />
+        {pendingShare > 0 ? (
+          <span className={styles.storageMeterPending} style={{ width: `${pendingShare}%` }} />
+        ) : null}
+      </div>
+      {accountBinds ? (
+        <small>{`Across all your trips: ${formatBytes(storage.account.used_bytes)} of ${formatBytes(storage.account.allowance_bytes)}.`}</small>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The three ways this file can be stored, priced in real bytes.
+ *
+ * Laid out as one row of tiles rather than three stacked rows: the sizes are
+ * the comparison being made, and side by side they can be read at a glance
+ * instead of scanned down a list. Only the selected option explains itself,
+ * on a single line beneath — repeating all three descriptions tripled the
+ * height of the dialog to say things nobody reads twice.
+ *
+ * Percentages were tempting and would have been a lie: how far a photo
+ * compresses depends on the photo. An option that will not fit stays visible
+ * but disabled, so a short list still shows why it is short.
+ */
+function CompressionChoice({
+  variants,
+  value,
+  onChange,
+  remainingBytes,
+}: {
+  variants: UploadVariant[];
+  value: CompressionId;
+  onChange: (value: CompressionId) => void;
+  remainingBytes: number | null;
+}) {
+  const selected = variants.find((variant) => variant.id === value);
+
+  return (
+    <fieldset className={styles.compressionChoice}>
+      <legend>Store this as</legend>
+      <div className={styles.compressionOptions}>
+        {variants.map((variant) => {
+          const fits = remainingBytes === null || variant.bytes <= remainingBytes;
+          return (
+            <label data-fits={fits} key={variant.id}>
+              <input
+                checked={value === variant.id}
+                disabled={!fits}
+                name="compression"
+                onChange={() => onChange(variant.id)}
+                type="radio"
+                value={variant.id}
+              />
+              <strong>{variant.label}</strong>
+              <span>{fits ? formatBytes(variant.bytes) : "Too large"}</span>
+            </label>
+          );
+        })}
+      </div>
+      <p className={styles.compressionNote}>
+        {selected ? `${selected.detail} ` : ""}
+        Only the version you pick is kept.
+      </p>
+    </fieldset>
+  );
+}
 
 function MediaViewer({
   item,
@@ -102,9 +201,22 @@ function MediaViewer({
             <h2 id="memory-viewer-title">{label}</h2>
             <span>{itemIndex + 1} of {itemCount}</span>
           </div>
-          <button aria-label="Close media viewer" onClick={onClose} ref={closeButtonRef} type="button">
-            <X aria-hidden="true" size={20} />
-          </button>
+          <div className={styles.mediaViewerActions}>
+            {/* A plain link, so the browser handles saving. The `download=1`
+                flag reaches the API through the proxy and flips the response
+                to an attachment; without it the same URL renders inline above. */}
+            <a
+              aria-label={`Download ${label}`}
+              className={styles.mediaViewerDownload}
+              href={`${mediaUrl}?download=1`}
+            >
+              <Download aria-hidden="true" size={18} />
+              <span>Download</span>
+            </a>
+            <button aria-label="Close media viewer" onClick={onClose} ref={closeButtonRef} type="button">
+              <X aria-hidden="true" size={20} />
+            </button>
+          </div>
         </header>
 
         <div className={styles.mediaViewerStage}>
@@ -160,6 +272,9 @@ export function Memories({ tripId }: { tripId: string }) {
   const [uploading, setUploading] = useState(false);
   const [uploadStage, setUploadStage] = useState<"idle" | "preparing" | "uploading">("idle");
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [variants, setVariants] = useState<UploadVariant[] | null>(null);
+  const [compression, setCompression] = useState<CompressionId>("balanced");
+  const [storage, setStorage] = useState<TripStorage | null>(null);
   const [editingMedia, setEditingMedia] = useState<MediaAsset | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editPlace, setEditPlace] = useState("");
@@ -173,6 +288,16 @@ export function Memories({ tripId }: { tripId: string }) {
   const cameraInput = useRef<HTMLInputElement>(null);
   const loadRequest = useRef(0);
 
+  const refreshStorage = useCallback(async () => {
+    try {
+      setStorage(await authorizedRequest<TripStorage>(`/trips/${tripId}/storage/`));
+    } catch {
+      // A missing bar is better than a wrong one: uploads are refused by the
+      // server regardless of what is drawn here.
+      setStorage(null);
+    }
+  }, [authorizedRequest, tripId]);
+
   const loadMemories = useCallback(async () => {
     const requestId = ++loadRequest.current;
     setLoading(true);
@@ -184,6 +309,7 @@ export function Memories({ tripId }: { tripId: string }) {
         authorizedRequest<PaginatedResponse<MediaAsset>>(`/trips/${tripId}/media/?page_size=100`),
         authorizedRequest<GlobeResponse>("/trips/globe/"),
       ]);
+      void refreshStorage();
       if (requestId !== loadRequest.current) return;
       setTrip(tripResponse);
       setMapData(mapResponse);
@@ -195,7 +321,7 @@ export function Memories({ tripId }: { tripId: string }) {
     } finally {
       if (requestId === loadRequest.current) setLoading(false);
     }
-  }, [authorizedRequest, tripId]);
+  }, [authorizedRequest, refreshStorage, tripId]);
 
   useEffect(() => {
     setTrip(null);
@@ -280,10 +406,68 @@ export function Memories({ tripId }: { tripId: string }) {
     });
   }, [viewerItems]);
 
-  function selectFile(event: ChangeEvent<HTMLInputElement>) {
-    setFile(event.target.files?.[0] ?? null);
-    setUploadError(null);
+  /**
+   * The best quality that will actually fit.
+   *
+   * Balanced is the right answer for a photo with room to spare. When there is
+   * not enough room, landing on it anyway means a disabled button and an error
+   * the person has to read before discovering that Space saver was available
+   * all along — so fall to the largest option that fits instead. If nothing
+   * fits, stay on Balanced: the error then explains a real dead end rather than
+   * pointing at an option that would not have helped.
+   */
+  function defaultCompression(options: UploadVariant[], remaining: number | null): CompressionId {
+    const preferred = options.find((option) => option.id === "balanced") ?? options[0];
+    if (remaining === null || !preferred) return preferred?.id ?? "original";
+    if (preferred.bytes <= remaining) return preferred.id;
+
+    const fitting = options
+      .filter((option) => option.bytes <= remaining)
+      .sort((a, b) => b.bytes - a.bytes)[0];
+    return fitting?.id ?? preferred.id;
   }
+
+  function cancelUpload() {
+    setFile(null);
+    setVariants(null);
+    setTitle("");
+    setUploadError(null);
+    // Without this, choosing the same file again fires no change event and the
+    // dialog never reopens.
+    if (uploadInput.current) uploadInput.current.value = "";
+    if (cameraInput.current) cameraInput.current.value = "";
+  }
+
+  /** The server's own sentence when an upload will not fit, or null. */
+  function quotaMessage(error: unknown) {
+    return error instanceof ApiError && error.code === "storage_quota_exceeded"
+      ? error.message
+      : null;
+  }
+
+  function selectFile(event: ChangeEvent<HTMLInputElement>) {
+    const picked = event.target.files?.[0] ?? null;
+    setFile(picked);
+    setUploadError(null);
+    setVariants(null);
+    if (!picked) return;
+
+    // Encode every option now, so the form can show what each one costs
+    // against the space left rather than asking people to guess.
+    setUploadStage("preparing");
+    void buildUploadVariants(picked)
+      .then((options) => {
+        setVariants(options);
+        setCompression(defaultCompression(options, storage?.remaining_bytes ?? null));
+      })
+      .finally(() => setUploadStage("idle"));
+  }
+
+  const selectedVariant = variants?.find((option) => option.id === compression) ?? variants?.[0] ?? null;
+  const remainingBytes = storage?.remaining_bytes ?? null;
+  const wouldNotFit = selectedVariant !== null
+    && remainingBytes !== null
+    && selectedVariant.bytes > remainingBytes;
 
   async function uploadMedia(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -291,15 +475,19 @@ export function Memories({ tripId }: { tripId: string }) {
       setUploadError("Choose a photo or video first.");
       return;
     }
+    const chosen = selectedVariant;
+    if (!chosen) {
+      setUploadError("Still preparing this file. Try again in a moment.");
+      return;
+    }
     setUploading(true);
-    setUploadStage(file.type.startsWith("image/") ? "preparing" : "uploading");
+    setUploadStage("uploading");
     setUploadError(null);
     try {
-      const prepared = await prepareMediaUpload(file);
-      setUploadStage("uploading");
       const payload = new FormData();
-      payload.set("file", prepared.file);
-      payload.set("source_filename", prepared.sourceFilename);
+      payload.set("file", chosen.file);
+      payload.set("source_filename", file.name);
+      payload.set("compression", chosen.id);
       if (title.trim()) payload.set("title", title.trim());
       if (uploadPlace) payload.set("place", uploadPlace);
       const created = await authorizedRequest<MediaAsset>(`/trips/${tripId}/media/`, {
@@ -309,10 +497,15 @@ export function Memories({ tripId }: { tripId: string }) {
       setMedia((current) => [created, ...current]);
       setTitle("");
       setFile(null);
+      setVariants(null);
       if (uploadInput.current) uploadInput.current.value = "";
       if (cameraInput.current) cameraInput.current.value = "";
+      void refreshStorage();
     } catch (saveError) {
-      setUploadError(formatRequestError(saveError, "Unable to upload media."));
+      setUploadError(quotaMessage(saveError) ?? formatRequestError(saveError, "Unable to upload media."));
+      // The server is the authority on space, and it just disagreed with what
+      // the bar was showing. Re-read rather than leave a stale number up.
+      void refreshStorage();
     } finally {
       setUploading(false);
       setUploadStage("idle");
@@ -358,6 +551,8 @@ export function Memories({ tripId }: { tripId: string }) {
       await authorizedRequest(`/media/${pendingDelete.id}/`, { method: "DELETE" });
       setMedia((current) => current.filter((item) => item.id !== pendingDelete.id));
       setPendingDelete(null);
+      // Deleting is how someone gets under their limit, so the bar has to move.
+      void refreshStorage();
     } catch (deleteError) {
       setUploadError(formatRequestError(deleteError, "Unable to delete media."));
     } finally {
@@ -372,6 +567,21 @@ export function Memories({ tripId }: { tripId: string }) {
     router.push(`/trips/${nextTripId}/memories`);
   }
 
+  const changeTripButton = (
+    <Button
+      className={styles.headingEyebrowAction}
+      disabled={trips.length < 2}
+      icon={Repeat2}
+      onClick={() => setTripSwitcherOpen(true)}
+      variant="secondary"
+    >
+      {/* Wrapped so the phone block can clip the label to an icon. The
+          `compact` prop would do that too, but it also shrinks the control on
+          desktop, which nothing asked for. */}
+      <span className={styles.headingActionLabel}>Change trip</span>
+    </Button>
+  );
+
   return (
     <AuthGuard>
       <Shell busy={loading} currentTrip={trip}>
@@ -379,12 +589,17 @@ export function Memories({ tripId }: { tripId: string }) {
           <PageHeading
             actions={(
               <>
-                <Button disabled={trips.length < 2} icon={Repeat2} onClick={() => setTripSwitcherOpen(true)} variant="secondary">Change trip</Button>
-                <Button disabled icon={Sparkles}>Create recap</Button>
+                {/* One element, rendered in both slots and shown in exactly one
+                    of them: the phone puts it beside the trip name, the desktop
+                    keeps it in the action row. The hidden copy is display:none,
+                    so it is out of the tab order and the a11y tree. */}
+                <span className={styles.wideOnlyAction}>{changeTripButton}</span>
+                <Button className={styles.headingTitleAction} disabled icon={Sparkles}>Create recap</Button>
               </>
             )}
-            copy={`${media.length} ${media.length === 1 ? "item" : "items"} saved to this trip.`}
+            className={styles.memoryHeading}
             eyebrow={trip.title}
+            eyebrowAction={<span className={styles.phoneOnlyAction}>{changeTripButton}</span>}
             title="Memories"
           />
         ) : null}
@@ -414,21 +629,15 @@ export function Memories({ tripId }: { tripId: string }) {
 
             <div className={styles.memoryMain}>
               {canEdit ? (
-                <form className={styles.mediaUploadForm} onSubmit={uploadMedia}>
+                <div className={styles.mediaUploadForm}>
                   <div className={styles.captureActions}>
                     <button onClick={() => cameraInput.current?.click()} type="button"><span><Camera aria-hidden="true" size={20} /></span><strong>Take photo</strong><small>Use device camera</small><ArrowRight aria-hidden="true" size={17} /></button>
                     <button onClick={() => uploadInput.current?.click()} type="button"><span><Upload aria-hidden="true" size={20} /></span><strong>Upload media</strong><small>Photos and videos</small><ArrowRight aria-hidden="true" size={17} /></button>
                   </div>
                   <input accept="image/*" capture="environment" className={styles.hiddenFileInput} onChange={selectFile} ref={cameraInput} type="file" />
                   <input accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" className={styles.hiddenFileInput} onChange={selectFile} ref={uploadInput} type="file" />
-                  <div className={styles.mediaUploadFields}>
-                    <label><span>Selected file</span><strong>{file?.name || "None"}</strong></label>
-                    <label><span>Title</span><input onChange={(event) => setTitle(event.target.value)} value={title} /></label>
-                    <label><span>Place</span><SelectInput ariaLabel="Place" options={placeOptions} value={uploadPlace} onValueChange={setUploadPlace} /></label>
-                    <Button disabled={uploading || !file} icon={Upload} type="submit">{uploadStage === "preparing" ? "Preparing image" : uploadStage === "uploading" ? "Uploading" : "Save media"}</Button>
-                  </div>
-                  {uploadError ? <p className={styles.formError}>{uploadError}</p> : null}
-                </form>
+                  {!file && uploadError ? <p className={styles.formError}>{uploadError}</p> : null}
+                </div>
               ) : null}
 
               <div className={styles.galleryToolbar}>
@@ -519,13 +728,75 @@ export function Memories({ tripId }: { tripId: string }) {
           </div>
         ) : null}
 
+        {file ? (
+          <div aria-label={`Add ${file.name}`} aria-modal="true" className={styles.v2ModalOverlay} role="dialog">
+            <form className={`${styles.v2Modal} ${styles.mediaUploadModal}`} onSubmit={uploadMedia}>
+              <h2>Add to memories</h2>
+              <p className={styles.uploadFileLine}>
+                <strong>{file.name}</strong>
+                <span>{formatBytes(file.size)}</span>
+              </p>
+
+              {/* The app's own field primitives, the same ones the trip item
+                  form uses. A bare <label><input> here rendered a raw browser
+                  input beside its label while the Place row underneath — which
+                  gets its shell from SelectInput — looked like the rest of the
+                  app. */}
+              <Field label="Title">
+                <TextInput
+                  autoFocus
+                  onChange={(event) => setTitle(event.target.value)}
+                  placeholder="Optional"
+                  value={title}
+                />
+              </Field>
+              <Field label="Place">
+                <SelectInput ariaLabel="Place" options={placeOptions} value={uploadPlace} onValueChange={setUploadPlace} />
+              </Field>
+
+              {uploadStage === "preparing" ? (
+                <p className={styles.uploadPreparing}>Working out the size options…</p>
+              ) : null}
+              {variants && variants.length > 1 ? (
+                <CompressionChoice
+                  onChange={setCompression}
+                  remainingBytes={remainingBytes}
+                  value={compression}
+                  variants={variants}
+                />
+              ) : null}
+              {storage ? <StorageMeter storage={storage} pendingBytes={selectedVariant?.bytes ?? 0} /> : null}
+
+              {wouldNotFit && selectedVariant ? (
+                <p className={styles.formError}>
+                  {`This needs ${formatBytes(selectedVariant.bytes)} and only ${formatBytes(remainingBytes ?? 0)} is left. Pick a smaller version, delete some memories, or raise the limit.`}
+                </p>
+              ) : null}
+              {uploadError ? <p className={styles.formError}>{uploadError}</p> : null}
+
+              <div>
+                <Button disabled={uploading} onClick={cancelUpload} type="button" variant="secondary">Cancel</Button>
+                <Button disabled={uploading || !selectedVariant || wouldNotFit} icon={Upload} type="submit">
+                  {uploadStage === "uploading" ? "Uploading" : "Add memory"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        ) : null}
+
         {editingMedia && mapData ? (
           <div aria-label={`Edit ${editingMedia.title || editingMedia.original_filename}`} aria-modal="true" className={styles.v2ModalOverlay} role="dialog">
             <form className={`${styles.v2Modal} ${styles.mediaEditModal}`} onSubmit={saveMediaDetails}>
               <h2>Edit media details</h2>
-              <label><span>Title</span><input onChange={(event) => setEditTitle(event.target.value)} value={editTitle} /></label>
-              <label><span>Place</span><SelectInput ariaLabel="Place" options={placeOptions} value={editPlace} onValueChange={setEditPlace} /></label>
-              <div className={styles.modalField}><span>Captured at</span><DateTimeInput onChange={setEditCapturedAt} value={editCapturedAt} /></div>
+              <Field label="Title">
+                <TextInput onChange={(event) => setEditTitle(event.target.value)} value={editTitle} />
+              </Field>
+              <Field label="Place">
+                <SelectInput ariaLabel="Place" options={placeOptions} value={editPlace} onValueChange={setEditPlace} />
+              </Field>
+              <Field label="Captured at">
+                <DateTimeInput onChange={setEditCapturedAt} value={editCapturedAt} />
+              </Field>
               <p>The image file cannot be replaced. Delete this item and upload a new image if the file needs to change.</p>
               {uploadError ? <p className={styles.formError}>{uploadError}</p> : null}
               <div><Button disabled={savingEdit} onClick={() => setEditingMedia(null)} type="button" variant="secondary">Cancel</Button><Button disabled={savingEdit} type="submit">{savingEdit ? "Saving" : "Save details"}</Button></div>

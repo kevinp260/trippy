@@ -11,18 +11,28 @@ export function PageHeading({
   eyebrow,
   copy,
   actions,
+  eyebrowAction,
+  className,
 }: {
   title: string;
   eyebrow: string;
-  copy: string;
+  /** Optional: a page whose count is already stated below should not repeat it. */
+  copy?: string;
   actions?: ReactNode;
+  /** Sits on the eyebrow line, for an action that belongs to it rather than to the page. */
+  eyebrowAction?: ReactNode;
+  /** Lets one page rearrange its own heading without affecting the other nine. */
+  className?: string;
 }) {
   return (
-    <header className={styles.pageHeading}>
+    <header className={`${styles.pageHeading} ${className ?? ""}`}>
       <div>
-        <span className={styles.eyebrow}>{eyebrow}</span>
+        <div className={styles.pageHeadingEyebrowRow}>
+          <span className={styles.eyebrow}>{eyebrow}</span>
+          {eyebrowAction}
+        </div>
         <h1>{title}</h1>
-        <p>{copy}</p>
+        {copy ? <p>{copy}</p> : null}
       </div>
       {actions ? <div className={styles.headingActions}>{actions}</div> : null}
     </header>

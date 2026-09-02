@@ -94,3 +94,19 @@ def verify_uploaded_image(upload: UploadedFile) -> tuple[int, int]:
     finally:
         upload.seek(0)
     return dimensions
+
+
+def read_image_dimensions(fileobj) -> tuple[int, int] | None:
+    """Width and height of an already-stored image, or None if unreadable.
+
+    Used by the worker to fill in rows the old pipeline recorded at
+    re-encode time. Returns None rather than raising for an image that opens
+    but will not report a size: the row is still a perfectly good file, and
+    failing it over missing metadata would hide it from its owner.
+    """
+    try:
+        fileobj.seek(0)
+        with Image.open(fileobj) as image:
+            return image.size
+    except (Image.DecompressionBombError, UnidentifiedImageError, OSError):
+        return None

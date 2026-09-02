@@ -20,7 +20,8 @@ from rest_framework.response import Response
 
 from apps.common.permissions import TripResourcePermission
 from apps.sharing.models import TripMembership
-from apps.sharing.services import accessible_trips_queryset
+from apps.accounts.storage import quota_state
+from apps.sharing.services import accessible_trips_queryset, can_edit_trip
 from apps.timeline.models import TimelineItem
 from apps.timeline.serializers import (
     TimelineTodayQuerySerializer,
@@ -198,6 +199,38 @@ class TripViewSet(viewsets.ModelViewSet):
                 request=request,
                 view_mode="manual",
             )
+        )
+
+    @action(detail=True, methods=["get"], url_path="storage")
+    def storage(self, request, pk=None):
+        """What this trip may hold and what it has used.
+
+        Its own endpoint rather than a field on TripSerializer: that serializer
+        backs the trip list, and a per-row SUM over media would be paid on
+        every trip every time the library is opened, to answer a question only
+        the memories page asks.
+        """
+        trip = self.get_object()
+        state = quota_state(trip)
+        return Response(
+            {
+                "plan": state.plan,
+                "trip": {
+                    "used_bytes": state.trip_used_bytes,
+                    "allowance_bytes": state.trip_allowance_bytes,
+                    "remaining_bytes": state.trip_remaining_bytes,
+                },
+                "account": {
+                    "used_bytes": state.account_used_bytes,
+                    "allowance_bytes": state.account_allowance_bytes,
+                    "remaining_bytes": state.account_remaining_bytes,
+                },
+                # What an upload can actually use: the tighter of the two, so
+                # the client never has to work out which limit binds.
+                "remaining_bytes": state.remaining_bytes,
+                "is_over": state.is_over,
+                "can_upload": can_edit_trip(request.user, trip),
+            }
         )
 
     @action(detail=True, methods=["get"], url_path="summary")

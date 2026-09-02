@@ -37,6 +37,14 @@ class Trip(UUIDTimeStampedModel):
         choices=Visibility.choices,
         default=Visibility.PRIVATE,
     )
+    storage_override_bytes = models.PositiveBigIntegerField(
+        blank=True,
+        null=True,
+        help_text=(
+            "Storage allowance for this trip alone. Leave empty to use the "
+            "owner's plan."
+        ),
+    )
 
     class Meta:
         ordering = ("start_date", "-created_at")

@@ -34,6 +34,18 @@
   line-height: 1.5;
 }
 
+.pageHeadingEyebrowRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The trip action appears once. Which copy is the real one depends on width;
+   the other is display:none, so it is not focusable and not announced. */
+.phoneOnlyAction {
+  display: none;
+}
+
 .eyebrow {
   color: var(--trippy-primary-active);
   font-size: 11px;
@@ -1624,11 +1636,7 @@ button.textLink {
 .savedPlacesPanel,
 .integrationForm,
 .nextActionPanel,
-.mediaUploadForm {
-  border: 1px solid var(--trippy-border);
-  border-radius: 8px;
-  background: var(--trippy-surface);
-}
+
 
 .realTimeline,
 .globeDestinationsPanel,
@@ -2744,9 +2752,10 @@ button.textLink {
   background-image: none;
 }
 
+/* The two capture buttons are the whole block now that the fields moved into
+   the dialog. A bordered panel around them was framing nothing. */
 .mediaUploadForm {
   margin-bottom: 20px;
-  padding: 14px;
 }
 
 .hiddenFileInput {
@@ -3926,6 +3935,81 @@ button.textLink {
   .tripGuideStrip { grid-template-columns: 1fr; }
   .pageHeading h1 { font-size: 28px; }
   .headingActions { justify-content: flex-start; }
+
+  /* Memories pairs each action with the line it belongs to: changing the trip
+     sits beside the trip name, making a recap sits beside "Memories". Both
+     controls are the same single elements the desktop header uses — `display:
+     contents` lifts them out of their wrappers so the header grid can place
+     them, rather than rendering a second mobile-only copy that would drift. */
+  .memoryHeading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 12px;
+    /* .pageHeading's 24px gap is a row gap once this is a grid, which stacked
+       on top of the eyebrow row's own margin and left the two lines drifting
+       apart. The margin below is the whole of the spacing. */
+    row-gap: 0;
+  }
+
+  .memoryHeading > div:first-child,
+  .memoryHeading .headingActions {
+    display: contents;
+  }
+
+  /* The trip name and its action are their own line, in normal flow, so the
+     button sits directly after the title rather than being stretched to the
+     far edge by the grid the page title and its action use. */
+  .memoryHeading .pageHeadingEyebrowRow {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    margin-bottom: 6px;
+  }
+
+  .phoneOnlyAction {
+    display: inline-flex;
+  }
+
+  .wideOnlyAction {
+    display: none;
+  }
+
+  .memoryHeading h1 {
+    grid-column: 1;
+    grid-row: 2;
+    margin: 0;
+  }
+
+  .memoryHeading .headingEyebrowAction {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    width: 34px;
+    height: 34px;
+    min-height: 34px;
+    padding: 0;
+    gap: 0;
+    /* Beside a label, not in a toolbar: a framed control next to the trip name
+       reads as a second thing to deal with. */
+    border-color: transparent;
+    background: none;
+  }
+
+  /* Clipped rather than removed, so the words stay the button's accessible
+     name and it needs no aria-label — the same trick .buttonCompact uses. */
+  .memoryHeading .headingActionLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+
+  .memoryHeading .headingTitleAction {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+  }
   .shareMemberControls,
   .shareRoleSwitch,
   .v2PrintItemHeader,
@@ -4258,4 +4342,267 @@ button.textLink {
   font-weight: 500;
   letter-spacing: 0.02em;
   color: var(--trippy-text-muted);
+}
+
+/* --- Storage --------------------------------------------------------------
+   The meter answers "will this fit", so the pending segment sits directly on
+   the end of what is already used rather than in a legend beside it. */
+.storageMeter {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--trippy-border);
+  border-radius: 8px;
+  background: var(--trippy-surface-muted);
+}
+
+.storageMeterHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.8125rem;
+}
+
+.storageMeterHead strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.storageMeterHead span {
+  color: var(--trippy-text-muted);
+}
+
+.storageMeterTrack {
+  display: flex;
+  overflow: hidden;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--trippy-border);
+}
+
+.storageMeterUsed {
+  background: var(--trippy-accent);
+}
+
+/* Striped so it reads as "not yet spent" without relying on hue alone. */
+.storageMeterPending {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--trippy-accent) 0 3px,
+    transparent 3px 6px
+  );
+  opacity: 0.75;
+}
+
+.storageMeter small {
+  color: var(--trippy-text-muted);
+  font-size: 0.75rem;
+}
+
+/* Matches the .field / .field-label rhythm the Title and Place rows above it
+   use, so the three labels in the dialog read as one system rather than as a
+   form with a stray control bolted underneath. */
+.compressionChoice {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.compressionChoice legend {
+  padding: 0;
+  /* .field-label sets only size and weight and inherits its colour, which a
+     <legend> does not pick up the same way. Stated explicitly so "Store this
+     as" matches Title and Place rather than sitting a shade darker. */
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+/* One row of equal tiles: the sizes are the comparison, so they line up.
+
+   Colour follows the app's own vocabulary rather than a new one. Selection is
+   the primary-soft / primary-active pair used by the nav and the search
+   results, so a chosen tile looks chosen the same way everything else does.
+   The warm tokens are spent only on "Too large", where warmth means something —
+   a faded grey tile read as merely unavailable, not as the reason the list is
+   short. */
+.compressionOptions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.compressionOptions label {
+  display: grid;
+  gap: 3px;
+  align-content: center;
+  min-height: 58px;
+  padding: 10px;
+  border: 1px solid var(--trippy-border);
+  border-radius: 14px;
+  background: var(--trippy-surface-subtle);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color var(--trippy-motion-fast) var(--trippy-ease),
+    background-color var(--trippy-motion-fast) var(--trippy-ease),
+    color var(--trippy-motion-fast) var(--trippy-ease);
+}
+
+.compressionOptions label strong {
+  color: var(--trippy-text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.compressionOptions label span {
+  color: var(--trippy-muted);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.compressionOptions label:hover {
+  border-color: var(--trippy-primary);
+  background: var(--trippy-surface);
+}
+
+.compressionOptions label:has(input:checked) {
+  border-color: var(--trippy-primary);
+  background: var(--trippy-primary-soft);
+}
+
+.compressionOptions label:has(input:checked) strong,
+.compressionOptions label:has(input:checked) span {
+  color: var(--trippy-primary-active);
+}
+
+/* Warm, because "too large" is the one state here that is telling you
+   something rather than just offering something. */
+.compressionOptions label[data-fits="false"] {
+  border-color: var(--trippy-warning-soft);
+  background: var(--trippy-warning-soft);
+  cursor: not-allowed;
+}
+
+.compressionOptions label[data-fits="false"] strong {
+  color: var(--trippy-warning);
+}
+
+.compressionOptions label[data-fits="false"] span {
+  color: var(--trippy-warning);
+  font-weight: 500;
+}
+
+.compressionOptions label[data-fits="false"]:hover {
+  border-color: var(--trippy-warning-soft);
+  background: var(--trippy-warning-soft);
+}
+
+/* The radio itself is redundant once the tile shows selection, but it stays in
+   the DOM so the group is still keyboard and screen-reader navigable. */
+.compressionOptions input {
+  position: absolute;
+  clip: rect(0, 0, 0, 0);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.compressionOptions label:has(input:focus-visible) {
+  outline: 2px solid var(--trippy-primary);
+  outline-offset: 2px;
+}
+
+.compressionNote {
+  margin: 2px 0 0;
+  color: var(--trippy-text-muted);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+/* --- Upload dialog -------------------------------------------------------- */
+.mediaUploadModal {
+  display: grid;
+  gap: 12px;
+  width: min(460px, 100%);
+}
+
+/* The file being added, stated once at the top: a quiet caption, not a field. */
+.uploadFileLine {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -4px 0 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--trippy-border);
+  font-size: 0.8125rem;
+}
+
+.uploadFileLine strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.uploadFileLine span {
+  color: var(--trippy-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.uploadPreparing {
+  margin: 0;
+  color: var(--trippy-text-muted);
+  font-size: 0.8125rem;
+}
+
+/* Inside the dialog the meter is a footnote to the choice above it, not a
+   panel of its own — the border would be a box inside a box. */
+/* A footnote to the choice above it, not a panel of its own: a bordered box
+   inside a bordered dialog is a box in a box. */
+.mediaUploadModal .storageMeter {
+  padding: 10px 0 0;
+  border: 0;
+  border-top: 1px solid var(--trippy-border);
+  border-radius: 0;
+  background: none;
+}
+
+.mediaViewerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mediaViewerDownload {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  color: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.mediaViewerDownload:hover,
+.mediaViewerDownload:focus-visible {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+@media (max-width: 640px) {
+  .mediaViewerDownload span {
+    /* Clipped, not removed: the control still announces itself. */
+    position: absolute;
+    clip: rect(0, 0, 0, 0);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
 }

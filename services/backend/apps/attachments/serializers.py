@@ -1,8 +1,9 @@
 import os
 
 from django.conf import settings
-from rest_framework import serializers
+from rest_framework import exceptions, serializers
 
+from apps.accounts.storage import quota_state
 from apps.trips.models import Place, TripPlace
 
 from .images import verify_uploaded_image
@@ -29,6 +30,26 @@ MEDIA_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".mp4", ".mov", ".webm"}
 
 def safe_upload_basename(value):
     return os.path.basename(str(value).replace("\\", "/"))
+
+
+class StorageQuotaExceeded(exceptions.APIException):
+    """A 409 carrying the numbers, not a sentence.
+
+    The client renders the message — how much is used, which limit was hit, and
+    whether deleting from this trip would even help — so the payload has to
+    carry the parts rather than a pre-assembled string.
+    """
+
+    status_code = 409
+    default_code = "storage_quota_exceeded"
+
+    def __init__(self, rejection: dict):
+        super().__init__(rejection)
+        # DRF wraps every detail value in ErrorDetail, which is a str subclass,
+        # so byte counts would reach the client as "1" rather than 1 and the
+        # progress bar would be doing arithmetic on strings. The payload is
+        # data, not messages, so it is assigned past that coercion.
+        self.detail = rejection
 
 
 class TimelineItemAttachmentSerializer(serializers.ModelSerializer):
@@ -99,6 +120,10 @@ class MediaAssetSerializer(serializers.ModelSerializer):
     )
     place_name = serializers.CharField(source="place.name", read_only=True)
     download_url = serializers.SerializerMethodField()
+    compression = serializers.ChoiceField(
+        choices=MediaAsset.Compression.choices,
+        default=MediaAsset.Compression.ORIGINAL,
+    )
 
     class Meta:
         model = MediaAsset
@@ -122,6 +147,7 @@ class MediaAssetSerializer(serializers.ModelSerializer):
             "processing_error",
             "processing_started_at",
             "processing_attempts",
+            "compression",
             "download_url",
             "created_at",
             "updated_at",
@@ -174,9 +200,14 @@ class MediaAssetSerializer(serializers.ModelSerializer):
         }
         if media_type == MediaAsset.MediaType.PHOTO:
             try:
-                verify_uploaded_image(value)
+                width, height = verify_uploaded_image(value)
             except ValueError as exc:
                 raise serializers.ValidationError(str(exc)) from exc
+            # These were being computed and thrown away. The worker used to
+            # backfill them; it no longer re-encodes, so this is the only
+            # chance to record them.
+            metadata["width"] = width
+            metadata["height"] = height
         else:
             header = value.read(16)
             value.seek(0)
@@ -206,6 +237,16 @@ class MediaAssetSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"place": ["Choose a place saved to this trip."]}
             )
+
+        upload = attrs.get("file")
+        if upload is not None and trip is not None:
+            # Advisory only: the view re-checks under a row lock, because two
+            # uploads arriving together both read the same pre-upload total
+            # here and both pass. This catches the ordinary case early and
+            # cheaply, before the file is written anywhere.
+            rejection = quota_state(trip).rejection_for(upload.size)
+            if rejection is not None:
+                raise StorageQuotaExceeded(rejection)
         return attrs
 
     def create(self, validated_data):
@@ -225,10 +266,10 @@ class MediaAssetSerializer(serializers.ModelSerializer):
             media_type=media_type,
             width=metadata.get("width"),
             height=metadata.get("height"),
-            processing_status=(
-                MediaAsset.ProcessingStatus.PENDING
-                if media_type == MediaAsset.MediaType.PHOTO
-                else MediaAsset.ProcessingStatus.READY
-            ),
+            # Ready on arrival. The browser produced exactly the bytes being
+            # stored, so there is nothing left to do to them, and size_bytes is
+            # final the moment the row exists — which is what lets the quota be
+            # exact rather than an estimate that changes after processing.
+            processing_status=MediaAsset.ProcessingStatus.READY,
             **validated_data,
         )
