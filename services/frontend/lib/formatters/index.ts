@@ -77,3 +77,97 @@ export function formatMoney(amount: string | null, currency: string | null) {
   }
   return `${amount} ${currency ?? ""}`.trim();
 }
+
+/**
+ * Reads a naive "YYYY-MM-DDTHH:mm" as a wall clock in a named zone.
+ *
+ * The form's inputs have no zone: typing 13:40 for an Istanbul arrival used to
+ * be read as 13:40 wherever the browser happened to be, so the instant stored
+ * was wrong by the difference between the two zones. A Tirana to Istanbul hop
+ * came out hours longer than it is, and the return came out negative, because
+ * the duration is the difference between two instants that were never measured
+ * from the same place.
+ *
+ * Works by asking what wall clock the guessed instant shows in the target zone
+ * and correcting by the difference. That resolves daylight saving for the date
+ * in question rather than assuming today's offset. The one case it cannot
+ * decide is the repeated hour when clocks go back, where a wall clock genuinely
+ * names two instants; it takes the first.
+ */
+export function zonedInputToUtc(value: string, timeZone: string | null | undefined) {
+  if (!value) {
+    return null;
+  }
+  if (!timeZone) {
+    return parseDateTimeInput(value);
+  }
+
+  const guess = new Date(`${value}:00Z`);
+  if (Number.isNaN(guess.getTime())) {
+    return null;
+  }
+
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hour12: false,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(guess);
+
+  const get = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? "0");
+  // Intl reports hour 24 for midnight in some locales; normalise it.
+  const hour = get("hour") % 24;
+  const shown = Date.UTC(get("year"), get("month") - 1, get("day"), hour, get("minute"), get("second"));
+
+  return new Date(guess.getTime() - (shown - guess.getTime())).toISOString();
+}
+
+/** The short zone name for a moment, e.g. "GMT+2", for labelling two ends of a trip. */
+export function zoneAbbreviation(value: string, timeZone: string | null | undefined) {
+  if (!timeZone) {
+    return null;
+  }
+  const parts = new Intl.DateTimeFormat("en", { timeZone, timeZoneName: "short" })
+    .formatToParts(new Date(value));
+  return parts.find((part) => part.type === "timeZoneName")?.value ?? null;
+}
+
+/**
+ * The inverse of `zonedInputToUtc`: a stored instant as a wall clock in a zone.
+ *
+ * Needed so the form shows a leg the way it was entered. Without it, loading a
+ * flight would render its times in the browser's zone and saving would read
+ * them back against the place's, moving every time on an edit that changed
+ * nothing.
+ */
+export function utcToZonedInput(value: string | null | undefined, timeZone: string | null | undefined) {
+  if (!value) {
+    return "";
+  }
+  if (!timeZone) {
+    return formatDateTimeInput(value);
+  }
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return "";
+  }
+
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hour12: false,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).formatToParts(date);
+
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "00";
+  const hour = String(Number(get("hour")) % 24).padStart(2, "0");
+  return `${get("year")}-${get("month")}-${get("day")}T${hour}:${get("minute")}`;
+}

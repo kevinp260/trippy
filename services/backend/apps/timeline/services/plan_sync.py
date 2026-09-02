@@ -134,6 +134,18 @@ def _sync_travel_plan(plan: TimelinePlan) -> None:
             "reference_code": leg.reference_code or plan.reference_code,
             "timezone": leg.timezone or plan.timezone,
         }
+
+        def endpoint_timezone(place):
+            """The zone this end of the leg is actually in.
+
+            A leg spans two zones, so one value for both ends cannot be right.
+            The place carries the zone derived from its coordinates; falling
+            back to the leg's or the plan's keeps older data working.
+            """
+            if place is not None and place.timezone:
+                return place.timezone
+            return shared["timezone"]
+
         route_url = leg.maps_url or plan.maps_url
         if (
             not route_url
@@ -177,7 +189,7 @@ def _sync_travel_plan(plan: TimelinePlan) -> None:
             ),
             place=leg.origin_place,
             maps_url=route_url,
-            **shared,
+            **{**shared, "timezone": endpoint_timezone(leg.origin_place)},
         )
         _save_occurrence(
             plan,
@@ -209,7 +221,7 @@ def _sync_travel_plan(plan: TimelinePlan) -> None:
             ),
             place=leg.destination_place,
             maps_url=route_url,
-            **shared,
+            **{**shared, "timezone": endpoint_timezone(leg.destination_place)},
         )
 
     _delete_missing_occurrences(plan, wanted)

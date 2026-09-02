@@ -5,6 +5,8 @@ from django.db.models import Q
 
 from apps.common.models import UUIDTimeStampedModel
 
+from .services.timezones import timezone_for_coordinates
+
 
 class Trip(UUIDTimeStampedModel):
     class Visibility(models.TextChoices):
@@ -86,6 +88,9 @@ class Place(UUIDTimeStampedModel):
         choices=Provider.choices,
         default=Provider.CUSTOM,
     )
+    # Derived from the coordinates on save, never entered by hand. Blank when
+    # the point has no civil timezone (mid-ocean) or no coordinates yet.
+    timezone = models.CharField(max_length=64, blank=True)
     provider_place_id = models.CharField(max_length=255, blank=True)
     provider_formatted_address = models.TextField(blank=True, null=True)
     provider_locality_name = models.CharField(max_length=255, blank=True, null=True)
@@ -139,6 +144,44 @@ class Place(UUIDTimeStampedModel):
     @property
     def effective_longitude(self):
         return self.longitude if self.longitude is not None else self.provider_longitude
+
+    @property
+    def effective_timezone(self):
+        return self.timezone or None
+
+    def save(self, *args, **kwargs):
+        """Keeps the timezone in step with the coordinates.
+
+        Derived here rather than in a serializer so every path that moves a
+        place — the API, the admin, a data migration — ends up with the same
+        answer. Recomputed only when the point actually changes, or when the
+        place has no zone to keep, since the lookup is the one slow part of
+        saving a place. The second case is what fills in places that predate
+        the field, and it reads the value being written rather than the one on
+        disk so that clearing the zone asks for a fresh answer.
+        """
+        latitude = self.effective_latitude
+        longitude = self.effective_longitude
+        if latitude is None or longitude is None:
+            self.timezone = ""
+        else:
+            previous = None
+            if self.pk:
+                previous = (
+                    Place.objects.filter(pk=self.pk)
+                    .values("latitude", "longitude", "provider_latitude", "provider_longitude", "timezone")
+                    .first()
+                )
+            moved = previous is None or (
+                previous["latitude"] != self.latitude
+                or previous["longitude"] != self.longitude
+                or previous["provider_latitude"] != self.provider_latitude
+                or previous["provider_longitude"] != self.provider_longitude
+            )
+            if moved or not self.timezone:
+                self.timezone = timezone_for_coordinates(latitude, longitude) or ""
+
+        super().save(*args, **kwargs)
 
     def __str__(self) -> str:
         return self.name
