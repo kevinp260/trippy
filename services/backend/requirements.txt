@@ -8,6 +8,10 @@ gunicorn>=23.0,<24.0
 djangorestframework-simplejwt>=5.4,<5.6
 django-redis>=5.4,<6.0
 django-storages[s3]>=1.14.6,<2.0
+# Maps a place's coordinates to an IANA timezone offline, so a flight's two
+# ends can be read in their own local time without an API key or a per-place
+# network call.
+timezonefinder>=6.5,<7.0
 pytest>=8.3,<9.0
 pytest-django>=4.9,<5.0
 ruff>=0.8,<0.13

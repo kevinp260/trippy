@@ -123,7 +123,6 @@ export function Print({ tripId }: { tripId: string }) {
                             <p className={styles.mutedCopy}>Time TBD</p>
                           )}
                           <h2>{item.display_title || item.title}</h2>
-                          {item.placement_note ? <p className={styles.v2PrintWindowNote}>{item.placement_note}</p> : null}
                           {hotelWindowNote ? <p className={styles.v2PrintWindowNote}>{hotelWindowNote}</p> : null}
                         </div>
                       </div>

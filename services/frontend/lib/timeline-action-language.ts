@@ -15,6 +15,7 @@ type TimelineActionSource = {
   check_in_until_at?: TimelineItem["check_in_until_at"] | null;
   check_out_by_at?: TimelineItem["check_out_by_at"] | null;
   occurrence_kind?: TimelineItem["occurrence_kind"] | null;
+  timezone?: TimelineItem["timezone"] | null;
 };
 
 export type TimelineActionTone = "warning" | "accent" | "neutral";
@@ -25,6 +26,12 @@ export type TimelineActionRow = {
   tone: TimelineActionTone;
   toneClass: string;
   timestamp: string;
+  /**
+   * The zone `value` was formatted in, so callers comparing two rows compare
+   * the times a traveller actually reads. A flight's two ends sit in two zones,
+   * and a span that crosses midnight only crosses it in one of them.
+   */
+  timeZone?: string | null;
 };
 
 function toneClassName(tone: TimelineActionTone) {
@@ -146,7 +153,9 @@ export function buildTimelineActionRows(
       break;
   }
 
-  return rows.filter(Boolean) as TimelineActionRow[];
+  return (rows.filter(Boolean) as TimelineActionRow[]).map(
+    (row) => ({ ...row, timeZone: item.timezone ?? null }),
+  );
 }
 
 export function buildPrimaryTimelineAction(

@@ -32,8 +32,10 @@ import { PlaceDialog } from "../forms/place-dialog";
 import { placeCategories as categories } from "../../lib/place-categories";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
-import { buildPrimaryTimelineAction, buildTimelineActionRows, buildTimelineWindowNote } from "../../lib/timeline-action-language";
+import { buildTimelineActionRows } from "../../lib/timeline-action-language";
+import type { TimelineActionRow } from "../../lib/timeline-action-language";
 import { normalizeCoordinate, normalizeCoordinatePair } from "../../lib/coordinates";
+import { zoneAbbreviation } from "../../lib/formatters";
 import { GoogleTripMap } from "./maps/google-trip-map";
 import { GooglePlaceAutocomplete, type GooglePlaceSelection } from "./maps/google-place-autocomplete";
 import styles from "./styles.module.css";
@@ -127,21 +129,45 @@ function isMatchingArrival(departure: TimelineItem, candidate: TimelineItem | un
   );
 }
 
-function buildTimelineEntries(items: TimelineItem[]) {
+/**
+ * Finds a departure's arrival anywhere in the list, not just next to it.
+ *
+ * Pairing used to look only at the following item, so anything that sorted
+ * between the two — an item with a time inside the flight, or one placed
+ * against it — split the leg into two cards with a gap between them. That gap
+ * then offered to add an activity during a flight, which is not a thing you can
+ * do at 30,000 feet.
+ */
+function findArrivalIndex(departure: TimelineItem, items: TimelineItem[], from: number) {
+  for (let index = from; index < items.length; index += 1) {
+    if (isMatchingArrival(departure, items[index])) {
+      return index;
+    }
+  }
+  return -1;
+}
+
+function buildTimelineEntries(source: TimelineItem[]) {
+  const items = [...source];
   const entries: TimelineDisplayEntry[] = [];
   for (let index = 0; index < items.length; index += 1) {
     const item = items[index];
-    const next = items[index + 1];
-    if (isTravelDeparture(item) && isMatchingArrival(item, next)) {
-      entries.push({
-        key: `${item.plan}:${item.sequence}`,
-        kind: "travel_leg",
-        primary: item,
-        secondary: next,
-        gapSource: next ?? item,
-      });
-      index += 1;
-      continue;
+    if (isTravelDeparture(item)) {
+      const arrivalIndex = findArrivalIndex(item, items, index + 1);
+      if (arrivalIndex !== -1) {
+        const arrival = items[arrivalIndex];
+        entries.push({
+          key: `${item.plan}:${item.sequence}`,
+          kind: "travel_leg",
+          primary: item,
+          secondary: arrival,
+          gapSource: arrival,
+        });
+        // Anything that sorted inside the leg keeps its place; only the arrival
+        // is consumed, wherever it was.
+        items.splice(arrivalIndex, 1);
+        continue;
+      }
     }
 
     entries.push({
@@ -283,22 +309,48 @@ function missingDetailsForEntry(entry: TimelineDisplayEntry) {
     : missingDetails(entry.primary)));
 }
 
+/** How long the span lasts. The span above it is already labelled "In transit",
+ *  so this is the number alone rather than repeating the words. */
 function travelDuration(departure: TimelineItem, arrival: TimelineItem | undefined) {
   if (!departure.start_at || !arrival?.start_at) return null;
   const minutes = Math.round((new Date(arrival.start_at).getTime() - new Date(departure.start_at).getTime()) / 60000);
   if (!Number.isFinite(minutes) || minutes <= 0) return null;
   const hours = Math.floor(minutes / 60);
   const remaining = minutes % 60;
-  if (!hours) return `${remaining}m in transit`;
-  return `${hours}h${remaining ? ` ${remaining}m` : ""} in transit`;
+  if (!hours) return `${remaining}m`;
+  return `${hours}h${remaining ? ` ${remaining}m` : ""}`;
+}
+
+/**
+ * Reads an occurrence's times in the zone it happens in.
+ *
+ * The default formatter uses the viewer's zone, which is right for anything
+ * that happens where they are and wrong for the far end of a flight. The zone
+ * is derived server-side from the endpoint place's coordinates; without one
+ * this falls back to the viewer's zone, which is the previous behaviour.
+ */
+function zonedTimeFormatter(item: TimelineItem) {
+  const formatter = new Intl.DateTimeFormat("en", {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone: item.timezone || undefined,
+  });
+  return (value: string) => formatter.format(new Date(value));
 }
 
 function gapDurationLabel(minutes: number) {
   const total = Math.abs(minutes);
-  const hours = Math.floor(total / 60);
+  const days = Math.floor(total / 1440);
+  const hours = Math.floor((total % 1440) / 60);
   const remaining = total % 60;
-  if (!hours) return `${remaining}m`;
-  return remaining ? `${hours}h ${remaining}m` : `${hours}h`;
+  // Past a day, hours alone stop meaning anything: "1424h 20m" is a number to
+  // decode, "59d 8h 20m" is a length of time.
+  const parts = [
+    days ? `${days}d` : null,
+    hours ? `${hours}h` : null,
+    remaining && !days ? `${remaining}m` : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(" ") : `${remaining}m`;
 }
 
 function timelineItemTitle(item: TimelineItem) {
@@ -319,8 +371,173 @@ function gapActionHref(tripId: string, item: TimelineItem) {
   return `/trips/${tripId}/timeline/new?template=${template}`;
 }
 
-function timelineWindowNoteForCard(item: TimelineItem) {
-  return buildTimelineWindowNote(item);
+/**
+ * Names the window two times bound, rather than repeating both their labels.
+ *
+ * "Departs 10:00" and "Lands 13:00" are one fact — a flight in the air — so the
+ * card says so once and lets the two times sit at either end of it.
+ */
+function spanLabel(fromLabel: string) {
+  if (/^(departs|leaves)$/i.test(fromLabel)) return "In transit";
+  if (/^check[- ]in/i.test(fromLabel)) return "Check-in window";
+  if (/^table at$/i.test(fromLabel)) return "Table";
+  return "Runs";
+}
+
+/** How many days later the far end of a span falls, so a window crossing
+ *  midnight says so the way a timetable does rather than in a sentence. */
+/** The calendar date an instant falls on, in a given zone, as `YYYY-MM-DD`. */
+function calendarDay(value: string, timeZone?: string | null) {
+  return new Intl.DateTimeFormat("en-CA", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    timeZone: timeZone || undefined,
+  }).format(new Date(value));
+}
+
+/**
+ * Whole days between the two ends of a span, each counted where it happens.
+ *
+ * The marker annotates the times on screen, so it has to agree with them. An
+ * overnight flight landing at 01:00 local crosses midnight for the traveller
+ * even when it does not in the viewer's zone, and the reverse is just as
+ * possible eastbound.
+ */
+function dayOffset(from: TimelineActionRow, to: TimelineActionRow) {
+  const startDay = Date.parse(`${calendarDay(from.timestamp, from.timeZone)}T00:00:00Z`);
+  const endDay = Date.parse(`${calendarDay(to.timestamp, to.timeZone)}T00:00:00Z`);
+  const days = Math.round((endDay - startDay) / 86400000);
+  return days > 0 ? days : 0;
+}
+
+type TimelineSegment =
+  | { kind: "span"; label: string; from: TimelineActionRow; to: TimelineActionRow }
+  | { kind: "moment"; row: TimelineActionRow };
+
+/**
+ * Names the zone on each end of a span, but only when the two read differently.
+ *
+ * "11:00 PM to 1:30 AM" reads as two and a half hours whichever zones those
+ * are in, so a leg that crosses one needs its ends named or the number is a
+ * lie. The test is the label, not the zone id: Madrid and Tirane are different
+ * zones that both show GMT+2, and printing that twice explains nothing while
+ * implying something was corrected. Same-reading spans stay bare, which is
+ * every stay, meal and activity in the trip.
+ */
+function spanZoneLabels(from: TimelineActionRow, to: TimelineActionRow) {
+  const fromLabel = zoneAbbreviation(from.timestamp, from.timeZone);
+  const toLabel = zoneAbbreviation(to.timestamp, to.timeZone);
+  if (!fromLabel || !toLabel || fromLabel === toLabel) {
+    return null;
+  }
+  return { from: fromLabel, to: toLabel };
+}
+
+/**
+ * Groups the rulebook's rows into spans and single moments.
+ *
+ * Two consecutive rows become a span when the second is later than the first
+ * and the first is not a deadline — a deadline is a point you must beat, never
+ * the opening of a window. Everything else stays a moment.
+ *
+ * `consumedFirst` tells the caller whether row 0 ended up inside a span. Row 0
+ * normally goes to the gutter above the card, but when it opens a window the
+ * span owns it, and the gutter drops its label so the same words are not read
+ * twice.
+ */
+function buildTimelineSegments(rows: TimelineActionRow[]) {
+  const segments: TimelineSegment[] = [];
+  let consumedFirst = false;
+
+  for (let index = 0; index < rows.length;) {
+    const from = rows[index];
+    const to = rows[index + 1];
+    const spans = to
+      && from.tone !== "warning"
+      && Date.parse(from.timestamp) < Date.parse(to.timestamp);
+
+    if (spans) {
+      segments.push({ kind: "span", label: spanLabel(from.label), from, to });
+      consumedFirst = consumedFirst || index === 0;
+      index += 2;
+      continue;
+    }
+
+    segments.push({ kind: "moment", row: from });
+    index += 1;
+  }
+
+  return { segments, consumedFirst };
+}
+
+/** One span: two times read as a from-to, in whatever zones they happen in. */
+function TimelineSpanRow({ segment }: { segment: Extract<TimelineSegment, { kind: "span" }> }) {
+  const zoneLabels = spanZoneLabels(segment.from, segment.to);
+  const days = dayOffset(segment.from, segment.to);
+
+  return (
+    <div className={styles.timelineSpan}>
+      <span className={styles.timelineSpanLabel}>{segment.label}</span>
+      <span className={styles.timelineSpanTimes}>
+        <strong>
+          {segment.from.value}
+          {zoneLabels ? <span className={styles.timelineSpanZone}>{zoneLabels.from}</span> : null}
+        </strong>
+        <span aria-hidden="true" className={styles.timelineSpanLine} />
+        <span className={styles.visuallyHidden}>to</span>
+        <strong>
+          {segment.to.value}
+          {zoneLabels ? <span className={styles.timelineSpanZone}>{zoneLabels.to}</span> : null}
+          {days > 0 ? (
+            <sup className={styles.timelineSpanNextDay}>
+              +{days}
+              <span className={styles.visuallyHidden}>
+                {days === 1 ? " day later" : " days later"}
+              </span>
+            </sup>
+          ) : null}
+        </strong>
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Every time an item asks something of you, in one shape.
+ *
+ * The rulebook lives in lib/timeline-action-language.ts: it switches on
+ * occurrence_kind, not item type, and tags each row with what kind of moment it
+ * is. This renders that tagging and nothing more, so a flight, a stay and a
+ * reminder all read the same way:
+ *
+ *   warning  a deadline you have to beat   Be there, Check-out by, Due
+ *   accent   the scheduled start           Departs, Check in, Table at
+ *   neutral  an end or an opening          Lands, Ends, Check-in opens
+ *
+ * The label always names the role, so colour is never the only signal.
+ */
+function TimelineTimes({ segments }: { segments: TimelineSegment[] }) {
+  if (segments.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className={styles.timelineTimes}>
+      {segments.map((segment) => (segment.kind === "span" ? (
+        <TimelineSpanRow key={`${segment.from.timestamp}-${segment.to.timestamp}`} segment={segment} />
+      ) : (
+        <div
+          className={styles.timelineTimeRow}
+          data-role={segment.row.tone === "warning" ? "deadline" : segment.row.tone === "accent" ? "start" : "end"}
+          key={`${segment.row.label}-${segment.row.timestamp}`}
+        >
+          <span>{segment.row.label}</span>
+          <strong>{segment.row.value}</strong>
+        </div>
+      )))}
+    </div>
+  );
 }
 
 function MissingDetailsIndicator({ missing }: { missing: string[] }) {
@@ -903,57 +1120,60 @@ export function TripPage({ tripId }: { tripId: string }) {
                             const item = entry.kind === "travel_leg" && entry.primary.status === "completed" && entry.secondary?.status !== "completed"
                               ? entry.secondary ?? entry.primary
                               : entry.primary;
-                            const actionRows = entry.kind === "travel_leg" ? [] : buildTimelineActionRows(item);
-                            const primaryAction = buildPrimaryTimelineAction(item);
+                            // A travel leg is two occurrences, so its rows are both sets in
+                            // order: the departure contributes "Be there" and "Departs", the
+                            // arrival "Lands". It used to bypass this entirely and hardcode two
+                            // boxes with a different time formatter.
+                            // Each occurrence is read in its own zone: a leg's two ends can be
+                            // hours apart in local terms, and showing both in the viewer's zone
+                            // is what made a flight look longer than it is.
+                            const actionRows = entry.kind === "travel_leg"
+                              ? [
+                                ...buildTimelineActionRows(entry.primary, zonedTimeFormatter(entry.primary)),
+                                ...(entry.secondary
+                                  ? buildTimelineActionRows(entry.secondary, zonedTimeFormatter(entry.secondary))
+                                  : []),
+                              ]
+                              : buildTimelineActionRows(item, zonedTimeFormatter(item));
+                            const primaryAction = actionRows[0] ?? null;
+                            const { segments, consumedFirst } = buildTimelineSegments(actionRows);
+                            // Row 0 is shown in the gutter, so the detail drops it — unless a span
+                            // has taken it, in which case the span owns both ends.
+                            const detailSegments = consumedFirst ? segments : segments.slice(1);
                             const subtitle = timelineSubtitle(entry, item);
                             const missing = missingDetailsForEntry(entry);
-                            const windowNote = entry.kind === "travel_leg" ? null : timelineWindowNoteForCard(item);
                             const gap = entry.gapSource.gap_after;
                             const duration = entry.kind === "travel_leg" ? travelDuration(entry.primary, entry.secondary) : null;
                             return (
                               <div className={styles.realTimelineEntry} key={entry.key}>
                                 <article className={styles.realTimelineRow}>
-                                  <time>
+                                  {/* The gutter carries row 0, which is usually the deadline, so
+                                      it takes the same role styling as the list below rather than
+                                      leaving the rulebook half-expressed. */}
+                                  <time
+                                    data-role={primaryAction
+                                      ? primaryAction.tone === "warning" ? "deadline"
+                                        : primaryAction.tone === "accent" ? "start" : "end"
+                                      : undefined}
+                                  >
                                     <strong>{primaryAction?.value || timelineTime(item)}</strong>
-                                    <span>{primaryAction?.label || timelineDate(item)}</span>
+                                    {consumedFirst ? null : <span>{primaryAction?.label || timelineDate(item)}</span>}
                                   </time>
                                   <span className={styles.dayDot} />
-                                  <div className={`${styles.realTimelineCard} ${entry.kind === "travel_leg" ? styles.travelLegTimelineCard : ""}`}>
+                                  <div className={styles.realTimelineCard}>
                                     <TravelIcon type={item.type} />
-                                    <div className={styles.realTimelineCopy}>
+                                    {/* Only what names the item sits beside the icon. */}
+                                    <div className={styles.realTimelineCopy} data-single-line={subtitle ? undefined : "true"}>
                                       <strong>{entry.kind === "travel_leg" ? timelineItemTitle(entry.primary) : timelineItemTitle(item)}</strong>
                                       {subtitle ? <span>{subtitle}</span> : null}
-                                      {entry.kind === "travel_leg" ? (
-                                        <div className={styles.travelLegMilestones}>
-                                          <span data-complete={entry.primary.status === "completed" || undefined}>
-                                            <strong>Depart</strong>
-                                            <span className={styles.travelLegTime}>
-                                              {entry.primary.start_at ? guideTimeFormatter.format(new Date(entry.primary.start_at)) : "Time open"}
-                                            </span>
-                                            <small>{timelineLocation(entry.primary)}</small>
-                                          </span>
-                                          <span data-complete={entry.secondary?.status === "completed" || undefined}>
-                                            <strong>Arrive</strong>
-                                            <span className={styles.travelLegTime}>
-                                              {entry.secondary?.start_at ? guideTimeFormatter.format(new Date(entry.secondary.start_at)) : "Time open"}
-                                            </span>
-                                            <small>{entry.secondary ? timelineLocation(entry.secondary) : "Arrival not set"}</small>
-                                          </span>
-                                          {duration ? <em>{duration}</em> : null}
-                                        </div>
-                                      ) : (
-                                        <div className={styles.timelineActionRows}>
-                                          {actionRows.slice(1).map((row) => (
-                                            <span className={styles[`timelineAction${row.tone === "warning" ? "Warning" : row.tone === "accent" ? "Accent" : "Neutral"}`]} key={`${row.label}-${row.timestamp}`}>
-                                              {row.label}: <strong>{row.value}</strong>
-                                            </span>
-                                          ))}
-                                        </div>
-                                      )}
-                                      {item.placement_note ? <small>{item.placement_note}</small> : null}
-                                      {windowNote ? <small>{windowNote}</small> : null}
-                                      <MissingDetailsIndicator missing={missing} />
                                     </div>
+                                    {detailSegments.length > 0 || duration || missing.length > 0 ? (
+                                      <div className={styles.realTimelineDetail}>
+                                        <TimelineTimes segments={detailSegments} />
+                                        {duration ? <small className={styles.timelineDuration}>{duration}</small> : null}
+                                        <MissingDetailsIndicator missing={missing} />
+                                      </div>
+                                    ) : null}
                                     <div className={styles.realTimelineActions}>
                                       <LinkButton compact href={`/trips/${tripId}/timeline/${item.id}`} icon={ArrowRight} title="Details" variant="tertiary">Details</LinkButton>
                                       {item.primary_ticket_url ? (

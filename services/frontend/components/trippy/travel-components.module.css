@@ -144,3 +144,14 @@ a.metricCard:focus-visible {
     transition: none;
   }
 }
+
+/* The timeline card narrows its icon track to 32px on a phone, but the icon
+   element kept its 42px and overflowed. Sized here rather than by passing
+   size="compact" from the card, which would shrink it on desktop too. */
+@media (max-width: 640px) {
+  .travelIcon {
+    width: 32px;
+    height: 32px;
+    border-radius: 7px;
+  }
+}

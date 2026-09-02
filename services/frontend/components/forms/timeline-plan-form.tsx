@@ -3,7 +3,7 @@
 import { ArrowDown, ArrowUp, Check, Plus, Search, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { formatDateTime, formatDateTimeInput, parseDateTimeInput } from "../../lib/formatters";
+import { formatDateTime, formatDateTimeInput, parseDateTimeInput, utcToZonedInput, zonedInputToUtc } from "../../lib/formatters";
 import type {
   TimelinePlanFormContextHints,
   TimelinePlanFormInitialPlacements,
@@ -233,7 +233,11 @@ function initialPlacementValues(
   return values;
 }
 
-function legToValues(leg: TravelLeg, index: number): LegValues {
+function legToValues(
+  leg: TravelLeg,
+  index: number,
+  zoneForPlaceId: (placeId: string | null | undefined) => string | null,
+): LegValues {
   return {
     client_id: leg.id ?? createLegClientId(),
     sequence: leg.sequence ?? index,
@@ -251,9 +255,9 @@ function legToValues(leg: TravelLeg, index: number): LegValues {
       name: leg.arrive_location_name ?? leg.destination_name ?? "",
       mapsUrl: leg.maps_url ?? "",
     }),
-    depart_at: formatDateTimeInput(leg.depart_at),
-    arrive_at: formatDateTimeInput(leg.arrive_at),
-    be_there_at: formatDateTimeInput(leg.be_there_at),
+    depart_at: utcToZonedInput(leg.depart_at, zoneForPlaceId(leg.origin_place)),
+    arrive_at: utcToZonedInput(leg.arrive_at, zoneForPlaceId(leg.destination_place)),
+    be_there_at: utcToZonedInput(leg.be_there_at, zoneForPlaceId(leg.origin_place)),
     depart_location_name: leg.depart_location_name ?? "",
     arrive_location_name: leg.arrive_location_name ?? "",
     maps_url: leg.maps_url ?? "",
@@ -356,14 +360,30 @@ function legEndpointLabel(endpoint: EndpointPlaceDraft) {
   return nullable(endpoint.localityName || endpoint.name);
 }
 
-function buildLegPayload(leg: LegValues, index: number, type: TimelineItemType) {
+/**
+ * A leg's times belong to the places at either end, not to the browser.
+ *
+ * Typing 13:40 for an Istanbul arrival used to store 13:40 in whatever zone the
+ * person filling the form was sitting in, so the instant was wrong by the
+ * difference between the two zones and the flight's duration came out wrong
+ * with it. Each time is now read against its own end's zone, falling back to
+ * the old behaviour when the place has none.
+ */
+function buildLegPayload(
+  leg: LegValues,
+  index: number,
+  type: TimelineItemType,
+  zoneFor: (draft: EndpointPlaceDraft) => string | null,
+) {
+  const originZone = zoneFor(leg.origin_place);
+  const destinationZone = zoneFor(leg.destination_place);
   return {
     sequence: index,
     origin_name: legEndpointLabel(leg.origin_place),
     destination_name: legEndpointLabel(leg.destination_place),
-    depart_at: parseDateTimeInput(leg.depart_at),
-    arrive_at: parseDateTimeInput(leg.arrive_at),
-    be_there_at: parseDateTimeInput(leg.be_there_at),
+    depart_at: zonedInputToUtc(leg.depart_at, originZone),
+    arrive_at: zonedInputToUtc(leg.arrive_at, destinationZone),
+    be_there_at: zonedInputToUtc(leg.be_there_at, originZone),
     depart_location_name: nullable(leg.depart_location_name),
     arrive_location_name: nullable(leg.arrive_location_name),
     maps_url: nullable(leg.maps_url),
@@ -846,9 +866,24 @@ export function TimelinePlanForm({
   onSubmit: (payload: Record<string, unknown>) => Promise<void>;
 }) {
   const { authorizedRequest } = useAuth();
+
+  /**
+   * The zone a saved place sits in, derived server-side from its coordinates.
+   *
+   * Both directions of a leg's times go through this: the form reads a stored
+   * instant as a wall clock here, and writes it back from the same zone. They
+   * have to agree, or opening a flight and saving it unchanged would move every
+   * time on it. A place without coordinates returns null, which leaves the old
+   * browser-local behaviour in place rather than guessing.
+   */
+  const zoneForPlaceId = useCallback((placeId: string | null | undefined) => {
+    if (!placeId) return null;
+    return tripPlaces.find((entry) => entry.place.id === placeId)?.place.timezone || null;
+  }, [tripPlaces]);
+
   const [values, setValues] = useState<PlanFormValues>(() => planToValues(plan, tripTimezone, initialValues));
   const [legs, setLegs] = useState<LegValues[]>(() =>
-    plan?.legs.length ? resequenceLegs(plan.legs.map(legToValues)) : [blankLeg(0)],
+    plan?.legs.length ? resequenceLegs(plan.legs.map((leg, index) => legToValues(leg, index, zoneForPlaceId))) : [blankLeg(0)],
   );
   const [locationPlace, setLocationPlace] = useState<EndpointPlaceDraft>(() =>
     emptyEndpointDraft({
@@ -891,6 +926,15 @@ export function TimelinePlanForm({
     )],
     [addedPlaces, tripPlaces],
   );
+  // The zone a saved place sits in, derived server-side from its coordinates.
+  // Null for a typed endpoint or a place without coordinates, which leaves the
+  // time read as before rather than guessing.
+  const zoneForEndpoint = useCallback((draft: EndpointPlaceDraft) => {
+    if (!draft.placeId) return null;
+    const match = availablePlaces.find((entry) => entry.place.id === draft.placeId);
+    return match?.place.timezone || zoneForPlaceId(draft.placeId);
+  }, [availablePlaces, zoneForPlaceId]);
+
   const registerPlace = useCallback((place: TripPlace) => {
     setAddedPlaces((current) => (
       current.some((entry) => entry.place.id === place.place.id) ? current : [...current, place]
@@ -927,7 +971,7 @@ export function TimelinePlanForm({
   );
   useEffect(() => {
     setValues(planToValues(plan, tripTimezone, initialValues));
-    setLegs(plan?.legs.length ? resequenceLegs(plan.legs.map(legToValues)) : [blankLeg(0)]);
+    setLegs(plan?.legs.length ? resequenceLegs(plan.legs.map((leg, index) => legToValues(leg, index, zoneForPlaceId))) : [blankLeg(0)]);
     setLocationPlace(emptyEndpointDraft({
       placeId: plan?.place ?? "",
       saveAsPlace: Boolean(plan?.place),
@@ -1135,7 +1179,7 @@ export function TimelinePlanForm({
         payload.manual_order = Number(values.manual_order);
       }
       if (isTravel) {
-        payload.legs = legs.map((leg, index) => buildLegPayload(leg, index, values.type));
+        payload.legs = legs.map((leg, index) => buildLegPayload(leg, index, values.type, zoneForEndpoint));
       }
 
       await onSubmit(payload);

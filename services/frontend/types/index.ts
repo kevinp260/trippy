@@ -346,6 +346,8 @@ export interface Place {
   effective_country_code: string;
   effective_latitude: string | null;
   effective_longitude: string | null;
+  /** IANA id derived from the coordinates, or "" when unknown. */
+  timezone: string;
   created_at: string;
   updated_at: string;
 }

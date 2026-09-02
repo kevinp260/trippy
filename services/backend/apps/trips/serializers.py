@@ -77,11 +77,14 @@ class PlaceSerializer(serializers.ModelSerializer):
             "effective_country_code",
             "effective_latitude",
             "effective_longitude",
+            "timezone",
             "created_at",
             "updated_at",
         )
         read_only_fields = (
             "id",
+            # Derived from the coordinates on save, never supplied by a client.
+            "timezone",
             "provider_refreshed_at",
             "effective_address",
             "effective_locality_name",

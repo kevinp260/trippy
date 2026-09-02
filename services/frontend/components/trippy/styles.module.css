@@ -1726,6 +1726,19 @@ button.textLink {
   text-align: right;
 }
 
+/* The same three roles as the list below, so a deadline reads as one wherever
+   it appears. Only the deadline takes colour; a start and an end differ by
+   weight, and their labels name them either way. */
+.realTimelineRow time[data-role="deadline"] strong,
+.realTimelineRow time[data-role="deadline"] span {
+  color: var(--trippy-warning);
+}
+
+.realTimelineRow time[data-role="end"] strong {
+  color: var(--trippy-muted);
+  font-weight: 750;
+}
+
 .realTimelineRow time span {
   color: var(--trippy-muted);
   font-size: 10px;
@@ -1870,7 +1883,7 @@ button.textLink {
 .realTimelineCard {
   display: grid;
   grid-template-columns: 42px minmax(0, 1fr) auto;
-  align-items: center;
+  align-items: start;
   gap: 12px;
   min-height: 70px;
   padding: 9px 11px;
@@ -1885,14 +1898,28 @@ button.textLink {
   background: var(--trippy-surface-subtle);
 }
 
-.travelLegTimelineCard {
-  align-items: start;
+/* Its own row in the card grid, aligned under the title so it reads as
+   belonging to it rather than starting a new column. */
+.realTimelineDetail {
+  display: grid;
+  grid-column: 2;
+  grid-row: 2;
+  gap: 4px;
+  min-width: 0;
 }
 
 .realTimelineCopy {
   display: grid;
+  grid-column: 2;
+  grid-row: 1;
   gap: 4px;
   min-width: 0;
+}
+
+/* With nothing under it, a title reads as floating above the icon unless it is
+   centred against it. */
+.realTimelineCopy[data-single-line] {
+  align-self: center;
 }
 
 .realTimelineCopy > strong {
@@ -1912,94 +1939,114 @@ button.textLink {
   font-size: 10px;
 }
 
-.timelineActionRows {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 2px;
-}
+/* Every time an item asks something of you, in one shape, whatever the item is.
+   Label left, value right, tabular figures so the times form a column down the
+   card. Replaces two systems: pills for stays and bordered boxes for travel,
+   the latter costing about 60px each against roughly 15px here.
 
-.timelineActionWarning,
-.timelineActionAccent,
-.timelineActionNeutral {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  width: fit-content;
-  padding: 3px 6px;
-  border-radius: 999px;
-  font-size: 10px;
-  font-weight: 760;
-}
-
-.timelineActionWarning {
-  background: var(--trippy-warning-soft);
-  color: var(--trippy-warning);
-}
-
-.timelineActionAccent {
-  background: var(--trippy-primary-soft);
-  color: var(--trippy-primary-active);
-}
-
-.timelineActionNeutral {
-  background: var(--trippy-surface-subtle);
-  color: var(--trippy-muted);
-}
-
-.travelLegMilestones {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
-  align-items: stretch;
-  gap: 7px;
-  margin-top: 2px;
-}
-
-.travelLegMilestones > span {
+   The role comes from the tone lib/timeline-action-language.ts already assigns.
+   The label names the role too, so colour is never the only signal. */
+.timelineTimes {
   display: grid;
   gap: 2px;
-  min-width: 0;
-  padding: 6px 8px;
-  border: 1px solid var(--trippy-border);
-  border-radius: 7px;
-  background: var(--trippy-surface-subtle);
+  margin: 0;
 }
 
-.travelLegMilestones > span[data-complete="true"] {
-  opacity: 0.68;
+.timelineTimeRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 12px;
 }
 
-.travelLegMilestones > span strong {
-  color: #15294b;
-  font-size: 10px;
-  text-transform: uppercase;
+.timelineTimeRow > span {
+  color: var(--trippy-muted);
+  font-size: 11px;
+  font-weight: 700;
 }
 
-/* The time carries the milestone, so it is set apart from the place below it
-   rather than sharing one clipped line with it. */
-.travelLegTime {
+.timelineTimeRow > strong {
   color: var(--trippy-text);
   font-size: 12px;
-  font-weight: 800;
+  font-weight: 750;
   font-variant-numeric: tabular-nums;
 }
 
-.travelLegMilestones > span small {
-  overflow: hidden;
-  color: var(--trippy-muted);
-  font-size: 10px;
-  font-weight: 700;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+/* A deadline is the one that bites, so it is the only coloured row. */
+.timelineTimeRow[data-role="deadline"] > span,
+.timelineTimeRow[data-role="deadline"] > strong {
+  color: var(--trippy-warning);
 }
 
-.travelLegMilestones > em {
-  align-self: center;
+.timelineTimeRow[data-role="deadline"] > strong {
+  font-weight: 850;
+}
+
+/* An end is something that happens to you rather than something to do. */
+.timelineTimeRow[data-role="end"] > strong {
   color: var(--trippy-muted);
-  font-size: 10px;
-  font-style: normal;
+  font-weight: 700;
+}
+
+/* Two times that bound one window read as a span, not as two facts. The rule
+   between them is the same figure the timeline itself is drawn with — a line
+   with the moments sitting on it — at card scale. */
+.timelineSpan {
+  display: grid;
+  gap: 1px;
+}
+
+.timelineSpanLabel {
+  color: var(--trippy-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.timelineSpanTimes {
+  display: grid;
+  grid-template-columns: auto minmax(16px, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.timelineSpanTimes strong {
+  color: var(--trippy-text);
+  font-size: 12px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A hairline with a stop at the far end, so the pair reads left to right. */
+.timelineSpanLine {
+  position: relative;
+  height: 1px;
+  background: var(--trippy-border);
+}
+
+.timelineSpanLine::after {
+  position: absolute;
+  top: -2px;
+  right: -1px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--trippy-border);
+  content: "";
+}
+
+.timelineSpanNextDay {
+  margin-left: 2px;
+  color: var(--trippy-muted);
+  font-size: 9px;
   font-weight: 800;
 }
+
+.timelineDuration {
+  color: var(--trippy-muted);
+  font-size: 10px;
+  font-weight: 800;
+}
+
 
 .missingDetailList {
   display: flex;
@@ -2056,6 +2103,8 @@ button.textLink {
 
 .realTimelineActions {
   display: flex;
+  grid-column: 3;
+  grid-row: 1;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 7px;
@@ -3951,6 +4000,10 @@ button.textLink {
     text-align: left;
   }
 
+  /* Aligns the time with the icon below it: the card pads its content by 10px
+     and the time is outside the card. */
+  .realTimelineRow time { padding-left: 10px; }
+
   .realTimelineRow time > span::before {
     margin-right: 6px;
     /* The border token is invisible as text on a white card. */
@@ -3971,25 +4024,8 @@ button.textLink {
      hundred pixels each from the title. */
   .realTimelineActions {
     grid-column: 1 / -1;
+    grid-row: auto;
     justify-content: flex-start;
-  }
-
-  .travelLegMilestones { grid-template-columns: 1fr; }
-  .travelLegMilestones > em { align-self: start; }
-
-  /* Room to wrap instead of clipping "08:30 · Tirana International Airport"
-     down to "08:30…". */
-  .travelLegMilestones > span small {
-    overflow: visible;
-    text-overflow: clip;
-    white-space: normal;
-  }
-
-  /* A long pill used to overflow its line and wrap inside itself. Full-width
-     rows keep the label and its value on one line each. */
-  .timelineActionRows > span {
-    width: 100%;
-    justify-content: space-between;
   }
 
   /* A row, not a grid, at this width. The duration auto-places into the first
@@ -4007,8 +4043,37 @@ button.textLink {
   .timelineGapDuration { flex: 0 0 auto; text-align: left; }
   .timelineGapNote { flex: 1 1 auto; min-width: 0; }
   .timelineGapNote { font-size: 10px; }
-  /* Match .realTimelineRow's mobile grid so the Now label stays beside the rail. */
-  .timelineNow { grid-template-columns: 18px minmax(0, 1fr); gap: 10px; }
+  /* A row, not a grid. Its two children carry explicit grid-column 1 and 2 from
+     the desktop layout, so a narrower column set put "Now 9:55 AM" inside the
+     18px rail track and left the tick out in the content area. Flex ignores
+     those, and the padding clears the rail the marker sits on. */
+  .timelineNow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-left: 28px;
+  }
+
+  .timelineNowMeta {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: baseline;
+    gap: 6px;
+    text-align: left;
+  }
+
+  /* Becomes the marker line itself rather than a stub on the rail. */
+  .timelineNowTick {
+    flex: 1 1 auto;
+    width: auto;
+    height: 2px;
+    box-shadow: none;
+  }
+
+  /* Already positioned across the gap, so it must not indent again. */
+  .timelineNowInGap .timelineNow {
+    padding-left: 0;
+  }
   .coordinateFields,
   .mediaUploadFields { grid-template-columns: 1fr; }
   .mapUrlField { grid-template-columns: 1fr; }
@@ -4183,4 +4248,14 @@ button.textLink {
   .mediaExpandHint {
     transition: none;
   }
+}
+
+/* Named only on a span whose ends sit in different zones, so it reads as a
+   correction to the number beside it rather than a permanent decoration. */
+.timelineSpanZone {
+  margin-left: 4px;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--trippy-text-muted);
 }
