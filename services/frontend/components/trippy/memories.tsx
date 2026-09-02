@@ -273,7 +273,7 @@ export function Memories({ tripId }: { tripId: string }) {
   const [uploadStage, setUploadStage] = useState<"idle" | "preparing" | "uploading">("idle");
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [variants, setVariants] = useState<UploadVariant[] | null>(null);
-  const [compression, setCompression] = useState<CompressionId>("balanced");
+  const [compression, setCompression] = useState<CompressionId>("original");
   const [storage, setStorage] = useState<TripStorage | null>(null);
   const [editingMedia, setEditingMedia] = useState<MediaAsset | null>(null);
   const [editTitle, setEditTitle] = useState("");
@@ -409,15 +409,18 @@ export function Memories({ tripId }: { tripId: string }) {
   /**
    * The best quality that will actually fit.
    *
-   * Balanced is the right answer for a photo with room to spare. When there is
-   * not enough room, landing on it anyway means a disabled button and an error
-   * the person has to read before discovering that Space saver was available
-   * all along — so fall to the largest option that fits instead. If nothing
-   * fits, stay on Balanced: the error then explains a real dead end rather than
-   * pointing at an option that would not have helped.
+   * Original is the default: compression is one-way, and the version that keeps
+   * everything is the one to land on when there is room for it. Choosing to
+   * lose detail should be a decision, not something that already happened.
+   *
+   * When it does not fit, landing on it anyway means a disabled button and an
+   * error to read before discovering the smaller options were there all along —
+   * so fall to the largest one that does fit. If nothing fits, stay on Original:
+   * the error then describes a real dead end rather than pointing at an option
+   * that would not have helped either.
    */
   function defaultCompression(options: UploadVariant[], remaining: number | null): CompressionId {
-    const preferred = options.find((option) => option.id === "balanced") ?? options[0];
+    const preferred = options.find((option) => option.id === "original") ?? options[0];
     if (remaining === null || !preferred) return preferred?.id ?? "original";
     if (preferred.bytes <= remaining) return preferred.id;
 
