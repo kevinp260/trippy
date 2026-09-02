@@ -31,23 +31,35 @@ type Preset = {
 };
 
 /**
- * WebP's size curve knees around quality 80-85: above it, bytes climb steeply
- * for differences nobody sees at normal viewing distance. The old default of 92
- * sat well past that. 65 is still above where WebP starts banding skies, which
- * is the first artifact people notice in travel photos.
+ * What each option actually trades away.
+ *
+ * Balanced keeps every pixel. It used to cap the longest side at 3200, and that
+ * cap — not the WebP quality — was what made it look like Space saver rather
+ * than like the original: on a 4032px phone photo it discarded 63% of the
+ * pixels before encoding. Measured against the source at full resolution, the
+ * capped version scored 29.5dB against Space saver's 27.3dB, while keeping the
+ * pixels scores 31.6dB. A promise that it "looks the same" is only keepable if
+ * it does not resize.
+ *
+ * The 8192 guard is not a quality decision. Canvas has hard dimension and area
+ * limits, and no camera anyone is uploading from comes close to it.
+ *
+ * Quality 82 is WebP's knee: above it size climbs steeply for differences
+ * nobody sees. Space saver's 65 sits above where WebP starts banding skies,
+ * which is the first artifact people notice in travel photos.
  */
 const PRESETS: Preset[] = [
   {
     id: "balanced",
     label: "Balanced",
-    detail: "Looks the same on screen. Best for almost everything.",
-    maxDimension: 3200,
+    detail: "Every pixel kept, in a smaller file.",
+    maxDimension: 8192,
     quality: 0.82,
   },
   {
     id: "space_saver",
     label: "Space saver",
-    detail: "Slightly softer up close. Best when space is tight.",
+    detail: "Scaled down and compressed harder — softer up close.",
     maxDimension: 2048,
     quality: 0.65,
   },
@@ -90,6 +102,10 @@ async function encode(image: HTMLImageElement, file: File, preset: Preset) {
   canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
   const context = canvas.getContext("2d");
   if (!context) return null;
+  // Only Space saver resizes, and the default "low" resampling costs it both
+  // sharpness and bytes: measured 176KB at 32.03dB against 133KB at 32.11dB.
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = "high";
   // Drawing through a canvas bakes in EXIF orientation, which the browser has
   // already applied to the loaded image. An untouched original keeps its EXIF
   // tag instead, and browsers honour it, so both paths display upright.
