@@ -1,13 +1,31 @@
+"""Finishing photos that arrived before they could be marked ready.
+
+Uploads used to be re-encoded here: the browser compressed to WebP, the server
+opened the result and compressed it again. That was two lossy passes for no
+gain, and it meant `size_bytes` changed after the row already existed, so a
+storage quota could only ever be an estimate.
+
+The browser now produces exactly the bytes that get stored, and the serializer
+marks photos ready on arrival. What is left for this worker is the queue that
+predates that change — rows still sitting in PENDING, and rows whose dimensions
+were never recorded because the old pipeline filled them in at this step. It
+reads them, records what it finds, and marks them ready without touching the
+file.
+
+The claim, retry and stale-recovery machinery is kept as-is. It is the hard
+part, it is correct, and it is what any future background work on media
+(video thumbnails, EXIF capture) should be built on.
+"""
+
 import logging
 from datetime import timedelta
 
 from django.conf import settings
-from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from .images import optimize_uploaded_image
+from .images import read_image_dimensions
 from .models import MediaAsset
 
 
@@ -116,10 +134,13 @@ def _mark_processing_failure(media_id: str, *, permanent: bool) -> None:
         _delete_storage_object(storage, stored_name)
 
 
-def _finish_processing(media_id: str, source_upload, optimized) -> None:
-    old_name = ""
-    new_name = ""
-    storage = None
+def _finish_processing(media_id: str, dimensions: tuple[int, int] | None) -> None:
+    """Mark the asset ready, recording anything that was missing.
+
+    The file is never replaced, so there is no old storage object to clean up
+    and `size_bytes` is re-read from storage only to correct rows the old
+    pipeline left inconsistent.
+    """
     with transaction.atomic():
         try:
             media = MediaAsset.objects.select_for_update().get(id=media_id)
@@ -128,22 +149,14 @@ def _finish_processing(media_id: str, source_upload, optimized) -> None:
         if media.processing_status != MediaAsset.ProcessingStatus.PROCESSING:
             return
 
-        storage = media.file.storage
-        old_name = media.file.name
-        if optimized.file is not source_upload:
-            media.file.save(optimized.file.name, optimized.file, save=False)
-        new_name = media.file.name
-        media.content_type = optimized.content_type
+        if dimensions is not None:
+            media.width, media.height = dimensions
         media.size_bytes = media.file.size
-        media.width = optimized.width
-        media.height = optimized.height
         media.processing_status = MediaAsset.ProcessingStatus.READY
         media.processing_started_at = None
         media.processing_error = ""
         media.save(
             update_fields=(
-                "file",
-                "content_type",
                 "size_bytes",
                 "width",
                 "height",
@@ -153,9 +166,6 @@ def _finish_processing(media_id: str, source_upload, optimized) -> None:
                 "updated_at",
             )
         )
-
-    if storage is not None and old_name and old_name != new_name:
-        _delete_storage_object(storage, old_name)
 
 
 def process_next_media() -> bool:
@@ -173,18 +183,8 @@ def process_next_media() -> bool:
 
     try:
         with media.file.open("rb") as stored_file:
-            source_upload = SimpleUploadedFile(
-                media.original_filename,
-                stored_file.read(),
-                content_type=media.content_type,
-            )
-        optimized = optimize_uploaded_image(
-            source_upload,
-            max_dimension=settings.MEDIA_IMAGE_MAX_DIMENSION,
-            quality=settings.MEDIA_IMAGE_WEBP_QUALITY,
-            method=settings.MEDIA_IMAGE_WEBP_METHOD,
-        )
-        _finish_processing(media_id, source_upload, optimized)
+            dimensions = read_image_dimensions(stored_file)
+        _finish_processing(media_id, dimensions)
     except ValueError:
         logger.warning("Media %s contains an invalid image", media_id)
         _mark_processing_failure(media_id, permanent=True)

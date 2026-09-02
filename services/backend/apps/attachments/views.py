@@ -1,4 +1,4 @@
-from django.db import models
+from django.db import models, transaction
 from django.http import FileResponse
 from rest_framework import generics
 from rest_framework.exceptions import APIException, PermissionDenied
@@ -9,8 +9,14 @@ from apps.sharing.services import accessible_trips_queryset, can_edit_trip
 from apps.timeline.models import TimelineItem, TimelinePlan
 from apps.trips.models import Trip
 
+from apps.accounts.storage import quota_state
+
 from .models import MediaAsset, TimelineItemAttachment
-from .serializers import MediaAssetSerializer, TimelineItemAttachmentSerializer
+from .serializers import (
+    MediaAssetSerializer,
+    StorageQuotaExceeded,
+    TimelineItemAttachmentSerializer,
+)
 
 
 class MediaNotReady(APIException):
@@ -113,7 +119,22 @@ class TripMediaListCreateView(generics.ListCreateAPIView):
         trip = self.get_trip()
         if not can_edit_trip(self.request.user, trip):
             raise PermissionDenied("You do not have permission to edit this trip.")
-        serializer.save(trip=trip, owner=self.request.user)
+
+        # The serializer already checked the quota, but two uploads landing
+        # together both read the same pre-upload total and both pass it. Lock
+        # the trip row so the check and the write are one step: the second
+        # upload then sees the first one's bytes and is refused.
+        #
+        # Locking the trip, not the media rows, because the rows being counted
+        # do not exist yet — there is nothing to lock until one is written.
+        with transaction.atomic():
+            locked_trip = Trip.objects.select_for_update().get(pk=trip.pk)
+            upload = serializer.validated_data.get("file")
+            if upload is not None:
+                rejection = quota_state(locked_trip).rejection_for(upload.size)
+                if rejection is not None:
+                    raise StorageQuotaExceeded(rejection)
+            serializer.save(trip=locked_trip, owner=self.request.user)
 
 
 class MediaAssetDetailView(generics.RetrieveUpdateDestroyAPIView):
@@ -140,9 +161,16 @@ class MediaAssetDownloadView(generics.GenericAPIView):
         media = self.get_object()
         if media.processing_status != MediaAsset.ProcessingStatus.READY:
             raise MediaNotReady()
-        response = FileResponse(media.file.open("rb"), as_attachment=False)
+        # Same toggle the attachment download has used all along: the viewer
+        # renders the response inline, the download button asks for it as a
+        # file. One endpoint, so permissions are checked in exactly one place.
+        download = request.query_params.get("download") == "1"
+        response = FileResponse(media.file.open("rb"), as_attachment=download)
         response["Content-Type"] = media.content_type
         response["Content-Length"] = media.size_bytes
-        response["Content-Disposition"] = f'inline; filename="{media.original_filename}"'
+        disposition = "attachment" if download else "inline"
+        response["Content-Disposition"] = (
+            f'{disposition}; filename="{media.original_filename}"'
+        )
         response["Cache-Control"] = "private, no-store"
         return response

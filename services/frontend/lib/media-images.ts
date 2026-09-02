@@ -1,11 +1,61 @@
-const parsedMaxDimension = Number(process.env.NEXT_PUBLIC_MEDIA_PREPROCESS_MAX_DIMENSION ?? "2560");
-const parsedQuality = Number(process.env.NEXT_PUBLIC_MEDIA_PREPROCESS_QUALITY ?? "92");
-const configuredMaxDimension = Number.isFinite(parsedMaxDimension) && parsedMaxDimension > 0 ? parsedMaxDimension : 2560;
-const configuredQuality = Number.isFinite(parsedQuality) && parsedQuality >= 1 && parsedQuality <= 100 ? parsedQuality / 100 : 0.92;
+/**
+ * Offering a choice about compression instead of making it silently.
+ *
+ * Uploads used to be re-encoded to WebP here without asking, and then re-encoded
+ * a second time on the server. Two lossy passes, no way to keep an original, and
+ * no indication that anything had happened to the photo at all.
+ *
+ * Now every option is encoded up front so the form can show what each one
+ * actually costs, and the chosen bytes are the bytes stored. Sizes are measured,
+ * never estimated as a percentage: how well a photo compresses depends entirely
+ * on the photo, and a real number is both honest and more useful when what the
+ * person is really asking is "will this fit".
+ */
 
-function preprocessedName(filename: string) {
+export type CompressionId = "original" | "balanced" | "space_saver";
+
+export type UploadVariant = {
+  id: CompressionId;
+  label: string;
+  detail: string;
+  file: File;
+  bytes: number;
+};
+
+type Preset = {
+  id: Exclude<CompressionId, "original">;
+  label: string;
+  detail: string;
+  maxDimension: number;
+  quality: number;
+};
+
+/**
+ * WebP's size curve knees around quality 80-85: above it, bytes climb steeply
+ * for differences nobody sees at normal viewing distance. The old default of 92
+ * sat well past that. 65 is still above where WebP starts banding skies, which
+ * is the first artifact people notice in travel photos.
+ */
+const PRESETS: Preset[] = [
+  {
+    id: "balanced",
+    label: "Balanced",
+    detail: "Looks the same on screen. Best for almost everything.",
+    maxDimension: 3200,
+    quality: 0.82,
+  },
+  {
+    id: "space_saver",
+    label: "Space saver",
+    detail: "Slightly softer up close. Best when space is tight.",
+    maxDimension: 2048,
+    quality: 0.65,
+  },
+];
+
+function webpName(filename: string, suffix: string) {
   const stem = filename.replace(/\.[^.]+$/, "") || "image";
-  return `${stem}.webp`;
+  return `${stem}-${suffix}.webp`;
 }
 
 function loadImage(file: File) {
@@ -24,44 +74,95 @@ function loadImage(file: File) {
   });
 }
 
-function canvasBlob(canvas: HTMLCanvasElement) {
+function canvasBlob(canvas: HTMLCanvasElement, quality: number) {
   return new Promise<Blob | null>((resolve) => {
-    canvas.toBlob(resolve, "image/webp", configuredQuality);
+    canvas.toBlob(resolve, "image/webp", quality);
   });
 }
 
-export async function prepareMediaUpload(file: File) {
-  const sourceFilename = file.name;
+async function encode(image: HTMLImageElement, file: File, preset: Preset) {
+  const scale = Math.min(
+    1,
+    preset.maxDimension / Math.max(image.naturalWidth, image.naturalHeight),
+  );
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  // Drawing through a canvas bakes in EXIF orientation, which the browser has
+  // already applied to the loaded image. An untouched original keeps its EXIF
+  // tag instead, and browsers honour it, so both paths display upright.
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+  const blob = await canvasBlob(canvas, preset.quality);
+  if (!blob || blob.type !== "image/webp") return null;
+  return new File([blob], webpName(file.name, preset.id), {
+    type: "image/webp",
+    lastModified: file.lastModified,
+  });
+}
+
+function originalVariant(file: File): UploadVariant {
+  return {
+    id: "original",
+    label: "Original",
+    detail: "Exactly the file you picked, untouched.",
+    file,
+    bytes: file.size,
+  };
+}
+
+/**
+ * Every option this file can be stored as, with its real size.
+ *
+ * Videos and anything that fails to decode come back with the original alone —
+ * there is no video compression in the browser, and offering an option that
+ * cannot be produced would be worse than offering none.
+ *
+ * A preset that comes out larger than the source is dropped: that happens with
+ * small or already-compressed images, and "save space" that costs space is not
+ * a choice worth showing.
+ */
+export async function buildUploadVariants(file: File): Promise<UploadVariant[]> {
   if (!file.type.startsWith("image/")) {
-    return { file, sourceFilename, wasPreprocessed: false };
+    return [originalVariant(file)];
   }
 
   try {
     const image = await loadImage(file);
-    const scale = Math.min(
-      1,
-      configuredMaxDimension / Math.max(image.naturalWidth, image.naturalHeight),
-    );
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-    const context = canvas.getContext("2d");
-    if (!context) return { file, sourceFilename, wasPreprocessed: false };
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-
-    const blob = await canvasBlob(canvas);
-    if (!blob || blob.type !== "image/webp" || blob.size >= file.size) {
-      return { file, sourceFilename, wasPreprocessed: false };
-    }
-    return {
-      file: new File([blob], preprocessedName(file.name), {
-        type: "image/webp",
-        lastModified: file.lastModified,
+    const encoded = await Promise.all(
+      PRESETS.map(async (preset): Promise<UploadVariant | null> => {
+        const output = await encode(image, file, preset);
+        if (!output || output.size >= file.size) return null;
+        return {
+          id: preset.id,
+          label: preset.label,
+          detail: preset.detail,
+          file: output,
+          bytes: output.size,
+        };
       }),
-      sourceFilename,
-      wasPreprocessed: true,
-    };
+    );
+    return [
+      originalVariant(file),
+      ...encoded.filter((variant): variant is UploadVariant => variant !== null),
+    ];
   } catch {
-    return { file, sourceFilename, wasPreprocessed: false };
+    return [originalVariant(file)];
   }
+}
+
+/** Sizes as a person reads them, matching the 1024 base the backend reports. */
+export function formatBytes(value: number) {
+  if (!Number.isFinite(value) || value < 0) return "—";
+  if (value < 1024) return `${Math.round(value)} B`;
+  const units = ["KB", "MB", "GB", "TB"];
+  let amount = value / 1024;
+  let unit = 0;
+  while (amount >= 1024 && unit < units.length - 1) {
+    amount /= 1024;
+    unit += 1;
+  }
+  return `${amount < 10 ? amount.toFixed(1) : Math.round(amount)} ${units[unit]}`;
 }

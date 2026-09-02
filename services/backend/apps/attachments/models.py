@@ -71,6 +71,18 @@ class MediaAsset(UUIDTimeStampedModel):
         PHOTO = "photo", "Photo"
         VIDEO = "video", "Video"
 
+    class Compression(models.TextChoices):
+        """What the uploader chose to store.
+
+        Recorded rather than inferred so the UI can say what a file is, and so
+        a later "recompress this trip" tool can tell an untouched original from
+        something already re-encoded and not stack generational loss.
+        """
+
+        ORIGINAL = "original", "Original"
+        BALANCED = "balanced", "Balanced"
+        SPACE_SAVER = "space_saver", "Space saver"
+
     class ProcessingStatus(models.TextChoices):
         PENDING = "pending", "Pending"
         PROCESSING = "processing", "Processing"
@@ -117,6 +129,11 @@ class MediaAsset(UUIDTimeStampedModel):
     processing_error = models.TextField(blank=True)
     processing_started_at = models.DateTimeField(blank=True, null=True)
     processing_attempts = models.PositiveSmallIntegerField(default=0)
+    compression = models.CharField(
+        max_length=16,
+        choices=Compression.choices,
+        default=Compression.ORIGINAL,
+    )
 
     class Meta:
         ordering = ("-captured_at", "-created_at")
