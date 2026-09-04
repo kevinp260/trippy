@@ -48,7 +48,7 @@ import {
   ResourceRow,
 } from "./detail-components";
 import styles from "./styles.module.css";
-import { formatRequestError, PageHeading, RequestSurface } from "./common";
+import { formatRequestError, MapAction, PageHeading, RequestSurface } from "./common";
 import { Badge, Button, IconButton, LinkButton, Shell } from "./ui";
 
 function detailSectionTitle(type: TimelineItem["type"]) {
@@ -395,8 +395,8 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
                       <div className={styles.itemActionButtons}>
                         {primaryTicketLink ? <LinkButton href={primaryTicketLink} icon={Ticket} rel="noreferrer" target="_blank" variant="secondary">Open ticket</LinkButton> : null}
                         {item.primary_ticket_attachment ? <LinkButton href={`/api/proxy/attachments/${item.primary_ticket_attachment.id}/download/?inline=true`} icon={Download} target="_blank" variant="secondary">Open attachment</LinkButton> : null}
-                        {source.maps_url ? <LinkButton href={source.maps_url} icon={MapPin} rel="noreferrer" target="_blank" variant="secondary">Open map</LinkButton> : null}
-                        {!primaryTicketLink && !item.primary_ticket_attachment && !source.maps_url ? <InlineEmpty>Ticket and map actions appear when details are available.</InlineEmpty> : null}
+                        <MapAction source={source} />
+                        {!primaryTicketLink && !item.primary_ticket_attachment && !source.maps_url && !source.directions_url ? <InlineEmpty>Ticket and map actions appear when details are available.</InlineEmpty> : null}
                       </div>
                     </div>
                   </DetailSection>
@@ -517,8 +517,8 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
                   <DetailSection eyebrow="Actions" title="Open quickly">
                     <div className={styles.detailActionList}>
                       {primaryTicketLink ? <LinkButton href={primaryTicketLink} icon={Ticket} rel="noreferrer" target="_blank" variant="secondary">Open ticket</LinkButton> : null}
-                      {source.maps_url ? <LinkButton href={source.maps_url} icon={MapPin} rel="noreferrer" target="_blank" variant="secondary">Open map</LinkButton> : null}
-                      {!primaryTicketLink && !source.maps_url ? <InlineEmpty>Ticket and map actions appear when their details are available.</InlineEmpty> : null}
+                      <MapAction source={source} />
+                      {!primaryTicketLink && !source.maps_url && !source.directions_url ? <InlineEmpty>Ticket and map actions appear when their details are available.</InlineEmpty> : null}
                     </div>
                   </DetailSection>
 

@@ -175,6 +175,8 @@ export interface TimelineItem {
   location_name: string | null;
   address: string | null;
   maps_url: string | null;
+  /** Between the two ends of a transfer. Derived server-side; null for anything else. */
+  directions_url: string | null;
   latitude: string | null;
   longitude: string | null;
   place: string | null;
@@ -248,6 +250,8 @@ export interface TimelinePlan {
   location_name: string | null;
   address: string | null;
   maps_url: string | null;
+  /** Between the two ends of a transfer. Derived server-side; null for anything else. */
+  directions_url: string | null;
   latitude: string | null;
   longitude: string | null;
   place: string | null;

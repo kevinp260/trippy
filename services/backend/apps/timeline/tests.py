@@ -3,6 +3,8 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -1825,3 +1827,202 @@ def test_adding_a_return_leg_accepts_placements_for_the_new_occurrences():
         "arrival",
     ]
     assert len(body["placements"]) == 4
+
+
+def _transfer_plan(trip, **kwargs):
+    """A transport plan and the transfer occurrence it materialises."""
+    plan = TimelinePlan.objects.create(trip=trip, type="transport", **kwargs)
+    return plan, TimelineItem.objects.create(
+        trip=trip,
+        plan=plan,
+        type="transport",
+        occurrence_kind=TimelineItem.OccurrenceKind.TRANSFER,
+        title="",
+        **kwargs,
+    )
+
+
+@pytest.mark.django_db
+def test_transfer_title_names_the_kind_of_place_not_the_city():
+    """The reported bug: two places in one city both label as that city."""
+    user = User.objects.create_user(username="koln", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Köln")
+    airport = Place.objects.create(
+        owner=user, name="Köln Bonn Airport", locality_name="Köln",
+        provider="google", provider_types=["airport", "point_of_interest"],
+    )
+    hotel = Place.objects.create(
+        owner=user, name="Hotel Mondial", locality_name="Köln",
+        provider="google", provider_types=["lodging", "point_of_interest"],
+    )
+    _, item = _transfer_plan(
+        trip, origin_place=airport, destination_place=hotel,
+        origin_name="Köln", destination_name="Köln",
+    )
+
+    assert item.generated_title == "Transfer from the airport to the hotel"
+    assert item.plan.generated_title == "Transfer from the airport to the hotel"
+
+
+@pytest.mark.django_db
+def test_transfer_title_prefers_the_category_saved_for_this_trip():
+    user = User.objects.create_user(username="curated", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Curated")
+    # Google calls it a transit station; the traveller filed it as a station.
+    station = Place.objects.create(
+        owner=user, name="Hauptbahnhof", provider_types=["point_of_interest"],
+    )
+    venue = Place.objects.create(owner=user, name="Lanxess Arena", provider_types=[])
+    TripPlace.objects.create(trip=trip, place=station, category="station")
+    TripPlace.objects.create(trip=trip, place=venue, category="venue")
+    _, item = _transfer_plan(trip, origin_place=station, destination_place=venue)
+
+    assert item.generated_title == "Transfer from the station to the venue"
+
+
+@pytest.mark.django_db
+def test_transfer_title_falls_back_to_the_items_it_connects():
+    user = User.objects.create_user(username="linked", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Linked")
+    flight = TimelineItem.objects.create(trip=trip, type="flight", title="Flight")
+    stay = TimelineItem.objects.create(trip=trip, type="hotel", title="Stay")
+    _, item = _transfer_plan(trip, origin_item=flight, destination_item=stay)
+
+    assert item.generated_title == "Transfer from the airport to the hotel"
+
+
+@pytest.mark.django_db
+def test_transfer_title_says_nothing_it_cannot_stand_behind():
+    user = User.objects.create_user(username="vague", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Vague")
+    _, bare = _transfer_plan(trip, origin_name="Köln", destination_name="Köln")
+    # Two ends of the same kind name nothing between them.
+    airport = Place.objects.create(owner=user, name="A", provider_types=["airport"])
+    other = Place.objects.create(owner=user, name="B", provider_types=["airport"])
+    _, same = _transfer_plan(trip, origin_place=airport, destination_place=other)
+    # One end known is still worth saying.
+    _, half = _transfer_plan(trip, destination_place=airport)
+
+    assert bare.generated_title == "Transfer"
+    assert same.generated_title == "Transfer"
+    assert half.generated_title == "Transfer to the airport"
+
+
+@pytest.mark.django_db
+def test_a_title_override_still_wins_over_the_generated_one():
+    user = User.objects.create_user(username="named", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Named")
+    airport = Place.objects.create(owner=user, name="A", provider_types=["airport"])
+    plan, item = _transfer_plan(trip, origin_place=airport)
+    plan.title_override = "Taxi Ferran booked"
+    plan.save()
+
+    assert item.display_title == "Taxi Ferran booked"
+
+
+@pytest.mark.django_db
+def test_a_transfer_between_saved_places_gets_directions():
+    """The regression's exact shape: places set, linked items never were.
+
+    A form change in July stopped sending origin_item/destination_item, and the
+    directions URL was only ever built from those, so the Map button vanished.
+    """
+    user = User.objects.create_user(username="places-only", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Places Only")
+    airport = Place.objects.create(
+        owner=user, name="Airport", latitude="50.8659000", longitude="7.1427000",
+        provider_types=["airport"],
+    )
+    hotel = Place.objects.create(
+        owner=user, name="Hotel", latitude="50.9375000", longitude="6.9603000",
+        provider_types=["lodging"],
+    )
+    _, item = _transfer_plan(trip, origin_place=airport, destination_place=hotel)
+
+    body = auth_client(user).get(f"/api/v1/timeline-items/{item.id}/").json()
+
+    assert body["origin_item"] is None
+    assert body["maps_url"] is None
+    assert body["directions_url"] == (
+        "https://www.google.com/maps/dir/?api=1"
+        "&origin=50.8659000%2C7.1427000"
+        "&destination=50.9375000%2C6.9603000"
+    )
+
+
+@pytest.mark.django_db
+def test_directions_fall_back_to_names_when_a_place_has_no_coordinates():
+    user = User.objects.create_user(username="no-coords", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="No Coordinates")
+    hotel = Place.objects.create(
+        owner=user, name="Pension Sülz", address="Sülzburgstraße 1, Köln",
+    )
+    _, item = _transfer_plan(
+        trip, origin_place=hotel, destination_name="Köln Hauptbahnhof",
+    )
+
+    body = auth_client(user).get(f"/api/v1/timeline-items/{item.id}/").json()
+
+    assert body["directions_url"] == (
+        "https://www.google.com/maps/dir/?api=1"
+        "&origin=S%C3%BClzburgstra%C3%9Fe+1%2C+K%C3%B6ln"
+        "&destination=K%C3%B6ln+Hauptbahnhof"
+    )
+
+
+@pytest.mark.django_db
+def test_directions_are_absent_when_an_end_is_unknown_or_the_item_is_not_a_transfer():
+    user = User.objects.create_user(username="no-directions", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="No Directions")
+    _, half = _transfer_plan(trip, origin_name="Köln")
+    flight = TimelineItem.objects.create(
+        trip=trip, type="flight", title="Flight",
+        origin_name="Köln", destination_name="Madrid",
+    )
+    client = auth_client(user)
+
+    assert client.get(f"/api/v1/timeline-items/{half.id}/").json()["directions_url"] is None
+    # A flight has two endpoints too, but driving between airports is not what
+    # it is asking of you.
+    assert client.get(f"/api/v1/timeline-items/{flight.id}/").json()["directions_url"] is None
+
+
+@pytest.mark.django_db
+def test_reading_transfer_endpoints_does_not_scale_with_the_timeline():
+    """Titles and directions read four relations per transfer.
+
+    Read lazily that is several queries an item, invisible on the two transfers
+    a test trip has and ruinous on a real itinerary. Counted against itself
+    rather than a fixed number, and narrowed to the place tables, so an
+    unrelated query elsewhere neither breaks this nor hides a regression here.
+    """
+    user = User.objects.create_user(username="query-count", password="Password123!")
+    client = auth_client(user)
+
+    def timeline_with(transfer_count):
+        trip = Trip.objects.create(owner=user, title=f"Trip of {transfer_count}")
+        for index in range(transfer_count):
+            origin = Place.objects.create(
+                owner=user, name=f"From {index}", provider_types=["airport"],
+                latitude="50.8659000", longitude="7.1427000",
+            )
+            destination = Place.objects.create(
+                owner=user, name=f"To {index}", provider_types=["lodging"],
+                latitude="50.9375000", longitude="6.9603000",
+            )
+            TripPlace.objects.create(trip=trip, place=origin, category="airport")
+            TripPlace.objects.create(trip=trip, place=destination, category="hotel")
+            _transfer_plan(trip, origin_place=origin, destination_place=destination)
+        return f"/api/v1/trips/{trip.id}/timeline/"
+
+    small, large = timeline_with(1), timeline_with(6)
+
+    def place_queries(url):
+        with CaptureQueriesContext(connection) as captured:
+            assert client.get(url).status_code == 200
+        return [
+            query["sql"] for query in captured
+            if "trips_place" in query["sql"] or "trips_tripplace" in query["sql"]
+        ]
+
+    assert len(place_queries(large)) == len(place_queries(small))

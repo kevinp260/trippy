@@ -185,3 +185,44 @@ def build_google_maps_place_url(place) -> str:
         else place.effective_address or place.name
     )
     return f"https://www.google.com/maps/search/?{urlencode({'api': '1', 'query': query})}"
+
+
+def _endpoint_query(place, linked_item, fallback_name) -> str | None:
+    """One end of a route, as something Google Maps can resolve.
+
+    Coordinates first because they land on the door rather than the city
+    centre, then the place's own address or name, then whatever text the
+    transfer stored. Google accepts a coordinate for one end and a name for the
+    other, so the two ends are resolved independently.
+    """
+    if linked_item is not None:
+        latitude, longitude = linked_item.latitude, linked_item.longitude
+        if latitude is not None and longitude is not None:
+            return f"{latitude},{longitude}"
+    if place is not None:
+        latitude, longitude = place.effective_latitude, place.effective_longitude
+        if latitude is not None and longitude is not None:
+            return f"{latitude},{longitude}"
+        named = place.effective_address or place.name
+        if named:
+            return named
+    return fallback_name or None
+
+
+def build_transfer_directions_url(source) -> str | None:
+    """Directions between a transfer's two ends, or None if either is unknown.
+
+    Derived on read rather than stored: a transfer written before its endpoints
+    had coordinates would otherwise keep an empty URL forever, and one whose
+    place later moves would keep pointing at the old spot.
+    """
+    origin = _endpoint_query(source.origin_place, source.origin_item, source.origin_name)
+    destination = _endpoint_query(
+        source.destination_place, source.destination_item, source.destination_name
+    )
+    if not origin or not destination:
+        return None
+    return (
+        "https://www.google.com/maps/dir/?"
+        + urlencode({"api": "1", "origin": origin, "destination": destination})
+    )

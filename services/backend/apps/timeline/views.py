@@ -20,6 +20,11 @@ from .serializers import (
     TimelineItemWriteSerializer,
 )
 from .services.today import build_today_queryset, resolve_display_timezone
+from .services.transfer_labels import (
+    ENDPOINT_PREFETCH,
+    ENDPOINT_RELATIONS,
+    endpoint_loading,
+)
 
 
 class TimelineItemViewSet(viewsets.GenericViewSet):
@@ -39,7 +44,7 @@ class TimelineItemViewSet(viewsets.GenericViewSet):
                     distinct=True,
                 ),
             )
-            .select_related("trip", "plan")
+            .select_related("trip", "plan", *ENDPOINT_RELATIONS)
             .prefetch_related(
                 "links",
                 "checklist_items",
@@ -47,6 +52,8 @@ class TimelineItemViewSet(viewsets.GenericViewSet):
                 "plan__links",
                 "plan__attachments",
                 "plan__placements__anchor_item",
+                *ENDPOINT_PREFETCH,
+                *endpoint_loading("plan__"),
             )
         )
 
@@ -109,7 +116,7 @@ class TimelinePlanViewSet(viewsets.ModelViewSet):
             TimelinePlan.objects.filter(
                 trip__in=accessible_trips_queryset(self.request.user)
             )
-            .select_related("trip")
+            .select_related("trip", *ENDPOINT_RELATIONS)
             .prefetch_related(
                 "legs",
                 "placements__anchor_item",
@@ -119,6 +126,8 @@ class TimelinePlanViewSet(viewsets.ModelViewSet):
                 "timeline_items__attachments",
                 "timeline_items__checklist_items",
                 "timeline_items__plan__placements__anchor_item",
+                *ENDPOINT_PREFETCH,
+                *endpoint_loading("timeline_items__"),
             )
         )
 
@@ -149,7 +158,7 @@ class TripTimelinePlanListCreateView(generics.ListCreateAPIView):
                 trip_id=self.kwargs["trip_id"],
                 trip__in=accessible_trips_queryset(self.request.user),
             )
-            .select_related("trip")
+            .select_related("trip", *ENDPOINT_RELATIONS)
             .prefetch_related(
                 "legs",
                 "placements__anchor_item",
@@ -159,6 +168,8 @@ class TripTimelinePlanListCreateView(generics.ListCreateAPIView):
                 "timeline_items__attachments",
                 "timeline_items__checklist_items",
                 "timeline_items__plan__placements__anchor_item",
+                *ENDPOINT_PREFETCH,
+                *endpoint_loading("timeline_items__"),
             )
         )
 

@@ -9,7 +9,7 @@ import { useAuth } from "../layout/auth-provider";
 import { GoogleTripMap } from "./maps/google-trip-map";
 import styles from "./styles.module.css";
 import { chooseCurrentTrip, timelineLocation, timelineTime, tripMapDataToPlaces } from "./data";
-import { formatRequestError, PageHeading, RequestSurface } from "./common";
+import { formatRequestError, MapAction, PageHeading, RequestSurface } from "./common";
 import { Badge, LinkButton, Shell } from "./ui";
 
 function weatherLabel(code: number | null | undefined) {
@@ -109,7 +109,7 @@ export function Today() {
                     <p>{nextItem.display_title} · {timelineLocation(nextItem)}</p>
                     <div className={styles.headingActions}>
                       {nextItem.primary_ticket_url ? <LinkButton href={nextItem.primary_ticket_url} icon={Ticket} rel="noreferrer" target="_blank" variant="secondary">Ticket</LinkButton> : null}
-                      {nextItem.maps_url ? <LinkButton href={nextItem.maps_url} icon={MapPin} rel="noreferrer" target="_blank" variant="secondary">Map</LinkButton> : null}
+                      <MapAction source={nextItem} />
                     </div>
                   </>
                 ) : (
