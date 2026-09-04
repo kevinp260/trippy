@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CalendarClock, MapPin, PlaneTakeoff } from "lucide-react";
+import { CalendarClock, MapPin, PlaneTakeoff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
@@ -17,7 +17,7 @@ import {
 } from "./detail-components";
 import styles from "./styles.module.css";
 import { formatRequestError, PageHeading, RequestSurface } from "./common";
-import { Badge, LinkButton, Shell } from "./ui";
+import { Badge, Shell } from "./ui";
 
 export function TimelineNew({ tripId }: { tripId: string }) {
   const router = useRouter();
@@ -74,7 +74,6 @@ export function TimelineNew({ tripId }: { tripId: string }) {
     <AuthGuard>
       <Shell busy={loading} currentTrip={overview?.trip}>
         <PageHeading
-          actions={<LinkButton href={`/trips/${tripId}`} icon={ArrowLeft} variant="secondary">Timeline</LinkButton>}
           copy="Add the next stop, ride, booking, stay, or reminder. Unconfirmed details can remain flexible."
           eyebrow="Timeline"
           title="Add an item"

@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  ArrowLeft,
   CalendarClock,
   CheckSquare,
   Download,
@@ -314,16 +313,14 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
     <AuthGuard>
       <Shell busy={loading} currentTrip={item ? { id: tripId, title: item.trip_title } : null}>
         <PageHeading
-          actions={
-            <>
-              <LinkButton href={`/trips/${tripId}`} icon={ArrowLeft} variant="secondary">Timeline</LinkButton>
-              {canEdit && item ? (
-                <Button icon={editing ? FileText : Pencil} onClick={() => setEditing((current) => !current)} variant={editing ? "secondary" : "primary"}>
-                  {editing ? "View details" : "Edit item"}
-                </Button>
-              ) : null}
-            </>
-          }
+          pageActions={canEdit && item ? [{
+            id: "edit",
+            label: editing ? "View details" : "Edit item",
+            icon: editing ? FileText : Pencil,
+            onClick: () => setEditing((current) => !current),
+            variant: editing ? "secondary" : "primary",
+            primary: true,
+          }] : undefined}
           copy={plan ? "One booking plan can generate several useful timeline moments." : "Details, actions, and files for this timeline moment."}
           eyebrow="Timeline item"
           title={plan?.display_title ?? item?.display_title ?? "Item details"}

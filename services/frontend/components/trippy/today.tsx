@@ -82,7 +82,7 @@ export function Today() {
       <Shell busy={loading} currentTrip={trip}>
         {trip && dashboard ? (
           <PageHeading
-            actions={weather?.status === "ready" && weather.current ? (
+            status={weather?.status === "ready" && weather.current ? (
               <Badge tone="success">
                 {Math.round(weather.current.temperature)}{weather.current.units.temperature} · {weatherLabel(weather.current.weather_code)}
               </Badge>

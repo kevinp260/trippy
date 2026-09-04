@@ -24,7 +24,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import type { CSSProperties, FormEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -45,7 +45,8 @@ import { useDismissOnOutside } from "./use-dismiss-on-outside";
 import { timelineDate, timelineLocation, timelineTime, tripDateRange, tripMapDataToPlaces, tripStatus } from "./data";
 import { formatRequestError, MapAction, RequestSurface } from "./common";
 import { PlaceIcon, TravelIcon } from "./travel-components";
-import { Badge, Button, LinkButton, Shell } from "./ui";
+import { backTarget, Badge, Button, LinkButton, PageActionButtons, PageChrome, Shell } from "./ui";
+import type { PageAction } from "./ui";
 
 const compactListLimit = 5;
 
@@ -641,6 +642,7 @@ function SavedPlaceMenu({ label, onDelete, onEdit }: { label: string; onDelete: 
 
 export function TripPage({ tripId }: { tripId: string }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { authorizedRequest, isAuthenticated, ready } = useAuth();
   const [overview, setOverview] = useState<TripOverviewResponse | null>(null);
   const [mapData, setMapData] = useState<TripMapDataResponse | null>(null);
@@ -1093,28 +1095,86 @@ export function TripPage({ tripId }: { tripId: string }) {
     }
   }
 
+  /**
+   * The trip's actions, declared once and rendered twice: as the button row
+   * under the hero, and as the phone bar's two icons plus its overflow menu.
+   *
+   * The order is the one the desktop row has always had, so that row is
+   * unchanged; the bar picks its two by the `primary` flag rather than by
+   * position.
+   *
+   * Memories is deliberately absent from the phone bar. It is already a tab in
+   * the bottom bar, and `navigation()` points that tab at this trip, so a copy
+   * here would spend the bar's scarcest space saying the same thing.
+   */
+  const tripActions: PageAction[] = trip ? [
+    ...(canEdit ? [{
+      id: "add-item",
+      label: "Add item",
+      icon: Plus,
+      href: `/trips/${trip.id}/timeline/new`,
+      variant: "primary" as const,
+      primary: true,
+    }] : []),
+    {
+      id: "calendar",
+      label: calendarLoading ? "Exporting" : "Calendar",
+      icon: Download,
+      onClick: () => void downloadCalendar(),
+      disabled: calendarLoading,
+    },
+    { id: "print", label: "Print", icon: Printer, href: `/trips/${trip.id}/print` },
+    ...(trip.is_owner ? [{
+      id: "share",
+      label: "Share",
+      icon: Share2,
+      href: `/trips/${trip.id}/sharing`,
+    }] : []),
+    {
+      id: "memories",
+      label: "Memories",
+      icon: Map,
+      href: `/trips/${trip.id}/memories`,
+      phone: false as const,
+    },
+    ...(canEdit ? [{
+      id: "edit-trip",
+      label: "Edit trip",
+      icon: Pencil,
+      href: `/trips/${trip.id}/edit`,
+      primary: true,
+    }] : []),
+  ] : [];
+
+  // This page keeps its own hero rather than using PageHeading, so it publishes
+  // through <PageChrome> below — a page component sits above the shell's
+  // provider and cannot use the hook directly.
+  const back = backTarget(pathname, trip);
+
   return (
     <AuthGuard>
       <Shell busy={loading} currentTrip={trip}>
+        <PageChrome actions={tripActions} title={trip?.title} />
         {trip ? (
           <section className={styles.tripReferenceHeader}>
             <div className={styles.tripReferenceCopy}>
-              <LinkButton href="/trips" icon={ArrowLeft} variant="tertiary">Back to trips</LinkButton>
+              {/* The hero keeps its own tertiary treatment; only where it goes
+                  and what it is called come from the shared rule. */}
+              {back ? (
+                <span className={styles.wideOnlyBack}>
+                  <LinkButton href={back.href} icon={ArrowLeft} variant="tertiary">{back.label}</LinkButton>
+                </span>
+              ) : null}
               <span className={styles.eyebrow}>{tripDateRange(trip)}</span>
-              <div className={styles.tripReferenceTitle}>
+              <div className={styles.tripReferenceTitle} data-page-heading>
                 <h1>{trip.title}</h1>
                 <Badge tone={tripStatus(trip) === "Current" ? "info" : "neutral"}>{tripStatus(trip)}</Badge>
               </div>
               <p>{trip.description || mapData?.destinations.map((item) => item.label).join(" · ") || trip.main_location || "Destinations can be added when plans become firm."}</p>
+              {/* Six buttons wrap to three rows on a phone, where the bar
+                  carries them instead. */}
               <div className={styles.tripReferenceActions}>
-                {canEdit ? <LinkButton href={`/trips/${trip.id}/timeline/new`} icon={Plus}>Add item</LinkButton> : null}
-                <Button disabled={calendarLoading} icon={Download} onClick={() => void downloadCalendar()} variant="secondary">
-                  {calendarLoading ? "Exporting" : "Calendar"}
-                </Button>
-                <LinkButton href={`/trips/${trip.id}/print`} icon={Printer} variant="secondary">Print</LinkButton>
-                {trip.is_owner ? <LinkButton href={`/trips/${trip.id}/sharing`} icon={Share2} variant="secondary">Share</LinkButton> : null}
-                <LinkButton href={`/trips/${trip.id}/memories`} icon={Map} variant="secondary">Memories</LinkButton>
-                {canEdit ? <LinkButton href={`/trips/${trip.id}/edit`} icon={Pencil} variant="secondary">Edit trip</LinkButton> : null}
+                <PageActionButtons actions={tripActions} />
               </div>
               {calendarError ? <span className={styles.formError}>{calendarError}</span> : null}
 

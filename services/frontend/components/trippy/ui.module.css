@@ -360,7 +360,8 @@
 
 /* Account menu. Same <details> popover idiom as the saved-place menu on the
    trip page, right-anchored so it never leaves the viewport. */
-.profileMenu {
+.profileMenu,
+.mobileBarMenu {
   position: relative;
 }
 
@@ -378,7 +379,8 @@
   cursor: pointer;
 }
 
-.profileMenu summary::-webkit-details-marker {
+.profileMenu summary::-webkit-details-marker,
+.mobileBarMenu summary::-webkit-details-marker {
   display: none;
 }
 
@@ -398,7 +400,8 @@
   outline-offset: 2px;
 }
 
-.profileMenu > div {
+.profileMenu > div,
+.mobileBarMenu > div {
   position: absolute;
   z-index: 40;
   top: calc(100% + 6px);
@@ -472,6 +475,15 @@
 
 .mobileBar {
   display: none;
+}
+
+/* Rises as it fades so the title reads as arriving from the heading it
+   replaced rather than blinking into place. */
+@keyframes mobileBarTitleIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
 }
 
 .tabDock {
@@ -1722,6 +1734,21 @@
     background: var(--trippy-surface);
   }
 
+  /* Wrappers only, so between 641 and 860px the bar still lays out as menu,
+     wordmark, avatar with the same space-between it always used. The back
+     button, the page title and the action row are phone-only and are turned on
+     at the phone breakpoint. */
+  .mobileBarLeading,
+  .mobileBarTrailing {
+    display: flex;
+    align-items: center;
+  }
+
+  .mobileBack,
+  .mobileBarActions {
+    display: none;
+  }
+
   .content.contentFullBleed {
     width: 100%;
     height: auto;
@@ -1966,6 +1993,10 @@
   .mobileDrawer {
     transition: none;
   }
+
+  .mobileBarTitle {
+    animation: none;
+  }
 }
 
 /* Below the timeline's own breakpoint the label is hidden and the control
@@ -1977,6 +2008,111 @@
   .mobileOverlay,
   .mobileDrawer {
     display: none;
+  }
+
+  /* The bar is the only chrome a phone has above the content, so it carries
+     the page rather than the app: where you came from, what this page is once
+     its own heading has scrolled away, and what you can do here. */
+  .mobileBar {
+    gap: 8px;
+    padding: 8px 12px;
+  }
+
+  .mobileBarLeading {
+    flex: 1;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .mobileBarTrailing {
+    flex: none;
+    gap: 4px;
+  }
+
+  /* The wordmark on a root page, the avatar off the home tab. Each is rendered
+     once and dropped here rather than rendered twice, so neither leaves a copy
+     in the tab order. */
+  .phoneHidden {
+    display: none;
+  }
+
+  .mobileBack {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    min-height: 40px;
+    padding: 0 6px 0 2px;
+    border-radius: 8px;
+    color: var(--trippy-primary-active);
+    font-size: 14px;
+    font-weight: 750;
+  }
+
+  .mobileBack svg {
+    flex: none;
+  }
+
+  .mobileBackLabel {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Once the title is in the bar it names the page, so the back button stops
+     spelling out its destination and keeps only the arrow. */
+  .mobileBar[data-title-taken] .mobileBackLabel {
+    display: none;
+  }
+
+  .mobileBarTitle {
+    overflow: hidden;
+    min-width: 0;
+    color: var(--trippy-text);
+    font-size: 15px;
+    font-weight: 750;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    animation: mobileBarTitleIn var(--trippy-motion-base) var(--trippy-ease) both;
+  }
+
+  .mobileBarActions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .mobileBarAction {
+    display: inline-grid;
+    width: 38px;
+    height: 38px;
+    place-items: center;
+    border: 1px solid var(--trippy-border);
+    border-radius: 10px;
+    background: var(--trippy-surface);
+    color: var(--trippy-text);
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .mobileBarAction::-webkit-details-marker {
+    display: none;
+  }
+
+  .mobileBarAction:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .mobileBarActionPrimary {
+    border-color: transparent;
+    background: var(--trippy-primary);
+    color: white;
+  }
+
+  .mobileBarAction:focus-visible {
+    outline: 3px solid rgba(7, 136, 183, 0.4);
+    outline-offset: 2px;
   }
 
   /* The dock spans the full width so a tap in the gap beside or below the

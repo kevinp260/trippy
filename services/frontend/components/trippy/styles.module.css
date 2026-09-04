@@ -46,6 +46,12 @@
   display: none;
 }
 
+/* Back navigation is in the heading on wide viewports and in the sticky bar on
+   phones. The same link is never in both, so it is never announced twice. */
+.wideOnlyBack {
+  display: contents;
+}
+
 .eyebrow {
   color: var(--trippy-primary-active);
   font-size: 11px;
@@ -3935,9 +3941,6 @@ button.textLink {
   .dashboardGlobeStats dt { font-size: 8px; }
   .dashboardGlobeStats dd { font-size: 18px; }
   .tripReferenceTitle h1 { font-size: 28px; }
-  .tripReferenceActions { width: 100%; }
-  .tripReferenceActions > a,
-  .tripReferenceActions > button { flex: 1 1 140px; }
   .tripReferenceFacts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tripReferenceFacts div:nth-child(2) { border-right: 0; }
   .tripReferenceFacts div:nth-child(-n + 2) { border-bottom: 1px solid var(--trippy-border); }
@@ -3973,6 +3976,16 @@ button.textLink {
     grid-column: 1 / -1;
     grid-row: 1;
     margin-bottom: 6px;
+  }
+
+  .wideOnlyBack {
+    display: none;
+  }
+
+  /* Six buttons wrap to three rows here. The bar carries the two that matter
+     and hides the rest behind its overflow, so the hero gets the space back. */
+  .tripReferenceActions {
+    display: none;
   }
 
   .phoneOnlyAction {
