@@ -1101,11 +1101,7 @@ export function TripPage({ tripId }: { tripId: string }) {
    *
    * The order is the one the desktop row has always had, so that row is
    * unchanged; the bar picks its two by the `primary` flag rather than by
-   * position.
-   *
-   * Memories is deliberately absent from the phone bar. It is already a tab in
-   * the bottom bar, and `navigation()` points that tab at this trip, so a copy
-   * here would spend the bar's scarcest space saying the same thing.
+   * position and the rest go to its overflow.
    */
   const tripActions: PageAction[] = trip ? [
     ...(canEdit ? [{
@@ -1130,13 +1126,7 @@ export function TripPage({ tripId }: { tripId: string }) {
       icon: Share2,
       href: `/trips/${trip.id}/sharing`,
     }] : []),
-    {
-      id: "memories",
-      label: "Memories",
-      icon: Map,
-      href: `/trips/${trip.id}/memories`,
-      phone: false as const,
-    },
+    { id: "memories", label: "Memories", icon: Map, href: `/trips/${trip.id}/memories` },
     ...(canEdit ? [{
       id: "edit-trip",
       label: "Edit trip",

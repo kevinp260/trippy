@@ -429,8 +429,6 @@ export type PageAction = {
   disabled?: boolean;
   /** In the bar itself rather than behind its overflow button. Two at most. */
   primary?: boolean;
-  /** Kept out of the bar: the tab bar or the page already offers it. */
-  phone?: false;
 };
 
 const NO_ACTIONS: PageAction[] = [];
@@ -517,10 +515,8 @@ export function PageActionButtons({
 }: {
   actions: PageAction[];
   /**
-   * Applied to whichever actions the phone bar also carries, so the page is
-   * not offering the same button twice on a screen with the least room for it.
-   * An action the bar skips keeps its place here, since the page is its only
-   * home.
+   * Applied when the phone bar carries these actions too, so the page is not
+   * offering the same button twice on the screen with the least room for it.
    */
   wideOnlyClassName?: string;
 }) {
@@ -544,10 +540,10 @@ export function PageActionButtons({
         // Wrapped rather than given the class directly: a class on the button
         // ties with `.button` on specificity, and which one wins then depends on
         // the order two CSS modules happen to land in — which differs per route.
-        return action.phone === false || !wideOnlyClassName ? (
-          <Fragment key={action.id}>{button}</Fragment>
-        ) : (
+        return wideOnlyClassName ? (
           <span className={wideOnlyClassName} key={action.id}>{button}</span>
+        ) : (
+          <Fragment key={action.id}>{button}</Fragment>
         );
       })}
     </>
@@ -560,10 +556,9 @@ function MobileBarActions({ actions }: { actions: PageAction[] }) {
   const close = useCallback(() => setOpen(false), []);
   const containerRef = useDismissOnOutside(open, close);
 
-  const available = actions.filter((action) => action.phone !== false);
-  const primary = available.filter((action) => action.primary).slice(0, 2);
-  const overflow = available.filter((action) => !primary.includes(action));
-  if (!available.length) return null;
+  const primary = actions.filter((action) => action.primary).slice(0, 2);
+  const overflow = actions.filter((action) => !primary.includes(action));
+  if (!actions.length) return null;
 
   return (
     <div className={styles.mobileBarActions}>
