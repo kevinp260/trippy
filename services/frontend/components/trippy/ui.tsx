@@ -37,7 +37,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, CSSProperties, MouseEvent, ReactNode } from "react";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -511,26 +511,45 @@ export function backTarget(pathname: string, currentTrip?: { id: string; title: 
 }
 
 /** A page's actions as buttons, for a heading row that has room for words. */
-export function PageActionButtons({ actions }: { actions: PageAction[] }) {
+export function PageActionButtons({
+  actions,
+  wideOnlyClassName = "",
+}: {
+  actions: PageAction[];
+  /**
+   * Applied to whichever actions the phone bar also carries, so the page is
+   * not offering the same button twice on a screen with the least room for it.
+   * An action the bar skips keeps its place here, since the page is its only
+   * home.
+   */
+  wideOnlyClassName?: string;
+}) {
   return (
     <>
-      {actions.map((action) =>
-        action.href ? (
-          <LinkButton href={action.href} icon={action.icon} key={action.id} variant={action.variant ?? "secondary"}>
+      {actions.map((action) => {
+        const button = action.href ? (
+          <LinkButton href={action.href} icon={action.icon} variant={action.variant ?? "secondary"}>
             {action.label}
           </LinkButton>
         ) : (
           <Button
             disabled={action.disabled}
             icon={action.icon}
-            key={action.id}
             onClick={action.onClick}
             variant={action.variant ?? "secondary"}
           >
             {action.label}
           </Button>
-        ),
-      )}
+        );
+        // Wrapped rather than given the class directly: a class on the button
+        // ties with `.button` on specificity, and which one wins then depends on
+        // the order two CSS modules happen to land in — which differs per route.
+        return action.phone === false || !wideOnlyClassName ? (
+          <Fragment key={action.id}>{button}</Fragment>
+        ) : (
+          <span className={wideOnlyClassName} key={action.id}>{button}</span>
+        );
+      })}
     </>
   );
 }
