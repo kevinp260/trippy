@@ -80,7 +80,9 @@ export function PageHeading({
   // heading scrolls away; the ref is how the bar knows when that happens.
   usePageChrome({ title, actions: pageActions });
   const back = useBackTarget();
-  const trailing = actions ?? (pageActions ? <PageActionButtons actions={pageActions} /> : null);
+  const trailing = actions ?? (pageActions ? (
+    <PageActionButtons actions={pageActions} wideOnlyClassName={styles.wideOnlyPageAction} />
+  ) : null);
 
   return (
     <header className={`${styles.pageHeading} ${className ?? ""}`}>

@@ -46,9 +46,13 @@
   display: none;
 }
 
-/* Back navigation is in the heading on wide viewports and in the sticky bar on
-   phones. The same link is never in both, so it is never announced twice. */
-.wideOnlyBack {
+/* Back navigation and page actions are in the heading on wide viewports and in
+   the sticky bar on phones. Neither is ever in both, so nothing is offered
+   twice or announced twice. A wrapper rather than a class on the control: a
+   class there ties with `.button` on specificity, and the winner then depends
+   on which CSS module the route happens to load last. */
+.wideOnlyBack,
+.wideOnlyPageAction {
   display: contents;
 }
 
@@ -3978,7 +3982,8 @@ button.textLink {
     margin-bottom: 6px;
   }
 
-  .wideOnlyBack {
+  .wideOnlyBack,
+  .wideOnlyPageAction {
     display: none;
   }
 
