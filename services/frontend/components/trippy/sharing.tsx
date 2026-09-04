@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Copy, Mail, RefreshCcw, Share2, ShieldCheck, Trash2, UserRound } from "lucide-react";
+import { Copy, Mail, RefreshCcw, Share2, ShieldCheck, Trash2, UserRound } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import type { Trip, TripCollaboratorsResponse, TripMembership, TripShareLink } from "../../types";
@@ -10,7 +10,7 @@ import { DetailSection, InlineEmpty, ResourceList, ResourceRow } from "./detail-
 import { formatRequestError, PageHeading, RequestSurface } from "./common";
 import { SelectInput, type SelectOption } from "../forms/field-controls";
 import styles from "./styles.module.css";
-import { Badge, Button, IconButton, LinkButton, Shell } from "./ui";
+import { Badge, Button, IconButton, Shell } from "./ui";
 
 function visibilityTone(visibility: Trip["visibility"]): "neutral" | "warning" {
   return visibility === "shared" ? "warning" : "neutral";
@@ -168,7 +168,6 @@ export function Sharing({ tripId }: { tripId: string }) {
     <AuthGuard>
       <Shell busy={loading || sharingLoading} currentTrip={trip}>
         <PageHeading
-          actions={<LinkButton href={`/trips/${tripId}`} icon={ArrowLeft} variant="secondary">Timeline</LinkButton>}
           copy="Invite readers or editors, review active collaborators, and remove access without leaving the upgraded trip workspace."
           eyebrow="Sharing"
           title={trip?.title ?? "Sharing"}

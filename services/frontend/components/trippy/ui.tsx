@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowLeft,
   ArrowRight,
   Bell,
   CalendarDays,
@@ -36,7 +37,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, CSSProperties, MouseEvent, ReactNode } from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -410,6 +411,214 @@ function PrivateSearch() {
   );
 }
 
+/**
+ * What a page can put in the phone header.
+ *
+ * Declared as data rather than JSX because one action has to appear in two
+ * places that are not in the same DOM subtree — the page's own action row and
+ * the sticky bar above it — so the `display: contents` trick the Memories
+ * heading uses cannot reach across. One declaration, two renderers.
+ */
+export type PageAction = {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  href?: string;
+  onClick?: () => void;
+  variant?: ButtonVariant;
+  disabled?: boolean;
+  /** In the bar itself rather than behind its overflow button. Two at most. */
+  primary?: boolean;
+  /** Kept out of the bar: the tab bar or the page already offers it. */
+  phone?: false;
+};
+
+const NO_ACTIONS: PageAction[] = [];
+
+/** Kept in step with `.mobileBar`'s min-height in ui.module.css. */
+const MOBILE_BAR_HEIGHT = 64;
+
+type PageChromePayload = { title: string; actions: PageAction[] };
+
+const PageChromeContext = createContext<{
+  publish: (payload: PageChromePayload) => void;
+  back: { href: string; label: string } | null;
+} | null>(null);
+
+/** Where back goes from the current route, for a heading that renders its own. */
+export function useBackTarget() {
+  return useContext(PageChromeContext)?.back ?? null;
+}
+
+/**
+ * Tell the shell what this page is called and what it offers.
+ *
+ * Only works from inside `Shell`, which is where the provider lives — a page
+ * component renders `Shell` and therefore sits above it. Pages that do not use
+ * `PageHeading` publish with the `PageChrome` component instead, which is
+ * rendered as a child and so is in scope.
+ *
+ * The element the bar watches is found by its `data-page-heading` attribute
+ * rather than passed as a ref, for the same reason.
+ */
+export function usePageChrome({ title, actions }: { title?: string | null; actions?: PageAction[] }) {
+  const context = useContext(PageChromeContext);
+  const publish = context?.publish;
+  const resolvedTitle = title ?? "";
+  const resolvedActions = actions ?? NO_ACTIONS;
+  // Actions close over page state, so the array is rebuilt every render. The
+  // effect keys on what the bar can actually see rather than on identity.
+  const signature = resolvedActions
+    .map((action) => `${action.id}:${action.label}:${action.href ?? ""}:${action.disabled ? "off" : "on"}`)
+    .join("|");
+  const latest = useRef(resolvedActions);
+  latest.current = resolvedActions;
+
+  useEffect(() => {
+    if (!publish) return undefined;
+    publish({ title: resolvedTitle, actions: latest.current });
+    // Cleared on the way out, so a title never survives into the next route.
+    return () => publish({ title: "", actions: NO_ACTIONS });
+  }, [publish, resolvedTitle, signature]);
+}
+
+/** `usePageChrome` as a child, for a page that keeps its own heading. */
+export function PageChrome(chrome: { title?: string | null; actions?: PageAction[] }) {
+  usePageChrome(chrome);
+  return null;
+}
+
+const ROOT_PATHS = new Set(["/globe", "/dashboard", "/trips", "/today", "/memories", "/design-system"]);
+
+/**
+ * Where back goes from here, and what to call it.
+ *
+ * Derived from the path rather than written per page: five pages each had their
+ * own link and between them used five labels, three of which named the page
+ * being left rather than the one being returned to.
+ */
+export function backTarget(pathname: string, currentTrip?: { id: string; title: string } | null) {
+  if (ROOT_PATHS.has(pathname)) return null;
+  if (pathname === "/profile") return { href: "/globe", label: "Globe" };
+
+  const trip = /^\/trips\/([^/]+)(\/.+)?$/.exec(pathname);
+  if (!trip) return null;
+  // `/trips/new` arrives here too, and returns to the library like a trip does.
+  if (!trip[2]) return { href: "/trips", label: "Trips" };
+  // Everything under a trip returns to the trip, whose title is the only useful
+  // name for it. The trip may not have loaded yet, hence the fallback.
+  return { href: `/trips/${trip[1]}`, label: currentTrip?.title || "Trip" };
+}
+
+/** A page's actions as buttons, for a heading row that has room for words. */
+export function PageActionButtons({ actions }: { actions: PageAction[] }) {
+  return (
+    <>
+      {actions.map((action) =>
+        action.href ? (
+          <LinkButton href={action.href} icon={action.icon} key={action.id} variant={action.variant ?? "secondary"}>
+            {action.label}
+          </LinkButton>
+        ) : (
+          <Button
+            disabled={action.disabled}
+            icon={action.icon}
+            key={action.id}
+            onClick={action.onClick}
+            variant={action.variant ?? "secondary"}
+          >
+            {action.label}
+          </Button>
+        ),
+      )}
+    </>
+  );
+}
+
+/** The same actions in a 64px bar: two as icons, the rest behind a menu. */
+function MobileBarActions({ actions }: { actions: PageAction[] }) {
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  const containerRef = useDismissOnOutside(open, close);
+
+  const available = actions.filter((action) => action.phone !== false);
+  const primary = available.filter((action) => action.primary).slice(0, 2);
+  const overflow = available.filter((action) => !primary.includes(action));
+  if (!available.length) return null;
+
+  return (
+    <div className={styles.mobileBarActions}>
+      {primary.map((action) => {
+        const className = `${styles.mobileBarAction} ${action.variant === "primary" ? styles.mobileBarActionPrimary : ""}`;
+        const Icon = action.icon;
+        return action.href ? (
+          <Link aria-label={action.label} className={className} href={action.href} key={action.id} title={action.label}>
+            <Icon aria-hidden="true" size={18} />
+          </Link>
+        ) : (
+          <button
+            aria-label={action.label}
+            className={className}
+            disabled={action.disabled}
+            key={action.id}
+            onClick={action.onClick}
+            title={action.label}
+            type="button"
+          >
+            <Icon aria-hidden="true" size={18} />
+          </button>
+        );
+      })}
+
+      {overflow.length ? (
+        <details
+          className={styles.mobileBarMenu}
+          onToggle={(event) => setOpen(event.currentTarget.open)}
+          open={open}
+          ref={containerRef}
+        >
+          <summary
+            aria-label="More actions"
+            className={styles.mobileBarAction}
+            onClick={(event) => {
+              event.preventDefault();
+              setOpen((current) => !current);
+            }}
+            title="More actions"
+          >
+            <MoreVertical aria-hidden="true" size={18} />
+          </summary>
+          <div>
+            {overflow.map((action) => {
+              const Icon = action.icon;
+              return action.href ? (
+                <Link className={styles.profileMenuItem} href={action.href} key={action.id} onClick={close}>
+                  <Icon aria-hidden="true" size={15} />
+                  {action.label}
+                </Link>
+              ) : (
+                <button
+                  className={styles.profileMenuItem}
+                  disabled={action.disabled}
+                  key={action.id}
+                  onClick={() => {
+                    close();
+                    action.onClick?.();
+                  }}
+                  type="button"
+                >
+                  <Icon aria-hidden="true" size={15} />
+                  {action.label}
+                </button>
+              );
+            })}
+          </div>
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
 export function Shell({
   children,
   currentTrip,
@@ -446,6 +655,49 @@ export function Shell({
   // Three sources, one indicator: a click heading elsewhere, the session check
   // on a cold load, and the page's own fetch.
   const showProgress = routePending || !ready || busy;
+
+  const [chrome, setChrome] = useState<PageChromePayload>({ title: "", actions: NO_ACTIONS });
+  const [titleTaken, setTitleTaken] = useState(false);
+  const contentRef = useRef<HTMLElement | null>(null);
+  const back = backTarget(pathname, currentTrip);
+  // The account menu is the way to Profile and to signing out, and it lives on
+  // the home tab. Everywhere else the bar belongs to the page.
+  const showAvatar = pathname === "/globe" || pathname === "/dashboard";
+
+  const publish = useCallback((payload: PageChromePayload) => setChrome(payload), []);
+
+  // Re-run once the page has published a title, which is also when its heading
+  // has mounted, and again on every route change.
+  useEffect(() => {
+    setTitleTaken(false);
+    if (typeof window === "undefined") return undefined;
+    // Only phones swap the title into the bar, so no other viewport measures
+    // anything or listens to anything.
+    if (!window.matchMedia("(max-width: 640px)").matches) return undefined;
+    const heading = contentRef.current?.querySelector<HTMLElement>("[data-page-heading]");
+    if (!heading) return undefined;
+
+    // A scroll listener rather than an IntersectionObserver, which is the
+    // tidier tool for this: observer callbacks are frame-driven and so are
+    // impossible to exercise in an unfocused browser, and this behaviour is
+    // worth being able to prove. Scroll events are already coalesced to about
+    // one a frame, so a single rect read in the handler costs the same as the
+    // rAF throttle it replaces.
+    const measure = () => {
+      // The bar is sticky, so the title counts as gone once it has passed
+      // behind the bar rather than when it leaves the viewport.
+      setTitleTaken(heading.getBoundingClientRect().bottom <= MOBILE_BAR_HEIGHT);
+    };
+    measure();
+    window.addEventListener("scroll", measure, { passive: true });
+    window.addEventListener("resize", measure, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", measure);
+      window.removeEventListener("resize", measure);
+    };
+  }, [pathname, chrome.title]);
+
+  const pageChrome = useMemo(() => ({ publish, back }), [publish, back]);
 
   useEffect(() => {
     function finishRoutePending() {
@@ -506,6 +758,7 @@ export function Shell({
   }
 
   return (
+    <PageChromeContext.Provider value={pageChrome}>
     <div className={`${styles.root} ${fullBleed ? styles.rootFullBleed : ""}`} onClickCapture={handleRouteIntent}>
       {showProgress ? (
         <div aria-live="polite" className={styles.routeProgress} role="status">
@@ -524,14 +777,43 @@ export function Shell({
         </aside>
 
         <div className={styles.workspace}>
-          <div className={styles.mobileBar}>
+          {/* Between 641 and 860px this keeps the shape it has always had:
+              menu, wordmark, avatar. Everything below is rendered for phones
+              and hidden above them, so the tablet bar is untouched. */}
+          <div className={styles.mobileBar} data-title-taken={titleTaken ? "true" : undefined}>
             {/* Tablets open the drawer from here. Phones navigate from the tab
                 bar instead, so this is hidden at the phone breakpoint. */}
             <span className={styles.mobileMenuButton}>
               <IconButton label="Open navigation" icon={Menu} onClick={() => setDrawerOpen(true)} />
             </span>
-            <Brand />
-            <ProfileMenu compact initials={initials} name={displayName} />
+
+            <div className={styles.mobileBarLeading}>
+              {back ? (
+                <Link aria-label={`Back to ${back.label}`} className={styles.mobileBack} href={back.href}>
+                  <ArrowLeft aria-hidden="true" size={18} />
+                  <span className={styles.mobileBackLabel}>{back.label}</span>
+                </Link>
+              ) : null}
+              {/* A root page has no back button, so the wordmark keeps the bar
+                  from starting empty. A page that does gives the space away. */}
+              <span className={back ? styles.phoneHidden : undefined}>
+                <Brand />
+              </span>
+              {/* Rendered only once the page's own heading has gone behind the
+                  bar, so the title is never on screen twice. Mounting it is
+                  what plays its entrance; there is no hidden copy holding
+                  width open beside the back label. */}
+              {titleTaken && chrome.title ? (
+                <span className={styles.mobileBarTitle}>{chrome.title}</span>
+              ) : null}
+            </div>
+
+            <div className={styles.mobileBarTrailing}>
+              <MobileBarActions actions={chrome.actions} />
+              <span className={showAvatar ? undefined : styles.phoneHidden}>
+                <ProfileMenu compact initials={initials} name={displayName} />
+              </span>
+            </div>
           </div>
 
           {/* Kept mounted rather than conditionally rendered so it can animate
@@ -559,12 +841,13 @@ export function Shell({
             </div>
           </header>
 
-          <main className={`${styles.content} ${fullBleed ? styles.contentFullBleed : ""}`}>{children}</main>
+          <main className={`${styles.content} ${fullBleed ? styles.contentFullBleed : ""}`} ref={contentRef}>{children}</main>
 
           <MobileTabBar currentTripId={currentTrip?.id ?? navTripId} />
         </div>
       </div>
     </div>
+    </PageChromeContext.Provider>
   );
 }
 

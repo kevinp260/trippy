@@ -10,7 +10,7 @@ import { useAuth } from "../layout/auth-provider";
 import styles from "./styles.module.css";
 import { chooseCurrentTrip, tripDateRange, tripLocationSummary, tripStatus } from "./data";
 import { formatRequestError, PageHeading, RequestSurface } from "./common";
-import { Badge, LinkButton, Shell } from "./ui";
+import { Badge, Shell } from "./ui";
 
 const statusOptions = ["All", "Current", "Upcoming", "Completed"] as const;
 
@@ -65,7 +65,7 @@ export function Trips() {
           one rather than sending the reader through /memories to fetch them again. */}
       <Shell busy={loading} navTripId={chooseCurrentTrip(trips)?.id}>
         <PageHeading
-          actions={<LinkButton href="/trips/new" icon={Plus}>New trip</LinkButton>}
+          pageActions={[{ id: "new-trip", label: "New trip", icon: Plus, href: "/trips/new", variant: "primary", primary: true }]}
           copy="Open a trip, compare dates, or find a destination without changing the globe selection."
           eyebrow="Trip library"
           title="Trips"

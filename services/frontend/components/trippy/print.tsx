@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CalendarDays, Clock3, MapPin, Printer, WalletCards } from "lucide-react";
+import { CalendarDays, Clock3, MapPin, Printer, WalletCards } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import {
@@ -15,7 +15,7 @@ import { useAuth } from "../layout/auth-provider";
 import { DetailSection, Fact, FactGrid } from "./detail-components";
 import { formatRequestError, PageHeading, RequestSurface } from "./common";
 import styles from "./styles.module.css";
-import { Badge, Button, LinkButton, Shell } from "./ui";
+import { Badge, Shell } from "./ui";
 import { TravelIcon } from "./travel-components";
 
 function buildDateRange(trip: Trip) {
@@ -66,12 +66,14 @@ export function Print({ tripId }: { tripId: string }) {
     <AuthGuard>
       <Shell busy={loading} currentTrip={trip}>
         <PageHeading
-          actions={
-            <div className={`${styles.headingActions} ${styles.v2PrintToolbar}`}>
-              <LinkButton href={`/trips/${tripId}`} icon={ArrowLeft} variant="secondary">Trip</LinkButton>
-              <Button icon={Printer} onClick={() => window.print()}>Print</Button>
-            </div>
-          }
+          pageActions={[{
+            id: "print",
+            label: "Print",
+            icon: Printer,
+            onClick: () => window.print(),
+            variant: "primary",
+            primary: true,
+          }]}
           copy={trip?.description || "A clean print-friendly itinerary with the useful timings, locations, booking facts, and notes."}
           eyebrow="Trip itinerary"
           title={trip?.title ?? "Print itinerary"}

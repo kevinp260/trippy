@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CalendarDays, Clock3, MapPin, WalletCards } from "lucide-react";
+import { CalendarDays, Clock3, MapPin, WalletCards } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -11,7 +11,7 @@ import type { Trip } from "../../types";
 import { DetailSection, ResourceList, ResourceRow } from "./detail-components";
 import styles from "./styles.module.css";
 import { formatRequestError, PageHeading, RequestSurface } from "./common";
-import { LinkButton, Shell } from "./ui";
+import { Shell } from "./ui";
 
 export function TripFormPage({ tripId }: { tripId?: string }) {
   const router = useRouter();
@@ -51,12 +51,10 @@ export function TripFormPage({ tripId }: { tripId?: string }) {
     setSaved(true);
   }
 
-  const backHref = tripId ? `/trips/${tripId}` : "/globe";
   return (
     <AuthGuard>
       <Shell busy={loading} currentTrip={trip}>
         <PageHeading
-          actions={<LinkButton href={backHref} icon={ArrowLeft} variant="secondary">Back</LinkButton>}
           copy="Keep dates, location, timezone, and trip defaults aligned with the timeline."
           eyebrow={tripId ? "Trip settings" : "New trip"}
           title={tripId ? trip?.title ?? "Edit trip" : "Create a trip"}

@@ -3,9 +3,11 @@
 import { ArrowLeft, CircleAlert, MapPin, Navigation, Plus, RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";
 
+import type { PageAction } from "./ui";
+
 import type { TimelineItem, TimelinePlan } from "../../types";
 import styles from "./styles.module.css";
-import { Button, LinkButton } from "./ui";
+import { Button, LinkButton, PageActionButtons, useBackTarget, usePageChrome } from "./ui";
 
 /**
  * The one map action an item gets.
@@ -50,6 +52,8 @@ export function PageHeading({
   eyebrow,
   copy,
   actions,
+  pageActions,
+  status,
   eyebrowAction,
   className,
 }: {
@@ -57,12 +61,27 @@ export function PageHeading({
   eyebrow: string;
   /** Optional: a page whose count is already stated below should not repeat it. */
   copy?: string;
+  /** Bespoke heading content that is not a list of actions. */
   actions?: ReactNode;
+  /**
+   * The page's actions, declared once. Rendered as buttons here and handed to
+   * the phone bar, which has no room for words and needs to know which of them
+   * matter most.
+   */
+  pageActions?: PageAction[];
+  /** Reads out a condition rather than offering an action — the weather, say. */
+  status?: ReactNode;
   /** Sits on the eyebrow line, for an action that belongs to it rather than to the page. */
   eyebrowAction?: ReactNode;
   /** Lets one page rearrange its own heading without affecting the other nine. */
   className?: string;
 }) {
+  // Publishing the title is what lets the phone bar take it over once this
+  // heading scrolls away; the ref is how the bar knows when that happens.
+  usePageChrome({ title, actions: pageActions });
+  const back = useBackTarget();
+  const trailing = actions ?? (pageActions ? <PageActionButtons actions={pageActions} /> : null);
+
   return (
     <header className={`${styles.pageHeading} ${className ?? ""}`}>
       <div>
@@ -70,10 +89,22 @@ export function PageHeading({
           <span className={styles.eyebrow}>{eyebrow}</span>
           {eyebrowAction}
         </div>
-        <h1>{title}</h1>
+        <h1 data-page-heading>{title}</h1>
         {copy ? <p>{copy}</p> : null}
       </div>
-      {actions ? <div className={styles.headingActions}>{actions}</div> : null}
+      {back || trailing || status ? (
+        <div className={styles.headingActions}>
+          {/* One derived link instead of the five each page used to write, and
+              dropped on phones, where the bar carries it instead. */}
+          {back ? (
+            <span className={styles.wideOnlyBack}>
+              <LinkButton href={back.href} icon={ArrowLeft} variant="secondary">{back.label}</LinkButton>
+            </span>
+          ) : null}
+          {status}
+          {trailing}
+        </div>
+      ) : null}
     </header>
   );
 }
@@ -84,6 +115,14 @@ export function PageHeading({
  * this shell, which made every load look like a status report, and it is now
  * the top-edge line in `Shell` instead.
  */
+/** What to call a destination this panel offers, since it offers five. */
+function destinationLabel(href: string) {
+  if (href === "/globe") return "the globe";
+  if (href === "/trips") return "trips";
+  if (href === "/trips/new") return "trip setup";
+  return "the trip";
+}
+
 export function RequestSurface({
   state,
   noun,
@@ -108,7 +147,7 @@ export function RequestSurface({
       {state === "error" && onRetry ? (
         <Button icon={RotateCcw} onClick={onRetry} variant="secondary">Try again</Button>
       ) : (
-        <LinkButton href={backHref} icon={ArrowLeft} variant="secondary">Back to trips</LinkButton>
+        <LinkButton href={backHref} icon={ArrowLeft} variant="secondary">Back to {destinationLabel(backHref)}</LinkButton>
       )}
     </section>
   );
