@@ -19,7 +19,11 @@ from .models import (
     TravelLeg,
     timeline_location_category,
 )
-from .services.maps import build_google_maps_directions_url, parse_maps_url_coordinates
+from .services.maps import (
+    build_google_maps_directions_url,
+    build_transfer_directions_url,
+    parse_maps_url_coordinates,
+)
 from .services.placement import (
     PLACEMENT_SUPPORTED_OCCURRENCES,
     display_anchor_for_item,
@@ -191,6 +195,7 @@ class TimelineItemReadSerializer(serializers.ModelSerializer):
     display_anchor_at = serializers.SerializerMethodField()
     display_anchor_source = serializers.SerializerMethodField()
     location_category = serializers.SerializerMethodField()
+    directions_url = serializers.SerializerMethodField()
 
     class Meta:
         model = TimelineItem
@@ -226,6 +231,7 @@ class TimelineItemReadSerializer(serializers.ModelSerializer):
             "location_name",
             "address",
             "maps_url",
+            "directions_url",
             "latitude",
             "longitude",
             "place",
@@ -369,6 +375,16 @@ class TimelineItemReadSerializer(serializers.ModelSerializer):
 
     def get_location_category(self, obj):
         return timeline_location_category(obj.type)
+
+    def get_directions_url(self, obj):
+        # Only a transfer runs *between* two places. A flight also has two
+        # endpoints, but driving directions between two airports is not what
+        # anyone wants from it, so the type gates this rather than the
+        # occurrence kind — which also covers transfers stored before
+        # occurrences existed.
+        if obj.type != TimelinePlan.ItemType.TRANSPORT:
+            return None
+        return build_transfer_directions_url(obj)
 
 
 def _item_label(item):
@@ -771,6 +787,7 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
     location_ref = PlaceReferenceSerializer(write_only=True, required=False, allow_null=True)
     origin_ref = PlaceReferenceSerializer(write_only=True, required=False, allow_null=True)
     destination_ref = PlaceReferenceSerializer(write_only=True, required=False, allow_null=True)
+    directions_url = serializers.SerializerMethodField()
 
     class Meta:
         model = TimelinePlan
@@ -795,6 +812,7 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
             "location_name",
             "address",
             "maps_url",
+            "directions_url",
             "latitude",
             "longitude",
             "place",
@@ -932,6 +950,11 @@ class TimelinePlanSerializer(serializers.ModelSerializer):
 
     def get_location_category(self, obj):
         return timeline_location_category(obj.type)
+
+    def get_directions_url(self, obj):
+        if obj.type != TimelinePlan.ItemType.TRANSPORT:
+            return None
+        return build_transfer_directions_url(obj)
 
     def get_placements(self, obj):
         placements = list(obj.placements.select_related("anchor_item").all())

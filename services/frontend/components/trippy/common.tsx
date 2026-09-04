@@ -1,10 +1,49 @@
 "use client";
 
-import { ArrowLeft, CircleAlert, Plus, RotateCcw } from "lucide-react";
+import { ArrowLeft, CircleAlert, MapPin, Navigation, Plus, RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";
 
+import type { TimelineItem, TimelinePlan } from "../../types";
 import styles from "./styles.module.css";
 import { Button, LinkButton } from "./ui";
+
+/**
+ * The one map action an item gets.
+ *
+ * A transfer runs *between* two places, so it opens directions with both ends
+ * and a route drawn; everything else has a single location and opens a pin.
+ *
+ * `maps_url` is whatever was saved or verified for the item and wins when it is
+ * set. `directions_url` is derived server-side from the two endpoints, and is
+ * what brings the button back for transfers saved against places rather than
+ * against other timeline items — which, since a form change in July, is all of
+ * them.
+ */
+export function MapAction({
+  compact = false,
+  source,
+}: {
+  compact?: boolean;
+  source: Pick<TimelineItem | TimelinePlan, "maps_url" | "directions_url">;
+}) {
+  const href = source.maps_url || source.directions_url;
+  if (!href) return null;
+  const isRoute = Boolean(source.directions_url);
+  const label = isRoute ? "Directions" : "Map";
+  return (
+    <LinkButton
+      compact={compact}
+      href={href}
+      icon={isRoute ? Navigation : MapPin}
+      rel="noreferrer"
+      target="_blank"
+      title={label}
+      variant="secondary"
+    >
+      {label}
+    </LinkButton>
+  );
+}
 
 export function PageHeading({
   title,

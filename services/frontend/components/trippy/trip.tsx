@@ -11,6 +11,7 @@ import {
   Map,
   MapPin,
   MoreVertical,
+  MoveRight,
   Pencil,
   Plus,
   Printer,
@@ -42,7 +43,7 @@ import { GooglePlaceAutocomplete, type GooglePlaceSelection } from "./maps/googl
 import styles from "./styles.module.css";
 import { useDismissOnOutside } from "./use-dismiss-on-outside";
 import { timelineDate, timelineLocation, timelineTime, tripDateRange, tripMapDataToPlaces, tripStatus } from "./data";
-import { formatRequestError, RequestSurface } from "./common";
+import { formatRequestError, MapAction, RequestSurface } from "./common";
 import { PlaceIcon, TravelIcon } from "./travel-components";
 import { Badge, Button, LinkButton, Shell } from "./ui";
 
@@ -264,32 +265,61 @@ function groupTimelineByDay(items: TimelineItem[]) {
   return groups;
 }
 
+/** Where an item is: two named ends, or a single place. */
+type TimelinePlace =
+  | { kind: "route"; origin: string; destination: string; text: string }
+  | { kind: "place"; text: string };
+
 /**
  * The place line under a title, when it says something the title does not.
  *
  * A stay entered with the hotel name as both its title and its location printed
  * that name twice, one line under the other. A travel leg was worse: the title
- * already reads "Tirana to Valencia flight", this line repeated "Tirana →
- * Valencia", and the depart/arrive milestones named both endpoints again — the
- * same city pair three times in one card. The milestones carry the endpoints
- * with their times, so they win and this line is dropped for travel.
+ * already reads "Tirana to Valencia flight", this line repeated the city pair,
+ * and the depart/arrive milestones named both endpoints again — the same two
+ * cities three times in one card. The milestones carry the endpoints with their
+ * times, so they win and this line is dropped for travel.
+ *
+ * The comparison runs on `text`, which joins a route with the word "to" rather
+ * than the arrow the card draws: an arrow never appears in a generated title,
+ * so matching on it found nothing to drop.
  */
-function timelineSubtitle(entry: TimelineDisplayEntry, item: TimelineItem): string | null {
+function timelineSubtitle(
+  entry: TimelineDisplayEntry,
+  item: TimelineItem,
+  placeName: (id: string | null) => string | null,
+): TimelinePlace | null {
   if (entry.kind === "travel_leg") {
     return null;
   }
   const title = timelineItemTitle(item);
-  const place = timelinePrimaryPlace(item);
+  const place = timelinePrimaryPlace(item, placeName);
   if (!place) {
     return null;
   }
   const normalize = (value: string) => value.toLowerCase().replace(/\s+/g, " ").trim();
-  return normalize(title).includes(normalize(place)) ? null : place;
+  return normalize(title).includes(normalize(place.text)) ? null : place;
 }
 
-function timelinePrimaryPlace(item: TimelineItem) {
-  if (item.origin_name && item.destination_name) return `${item.origin_name} → ${item.destination_name}`;
-  return timelineLocation(item);
+/**
+ * A saved place's own name beats the endpoint text stored on the item, which
+ * is usually the locality — "Köln" for both ends of an airport-to-hotel run.
+ * The detail page already resolves endpoints this way.
+ */
+function timelinePrimaryPlace(
+  item: TimelineItem,
+  placeName: (id: string | null) => string | null,
+): TimelinePlace | null {
+  const origin = placeName(item.origin_place) || item.origin_name;
+  const destination = placeName(item.destination_place) || item.destination_name;
+  if (origin && destination) {
+    return { kind: "route", origin, destination, text: `${origin} to ${destination}` };
+  }
+  // Only the route ends are resolved through the place library. A single
+  // location already reads as the venue rather than the city, so it is left
+  // exactly as it was.
+  const single = timelineLocation(item);
+  return single ? { kind: "place", text: single } : null;
 }
 
 function missingDetails(item: TimelineItem) {
@@ -682,6 +712,20 @@ export function TripPage({ tripId }: { tripId: string }) {
   }, [isAuthenticated, loadTrip, ready, reloadKey]);
 
   const mapPlaces = useMemo(() => mapData ? tripMapDataToPlaces(mapData) : [], [mapData]);
+  // Timeline items carry endpoint places as bare ids. Resolving them here is
+  // what turns "Köln → Köln" into the two places actually involved; until the
+  // map data arrives it returns null and the stored endpoint text stands in.
+  const placeNames = useMemo(
+    () => Object.fromEntries((mapData?.places ?? []).map((tripPlace) => [
+      tripPlace.place.id,
+      tripPlace.label || tripPlace.place.name,
+    ])) as Record<string, string>,
+    [mapData],
+  );
+  const placeName = useCallback(
+    (placeId: string | null) => (placeId ? placeNames[placeId] ?? null : null),
+    [placeNames],
+  );
   const locatedTripPlaces = useMemo(
     () => mapData?.places.filter((tripPlace) =>
       tripPlace.place.effective_latitude !== null && tripPlace.place.effective_longitude !== null,
@@ -1153,7 +1197,7 @@ export function TripPage({ tripId }: { tripId: string }) {
                             // Row 0 is shown in the gutter, so the detail drops it — unless a span
                             // has taken it, in which case the span owns both ends.
                             const detailSegments = consumedFirst ? segments : segments.slice(1);
-                            const subtitle = timelineSubtitle(entry, item);
+                            const subtitle = timelineSubtitle(entry, item, placeName);
                             const missing = missingDetailsForEntry(entry);
                             const gap = entry.gapSource.gap_after;
                             const duration = entry.kind === "travel_leg" ? travelDuration(entry.primary, entry.secondary) : null;
@@ -1178,7 +1222,17 @@ export function TripPage({ tripId }: { tripId: string }) {
                                     {/* Only what names the item sits beside the icon. */}
                                     <div className={styles.realTimelineCopy} data-single-line={subtitle ? undefined : "true"}>
                                       <strong>{entry.kind === "travel_leg" ? timelineItemTitle(entry.primary) : timelineItemTitle(item)}</strong>
-                                      {subtitle ? <span>{subtitle}</span> : null}
+                                      {subtitle ? (
+                                        subtitle.kind === "route" ? (
+                                          <span className={styles.timelineRoute}>
+                                            <span>{subtitle.origin}</span>
+                                            <MoveRight aria-hidden="true" size={13} />
+                                            {/* The arrow is decoration; the route still has to read aloud. */}
+                                            <span className={styles.srOnly}>to</span>
+                                            <span>{subtitle.destination}</span>
+                                          </span>
+                                        ) : <span>{subtitle.text}</span>
+                                      ) : null}
                                     </div>
                                     {detailSegments.length > 0 || duration || missing.length > 0 ? (
                                       <div className={styles.realTimelineDetail}>
@@ -1194,9 +1248,7 @@ export function TripPage({ tripId }: { tripId: string }) {
                                       ) : item.primary_ticket_attachment ? (
                                         <LinkButton compact href={`/api/proxy/attachments/${item.primary_ticket_attachment.id}/download/`} icon={Ticket} target="_blank" title="Ticket" variant="secondary">Ticket</LinkButton>
                                       ) : null}
-                                      {item.maps_url ? (
-                                        <LinkButton compact href={item.maps_url} icon={MapPin} rel="noreferrer" target="_blank" title="Map" variant="secondary">Map</LinkButton>
-                                      ) : null}
+                                      <MapAction compact source={item} />
                                     </div>
                                   </div>
                                 </article>

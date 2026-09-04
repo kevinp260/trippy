@@ -13,6 +13,11 @@ from apps.timeline.serializers import TimelineItemReadSerializer
 from apps.timeline.services.gap_calculator import add_gap_metadata
 from apps.timeline.services.today import build_today_queryset, resolve_display_timezone
 from apps.timeline.services.timeline_ordering import get_timeline_items
+from apps.timeline.services.transfer_labels import (
+    ENDPOINT_PREFETCH,
+    ENDPOINT_RELATIONS,
+    endpoint_loading,
+)
 from apps.timeline.services.warnings import build_trip_summary
 from apps.timeline.services.maps import resolve_maps_url
 from apps.sharing.services import trip_role_for_user
@@ -450,7 +455,7 @@ def _build_timeline_base_queryset(trip: Trip):
                 distinct=True,
             ),
         )
-        .select_related("trip", "plan")
+        .select_related("trip", "plan", *ENDPOINT_RELATIONS)
         .prefetch_related(
             "links",
             "checklist_items",
@@ -458,6 +463,8 @@ def _build_timeline_base_queryset(trip: Trip):
             "plan__links",
             "plan__attachments",
             "plan__placements__anchor_item",
+            *ENDPOINT_PREFETCH,
+            *endpoint_loading("plan__"),
         )
     )
 

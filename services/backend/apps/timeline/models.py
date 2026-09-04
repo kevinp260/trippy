@@ -2,6 +2,7 @@ from django.core.validators import MinValueValidator
 from django.db import models
 
 from apps.common.models import UUIDTimeStampedModel
+from apps.timeline.services.transfer_labels import transfer_title_for
 
 ITEM_TYPE_CHOICES = (
     ("flight", "Flight"),
@@ -176,9 +177,7 @@ class TimelinePlan(UUIDTimeStampedModel):
             self.destination_place
         )
         if self.type == self.ItemType.TRANSPORT:
-            if origin_label and destination_label:
-                return f"Transfer from {origin_label} to {destination_label}"
-            return "Transfer"
+            return transfer_title_for(self)
         if self.type in {self.ItemType.FLIGHT, self.ItemType.TRAIN, self.ItemType.BUS}:
             if origin_label and destination_label:
                 return f"{origin_label} to {destination_label} {self.type}"
@@ -383,9 +382,7 @@ class TimelineItem(UUIDTimeStampedModel):
             target = location_label or origin_label
             return f"Check out from {target}" if target else "Check out"
         if self.occurrence_kind == self.OccurrenceKind.TRANSFER:
-            if origin_label and destination_label:
-                return f"Transfer from {origin_label} to {destination_label}"
-            return "Transfer"
+            return transfer_title_for(self)
         if origin_label and destination_label:
             return f"{origin_label} to {destination_label} {item_type}"
         if location_label and self.type == self.ItemType.RESTAURANT:

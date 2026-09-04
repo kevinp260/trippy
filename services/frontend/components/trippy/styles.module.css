@@ -4736,3 +4736,26 @@ button.textLink {
   background: var(--trippy-primary-soft);
   color: var(--trippy-primary-active);
 }
+
+/* Two named ends with an arrow between them. The names truncate rather than
+   wrap, so a long pair stays one line under the title; the arrow never
+   shrinks. Colour and size come from `.realTimelineCopy > span`, which is
+   more specific than this class and is meant to win — this rule only
+   arranges. */
+.timelineRoute {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.timelineRoute > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timelineRoute > svg {
+  flex: none;
+  opacity: 0.65;
+}
