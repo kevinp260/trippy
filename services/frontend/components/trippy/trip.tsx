@@ -1144,7 +1144,7 @@ export function TripPage({ tripId }: { tripId: string }) {
   return (
     <AuthGuard>
       <Shell busy={loading} currentTrip={trip}>
-        <PageChrome actions={tripActions} title={trip?.title} />
+        <PageChrome actions={tripActions} subtitle={trip ? tripDateRange(trip) : undefined} title={trip?.title} />
         {trip ? (
           <section className={styles.tripReferenceHeader}>
             <div className={styles.tripReferenceCopy}>
@@ -1156,7 +1156,7 @@ export function TripPage({ tripId }: { tripId: string }) {
                 </span>
               ) : null}
               <span className={styles.eyebrow}>{tripDateRange(trip)}</span>
-              <div className={styles.tripReferenceTitle} data-page-heading>
+              <div className={styles.tripReferenceTitle}>
                 <h1>{trip.title}</h1>
                 <Badge tone={tripStatus(trip) === "Current" ? "info" : "neutral"}>{tripStatus(trip)}</Badge>
               </div>

@@ -477,14 +477,6 @@
   display: none;
 }
 
-/* Rises as it fades so the title reads as arriving from the heading it
-   replaced rather than blinking into place. */
-@keyframes mobileBarTitleIn {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-}
 
 .tabDock {
   display: none;
@@ -1745,7 +1737,8 @@
   }
 
   .mobileBack,
-  .mobileBarActions {
+  .mobileBarActions,
+  .mobileBarHeading {
     display: none;
   }
 
@@ -1994,9 +1987,6 @@
     transition: none;
   }
 
-  .mobileBarTitle {
-    animation: none;
-  }
 }
 
 /* Below the timeline's own breakpoint the label is hidden and the control
@@ -2036,44 +2026,46 @@
     display: none;
   }
 
+  /* An arrow alone: the bar's title says where you are, so spelling out where
+     back goes would only crowd it. The link is named by its aria-label. */
   .mobileBack {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    min-width: 0;
-    min-height: 40px;
-    padding: 0 6px 0 2px;
+    display: inline-grid;
+    width: 34px;
+    height: 34px;
+    flex: none;
+    place-items: center;
     border-radius: 8px;
     color: var(--trippy-primary-active);
-    font-size: 14px;
-    font-weight: 750;
   }
 
-  .mobileBack svg {
-    flex: none;
+  /* The page's name over what qualifies it — the trip's dates, or the trip a
+     set of memories belongs to. Both lines truncate rather than wrap: the bar
+     is a fixed 64px and a wrapped title would push the actions out of it. */
+  .mobileBarHeading {
+    display: grid;
+    min-width: 0;
+    gap: 1px;
   }
 
-  .mobileBackLabel {
+  .mobileBarHeading strong,
+  .mobileBarHeading small {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  /* Once the title is in the bar it names the page, so the back button stops
-     spelling out its destination and keeps only the arrow. */
-  .mobileBar[data-title-taken] .mobileBackLabel {
-    display: none;
-  }
-
-  .mobileBarTitle {
-    overflow: hidden;
-    min-width: 0;
+  .mobileBarHeading strong {
     color: var(--trippy-text);
     font-size: 15px;
     font-weight: 750;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    animation: mobileBarTitleIn var(--trippy-motion-base) var(--trippy-ease) both;
+    line-height: 1.25;
+  }
+
+  .mobileBarHeading small {
+    color: var(--trippy-muted);
+    font-size: 11.5px;
+    font-weight: 650;
+    line-height: 1.25;
   }
 
   .mobileBarActions {

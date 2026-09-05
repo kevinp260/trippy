@@ -595,6 +595,7 @@ export function Memories({ tripId }: { tripId: string }) {
           <PageHeading
             eyebrow={trip.title}
             pageActions={memoryActions}
+            subtitle={trip.title}
             title="Memories"
           />
         ) : null}

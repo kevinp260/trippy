@@ -50,6 +50,7 @@ export function MapAction({
 export function PageHeading({
   title,
   eyebrow,
+  subtitle,
   copy,
   actions,
   pageActions,
@@ -59,6 +60,12 @@ export function PageHeading({
 }: {
   title: string;
   eyebrow: string;
+  /**
+   * The second line of the phone bar. Not taken from `eyebrow`: Trips' eyebrow
+   * is "Trip library" and Today's is the trip name, and neither belongs under
+   * the page's own title.
+   */
+  subtitle?: string;
   /** Optional: a page whose count is already stated below should not repeat it. */
   copy?: string;
   /** Bespoke heading content that is not a list of actions. */
@@ -78,20 +85,24 @@ export function PageHeading({
 }) {
   // Publishing the title is what lets the phone bar take it over once this
   // heading scrolls away; the ref is how the bar knows when that happens.
-  usePageChrome({ title, actions: pageActions });
+  usePageChrome({ title, subtitle, actions: pageActions });
   const back = useBackTarget();
   const trailing = actions ?? (pageActions ? (
     <PageActionButtons actions={pageActions} wideOnlyClassName={styles.wideOnlyPageAction} />
   ) : null);
 
+  // On a phone the bar carries the name, so the heading keeps only what the bar
+  // has no room for. With nothing left it would be an empty box and a border.
+  const phoneEmpty = !copy && !status && !actions;
+
   return (
-    <header className={`${styles.pageHeading} ${className ?? ""}`}>
+    <header className={`${styles.pageHeading} ${phoneEmpty ? styles.pageHeadingWideOnly : ""} ${className ?? ""}`}>
       <div>
         <div className={styles.pageHeadingEyebrowRow}>
           <span className={styles.eyebrow}>{eyebrow}</span>
           {eyebrowAction}
         </div>
-        <h1 data-page-heading>{title}</h1>
+        <h1>{title}</h1>
         {copy ? <p>{copy}</p> : null}
       </div>
       {back || trailing || status ? (
