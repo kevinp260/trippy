@@ -66,7 +66,7 @@ export function Trips() {
       <Shell busy={loading} navTripId={chooseCurrentTrip(trips)?.id}>
         <PageHeading
           pageActions={[{ id: "new-trip", label: "New trip", icon: Plus, href: "/trips/new", variant: "primary", primary: true }]}
-          copy="Open a trip, compare dates, or find a destination without changing the globe selection."
+          copy="Everywhere you're going, and everywhere you've been."
           eyebrow="Trip library"
           title="Trips"
         />
@@ -84,17 +84,24 @@ export function Trips() {
                   value={query}
                 />
               </label>
-              <div className={styles.libraryFilters} role="group" aria-label="Trip status">
-                {statusOptions.map((option) => (
-                  <button
-                    aria-pressed={status === option}
-                    key={option}
-                    onClick={() => setStatus(option)}
-                    type="button"
-                  >
-                    {option}
-                  </button>
-                ))}
+              {/* `display: contents` at wide sizes, so the toolbar still lays
+                  out as search on the left and filters on the right. On a phone
+                  it becomes a real row and holds the count, which is the only
+                  part of the section heading below worth keeping there. */}
+              <div className={styles.libraryFilterRow}>
+                <div className={styles.libraryFilters} role="group" aria-label="Trip status">
+                  {statusOptions.map((option) => (
+                    <button
+                      aria-pressed={status === option}
+                      key={option}
+                      onClick={() => setStatus(option)}
+                      type="button"
+                    >
+                      {option}
+                    </button>
+                  ))}
+                </div>
+                <span className={styles.libraryCount}>{filteredTrips.length} of {trips.length}</span>
               </div>
             </section>
 

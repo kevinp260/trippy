@@ -95,7 +95,12 @@ export function PageHeading({
         {copy ? <p>{copy}</p> : null}
       </div>
       {back || trailing || status ? (
-        <div className={styles.headingActions}>
+        // Back links and page actions are both carried by the phone bar, so on
+        // a phone this row is an empty box — and `.pageHeading`'s 24px gap is a
+        // row gap at that width, which put 24px of nothing above it. The row
+        // goes only when it has nothing else in it: Today's weather sits here
+        // and has to stay.
+        <div className={`${styles.headingActions} ${actions || status ? "" : styles.headingActionsWideOnly}`}>
           {/* One derived link instead of the five each page used to write, and
               dropped on phones, where the bar carries it instead. */}
           {back ? (

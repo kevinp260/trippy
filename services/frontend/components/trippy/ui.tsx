@@ -503,6 +503,9 @@ export function backTarget(pathname: string, currentTrip?: { id: string; title: 
   if (!trip) return null;
   // `/trips/new` arrives here too, and returns to the library like a trip does.
   if (!trip[2]) return { href: "/trips", label: "Trips" };
+  // Memories is a tab, not somewhere you went from the trip — `isNavItemActive`
+  // already lights the tab bar for it — so it has no parent to go back to.
+  if (trip[2] === "/memories") return null;
   // Everything under a trip returns to the trip, whose title is the only useful
   // name for it. The trip may not have loaded yet, hence the fallback.
   return { href: `/trips/${trip[1]}`, label: currentTrip?.title || "Trip" };
