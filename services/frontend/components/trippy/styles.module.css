@@ -64,12 +64,6 @@
   display: flex;
 }
 
-/* Same idea one level up: on a phone the bar carries the page's name, so a
-   heading with no copy, status or bespoke actions has nothing left to show. */
-.pageHeadingWideOnly {
-  display: flex;
-}
-
 .headingActions {
   display: flex;
   align-items: center;
@@ -3974,20 +3968,7 @@ button.textLink {
 
   .wideOnlyBack,
   .wideOnlyPageAction,
-  .headingActionsWideOnly,
-  .pageHeadingWideOnly {
-    display: none;
-  }
-
-  /* The bar is the page header here, so the heading gives up its name and
-     keeps only what the bar has no room for: the copy, a status, the rest.
-     The trip page builds its own hero, and gives up the same two things — its
-     dates went to the bar's second line, its status badge and description
-     stay. */
-  .pageHeading > div > .pageHeadingEyebrowRow,
-  .pageHeading h1,
-  .tripReferenceCopy > .eyebrow,
-  .tripReferenceTitle h1 {
+  .headingActionsWideOnly {
     display: none;
   }
 

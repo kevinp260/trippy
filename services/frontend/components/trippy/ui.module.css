@@ -477,6 +477,15 @@
   display: none;
 }
 
+/* Rises as it fades so the title reads as arriving from the heading it
+   replaced rather than blinking into place. */
+@keyframes mobileBarTitleIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
 
 .tabDock {
   display: none;
@@ -1987,6 +1996,10 @@
     transition: none;
   }
 
+  .mobileBarHeading {
+    animation: none;
+  }
+
 }
 
 /* Below the timeline's own breakpoint the label is hidden and the control
@@ -2041,10 +2054,16 @@
   /* The page's name over what qualifies it — the trip's dates, or the trip a
      set of memories belongs to. Both lines truncate rather than wrap: the bar
      is a fixed 64px and a wrapped title would push the actions out of it. */
+  /* The app's name holds the bar until the page's own has scrolled behind it. */
+  .mobileBar[data-title-taken] .mobileBarBrand {
+    display: none;
+  }
+
   .mobileBarHeading {
     display: grid;
     min-width: 0;
     gap: 1px;
+    animation: mobileBarTitleIn var(--trippy-motion-base) var(--trippy-ease) both;
   }
 
   .mobileBarHeading strong,

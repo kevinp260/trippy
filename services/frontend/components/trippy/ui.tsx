@@ -433,6 +433,9 @@ export type PageAction = {
 
 const NO_ACTIONS: PageAction[] = [];
 
+/** Kept in step with `.mobileBar`'s min-height in ui.module.css. */
+const MOBILE_BAR_HEIGHT = 64;
+
 type PageChromePayload = { title: string; subtitle: string; actions: PageAction[] };
 
 const NO_CHROME: PageChromePayload = { title: "", subtitle: "", actions: NO_ACTIONS };
@@ -454,6 +457,9 @@ export function useBackTarget() {
  * component renders `Shell` and therefore sits above it. Pages that do not use
  * `PageHeading` publish with the `PageChrome` component instead, which is
  * rendered as a child and so is in scope.
+ *
+ * The element the bar watches is found by its `data-page-heading` attribute
+ * rather than passed as a ref, for the same reason.
  */
 export function usePageChrome({ title, subtitle, actions }: {
   title?: string | null;
@@ -679,12 +685,45 @@ export function Shell({
   const showProgress = routePending || !ready || busy;
 
   const [chrome, setChrome] = useState<PageChromePayload>(NO_CHROME);
+  const [titleTaken, setTitleTaken] = useState(false);
+  const contentRef = useRef<HTMLElement | null>(null);
   const back = backTarget(pathname, currentTrip);
   // The account menu is the way to Profile and to signing out, and it lives on
   // the home tab. Everywhere else the bar belongs to the page.
   const showAvatar = pathname === "/globe" || pathname === "/dashboard";
 
   const publish = useCallback((payload: PageChromePayload) => setChrome(payload), []);
+
+  // Re-run once the page has published a title, which is also when its heading
+  // has mounted, and again on every route change.
+  useEffect(() => {
+    setTitleTaken(false);
+    if (typeof window === "undefined") return undefined;
+    // Only phones swap the title into the bar, so no other viewport measures
+    // anything or listens to anything.
+    if (!window.matchMedia("(max-width: 640px)").matches) return undefined;
+    const heading = contentRef.current?.querySelector<HTMLElement>("[data-page-heading]");
+    if (!heading) return undefined;
+
+    // A scroll listener rather than an IntersectionObserver, which is the
+    // tidier tool for this: observer callbacks are frame-driven and so are
+    // impossible to exercise in an unfocused browser, and this behaviour is
+    // worth being able to prove. Scroll events are already coalesced to about
+    // one a frame, so a single rect read in the handler costs the same as the
+    // rAF throttle it replaces.
+    const measure = () => {
+      // The bar is sticky, so the title counts as gone once it has passed
+      // behind the bar rather than when it leaves the viewport.
+      setTitleTaken(heading.getBoundingClientRect().bottom <= MOBILE_BAR_HEIGHT);
+    };
+    measure();
+    window.addEventListener("scroll", measure, { passive: true });
+    window.addEventListener("resize", measure, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", measure);
+      window.removeEventListener("resize", measure);
+    };
+  }, [pathname, chrome.title]);
 
   const pageChrome = useMemo(() => ({ publish, back }), [publish, back]);
 
@@ -769,7 +808,7 @@ export function Shell({
           {/* Between 641 and 860px this keeps the shape it has always had:
               menu, wordmark, avatar. Everything below is rendered for phones
               and hidden above them, so the tablet bar is untouched. */}
-          <div className={styles.mobileBar}>
+          <div className={styles.mobileBar} data-title-taken={titleTaken ? "true" : undefined}>
             {/* Tablets open the drawer from here. Phones navigate from the tab
                 bar instead, so this is hidden at the phone breakpoint. */}
             <span className={styles.mobileMenuButton}>
@@ -782,15 +821,16 @@ export function Shell({
                   <ArrowLeft aria-hidden="true" size={18} />
                 </Link>
               ) : null}
-              {/* Still the tablet bar's centrepiece between 641 and 860px. On a
-                  phone it stays only on the home tab: everywhere else the app's
-                  name says nothing the page's own name would not. */}
-              <span className={showAvatar ? undefined : styles.phoneHidden}>
+              {/* The app's name until the page's own has scrolled away, then the
+                  page's instead — never both. On Globe there is no page title
+                  to take over, so the wordmark simply stays. */}
+              <span className={styles.mobileBarBrand}>
                 <Brand />
               </span>
-              {/* Permanent, because on a phone this bar is the page header —
-                  the heading below has given its name up to it. */}
-              {chrome.title ? (
+              {/* Rendered only once the heading has gone behind the bar, so the
+                  title is never on screen twice. Mounting it is what plays its
+                  entrance. */}
+              {titleTaken && chrome.title ? (
                 <span className={styles.mobileBarHeading}>
                   <strong>{chrome.title}</strong>
                   {chrome.subtitle ? <small>{chrome.subtitle}</small> : null}
@@ -831,7 +871,7 @@ export function Shell({
             </div>
           </header>
 
-          <main className={`${styles.content} ${fullBleed ? styles.contentFullBleed : ""}`}>{children}</main>
+          <main className={`${styles.content} ${fullBleed ? styles.contentFullBleed : ""}`} ref={contentRef}>{children}</main>
 
           <MobileTabBar currentTripId={currentTrip?.id ?? navTripId} />
         </div>

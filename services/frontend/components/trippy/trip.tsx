@@ -1156,7 +1156,7 @@ export function TripPage({ tripId }: { tripId: string }) {
                 </span>
               ) : null}
               <span className={styles.eyebrow}>{tripDateRange(trip)}</span>
-              <div className={styles.tripReferenceTitle}>
+              <div className={styles.tripReferenceTitle} data-page-heading>
                 <h1>{trip.title}</h1>
                 <Badge tone={tripStatus(trip) === "Current" ? "info" : "neutral"}>{tripStatus(trip)}</Badge>
               </div>

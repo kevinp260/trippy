@@ -91,18 +91,14 @@ export function PageHeading({
     <PageActionButtons actions={pageActions} wideOnlyClassName={styles.wideOnlyPageAction} />
   ) : null);
 
-  // On a phone the bar carries the name, so the heading keeps only what the bar
-  // has no room for. With nothing left it would be an empty box and a border.
-  const phoneEmpty = !copy && !status && !actions;
-
   return (
-    <header className={`${styles.pageHeading} ${phoneEmpty ? styles.pageHeadingWideOnly : ""} ${className ?? ""}`}>
+    <header className={`${styles.pageHeading} ${className ?? ""}`}>
       <div>
         <div className={styles.pageHeadingEyebrowRow}>
           <span className={styles.eyebrow}>{eyebrow}</span>
           {eyebrowAction}
         </div>
-        <h1>{title}</h1>
+        <h1 data-page-heading>{title}</h1>
         {copy ? <p>{copy}</p> : null}
       </div>
       {back || trailing || status ? (
