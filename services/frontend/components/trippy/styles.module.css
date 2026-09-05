@@ -64,6 +64,12 @@
   display: flex;
 }
 
+/* Same idea one level up: on a phone the bar carries the page's name, so a
+   heading with no copy, status or bespoke actions has nothing left to show. */
+.pageHeadingWideOnly {
+  display: flex;
+}
+
 .headingActions {
   display: flex;
   align-items: center;
@@ -757,7 +763,7 @@ button.textLink {
 
 /* Lifted out of the way at wide sizes so the toolbar keeps its two flex
    children, search and filters, at either end. */
-.libraryFilterRow {
+.librarySearchRow {
   display: contents;
 }
 
@@ -3968,7 +3974,20 @@ button.textLink {
 
   .wideOnlyBack,
   .wideOnlyPageAction,
-  .headingActionsWideOnly {
+  .headingActionsWideOnly,
+  .pageHeadingWideOnly {
+    display: none;
+  }
+
+  /* The bar is the page header here, so the heading gives up its name and
+     keeps only what the bar has no room for: the copy, a status, the rest.
+     The trip page builds its own hero, and gives up the same two things — its
+     dates went to the bar's second line, its status badge and description
+     stay. */
+  .pageHeading > div > .pageHeadingEyebrowRow,
+  .pageHeading h1,
+  .tripReferenceCopy > .eyebrow,
+  .tripReferenceTitle h1 {
     display: none;
   }
 
@@ -4021,28 +4040,42 @@ button.textLink {
     position: sticky;
     top: 64px;
     z-index: 10;
-    padding-top: 12px;
+    /* The heading's own 20px is cancelled and re-added inside the sticky box,
+       so the space above the search matches the space below the filters and
+       travels with the rail when it pins. */
+    margin-top: -20px;
+    padding-top: 20px;
     background: var(--trippy-bg);
   }
 
-  .libraryFilterRow {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-
-  .libraryFilters {
-    flex: 1;
-    width: auto;
-    min-width: 0;
-  }
-
-  .libraryCount {
+  .librarySearchRow {
+    position: relative;
     display: block;
-    flex: none;
+  }
+
+  /* A flex item at wide sizes, so it was blockified for free; inside the row
+     it is a plain child and would otherwise go inline, taking its width and
+     the magnifier's positioning context with it. */
+  .librarySearch {
+    display: block;
+  }
+
+  /* At the far end of the field, where a result count reads naturally and
+     costs the chips below it no width at all. */
+  .libraryCount {
+    position: absolute;
+    top: 50%;
+    right: 12px;
+    display: block;
     color: var(--trippy-muted);
     font-size: 12px;
     font-weight: 750;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  .librarySearch input {
+    padding-right: 62px;
   }
 
   /* "Your journeys" repeats the page title a few pixels above it, and its

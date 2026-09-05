@@ -12,7 +12,10 @@ import { chooseCurrentTrip, tripDateRange, tripLocationSummary, tripStatus } fro
 import { formatRequestError, PageHeading, RequestSurface } from "./common";
 import { Badge, Shell } from "./ui";
 
-const statusOptions = ["All", "Current", "Upcoming", "Completed"] as const;
+// "Draft" is what tripStatus() calls a trip with neither date, and it renders
+// as a badge. A mobile-layout commit dropped the chip and left the badge, so
+// those trips could be labelled but never isolated.
+const statusOptions = ["All", "Current", "Upcoming", "Draft", "Completed"] as const;
 
 function matchesTrip(trip: GlobeTrip, query: string) {
   const searchText = [
@@ -75,33 +78,37 @@ export function Trips() {
         {!loading && !error ? (
           <>
             <section className={styles.libraryToolbar} aria-label="Trip library filters">
-              <label className={styles.librarySearch}>
-                <Search aria-hidden="true" size={17} />
-                <span className={styles.visuallyHidden}>Search trip library</span>
-                <input
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Search trips or destinations"
-                  value={query}
-                />
-              </label>
               {/* `display: contents` at wide sizes, so the toolbar still lays
                   out as search on the left and filters on the right. On a phone
-                  it becomes a real row and holds the count, which is the only
-                  part of the section heading below worth keeping there. */}
-              <div className={styles.libraryFilterRow}>
-                <div className={styles.libraryFilters} role="group" aria-label="Trip status">
-                  {statusOptions.map((option) => (
-                    <button
-                      aria-pressed={status === option}
-                      key={option}
-                      onClick={() => setStatus(option)}
-                      type="button"
-                    >
-                      {option}
-                    </button>
-                  ))}
-                </div>
-                <span className={styles.libraryCount}>{filteredTrips.length} of {trips.length}</span>
+                  it becomes the positioning context for the count. */}
+              <div className={styles.librarySearchRow}>
+                <label className={styles.librarySearch}>
+                  <Search aria-hidden="true" size={17} />
+                  <span className={styles.visuallyHidden}>Search trip library</span>
+                  <input
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="Search trips or destinations"
+                    value={query}
+                  />
+                </label>
+                {/* Beside the field rather than inside the label: inside, it
+                    would join the input's accessible name. Five chips need the
+                    whole of the row below, which is why it lives here. */}
+                <span aria-live="polite" className={styles.libraryCount}>
+                  {filteredTrips.length} of {trips.length}
+                </span>
+              </div>
+              <div className={styles.libraryFilters} role="group" aria-label="Trip status">
+                {statusOptions.map((option) => (
+                  <button
+                    aria-pressed={status === option}
+                    key={option}
+                    onClick={() => setStatus(option)}
+                    type="button"
+                  >
+                    {option}
+                  </button>
+                ))}
               </div>
             </section>
 
