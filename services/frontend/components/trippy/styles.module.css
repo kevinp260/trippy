@@ -3958,6 +3958,41 @@ button.textLink {
   .dashboardGlobeStats dt { font-size: 8px; }
   .dashboardGlobeStats dd { font-size: 18px; }
   .tripReferenceTitle h1 { font-size: 28px; }
+
+  /* The status belongs with the dates, not beside the title: on a phone the
+     title takes the full width and a badge parked next to it wrapped onto a
+     line of its own. `display: contents` lifts the title and the badge into
+     this grid so the badge can sit at the end of the dates row without being
+     rendered a second time. */
+  .tripReferenceCopy {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .tripReferenceTitle {
+    display: contents;
+  }
+
+  .tripReferenceCopy > * {
+    grid-column: 1 / -1;
+  }
+
+  .tripReferenceCopy > .eyebrow {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: center;
+  }
+
+  .tripReferenceTitle > span {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    justify-self: end;
+  }
+
+  .tripReferenceTitle > h1 {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
   .tripReferenceFacts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tripReferenceFacts div:nth-child(2) { border-right: 0; }
   .tripReferenceFacts div:nth-child(-n + 2) { border-bottom: 1px solid var(--trippy-border); }
