@@ -16,6 +16,7 @@ import styles from "./styles.module.css";
 import { tripDateRange, tripStatus } from "./data";
 import { formatRequestError, PageHeading, RequestSurface } from "./common";
 import { Badge, Button, Shell } from "./ui";
+import type { PageAction } from "./ui";
 
 /**
  * How full this trip is, and where the file being added would land.
@@ -570,39 +571,30 @@ export function Memories({ tripId }: { tripId: string }) {
     router.push(`/trips/${nextTripId}/memories`);
   }
 
-  const changeTripButton = (
-    <Button
-      className={styles.headingEyebrowAction}
-      disabled={trips.length < 2}
-      icon={Repeat2}
-      onClick={() => setTripSwitcherOpen(true)}
-      variant="secondary"
-    >
-      {/* Wrapped so the phone block can clip the label to an icon. The
-          `compact` prop would do that too, but it also shrinks the control on
-          desktop, which nothing asked for. */}
-      <span className={styles.headingActionLabel}>Change trip</span>
-    </Button>
-  );
+  /**
+   * Declared as data so one list serves both placements: words in the heading
+   * on a wide screen, and on a phone an icon in the bar for Change trip with
+   * Create recap behind the overflow, where it keeps its label.
+   */
+  const memoryActions: PageAction[] = [
+    {
+      id: "change-trip",
+      label: "Change trip",
+      icon: Repeat2,
+      onClick: () => setTripSwitcherOpen(true),
+      disabled: trips.length < 2,
+      primary: true,
+    },
+    { id: "create-recap", label: "Create recap", icon: Sparkles, disabled: true },
+  ];
 
   return (
     <AuthGuard>
       <Shell busy={loading} currentTrip={trip}>
         {trip ? (
           <PageHeading
-            actions={(
-              <>
-                {/* One element, rendered in both slots and shown in exactly one
-                    of them: the phone puts it beside the trip name, the desktop
-                    keeps it in the action row. The hidden copy is display:none,
-                    so it is out of the tab order and the a11y tree. */}
-                <span className={styles.wideOnlyAction}>{changeTripButton}</span>
-                <Button className={styles.headingTitleAction} disabled icon={Sparkles}>Create recap</Button>
-              </>
-            )}
-            className={styles.memoryHeading}
             eyebrow={trip.title}
-            eyebrowAction={<span className={styles.phoneOnlyAction}>{changeTripButton}</span>}
+            pageActions={memoryActions}
             title="Memories"
           />
         ) : null}

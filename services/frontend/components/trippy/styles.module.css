@@ -40,12 +40,6 @@
   gap: 8px;
 }
 
-/* The trip action appears once. Which copy is the real one depends on width;
-   the other is display:none, so it is not focusable and not announced. */
-.phoneOnlyAction {
-  display: none;
-}
-
 /* Back navigation and page actions are in the heading on wide viewports and in
    the sticky bar on phones. Neither is ever in both, so nothing is offered
    twice or announced twice. A wrapper rather than a class on the control: a
@@ -61,6 +55,13 @@
   font-size: 11px;
   font-weight: 850;
   text-transform: uppercase;
+}
+
+/* Wide-only in its entirety: everything it holds is a back link or a page
+   action, and the phone bar carries both. Marked by PageHeading, which is the
+   only thing that knows whether anything else is in there. */
+.headingActionsWideOnly {
+  display: flex;
 }
 
 .headingActions {
@@ -752,6 +753,18 @@ button.textLink {
 .librarySearch input:focus-visible {
   outline: 2px solid var(--trippy-primary);
   outline-offset: 1px;
+}
+
+/* Lifted out of the way at wide sizes so the toolbar keeps its two flex
+   children, search and filters, at either end. */
+.libraryFilterRow {
+  display: contents;
+}
+
+/* The count belongs to the section heading below until there is no room for
+   one, which is only true on a phone. */
+.libraryCount {
+  display: none;
 }
 
 .libraryFilters {
@@ -3952,38 +3965,10 @@ button.textLink {
   .pageHeading h1 { font-size: 28px; }
   .headingActions { justify-content: flex-start; }
 
-  /* Memories pairs each action with the line it belongs to: changing the trip
-     sits beside the trip name, making a recap sits beside "Memories". Both
-     controls are the same single elements the desktop header uses — `display:
-     contents` lifts them out of their wrappers so the header grid can place
-     them, rather than rendering a second mobile-only copy that would drift. */
-  .memoryHeading {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    column-gap: 12px;
-    /* .pageHeading's 24px gap is a row gap once this is a grid, which stacked
-       on top of the eyebrow row's own margin and left the two lines drifting
-       apart. The margin below is the whole of the spacing. */
-    row-gap: 0;
-  }
-
-  .memoryHeading > div:first-child,
-  .memoryHeading .headingActions {
-    display: contents;
-  }
-
-  /* The trip name and its action are their own line, in normal flow, so the
-     button sits directly after the title rather than being stretched to the
-     far edge by the grid the page title and its action use. */
-  .memoryHeading .pageHeadingEyebrowRow {
-    grid-column: 1 / -1;
-    grid-row: 1;
-    margin-bottom: 6px;
-  }
 
   .wideOnlyBack,
-  .wideOnlyPageAction {
+  .wideOnlyPageAction,
+  .headingActionsWideOnly {
     display: none;
   }
 
@@ -3993,50 +3978,6 @@ button.textLink {
     display: none;
   }
 
-  .phoneOnlyAction {
-    display: inline-flex;
-  }
-
-  .wideOnlyAction {
-    display: none;
-  }
-
-  .memoryHeading h1 {
-    grid-column: 1;
-    grid-row: 2;
-    margin: 0;
-  }
-
-  .memoryHeading .headingEyebrowAction {
-    grid-column: 2;
-    grid-row: 1;
-    justify-self: end;
-    width: 34px;
-    height: 34px;
-    min-height: 34px;
-    padding: 0;
-    gap: 0;
-    /* Beside a label, not in a toolbar: a framed control next to the trip name
-       reads as a second thing to deal with. */
-    border-color: transparent;
-    background: none;
-  }
-
-  /* Clipped rather than removed, so the words stay the button's accessible
-     name and it needs no aria-label — the same trick .buttonCompact uses. */
-  .memoryHeading .headingActionLabel {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-  }
-
-  .memoryHeading .headingTitleAction {
-    grid-column: 2;
-    grid-row: 2;
-    justify-self: end;
-  }
   .shareMemberControls,
   .shareRoleSwitch,
   .v2PrintItemHeader,
@@ -4070,6 +4011,50 @@ button.textLink {
   .statsStrip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .statsStrip div:nth-child(2) { border-right: 0; }
   .statsStrip div:nth-child(-n + 2) { border-bottom: 1px solid var(--trippy-border); }
+  /* Search and filters stay put while the trips run underneath them, so
+     narrowing a long library never means scrolling back up to do it. Pinned
+     under the app bar, below its z-index, and on the page ground rather than a
+     panel — the border it already carries is what separates it from the rows.
+     A scroll container on the list would do the same job and cost momentum
+     scrolling and the address-bar collapse. */
+  .libraryToolbar {
+    position: sticky;
+    top: 64px;
+    z-index: 10;
+    padding-top: 12px;
+    background: var(--trippy-bg);
+  }
+
+  .libraryFilterRow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .libraryFilters {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+
+  .libraryCount {
+    display: block;
+    flex: none;
+    color: var(--trippy-muted);
+    font-size: 12px;
+    font-weight: 750;
+  }
+
+  /* "Your journeys" repeats the page title a few pixels above it, and its
+     count now sits with the filters. `.contentSection` is this page alone. */
+  .contentSection .sectionHeading {
+    display: none;
+  }
+
+  .contentSection {
+    padding-top: 16px;
+  }
+
   .tripRow { grid-template-columns: 40px minmax(0, 1fr) 18px; }
   .libraryTripRow { grid-template-columns: 40px minmax(0, 1fr) auto; }
   .tripRowMeta { display: none; }
