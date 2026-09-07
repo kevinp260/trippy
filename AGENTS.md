@@ -74,7 +74,8 @@ The Trippy upgrade has been merged into the primary product routes. Do not creat
 - Outside a shared trip, do not transfer a user's personal media to another account. Deletion is the default.
 - Do not guess historical creator/uploader attribution. Add nullable attribution fields prospectively if required.
 - Database deletion is not complete while applicable personal files remain in active object/local storage.
-- Document backup/log retention before claiming a deletion timeline in user-facing legal text.
+- Retention periods stated in the legal pages must be enforced by something in this repository, not by intention. Log retention lives in `config/logrotate/`, backup rotation in `config/backup/pg-backup.sh`; change either number and the Privacy Policy section 12 changes in the same commit, with its version bumped.
+- Backups are pruned strictly by age even when a dump has failed. Do not add a rule that keeps the last backup alive indefinitely: it would hold personal data past the period the policy promises.
 - Account deletion implementation is a separate task from publishing legal pages unless the user explicitly combines the scopes.
 
 ## Definition of done

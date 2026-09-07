@@ -22,15 +22,15 @@ What stays here:
 
 ## What is still outstanding
 
-Four bracketed fields remain in the published documents, and each needs a fact
-nobody in this repository has:
+Two bracketed fields remain, both in the Terms and both questions for a lawyer:
+**a liability cap** (§20), and **the courts and consumer-dispute procedure**
+(§21). The Privacy Policy has none left.
 
-- **Production log retention** and **backup rotation** (Privacy Policy §12).
-  Operational, not editorial: set the infrastructure to a definite period, then
-  write that period down. Until then the policy cannot honestly state how long
-  deleted data survives in backups.
-- **A liability cap** (Terms §20) and **courts and consumer-dispute procedure**
-  (Terms §21). Both are questions for a lawyer.
+Log retention and backup rotation were settled in September 2026 by building
+what the periods describe — 30 days of logs, 14 days of backups. Neither is a
+number that can be edited on its own: `config/backup/pg-backup.sh` and
+`config/logrotate/` enforce them, and `docs/10-security-and-storage.md` explains
+what is and is not covered (media files are not backed up).
 
 Sections 1 and 17 of the Privacy Policy, and 1 and 23 of the Terms, now describe
 the controller as an independent developer operating Trippy from Albania in open

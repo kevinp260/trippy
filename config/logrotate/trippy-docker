@@ -1,0 +1,25 @@
+# Container logs: Django, the three workers and the frontend all write to
+# stdout, which Docker's json-file driver keeps in these files.
+#
+# 30 days is stated publicly in the Privacy Policy, section 12. Change the two
+# together or the policy stops being true — see AGENTS.md.
+#
+# Install as /etc/logrotate.d/trippy-docker.
+#
+# The compose files also cap each file's size, which is a disk-space guard
+# rather than a retention rule: it stops a runaway loop filling the host between
+# nightly rotations. Age is enforced here.
+/var/lib/docker/containers/*/*-json.log {
+    daily
+    rotate 30
+    maxage 30
+    missingok
+    notifempty
+    compress
+    delaycompress
+    # Docker holds these files open and does not respond to a rotation signal,
+    # so the file is copied and truncated in place rather than renamed. Without
+    # this the daemon keeps writing to a file nothing can find.
+    copytruncate
+    su root root
+}

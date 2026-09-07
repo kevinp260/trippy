@@ -154,11 +154,76 @@ all user-owned stored objects:
 
 ## Database backups
 
-Production should have:
+The `db_backup` service in `compose.staging.yml` and `compose.prod.yml` runs
+`config/backup/pg-backup.sh`: a `pg_dump` every 24 hours into its own volume,
+and a prune of anything older than **14 days**.
 
-- Automated PostgreSQL backups.
-- Backup retention policy.
-- Restore test process.
-- Media backup strategy.
+Fourteen days is stated publicly in Privacy Policy section 12, so the number in
+the script and the number in the document move together. `AGENTS.md` has the
+rule.
 
-This can be added after MVP but must be planned before real users.
+Two things about the script are deliberate:
+
+- A dump is written under `.partial` and moved into place only on success, so a
+  dump killed halfway through never leaves a file that looks restorable.
+- Pruning is by age and runs even when the dump failed. Keeping the last backup
+  alive until a new one succeeds would hold personal data past the period the
+  policy promises, and a retention promise that bends whenever something breaks
+  is not a promise. The cost is that dumps failing for fourteen days leaves
+  nothing to restore from — which is why failures are logged at `ERROR` and why
+  the restore test below matters.
+
+**There is no alerting on any of this.** Nothing tells you that dumps have
+stopped. Until there is, check the service periodically:
+
+```sh
+docker compose -f compose.prod.yml logs --tail 20 db_backup
+```
+
+### Restore test
+
+Verified against the dev database on 8 September 2026: a dump restored into an
+empty PostgreSQL 17 with no errors, giving 41 tables and matching row counts.
+Repeat it against a real backup before relying on it, and after any PostgreSQL
+major-version change:
+
+```sh
+docker run -d --name restore_check -e POSTGRES_PASSWORD=x -e POSTGRES_DB=check \
+  -v trippy_prod_db_backups:/backups postgres:17-alpine
+docker exec restore_check sh -c \
+  'gunzip -c /backups/trippy-<stamp>.sql.gz | psql -U postgres -d check'
+docker exec restore_check psql -U postgres -d check -c 'select count(*) from trips_trip'
+docker rm -f restore_check
+```
+
+### Not covered
+
+- **Media.** Photos, videos and attachments live in the backend media volume and
+  are not backed up. The database would restore with rows pointing at files that
+  are gone. S3 storage with versioning is the intended answer; until then, media
+  is the gap.
+- **Off-host copies.** Backups sit on the same host as the database, so they
+  survive a bad migration or an accidental delete but not the loss of the host.
+
+## Log retention
+
+Container logs go to Docker's `json-file` driver; host nginx writes to
+`/var/log/nginx/`. Both are kept **30 days**, which is what Privacy Policy
+section 12 states.
+
+Age is enforced by logrotate, using the files in `config/logrotate/`. Install
+them on the host:
+
+```sh
+sudo cp config/logrotate/trippy-docker /etc/logrotate.d/trippy-docker
+sudo cp config/logrotate/trippy-nginx  /etc/logrotate.d/trippy-nginx
+sudo rm /etc/logrotate.d/nginx          # or two globs collide; see the file
+sudo logrotate --debug /etc/logrotate.conf
+```
+
+Without that step nothing enforces the period and the policy's 30 days is not
+true, because Docker's default keeps container logs forever.
+
+The `logging:` blocks in the compose files are a separate thing: a 20 MB cap per
+container so a runaway loop cannot fill the host between nightly rotations. They
+bound size, not age.

@@ -230,9 +230,20 @@ def test_a_new_privacy_policy_is_told_rather_than_enforced(traveler):
     assert sign_in(traveler).get("/api/v1/trips/").status_code == 200
 
 
+@override_settings(
+    LEGAL_DOCUMENTS={
+        "terms": NEXT_VERSION["terms"],
+        "privacy": NEXT_VERSION["privacy"],
+    }
+)
 def test_two_documents_sharing_a_version_are_counted_separately(traveler):
-    """Both current versions are the same string, which is where a loose
-    filter would quietly pass one document off as the other."""
+    """Pinned so both documents carry the same version string.
+
+    That is where a filter matching documents and versions independently would
+    quietly pass one document off as the other. The real versions drift apart
+    whenever one document is edited and the other is not, so the case has to be
+    set up rather than relied on.
+    """
     forget_acceptances(traveler)
     record_acceptance(traveler, ["privacy"], LegalAcceptance.Source.UPDATE)
 

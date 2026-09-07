@@ -12,6 +12,40 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+    logging:
+      driver: json-file
+      options:
+        # A disk-space guard, not the retention rule: it stops a runaway loop
+        # filling the host between nightly rotations. Age is enforced by
+        # config/logrotate/trippy-docker, which is what the Privacy Policy's
+        # 30 days refers to.
+        max-size: "20m"
+        max-file: "1"
+    networks:
+      - trippy_prod
+
+  db_backup:
+    # Dumps the database nightly and prunes anything older than 14 days, which
+    # is the period the Privacy Policy states. A plain postgres image because it
+    # needs pg_dump and nothing else, and because it has to keep working when
+    # the application does not.
+    image: postgres:17-alpine
+    container_name: trippy_prod_db_backup
+    restart: unless-stopped
+    env_file:
+      - ./.env.prod
+    volumes:
+      - trippy_prod_db_backups:/backups
+      - ./config/backup/pg-backup.sh:/usr/local/bin/pg-backup.sh:ro
+    entrypoint: ["/bin/sh", "/usr/local/bin/pg-backup.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "1"
     networks:
       - trippy_prod
 
@@ -44,6 +78,15 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
+    logging:
+      driver: json-file
+      options:
+        # A disk-space guard, not the retention rule: it stops a runaway loop
+        # filling the host between nightly rotations. Age is enforced by
+        # config/logrotate/trippy-docker, which is what the Privacy Policy's
+        # 30 days refers to.
+        max-size: "20m"
+        max-file: "1"
     networks:
       - trippy_prod
 
@@ -61,6 +104,15 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        # A disk-space guard, not the retention rule: it stops a runaway loop
+        # filling the host between nightly rotations. Age is enforced by
+        # config/logrotate/trippy-docker, which is what the Privacy Policy's
+        # 30 days refers to.
+        max-size: "20m"
+        max-file: "1"
     networks:
       - trippy_prod
 
@@ -78,6 +130,15 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        # A disk-space guard, not the retention rule: it stops a runaway loop
+        # filling the host between nightly rotations. Age is enforced by
+        # config/logrotate/trippy-docker, which is what the Privacy Policy's
+        # 30 days refers to.
+        max-size: "20m"
+        max-file: "1"
     networks:
       - trippy_prod
 
@@ -95,6 +156,15 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        # A disk-space guard, not the retention rule: it stops a runaway loop
+        # filling the host between nightly rotations. Age is enforced by
+        # config/logrotate/trippy-docker, which is what the Privacy Policy's
+        # 30 days refers to.
+        max-size: "20m"
+        max-file: "1"
     networks:
       - trippy_prod
   frontend:
@@ -135,11 +205,21 @@ services:
       interval: 15s
       timeout: 5s
       retries: 5
+    logging:
+      driver: json-file
+      options:
+        # A disk-space guard, not the retention rule: it stops a runaway loop
+        # filling the host between nightly rotations. Age is enforced by
+        # config/logrotate/trippy-docker, which is what the Privacy Policy's
+        # 30 days refers to.
+        max-size: "20m"
+        max-file: "1"
     networks:
       - trippy_prod
 
 volumes:
   trippy_prod_postgres_data:
+  trippy_prod_db_backups:
   trippy_prod_backend_media:
   trippy_prod_backend_static:
 

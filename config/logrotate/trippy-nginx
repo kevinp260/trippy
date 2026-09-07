@@ -1,0 +1,24 @@
+# Host nginx access and error logs, which carry IP addresses.
+#
+# 30 days is stated publicly in the Privacy Policy, section 12. Change the two
+# together or the policy stops being true — see AGENTS.md.
+#
+# Install as /etc/logrotate.d/trippy-nginx AND remove or empty the distribution's
+# own /etc/logrotate.d/nginx. Two files matching the same glob makes logrotate
+# refuse the run with "duplicate log entry", which would leave nothing rotating
+# at all. Check with: logrotate --debug /etc/logrotate.conf
+/var/log/nginx/*.log {
+    daily
+    rotate 30
+    maxage 30
+    missingok
+    notifempty
+    compress
+    delaycompress
+    sharedscripts
+    postrotate
+        [ -f /var/run/nginx.pid ] && kill -USR1 "$(cat /var/run/nginx.pid)"
+    endscript
+    su root adm
+    create 0640 www-data adm
+}

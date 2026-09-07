@@ -1,9 +1,7 @@
 # Trippy Privacy Policy
 
-**Effective date:** 7 September 2026  
-**Last updated:** 7 September 2026
-
-> **Publication blocker:** Two bracketed fields remain in section 12, and both need an operational fact rather than a drafting decision: how long production logs are kept, and how often backups rotate. Set the infrastructure to a definite period, then write that period here.
+**Effective date:** 8 September 2026  
+**Last updated:** 8 September 2026
 
 ## 1. Who we are
 
@@ -224,8 +222,8 @@ We keep personal data only for as long as reasonably necessary for the purposes 
 - Push subscriptions and reminders: until removed/disabled, invalidated, or your account is deleted.
 - Authentication cookies: approximately 15 minutes for the access cookie and 30 days for the refresh cookie, subject to rotation, revocation and manual clearing.
 - Share links: a newly created link is normally valid for 24 hours; membership created by joining is separate and can persist beyond the link expiry.
-- Security/application/reverse-proxy logs: **[DEFINE PRODUCTION LOG RETENTION, e.g. 30–90 days]** unless a longer period is necessary to investigate a specific security incident or legal claim.
-- Backups: **[DEFINE BACKUP ROTATION PERIOD]**. Data removed from active systems can remain in protected backups until that backup expires under the normal rotation. Backups are not used for ordinary product access; if a backup is restored, deletion records/processes must be reapplied where necessary.
+- Security, application and reverse-proxy logs: **30 days**, after which they are rotated away automatically. These logs can contain IP addresses and request paths. We keep a specific log longer only where it is necessary to investigate a particular security incident or legal claim.
+- Backups: the database is backed up daily and each backup is deleted **14 days** after it is made. Data removed from active systems can therefore remain in a backup for up to 14 days after removal. In the case of a deleted account, that is at most 14 days after the 30-day deletion window closes. Backups are never used to serve the product; if one is ever restored, deletions are reapplied.
 
 We may retain minimal information longer where required by law or reasonably necessary for the establishment, exercise or defence of legal claims.
 
@@ -263,7 +261,7 @@ Account deletion must include deletion of applicable files from active local/obj
 
 Some provider-side technical records are controlled by the relevant provider and are retained under that provider's policies.
 
-Deleted data may remain in protected backups until the documented backup-rotation period expires. We will not restore deleted data to ordinary use solely because it remains in a backup. If a backup is restored, deletion actions must be reapplied where necessary.
+Deleted data can remain in a database backup for up to 14 days after it leaves active systems, which is how long each backup is kept (section 12). We do not restore deleted data to ordinary use because it happens to still be in a backup, and if a backup is ever restored, the deletions are reapplied.
 
 ### 10.5 Legal exceptions
 
