@@ -30,7 +30,11 @@ Log retention and backup rotation were settled in September 2026 by building
 what the periods describe — 30 days of logs, 14 days of backups. Neither is a
 number that can be edited on its own: `config/backup/pg-backup.sh` and
 `config/logrotate/` enforce them, and `docs/10-security-and-storage.md` explains
-what is and is not covered (media files are not backed up).
+what is and is not covered.
+
+Backups are stored in the media bucket under `backups/`, which is why section
+6.2 of the Privacy Policy says the object-storage provider also holds a copy of
+the database. Moving them elsewhere means changing that sentence.
 
 Sections 1 and 17 of the Privacy Policy, and 1 and 23 of the Terms, now describe
 the controller as an independent developer operating Trippy from Albania in open
