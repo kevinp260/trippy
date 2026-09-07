@@ -84,6 +84,24 @@ services:
     networks:
       - trippy_staging
 
+  account_worker:
+    build:
+      context: ./services/backend
+      dockerfile: Dockerfile
+    container_name: trippy_staging_account_worker
+    restart: unless-stopped
+    env_file:
+      - ./.env.staging
+    environment:
+      SKIP_DJANGO_STARTUP_TASKS: "true"
+    command: python manage.py process_account_jobs
+    volumes:
+      - trippy_staging_backend_media:/app/media
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - trippy_staging
   frontend:
     build:
       context: ./services/frontend

@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 
+import { AccountScheduled } from "../trippy/account-scheduled";
 import { Shell } from "../trippy/ui";
 import { useAuth } from "./auth-provider";
 
@@ -13,7 +14,7 @@ import { useAuth } from "./auth-provider";
  * line rather than a panel. The other two are leaving, so they render nothing.
  */
 export function AuthGuard({ children }: { children: React.ReactNode }) {
-  const { ready, isAuthenticated, verificationRequired, sessionExpired } = useAuth();
+  const { ready, isAuthenticated, user, verificationRequired, sessionExpired } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -48,6 +49,12 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   // On the way out. Nothing is loading, so nothing says it is.
   if (!isAuthenticated || verificationRequired) {
     return null;
+  }
+
+  // Asked to be deleted and still inside the window. The server refuses
+  // everything else, so this is the whole app until they cancel or it happens.
+  if (user?.deletion_scheduled_for) {
+    return <AccountScheduled scheduledFor={user.deletion_scheduled_for} />;
   }
 
   return <>{children}</>;

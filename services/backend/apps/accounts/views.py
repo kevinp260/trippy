@@ -3,9 +3,11 @@ import logging
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.http import HttpResponseRedirect
+from django.http import FileResponse, HttpResponseRedirect
+from django.utils import timezone
 from django.db.models import Q
-from rest_framework import status
+from rest_framework import generics, status
+from rest_framework.exceptions import NotFound
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -16,7 +18,14 @@ from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, Ou
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from .authentication import EmailOrUsernameTokenSerializer
+from .deletion import deletion_impact, pending_request_for, revoke_sessions
+from .models import (
+    AccountDeletionRequest,
+    AccountExport,
+    default_deletion_schedule,
+)
 from .serializers import (
+    AccountDeletionRequestSerializer,
     GoogleLoginSerializer,
     LogoutSerializer,
     PasswordChangeSerializer,
@@ -352,3 +361,116 @@ class PasswordResetConfirmView(APIView):
             serializer.reset_user, serializer.validated_data["new_password"]
         )
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class AccountDeletionView(APIView):
+    """Ask for the account to be deleted, see the state of that, or change your mind.
+
+    Nothing is destroyed here. The request schedules the work and the window
+    starts; the worker does it once the window closes.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        pending = pending_request_for(request.user)
+        return Response(
+            {
+                "pending": bool(pending),
+                "scheduled_for": pending.scheduled_for if pending else None,
+                "impact": deletion_impact(request.user),
+            }
+        )
+
+    def post(self, request):
+        serializer = AccountDeletionRequestSerializer(
+            data=request.data, context={"request": request}
+        )
+        serializer.is_valid(raise_exception=True)
+
+        deletion, _ = AccountDeletionRequest.objects.update_or_create(
+            user=request.user,
+            defaults={
+                "status": AccountDeletionRequest.Status.PENDING,
+                "scheduled_for": default_deletion_schedule(),
+                "started_at": None,
+                "attempts": 0,
+                "error": "",
+            },
+        )
+        # Every other device signed in to this account loses its session now,
+        # rather than going on using an account that is on its way out. That
+        # blacklists this browser's refresh token too, so it is handed a fresh
+        # pair — the person has to stay signed in to be able to change their
+        # mind, which is the whole point of the window.
+        revoke_sessions(request.user)
+        tokens = issue_auth_tokens(request.user)
+        return Response(
+            {
+                "pending": True,
+                "scheduled_for": deletion.scheduled_for,
+                **tokens,
+            },
+            status=status.HTTP_202_ACCEPTED,
+        )
+
+    def delete(self, request):
+        AccountDeletionRequest.objects.filter(
+            user=request.user, status=AccountDeletionRequest.Status.PENDING
+        ).delete()
+        return Response({"pending": False, "scheduled_for": None})
+
+
+class AccountExportView(APIView):
+    """Start an archive, or find out whether the last one is ready."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        export = AccountExport.objects.filter(user=request.user).first()
+        if export is None:
+            return Response({"status": None})
+        return Response(
+            {
+                "id": str(export.id),
+                "status": export.status,
+                "size_bytes": export.size_bytes,
+                "expires_at": export.expires_at,
+                "created_at": export.created_at,
+            }
+        )
+
+    def post(self, request):
+        # One at a time. A second archive of the same account is the same
+        # archive, and building it twice is gigabytes of work for nothing.
+        existing = AccountExport.objects.filter(
+            user=request.user,
+            status__in=(AccountExport.Status.PENDING, AccountExport.Status.PROCESSING),
+        ).first()
+        if existing is not None:
+            return Response({"id": str(existing.id), "status": existing.status})
+
+        export = AccountExport.objects.create(user=request.user)
+        return Response(
+            {"id": str(export.id), "status": export.status},
+            status=status.HTTP_202_ACCEPTED,
+        )
+
+
+class AccountExportDownloadView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, export_id):
+        export = generics.get_object_or_404(
+            AccountExport.objects.filter(
+                user=request.user, status=AccountExport.Status.READY
+            ),
+            id=export_id,
+        )
+        if export.expires_at <= timezone.now():
+            raise NotFound("That export has expired.")
+        return FileResponse(
+            export.file.open("rb"),
+            as_attachment=True,
+            filename=f"trippy-export-{export.id}.zip",
+        )

@@ -1,6 +1,9 @@
 from django.urls import path
 
 from .views import (
+    AccountDeletionView,
+    AccountExportDownloadView,
+    AccountExportView,
     GoogleLoginView,
     LoginView,
     LogoutView,
@@ -38,4 +41,11 @@ urlpatterns = [
         name="auth-resend-verification",
     ),
     path("verify-email/<str:key>/", VerifyEmailView.as_view(), name="auth-verify-email"),
+    path("account/deletion/", AccountDeletionView.as_view(), name="account-deletion"),
+    path("account/export/", AccountExportView.as_view(), name="account-export"),
+    path(
+        "account/export/<uuid:export_id>/download/",
+        AccountExportDownloadView.as_view(),
+        name="account-export-download",
+    ),
 ]

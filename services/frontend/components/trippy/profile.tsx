@@ -9,6 +9,7 @@ import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import { FormMessage } from "../ui/form-message";
 import { DetailSection, ResourceList, ResourceRow } from "./detail-components";
+import { AccountDeletionSection } from "./account-deletion";
 import { NotificationSettingsSection } from "./notification-settings";
 import styles from "./styles.module.css";
 import { formatRequestError, PageHeading } from "./common";
@@ -143,6 +144,8 @@ export function Profile() {
             </DetailSection>
 
             <NotificationSettingsSection />
+
+            <AccountDeletionSection />
           </main>
 
           <aside>

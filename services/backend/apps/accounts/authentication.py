@@ -1,10 +1,57 @@
 from django.contrib.auth import get_user_model
 from django.db.models import Q
 from rest_framework import serializers
+from rest_framework_simplejwt.authentication import JWTAuthentication
 
+from .exceptions import AccountScheduledForDeletion
 from .services import issue_auth_tokens, is_email_verified
 
 User = get_user_model()
+
+
+# What an account inside its deletion window may still reach: enough to see its
+# own state, change its mind, take its data, or leave.
+DELETION_SAFE_ROUTES = frozenset(
+    {
+        "auth-me",
+        "auth-logout",
+        "auth-refresh",
+        "account-deletion",
+        "account-export",
+        "account-export-download",
+    }
+)
+
+
+class DeletionAwareJWTAuthentication(JWTAuthentication):
+    """Refuses an account that has asked to be deleted, outside a small allowlist.
+
+    The check lives in authentication rather than in a permission class because
+    a permission is not a choke point here: twenty-seven views set their own
+    `permission_classes` and would silently drop a global one. Nothing replaces
+    the authenticator except the unauthenticated endpoints, which set
+    `authentication_classes = []` and have no user to refuse.
+
+    `is_active` is left alone deliberately. Clearing it would stop SimpleJWT
+    and allauth authenticating at all, and signing in is how someone cancels.
+    """
+
+    def authenticate(self, request):
+        result = super().authenticate(request)
+        if result is None:
+            return None
+
+        user, _ = result
+        match = getattr(request, "resolver_match", None)
+        if match is not None and match.url_name in DELETION_SAFE_ROUTES:
+            return result
+
+        from .deletion import pending_request_for
+
+        pending = pending_request_for(user)
+        if pending is not None:
+            raise AccountScheduledForDeletion(scheduled_for=pending.scheduled_for)
+        return result
 
 
 class EmailOrUsernameTokenSerializer(serializers.Serializer):

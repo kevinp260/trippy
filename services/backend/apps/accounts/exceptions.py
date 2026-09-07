@@ -16,3 +16,18 @@ class EmailVerificationRequired(APIException):
                 "can_resend": True,
             }
         )
+
+
+class AccountScheduledForDeletion(APIException):
+    """The account is inside its deletion window and is read-only until it leaves it."""
+
+    status_code = 403
+    default_code = "account_scheduled_for_deletion"
+
+    def __init__(self, scheduled_for=None):
+        super().__init__("This account is scheduled for deletion.")
+        self.detail = {
+            "detail": "This account is scheduled for deletion.",
+            "code": self.default_code,
+            "scheduled_for": scheduled_for,
+        }

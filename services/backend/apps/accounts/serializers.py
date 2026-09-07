@@ -6,6 +6,7 @@ from rest_framework import serializers
 from .services import (
     ensure_primary_email_address,
     is_email_verified,
+    resolve_google_identity,
     send_verification_email,
     user_for_password_reset_key,
 )
@@ -50,14 +51,35 @@ class RegisterSerializer(serializers.ModelSerializer):
 
 class UserSerializer(serializers.ModelSerializer):
     email_verified = serializers.SerializerMethodField()
+    deletion_scheduled_for = serializers.SerializerMethodField()
 
     class Meta:
         model = User
-        fields = ("id", "username", "email", "first_name", "last_name", "email_verified")
+        fields = (
+            "id",
+            "username",
+            "email",
+            "first_name",
+            "last_name",
+            "email_verified",
+            "deletion_scheduled_for",
+        )
         read_only_fields = fields
 
     def get_email_verified(self, obj):
         return is_email_verified(obj)
+
+    def get_deletion_scheduled_for(self, obj):
+        """When this account is due to be deleted, or null.
+
+        Carried on the profile because `/auth/me/` is one of the few routes a
+        scheduled account may still reach, so the client learns it on the first
+        request of every page rather than by having something else refused.
+        """
+        from .deletion import pending_request_for
+
+        pending = pending_request_for(obj)
+        return pending.scheduled_for if pending else None
 
 
 class ProfileUpdateSerializer(serializers.ModelSerializer):
@@ -133,3 +155,42 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
         # key is already available for the similarity and common-password checks.
         validate_password(value, self.reset_user)
         return value
+
+
+class AccountDeletionRequestSerializer(serializers.Serializer):
+    """Re-authentication for the one action that cannot be undone.
+
+    A password account proves itself with its password. A Google-only account
+    has no usable one, so it proves itself the way it signed in.
+    """
+
+    current_password = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    credential = serializers.CharField(write_only=True, required=False, allow_blank=True)
+
+    def validate(self, attrs):
+        user = self.context["request"].user
+
+        if user.has_usable_password():
+            password = attrs.get("current_password") or ""
+            if not user.check_password(password):
+                raise serializers.ValidationError(
+                    {"current_password": ["Does not match your current password."]}
+                )
+            return attrs
+
+        credential = attrs.get("credential") or ""
+        if not credential:
+            raise serializers.ValidationError(
+                {"credential": ["Sign in with Google again to confirm."]}
+            )
+        try:
+            claims = resolve_google_identity(self.context["request"], credential)
+        except ValueError as exc:
+            raise serializers.ValidationError(
+                {"credential": ["That Google sign-in could not be verified."]}
+            ) from exc
+        if (claims.get("email") or "").lower() != (user.email or "").lower():
+            raise serializers.ValidationError(
+                {"credential": ["That Google account is not this account."]}
+            )
+        return attrs

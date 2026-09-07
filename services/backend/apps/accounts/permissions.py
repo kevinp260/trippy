@@ -17,3 +17,4 @@ class HasVerifiedEmailOrVerificationDisabled(BasePermission):
             return True
 
         raise EmailVerificationRequired(email=request.user.email)
+

@@ -2,6 +2,8 @@ from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 
 from apps.common.models import UUIDTimeStampedModel
 
@@ -306,3 +308,11 @@ class TripDestination(UUIDTimeStampedModel):
 
     def __str__(self) -> str:
         return self.label
+
+
+@receiver(post_delete, sender=Trip)
+def enqueue_cover_image(sender, instance, **kwargs):
+    """Cover images were orphaned in storage on every trip delete."""
+    from apps.accounts.storage_cleanup import enqueue_file
+
+    enqueue_file(instance.cover_image)
