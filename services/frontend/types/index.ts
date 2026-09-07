@@ -42,6 +42,8 @@ export interface User {
   first_name: string;
   last_name: string;
   email_verified: boolean;
+  /** Set while the account is inside its deletion window; null otherwise. */
+  deletion_scheduled_for: string | null;
 }
 
 export interface AuthTokens {
@@ -567,4 +569,28 @@ export interface NotificationSettings {
 export interface VapidKeyResponse {
   public_key: string;
   configured: boolean;
+}
+
+
+/** What deleting this account would do, named trip by trip. */
+export interface AccountDeletionImpact {
+  trips_transferred: { id: string; title: string; successor: string }[];
+  trips_deleted: { id: string; title: string; shared_with: number }[];
+  memberships: number;
+  media_count: number;
+  media_bytes: number;
+}
+
+export interface AccountDeletionState {
+  pending: boolean;
+  scheduled_for: string | null;
+  impact: AccountDeletionImpact;
+}
+
+export interface AccountExportState {
+  id?: string;
+  status: "pending" | "processing" | "ready" | "failed" | null;
+  size_bytes?: number;
+  expires_at?: string;
+  created_at?: string;
 }

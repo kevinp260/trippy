@@ -68,6 +68,24 @@ if REMINDER_POLL_SECONDS <= 0:
 if REMINDER_MAX_LATENESS_SECONDS <= 0:
     raise ValueError("REMINDER_MAX_LATENESS_SECONDS must be greater than zero.")
 
+# Account deletion is irreversible, so it waits. Nothing is destroyed until the
+# window closes, and signing in during it cancels the whole thing.
+ACCOUNT_DELETION_WINDOW_DAYS = int(os.getenv("ACCOUNT_DELETION_WINDOW_DAYS", "30"))
+ACCOUNT_EXPORT_TTL_DAYS = int(os.getenv("ACCOUNT_EXPORT_TTL_DAYS", "7"))
+ACCOUNT_JOB_POLL_SECONDS = float(os.getenv("ACCOUNT_JOB_POLL_SECONDS", "30"))
+ACCOUNT_JOB_STALE_SECONDS = int(os.getenv("ACCOUNT_JOB_STALE_SECONDS", str(30 * 60)))
+ACCOUNT_JOB_MAX_ATTEMPTS = int(os.getenv("ACCOUNT_JOB_MAX_ATTEMPTS", "5"))
+if ACCOUNT_DELETION_WINDOW_DAYS < 0:
+    raise ValueError("ACCOUNT_DELETION_WINDOW_DAYS must not be negative.")
+if ACCOUNT_EXPORT_TTL_DAYS <= 0:
+    raise ValueError("ACCOUNT_EXPORT_TTL_DAYS must be greater than zero.")
+if ACCOUNT_JOB_POLL_SECONDS <= 0:
+    raise ValueError("ACCOUNT_JOB_POLL_SECONDS must be greater than zero.")
+if ACCOUNT_JOB_STALE_SECONDS <= 0:
+    raise ValueError("ACCOUNT_JOB_STALE_SECONDS must be greater than zero.")
+if ACCOUNT_JOB_MAX_ATTEMPTS <= 0:
+    raise ValueError("ACCOUNT_JOB_MAX_ATTEMPTS must be greater than zero.")
+
 GIGABYTE = 1024 ** 3
 
 # Storage plans.
@@ -316,7 +334,7 @@ LOGGING = {
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "apps.accounts.authentication.DeletionAwareJWTAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",

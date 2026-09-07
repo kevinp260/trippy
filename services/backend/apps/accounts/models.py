@@ -1,5 +1,8 @@
+from datetime import timedelta
+
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 from apps.common.models import UUIDTimeStampedModel
 
@@ -57,3 +60,123 @@ class UserPlan(UUIDTimeStampedModel):
 
     def __str__(self) -> str:
         return f"{self.user} - {self.plan}"
+
+
+def default_deletion_schedule():
+    return timezone.now() + timedelta(days=settings.ACCOUNT_DELETION_WINDOW_DAYS)
+
+
+def default_export_expiry():
+    return timezone.now() + timedelta(days=settings.ACCOUNT_EXPORT_TTL_DAYS)
+
+
+class AccountDeletionRequest(UUIDTimeStampedModel):
+    """A standing intention to delete an account, and the window before it happens.
+
+    Deletion is the one action here that cannot be undone, so it is scheduled
+    rather than performed. Until `scheduled_for` passes, nothing has been
+    destroyed and cancelling is a row delete.
+
+    One per user: asking twice is the same request, not a second one.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        PROCESSING = "processing", "Processing"
+        COMPLETED = "completed", "Completed"
+        FAILED = "failed", "Failed"
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="deletion_request",
+    )
+    status = models.CharField(
+        max_length=16,
+        choices=Status.choices,
+        default=Status.PENDING,
+    )
+    scheduled_for = models.DateTimeField(default=default_deletion_schedule)
+    started_at = models.DateTimeField(blank=True, null=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    error = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ("scheduled_for",)
+        indexes = [
+            models.Index(
+                fields=("status", "scheduled_for"),
+                name="accounts_deletion_due_idx",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user} - {self.status}"
+
+
+class AccountExport(UUIDTimeStampedModel):
+    """Everything a person can take with them, built once and handed over.
+
+    Assembled by the worker rather than served inline: a full archive includes
+    every photo, which is gigabytes on a paid plan and not something a request
+    can hold open.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        PROCESSING = "processing", "Processing"
+        READY = "ready", "Ready"
+        FAILED = "failed", "Failed"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="account_exports",
+    )
+    status = models.CharField(
+        max_length=16,
+        choices=Status.choices,
+        default=Status.PENDING,
+    )
+    file = models.FileField(upload_to="exports/", max_length=255, blank=True)
+    size_bytes = models.PositiveBigIntegerField(default=0)
+    expires_at = models.DateTimeField(default=default_export_expiry)
+    started_at = models.DateTimeField(blank=True, null=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    error = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ("-created_at",)
+        indexes = [
+            models.Index(fields=("status", "created_at"), name="accounts_export_q_idx")
+        ]
+
+    def __str__(self) -> str:
+        return f"Export for {self.user} - {self.status}"
+
+
+class PendingStorageObject(UUIDTimeStampedModel):
+    """A stored file whose database row has gone but whose bytes have not.
+
+    Deliberately has no foreign key to anything. It records work that must
+    outlive the asset, the trip and the account it belonged to — a row pointing
+    at the user would be cascaded away by the very deletion it exists to
+    finish.
+
+    Deleting a key that is already absent is a no-op, so retrying is safe by
+    construction and the worker never has to know whether it got there before.
+    """
+
+    storage_key = models.CharField(max_length=512)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    started_at = models.DateTimeField(blank=True, null=True)
+    last_error = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ("created_at",)
+        indexes = [
+            models.Index(fields=("started_at",), name="accounts_storage_swp_idx")
+        ]
+
+    def __str__(self) -> str:
+        return self.storage_key

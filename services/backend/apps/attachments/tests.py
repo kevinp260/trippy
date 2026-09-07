@@ -15,8 +15,22 @@ from apps.timeline.models import TimelineItem
 from apps.sharing.models import TripMembership
 from apps.trips.models import Place, Trip, TripPlace
 
+from apps.accounts.jobs import process_next_account_job
+
 from .models import MediaAsset, TimelineItemAttachment
 from .processing import process_next_media
+
+
+def drain_storage_queue():
+    """Stored files are removed by the account worker, not by the delete itself.
+
+    Deleting a row queues its object and returns; a cascade of thousands would
+    otherwise make a storage call per row inside one transaction, and lose them
+    all if the worker died. Tests that assert the bytes are gone have to let
+    the sweeper run.
+    """
+    while process_next_account_job():
+        pass
 
 
 User = get_user_model()
@@ -99,7 +113,7 @@ def test_attachment_download_enforces_owner_permissions():
 
 
 @pytest.mark.django_db
-def test_trip_media_upload_list_download_and_delete_are_private(tmp_path):
+def test_trip_media_upload_list_download_and_delete_are_private(tmp_path, django_capture_on_commit_callbacks):
     owner = User.objects.create_user(username="media-owner", password="Password123!")
     reader = User.objects.create_user(username="media-reader", password="Password123!")
     outsider = User.objects.create_user(username="media-outsider", password="Password123!")
@@ -157,10 +171,12 @@ def test_trip_media_upload_list_download_and_delete_are_private(tmp_path):
         assert owner_download["Cache-Control"] == "private, no-store"
 
         stored_path = MediaAsset.objects.get(id=media_id).file.path
-        delete_response = auth_client(owner).delete(f"/api/v1/media/{media_id}/")
+        with django_capture_on_commit_callbacks(execute=True):
+            delete_response = auth_client(owner).delete(f"/api/v1/media/{media_id}/")
 
         assert delete_response.status_code == 204
         assert not MediaAsset.objects.filter(id=media_id).exists()
+        drain_storage_queue()
         assert not Path(stored_path).exists()
 
 
@@ -248,7 +264,7 @@ def test_photo_upload_is_stored_exactly_as_sent(tmp_path):
         },
     }
 )
-def test_media_upload_download_and_delete_do_not_require_a_local_path():
+def test_media_upload_download_and_delete_do_not_require_a_local_path(django_capture_on_commit_callbacks):
     owner = User.objects.create_user(
         username="storage-independent-owner",
         password="Password123!",
@@ -279,9 +295,11 @@ def test_media_upload_download_and_delete_do_not_require_a_local_path():
         downloaded_image.verify()
     assert download_response["Content-Type"] == media.content_type
 
-    delete_response = auth_client(owner).delete(f"/api/v1/media/{media_id}/")
+    with django_capture_on_commit_callbacks(execute=True):
+        delete_response = auth_client(owner).delete(f"/api/v1/media/{media_id}/")
 
     assert delete_response.status_code == 204
+    drain_storage_queue()
     assert not default_storage.exists(stored_name)
 
 

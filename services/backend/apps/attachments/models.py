@@ -153,6 +153,18 @@ class MediaAsset(UUIDTimeStampedModel):
 
 
 @receiver(post_delete, sender=MediaAsset)
-def delete_media_file(sender, instance, **kwargs):
-    if instance.file:
-        instance.file.delete(save=False)
+@receiver(post_delete, sender=TimelineItemAttachment)
+def enqueue_stored_file(sender, instance, **kwargs):
+    """Queue the file rather than delete it here.
+
+    Deleting inline is fine for one row and hopeless for a cascade: an account
+    deletion takes thousands of rows in one transaction, and a storage call per
+    row inside it is both slow and unresumable. The queue survives a crash;
+    an inline call does not.
+
+    `TimelineItemAttachment` was not covered at all before this, so tickets and
+    passport copies were left in storage after their trips were gone.
+    """
+    from apps.accounts.storage_cleanup import enqueue_file
+
+    enqueue_file(instance.file)

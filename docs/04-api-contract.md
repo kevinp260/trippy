@@ -21,6 +21,12 @@ POST /auth/password/reset/
 POST /auth/password/reset/confirm/
 POST /auth/resend-verification/
 GET  /auth/verify-email/{key}/
+GET  /auth/account/deletion/
+POST /auth/account/deletion/
+DELETE /auth/account/deletion/
+GET  /auth/account/export/
+POST /auth/account/export/
+GET  /auth/account/export/{id}/download/
 ```
 
 `POST /auth/google/` takes `{"credential": "<google id token>"}` from Google
@@ -35,6 +41,27 @@ with the same body, whether or not an account exists. `POST
 /auth/password/reset/confirm/` takes `{"key", "new_password"}`, where the key is
 the opaque value from the emailed link, and returns `204`. Both a password
 change and a password reset revoke every refresh token the account holds.
+
+`GET /auth/account/deletion/` returns whether a deletion is pending, when it is
+due, and an impact summary naming each owned trip that would be **transferred**
+to an editor and each that would be **deleted**. `POST` schedules it and needs
+re-authentication — `current_password`, or `credential` for an account that
+signs in with Google and has no usable password. It revokes every refresh token
+the account holds and returns a fresh pair, because the person has to stay
+signed in to be able to cancel. `DELETE` cancels.
+
+While a deletion is pending the account is locked: every authenticated endpoint
+returns `403` with `code: "account_scheduled_for_deletion"` except `/auth/me/`,
+`/auth/logout/`, `/auth/refresh/` and the account deletion and export routes.
+The check lives in the authentication class rather than a permission class,
+because most views set their own `permission_classes` and would drop a global
+one. `/auth/me/` carries `deletion_scheduled_for` so a client learns the state
+on its first request rather than by having something else refused.
+
+`POST /auth/account/export/` queues a full archive — a JSON document plus every
+media file and attachment — built by the account worker. `GET` reports its
+status; the download streams the zip once it is `ready`. Exports expire after
+`ACCOUNT_EXPORT_TTL_DAYS` and are swept along with their files.
 
 Email verification is mandatory when `REQUIRE_VERIFIED_EMAIL` is on: login
 returns `403` with `code: "email_verification_required"`, and every other
