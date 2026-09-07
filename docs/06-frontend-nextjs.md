@@ -25,6 +25,8 @@ services/frontend/
     trips/[tripId]/timeline/new/page.tsx
     trips/[tripId]/timeline/[itemId]/page.tsx
     share/[token]/page.tsx
+    privacy/page.tsx
+    terms/page.tsx
   components/
     layout/
     timeline/
@@ -59,7 +61,9 @@ services/frontend/
 - `/trips/[tripId]/print` — print-friendly itinerary.
 - `/trips/[tripId]/sharing` — owner-managed sharing.
 - `/share/[token]` — invite acceptance flow.
-- `/profile` — account details, username, and password.
+- `/profile` — account details, username, password, reminders, data export, and account deletion.
+- `/privacy` — Privacy Policy. Public, no auth guard. Rendered from `content/legal/PRIVACY_POLICY.md`.
+- `/terms` — Terms of Service. Public, no auth guard. Rendered from `content/legal/TERMS_OF_SERVICE.md`.
 - `/design-system` — development-only component catalog.
 - Do not add versioned product route trees; the upgrade has been merged into the primary route tree.
 

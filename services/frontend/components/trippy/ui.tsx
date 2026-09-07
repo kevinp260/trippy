@@ -24,10 +24,12 @@ import {
   Navigation,
   Plane,
   Plus,
+  Scale,
   Search,
   UserRound,
   Settings,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
   Ticket,
   TrainFront,
@@ -186,6 +188,17 @@ function ProfileMenu({ initials, name, compact = false }: { initials: string; na
         <Link className={styles.profileMenuItem} href="/profile" onClick={close}>
           <UserRound aria-hidden="true" size={15} />
           Profile
+        </Link>
+        {/* The only route to the legal pages from inside the app. Signed-out
+            visitors have the landing footer; signed-in ones had nothing but the
+            profile page. */}
+        <Link className={styles.profileMenuItem} href="/privacy" onClick={close}>
+          <ShieldCheck aria-hidden="true" size={15} />
+          Privacy Policy
+        </Link>
+        <Link className={styles.profileMenuItem} href="/terms" onClick={close}>
+          <Scale aria-hidden="true" size={15} />
+          Terms of Service
         </Link>
         <button className={styles.profileMenuItem} onClick={() => void handleLogout()} type="button">
           <LogOut aria-hidden="true" size={15} />
