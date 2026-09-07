@@ -168,7 +168,7 @@ Trippy runs on infrastructure operated by other companies. We do not name them i
 **Providers that hold your data on our behalf.** These process it under our instructions and for no purpose of their own:
 
 - **Hosting and database.** Everything you store in Trippy: your account, trips, timeline, places and the text you write.
-- **Private object storage.** Your photos and videos, and the documents you attach to timeline items — tickets, bookings, and passport copies if you upload them. Files are stored privately and served through links that expire.
+- **Private object storage.** Your photos and videos, and the documents you attach to timeline items — tickets, bookings, and passport copies if you upload them. Files are stored privately and served through links that expire. Our encrypted database backups are kept here too, which means this provider also holds a copy of everything under "Hosting and database" above, for the 14 days described in section 12.
 - **Email delivery.** Your email address and the contents of the messages we send you: verification, password resets, and similar.
 
 **Providers that receive data because your browser contacts them directly.** These are the ones worth knowing about, because your device speaks to them rather than us relaying on your behalf:

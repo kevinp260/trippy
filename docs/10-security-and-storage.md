@@ -155,23 +155,72 @@ all user-owned stored objects:
 ## Database backups
 
 The `db_backup` service in `compose.staging.yml` and `compose.prod.yml` runs
-`config/backup/pg-backup.sh`: a `pg_dump` every 24 hours into its own volume,
-and a prune of anything older than **14 days**.
+`config/backup/pg-backup.sh` from its own small image (`config/backup/`, which
+is `postgres:17-alpine` plus `aws-cli`). Every 24 hours it dumps the database to
+a local volume, copies it to object storage, and prunes **both** copies at **14
+days**.
 
 Fourteen days is stated publicly in Privacy Policy section 12, so the number in
 the script and the number in the document move together. `AGENTS.md` has the
 rule.
 
-Two things about the script are deliberate:
+Four things about the script are deliberate:
 
-- A dump is written under `.partial` and moved into place only on success, so a
-  dump killed halfway through never leaves a file that looks restorable.
+- `pg_dump` compresses the file itself instead of being piped into `gzip`.
+  Through a pipe the shell reports `gzip`'s exit status, not `pg_dump`'s, so a
+  database that refused the connection still looked like a success and left a
+  twenty-byte file that promoted straight to a backup.
+- The file is then read back and checked for a dump header before being named as
+  a backup. `pg_dump` can exit 0 having written a truncated file if the
+  connection drops late, and a compressed empty file is a perfectly valid gzip.
+- Age comes from the timestamp in the filename, not from S3's `LastModified`,
+  which a re-upload would refresh and quietly extend the retention period.
+  Objects under the prefix that this script did not write are left alone.
 - Pruning is by age and runs even when the dump failed. Keeping the last backup
   alive until a new one succeeds would hold personal data past the period the
   policy promises, and a retention promise that bends whenever something breaks
   is not a promise. The cost is that dumps failing for fourteen days leaves
   nothing to restore from — which is why failures are logged at `ERROR` and why
   the restore test below matters.
+
+### Where they go
+
+`BACKUP_S3_BUCKET` if set, otherwise `AWS_STORAGE_BUCKET_NAME` — the media
+bucket — under the `backups/` prefix. With no bucket configured the service
+still runs and keeps local dumps only, which is what staging does until it has a
+bucket of its own.
+
+Sharing the media bucket was chosen deliberately. It buys off-host durability
+for one configuration change, and it costs blast radius: the backend already
+holds credentials for that bucket, and a dump holds every account's data. Two
+settings keep the two apart, and **both need checking on the server**:
+
+- **`AWS_LOCATION` must be set** (the template uses `media`). It is optional in
+  `config/storage.py`, and left empty the application's storage covers the whole
+  bucket — including `backups/`.
+- **`BACKUP_AWS_ACCESS_KEY_ID` / `BACKUP_AWS_SECRET_ACCESS_KEY` should be their
+  own key**, ideally write-only and scoped to `backups/`. Left empty the job
+  reuses the media credentials, which works but means one leaked key exposes
+  both. The application never needs to read a backup, so the stronger fence is
+  an explicit deny on the application's own identity:
+
+```json
+{
+  "Effect": "Deny",
+  "Action": "s3:*",
+  "Resource": "arn:aws:s3:::<bucket>/backups/*"
+}
+```
+
+Set an S3 lifecycle rule expiring `backups/` at 14 days as well. The script
+prunes, but a rule on the bucket keeps the promise even if the service is not
+running.
+
+`BACKUP_S3_SSE` defaults to `AES256`. Real S3 supports that natively; some
+S3-compatible providers want KMS configured first and will reject the upload
+with `NotImplemented`. The job logs the failure and keeps the local copy rather
+than retrying without encryption — if your provider refuses it, turn on
+bucket-default encryption and set `BACKUP_S3_SSE=` empty.
 
 **There is no alerting on any of this.** Nothing tells you that dumps have
 stopped. Until there is, check the service periodically:
@@ -182,10 +231,11 @@ docker compose -f compose.prod.yml logs --tail 20 db_backup
 
 ### Restore test
 
-Verified against the dev database on 8 September 2026: a dump restored into an
-empty PostgreSQL 17 with no errors, giving 41 tables and matching row counts.
-Repeat it against a real backup before relying on it, and after any PostgreSQL
-major-version change:
+Verified against the dev database on 8 September 2026, both from the local
+volume and by downloading the uploaded object back out of a bucket: each
+restored into an empty PostgreSQL 17 with no errors, giving 41 tables and
+matching row counts. Repeat it against a real backup before relying on it, and
+after any PostgreSQL major-version change:
 
 ```sh
 docker run -d --name restore_check -e POSTGRES_PASSWORD=x -e POSTGRES_DB=check \
@@ -196,14 +246,17 @@ docker exec restore_check psql -U postgres -d check -c 'select count(*) from tri
 docker rm -f restore_check
 ```
 
+Test the stored copy too, not only the local one — that is the copy that matters
+when the host is gone. `aws s3 cp s3://<bucket>/backups/<name> .` and restore
+that file the same way.
+
 ### Not covered
 
-- **Media.** Photos, videos and attachments live in the backend media volume and
-  are not backed up. The database would restore with rows pointing at files that
-  are gone. S3 storage with versioning is the intended answer; until then, media
-  is the gap.
-- **Off-host copies.** Backups sit on the same host as the database, so they
-  survive a bad migration or an accidental delete but not the loss of the host.
+- **Media.** Photos, videos and attachments are not backed up by this job. With
+  `USE_S3_STORAGE` on they live in the bucket, so they survive losing the host,
+  but nothing protects them from deletion or overwrite. Turn on bucket
+  versioning with its own lifecycle rule; that is the media half of this.
+- **Alerting.** Nothing tells you dumps or uploads have stopped.
 
 ## Log retention
 

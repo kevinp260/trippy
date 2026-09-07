@@ -76,6 +76,7 @@ The Trippy upgrade has been merged into the primary product routes. Do not creat
 - Database deletion is not complete while applicable personal files remain in active object/local storage.
 - Retention periods stated in the legal pages must be enforced by something in this repository, not by intention. Log retention lives in `config/logrotate/`, backup rotation in `config/backup/pg-backup.sh`; change either number and the Privacy Policy section 12 changes in the same commit, with its version bumped.
 - Backups are pruned strictly by age even when a dump has failed. Do not add a rule that keeps the last backup alive indefinitely: it would hold personal data past the period the policy promises.
+- Database backups share the media bucket under a `backups/` prefix. `AWS_LOCATION` must stay set, or the application's own storage covers that prefix too; keep the backup job's credentials separate from the application's where possible. Never let a failed encrypted upload retry unencrypted.
 - Account deletion implementation is a separate task from publishing legal pages unless the user explicitly combines the scopes.
 
 ## Definition of done

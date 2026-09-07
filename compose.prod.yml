@@ -25,19 +25,20 @@ services:
       - trippy_prod
 
   db_backup:
-    # Dumps the database nightly and prunes anything older than 14 days, which
-    # is the period the Privacy Policy states. A plain postgres image because it
-    # needs pg_dump and nothing else, and because it has to keep working when
-    # the application does not.
-    image: postgres:17-alpine
+    # Dumps the database nightly, copies it to object storage, and prunes both
+    # copies at 14 days — the period the Privacy Policy states. Its own small
+    # image rather than the backend's: it has to keep working when the
+    # application does not, so it shares none of its dependencies.
+    build:
+      context: ./config/backup
+      dockerfile: Dockerfile
+    image: ${TRIPPY_BACKUP_IMAGE:-trippy-backup:prod}
     container_name: trippy_prod_db_backup
     restart: unless-stopped
     env_file:
       - ./.env.prod
     volumes:
       - trippy_prod_db_backups:/backups
-      - ./config/backup/pg-backup.sh:/usr/local/bin/pg-backup.sh:ro
-    entrypoint: ["/bin/sh", "/usr/local/bin/pg-backup.sh"]
     depends_on:
       db:
         condition: service_healthy
