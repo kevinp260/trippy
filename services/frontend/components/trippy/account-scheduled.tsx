@@ -17,7 +17,7 @@ import styles from "./styles.module.css";
  * by the server, so there is nothing to show even if this rendered it.
  */
 export function AccountScheduled({ scheduledFor }: { scheduledFor: string }) {
-  const { logout, refreshProfile } = useAuth();
+  const { logout } = useAuth();
   const [restoring, setRestoring] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -26,7 +26,10 @@ export function AccountScheduled({ scheduledFor }: { scheduledFor: string }) {
     setError(null);
     try {
       await fetch("/api/auth/account/deletion", { method: "DELETE" });
-      await refreshProfile();
+      // Reloaded rather than refreshed, for the reason given in `LegalGate`:
+      // the page underneath mounted while the server was refusing it and is
+      // holding that error, so a soft transition reveals a failure screen.
+      window.location.reload();
     } catch (restoreError) {
       setError(formatRequestError(restoreError, "Unable to restore your account."));
       setRestoring(false);

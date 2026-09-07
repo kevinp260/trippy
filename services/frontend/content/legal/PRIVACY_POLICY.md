@@ -1,13 +1,15 @@
 # Trippy Privacy Policy
 
-**Effective date:** 6 September 2026  
-**Last updated:** 6 September 2026
+**Effective date:** 7 September 2026  
+**Last updated:** 7 September 2026
 
-> **Publication blocker:** Replace every bracketed field before publishing this policy. In particular, identify the legal operator/controller, contact details, hosting region, object-storage provider, email provider, and any required EEA representative.
+> **Publication blocker:** Two bracketed fields remain in section 12, and both need an operational fact rather than a drafting decision: how long production logs are kept, and how often backups rotate. Set the infrastructure to a definite period, then write that period here.
 
 ## 1. Who we are
 
-Trippy is a personal trip-management and travel-memory service operated from Albania by **[CONTROLLER NAME — REQUIRED BEFORE PUBLICATION]** ("Trippy", "we", "us", or "our").
+Trippy is an independent project, currently in **open beta**, built and run from Albania by an individual developer rather than by a company. That person determines what Trippy does with personal data and is therefore the **data controller** for everything described in this policy. They can be reached at **info@kvn.onl**, which is the only address you need. If Trippy is ever incorporated, this section will name the company and this policy will be updated before that happens.
+
+In this policy, "Trippy", "we", "us" and "our" all mean that developer acting as controller.
 
 For anything at all — privacy questions, exercising your data-protection rights, or support — write to **info@kvn.onl**. It is the only address you need.
 
@@ -29,7 +31,8 @@ When you create or use an account, we may process:
 - password hash and authentication/security records;
 - email-verification status;
 - account creation and update timestamps;
-- account/storage-plan information and limits.
+- account/storage-plan information and limits;
+- which version of these documents you agreed to, and when. We keep the earlier entries as well as the current one, so the record shows what you were shown at the time.
 
 We do not store your password in plain text.
 
@@ -312,9 +315,11 @@ Timeline calculations, time gaps, weather display and map/location features are 
 
 ## 16. Changes to this policy
 
-We may update this Privacy Policy when the service, providers, legal requirements or data practices change. We will update the "Last updated" date and, where a change materially affects your rights or how we use personal data, provide additional notice where required.
+We may update this Privacy Policy when the service, providers, legal requirements or data practices change. We will update the "Last updated" date.
+
+When the policy changes, Trippy shows you a notice in the app the next time you open it, with a link to the new version. This is a notice rather than a request: a privacy policy describes what we do, so there is nothing here for you to agree to, and dismissing the notice does not sign anything away. It records only that you were shown it, which is what stops it appearing again.
 
 ## 17. Contact
 
-**Controller:** [CONTROLLER NAME — REQUIRED BEFORE PUBLICATION], Albania  
+**Controller:** the independent developer who operates Trippy, Albania (open beta; see section 1)  
 **Everything, including privacy requests:** info@kvn.onl

@@ -1435,21 +1435,36 @@ textarea {
   border-bottom-color: var(--l-live);
 }
 
-/* Quieter than the footnote below it: this is where to read the terms, not a
-   step in signing up. */
-.landing-auth-legal {
-  margin: 12px 0 0;
-  color: var(--l-muted);
-  font-size: 0.8rem;
+/* The one step in signing up that is a decision rather than a detail, so it
+   sits directly above the button it releases and reads at body size. */
+.landing-auth-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 2px 0 0;
+  color: var(--l-ink);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  cursor: pointer;
 }
 
-.landing-auth-legal a {
+.landing-auth-consent input {
+  flex: none;
+  /* Nudged down to sit on the first line's baseline rather than its box top. */
+  margin-top: 2px;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--l-live);
+  cursor: pointer;
+}
+
+.landing-auth-consent a {
   color: var(--l-live);
   text-decoration: none;
   border-bottom: 1px solid rgba(8, 111, 156, 0.32);
 }
 
-.landing-auth-legal a:hover {
+.landing-auth-consent a:hover {
   border-bottom-color: var(--l-live);
 }
 

@@ -57,6 +57,13 @@ The Trippy upgrade has been merged into the primary product routes. Do not creat
 - Public Privacy Policy and Terms of Service pages must remain accessible without authentication.
 - Legal pages must describe actual application behavior and configured providers; never invent controller identity, retention periods, hosting regions, subprocessors, or transfer mechanisms.
 - Treat privacy-copy changes as product changes: when data collection, sharing, storage, map/provider integrations, authentication, notifications, analytics, advertising, billing, or retention behavior changes, review the Privacy Policy and Terms.
+- A change that makes either document wrong is not finished until the document is right. In the same change, edit the Markdown in `services/frontend/content/legal/`, bump that document's `version` in `settings.LEGAL_DOCUMENTS` and its "Last updated" line to match, and say in the commit message what behavior moved and which section now describes it.
+- The version in `settings.LEGAL_DOCUMENTS` is what acceptance is recorded against, so bumping it is what asks people to accept again. Never edit the wording without bumping it — that leaves everyone holding an acceptance of text they were never shown. Never bump it without editing the wording either: it interrupts every user to re-agree to a document that did not change.
+- Bump a version for a change of substance, not for a typo or a reformat. Interrupting every user teaches them to click through without reading, which is the thing acceptance exists to avoid.
+- The Terms block until accepted; the Privacy Policy is shown as a notice. Do not make the Privacy Policy blocking: it is a description of what Trippy does, not a bargain, and asking people to "accept" it both misdescribes it and implies a consent Trippy does not rely on.
+- Whatever the acceptance state, an account can always read its own profile, export its data, delete itself and sign out. Never put those behind an acceptance.
+- Do not backfill acceptance rows, and do not default `accept_terms` to true. A record that somebody agreed when nobody asked them is worse than no record.
+- Legal documents may state only what the code actually does. Before writing a claim about deletion timing, sharing, retention or providers, read the code that implements it.
 - Google Maps/Places integrations must keep the required Google terms/privacy references and attribution behavior.
 - Do not describe the Privacy Policy as blanket user consent. Consent must be requested separately when a feature legally depends on consent.
 - Account deletion must never be implemented as a bare `User.delete()` call.

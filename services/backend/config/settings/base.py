@@ -86,6 +86,34 @@ if ACCOUNT_JOB_STALE_SECONDS <= 0:
 if ACCOUNT_JOB_MAX_ATTEMPTS <= 0:
     raise ValueError("ACCOUNT_JOB_MAX_ATTEMPTS must be greater than zero.")
 
+# The legal documents and the version of each currently in force.
+#
+# A constant rather than an environment variable, deliberately. A version
+# identifies one exact wording; a deployment that could set it independently of
+# the text would be recording that somebody agreed to something nobody can
+# produce. It is bumped by hand in the same commit that edits the Markdown in
+# services/frontend/content/legal/, which is what `AGENTS.md` requires.
+#
+# `blocking` is the difference between a contract and a notice. Using Trippy is
+# conditional on the Terms, so an unaccepted version stops the app until it is
+# accepted. A privacy policy is told, not agreed to — asking someone to "accept"
+# it would misdescribe what it is, and would also imply a consent that Trippy
+# does not rely on. It is shown, and acknowledging it dismisses it.
+LEGAL_DOCUMENTS = {
+    "terms": {
+        "label": "Terms of Service",
+        "version": "2026-09-07",
+        "path": "/terms",
+        "blocking": True,
+    },
+    "privacy": {
+        "label": "Privacy Policy",
+        "version": "2026-09-07",
+        "path": "/privacy",
+        "blocking": False,
+    },
+}
+
 GIGABYTE = 1024 ** 3
 
 # Storage plans.
@@ -334,7 +362,7 @@ LOGGING = {
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "apps.accounts.authentication.DeletionAwareJWTAuthentication",
+        "apps.accounts.authentication.AccountStateJWTAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",

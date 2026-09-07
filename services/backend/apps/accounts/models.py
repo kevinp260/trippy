@@ -180,3 +180,57 @@ class PendingStorageObject(UUIDTimeStampedModel):
 
     def __str__(self) -> str:
         return self.storage_key
+
+
+class LegalAcceptance(UUIDTimeStampedModel):
+    """One person agreeing to one version of one document, on one date.
+
+    A log rather than a pair of columns on the user. Two columns would answer
+    "what are they on now", which is all the app needs; a log also answers "what
+    did they agree to, and when", which is the question that gets asked when
+    somebody disputes a term. Keeping the superseded rows costs almost nothing —
+    a handful per account for the life of the account.
+
+    It cascades with the user, so an erased account takes its record of
+    agreement with it. That is the right way round: the proof exists to defend a
+    relationship, and there is no relationship left to defend.
+    """
+
+    class Document(models.TextChoices):
+        TERMS = "terms", "Terms of Service"
+        PRIVACY = "privacy", "Privacy Policy"
+
+    class Source(models.TextChoices):
+        REGISTRATION = "registration", "Registration"
+        GOOGLE = "google", "Google sign-in"
+        UPDATE = "update", "Accepted an update"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="legal_acceptances",
+    )
+    document = models.CharField(max_length=16, choices=Document.choices)
+    version = models.CharField(max_length=32)
+    source = models.CharField(max_length=16, choices=Source.choices)
+    accepted_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ("-accepted_at",)
+        constraints = [
+            # Accepting the same version twice is the same acceptance, not a
+            # second one, so a double submit is a no-op rather than a duplicate.
+            models.UniqueConstraint(
+                fields=("user", "document", "version"),
+                name="accounts_legal_once_per_version",
+            )
+        ]
+        indexes = [
+            models.Index(
+                fields=("user", "document", "version"),
+                name="accounts_legal_lookup_idx",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user} accepted {self.document} {self.version}"
