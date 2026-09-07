@@ -8,7 +8,7 @@ from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 
-from .models import UserPlan
+from .models import LegalAcceptance, UserPlan
 from .storage import account_allowance_bytes, account_used_bytes, format_bytes
 
 
@@ -68,3 +68,26 @@ class UserAdmin(DjangoUserAdmin):
 
 admin.site.unregister(User)
 admin.site.register(User, UserAdmin)
+
+
+@admin.register(LegalAcceptance)
+class LegalAcceptanceAdmin(admin.ModelAdmin):
+    """Read-only, because the record is only worth having if nobody edits it.
+
+    This is the answer to "did they agree, and to which wording", so the admin
+    can look it up and can do nothing else to it.
+    """
+
+    list_display = ("user", "document", "version", "source", "accepted_at")
+    list_filter = ("document", "version", "source")
+    search_fields = ("user__username", "user__email")
+    date_hierarchy = "accepted_at"
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

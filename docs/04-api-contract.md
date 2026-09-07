@@ -21,6 +21,8 @@ POST /auth/password/reset/
 POST /auth/password/reset/confirm/
 POST /auth/resend-verification/
 GET  /auth/verify-email/{key}/
+GET  /auth/account/legal/
+POST /auth/account/legal/
 GET  /auth/account/deletion/
 POST /auth/account/deletion/
 DELETE /auth/account/deletion/
@@ -35,6 +37,27 @@ Identity Services and returns the same `{access, refresh}` pair as
 including its audience, and the sign-in is refused unless Google reports the
 address as verified. A Google identity for an address that already has an
 account is linked to it.
+
+`POST /auth/register/` requires `accept_terms: true`. The field is required
+rather than defaulted: a request that never mentions the Terms is exactly the
+account nobody could show agreement for. One tick records both documents — the
+Terms agreed to, the Privacy Policy acknowledged as read — and the server stamps
+the version from `settings.LEGAL_DOCUMENTS`, never taking it from the request.
+
+`GET /auth/account/legal/` returns `{outstanding, blocking}`: every document
+whose current version this account has not accepted, and the one that stops the
+app, or `null`. Each entry carries `document`, `label`, `version`, `path`,
+`blocking` and `seen_before` — the last being whether an earlier edition was
+agreed to, which is the difference between "read this" and "this has changed".
+`POST` takes `{"documents": ["terms", ...]}` and records agreement to their
+current versions; accepting twice is the same acceptance, not a second one.
+
+While a blocking document is outstanding, every authenticated endpoint returns
+`403` with `code: "legal_acceptance_required"` and the document in the body,
+except `/auth/me/`, `/auth/logout/`, `/auth/refresh/`, `/auth/account/legal/`
+and the deletion and export routes — agreeing to a new contract is never the
+price of leaving. Deletion is checked first and wins. `/auth/me/` carries
+`legal` for the same reason it carries `deletion_scheduled_for`.
 
 `POST /auth/password/reset/` takes `{"email": ...}` and always answers `200`
 with the same body, whether or not an account exists. `POST

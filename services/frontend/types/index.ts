@@ -44,6 +44,32 @@ export interface User {
   email_verified: boolean;
   /** Set while the account is inside its deletion window; null otherwise. */
   deletion_scheduled_for: string | null;
+  legal: LegalState;
+}
+
+/** A legal document, and the version of it currently in force. */
+export interface LegalDocumentState {
+  document: "terms" | "privacy";
+  label: string;
+  version: string;
+  path: string;
+  /**
+   * Whether using Trippy is conditional on this one. The Terms are; the
+   * Privacy Policy is a notice, so it is shown rather than enforced.
+   */
+  blocking: boolean;
+  /**
+   * Whether this account agreed to an earlier edition. The difference between
+   * "read this" and "this has changed", which only the server can tell.
+   */
+  seen_before: boolean;
+}
+
+export interface LegalState {
+  /** Everything this account is behind on, blocking or not. */
+  outstanding: LegalDocumentState[];
+  /** The one that stops the app, or null. */
+  blocking: LegalDocumentState | null;
 }
 
 export interface AuthTokens {

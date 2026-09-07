@@ -52,6 +52,9 @@ export function AuthLanding({
     email: "",
     password: "",
   });
+  // Deliberately not part of `registerForm`: it is a condition of submitting,
+  // not a field of the account, and it resets when the reader leaves the tab.
+  const [acceptTerms, setAcceptTerms] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(initialNotice);
   const [verificationLogin, setVerificationLogin] = useState<string | null>(null);
@@ -113,7 +116,7 @@ export function AuthLanding({
     setError(null);
 
     try {
-      const response = await register(registerForm);
+      const response = await register({ ...registerForm, accept_terms: acceptTerms });
       if (response.autoLoggedIn) {
         router.replace(nextPath);
         return;
@@ -350,18 +353,30 @@ export function AuthLanding({
                 </Field>
                 {notice ? <FormMessage tone="success">{notice}</FormMessage> : null}
                 {error ? <FormMessage>{error}</FormMessage> : null}
+                {/* A tick, recorded against the version of the documents in
+                    force at the moment it is made. The button waits for it
+                    rather than the sentence claiming agreement on the reader's
+                    behalf, which is a claim nothing could back up. */}
+                <label className="landing-auth-consent">
+                  <input
+                    checked={acceptTerms}
+                    onChange={(event) => setAcceptTerms(event.target.checked)}
+                    type="checkbox"
+                  />
+                  <span>
+                    I agree to the <Link href="/terms">Terms of Service</Link> and have read the{" "}
+                    <Link href="/privacy">Privacy Policy</Link>.
+                  </span>
+                </label>
                 <div className="landing-auth-actions">
-                  <button className="landing-button landing-button-primary" disabled={registerSubmitting} type="submit">
+                  <button
+                    className="landing-button landing-button-primary"
+                    disabled={registerSubmitting || !acceptTerms}
+                    type="submit"
+                  >
                     {registerSubmitting ? "Creating account..." : "Create account"}
                   </button>
                 </div>
-                {/* Linked, not asserted. Nothing here records that the terms
-                    were accepted, so claiming agreement by clicking would be a
-                    statement the backend cannot back up. */}
-                <p className="landing-auth-legal">
-                  Read the <Link href="/terms">Terms of Service</Link> and{" "}
-                  <Link href="/privacy">Privacy Policy</Link>.
-                </p>
               </form>
             )}
 

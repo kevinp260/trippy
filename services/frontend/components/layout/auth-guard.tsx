@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 import { AccountScheduled } from "../trippy/account-scheduled";
+import { LegalGate } from "../trippy/legal-acceptance";
 import { Shell } from "../trippy/ui";
 import { useAuth } from "./auth-provider";
 
@@ -55,6 +56,13 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   // everything else, so this is the whole app until they cancel or it happens.
   if (user?.deletion_scheduled_for) {
     return <AccountScheduled scheduledFor={user.deletion_scheduled_for} />;
+  }
+
+  // Owes agreement to something using Trippy is conditional on. Checked after
+  // deletion for the same reason the server checks it in that order: somebody
+  // on their way out is not asked to sign a new contract on the way.
+  if (user?.legal?.blocking) {
+    return <LegalGate document={user.legal.blocking} />;
   }
 
   return <>{children}</>;

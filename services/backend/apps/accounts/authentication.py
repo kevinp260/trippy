@@ -3,7 +3,7 @@ from django.db.models import Q
 from rest_framework import serializers
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
-from .exceptions import AccountScheduledForDeletion
+from .exceptions import AccountScheduledForDeletion, LegalAcceptanceRequired
 from .services import issue_auth_tokens, is_email_verified
 
 User = get_user_model()
@@ -22,9 +22,19 @@ DELETION_SAFE_ROUTES = frozenset(
     }
 )
 
+# What an account that owes an acceptance may still reach. Narrower than the
+# list above: it can read its own state, accept, or leave, and nothing else.
+# Deletion and export are on it because agreeing to a new contract must never be
+# the price of walking away from one.
+LEGAL_SAFE_ROUTES = DELETION_SAFE_ROUTES | {"account-legal"}
 
-class DeletionAwareJWTAuthentication(JWTAuthentication):
-    """Refuses an account that has asked to be deleted, outside a small allowlist.
+
+class AccountStateJWTAuthentication(JWTAuthentication):
+    """Refuses an account whose standing says it should not be using the app yet.
+
+    Two states qualify: it has asked to be deleted, or it owes agreement to a
+    document that using Trippy is conditional on. Each has its own allowlist of
+    what it may still reach.
 
     The check lives in authentication rather than in a permission class because
     a permission is not a choke point here: twenty-seven views set their own
@@ -43,14 +53,24 @@ class DeletionAwareJWTAuthentication(JWTAuthentication):
 
         user, _ = result
         match = getattr(request, "resolver_match", None)
-        if match is not None and match.url_name in DELETION_SAFE_ROUTES:
-            return result
+        url_name = match.url_name if match is not None else None
 
-        from .deletion import pending_request_for
+        # Deletion is checked first, and wins. Somebody on their way out is not
+        # asked to agree to a new contract on the way.
+        if url_name not in DELETION_SAFE_ROUTES:
+            from .deletion import pending_request_for
 
-        pending = pending_request_for(user)
-        if pending is not None:
-            raise AccountScheduledForDeletion(scheduled_for=pending.scheduled_for)
+            pending = pending_request_for(user)
+            if pending is not None:
+                raise AccountScheduledForDeletion(scheduled_for=pending.scheduled_for)
+
+        if url_name not in LEGAL_SAFE_ROUTES:
+            from .legal import blocking_document
+
+            outstanding = blocking_document(user)
+            if outstanding is not None:
+                raise LegalAcceptanceRequired(outstanding)
+
         return result
 
 

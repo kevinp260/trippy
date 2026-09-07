@@ -31,3 +31,18 @@ class AccountScheduledForDeletion(APIException):
             "code": self.default_code,
             "scheduled_for": scheduled_for,
         }
+
+
+class LegalAcceptanceRequired(APIException):
+    """A document that has to be agreed to has changed, or was never agreed to."""
+
+    status_code = 403
+    default_code = "legal_acceptance_required"
+
+    def __init__(self, document):
+        super().__init__("Accept the current terms to continue.")
+        self.detail = {
+            "detail": f"Accept the current {document['label']} to continue.",
+            "code": self.default_code,
+            "document": document,
+        }

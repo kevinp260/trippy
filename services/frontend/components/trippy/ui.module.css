@@ -2256,3 +2256,57 @@
     white-space: nowrap;
   }
 }
+
+/* A change worth knowing about, not a change that needs answering. It sits in
+   the page's flow rather than over it, so it pushes the content down once and
+   then leaves — nothing is covered and nothing has to be dismissed to read
+   what is underneath. */
+.legalNotice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 12px 14px;
+  border: 1px solid var(--trippy-border);
+  border-radius: 8px;
+  background: var(--trippy-surface);
+  color: var(--trippy-muted);
+}
+
+.legalNotice svg {
+  flex: none;
+  color: var(--trippy-primary);
+}
+
+.legalNotice p {
+  flex: 1;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.legalNotice a {
+  color: var(--trippy-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  /* Two rows rather than three: the icon keeps the sentence company, and the
+     button takes the width underneath. Left as one row it shrank to 34px —
+     narrower than the words on it. */
+  .legalNotice {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .legalNotice p {
+    /* The icon and the gap, so the sentence fills the rest of the first row. */
+    flex-basis: calc(100% - 30px);
+  }
+
+  .legalNotice button {
+    flex: 1 0 100%;
+    justify-content: center;
+  }
+}

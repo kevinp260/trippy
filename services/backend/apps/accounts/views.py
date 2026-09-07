@@ -19,14 +19,17 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from .authentication import EmailOrUsernameTokenSerializer
 from .deletion import deletion_impact, pending_request_for, revoke_sessions
+from .legal import acceptance_state, record_acceptance
 from .models import (
     AccountDeletionRequest,
     AccountExport,
+    LegalAcceptance,
     default_deletion_schedule,
 )
 from .serializers import (
     AccountDeletionRequestSerializer,
     GoogleLoginSerializer,
+    LegalAcceptanceSerializer,
     LogoutSerializer,
     PasswordChangeSerializer,
     PasswordResetConfirmSerializer,
@@ -474,3 +477,26 @@ class AccountExportDownloadView(APIView):
             as_attachment=True,
             filename=f"trippy-export-{export.id}.zip",
         )
+
+
+class LegalView(APIView):
+    """What this account still owes, and the way to settle it.
+
+    Reachable from inside the acceptance gate, which is the point: it is how
+    somebody who is blocked stops being blocked.
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response(acceptance_state(request.user))
+
+    def post(self, request):
+        serializer = LegalAcceptanceSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        record_acceptance(
+            request.user,
+            serializer.validated_data["documents"],
+            LegalAcceptance.Source.UPDATE,
+        )
+        return Response(acceptance_state(request.user))

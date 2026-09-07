@@ -44,7 +44,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
-import type { GlobeResponse } from "../../types";
+import type { GlobeResponse, LegalDocumentState } from "../../types";
 import { useAuth } from "../layout/auth-provider";
 import { ChecklistRow, DetailSection, Fact, FactGrid, ResourceList, ResourceRow } from "./detail-components";
 import { PlaceIcon, TravelIcon } from "./travel-components";
@@ -660,6 +660,48 @@ function MobileBarActions({ actions }: { actions: PageAction[] }) {
   );
 }
 
+/**
+ * The strip for a document that is told rather than agreed to.
+ *
+ * A privacy policy describes what Trippy does; it is not a bargain, and asking
+ * somebody to "accept" it would misdescribe it — and imply a consent Trippy
+ * does not rely on. So this interrupts nothing. Acknowledging it is what makes
+ * it go, and that acknowledgement is recorded, which is why it does not come
+ * back tomorrow.
+ */
+function LegalNotice({ documents }: { documents: LegalDocumentState[] }) {
+  const { acceptLegalDocuments, refreshProfile } = useAuth();
+  const [dismissing, setDismissing] = useState(false);
+
+  if (documents.length === 0) return null;
+  const [first] = documents;
+
+  return (
+    <aside className={styles.legalNotice}>
+      <ShieldCheck aria-hidden="true" size={18} />
+      <p>
+        The <Link href={first.path}>{first.label}</Link> was updated. Nothing about your account has
+        changed, and there is nothing you need to do.
+      </p>
+      <Button
+        compact
+        disabled={dismissing}
+        onClick={() => {
+          setDismissing(true);
+          void acceptLegalDocuments(documents.map((entry) => entry.document))
+            // No reload here, unlike the blocking screen: nothing was refused,
+            // so the page below is intact and only this strip has to go.
+            .then(refreshProfile)
+            .catch(() => setDismissing(false));
+        }}
+        variant="secondary"
+      >
+        Got it
+      </Button>
+    </aside>
+  );
+}
+
 export function Shell({
   children,
   currentTrip,
@@ -884,7 +926,20 @@ export function Shell({
             </div>
           </header>
 
-          <main className={`${styles.content} ${fullBleed ? styles.contentFullBleed : ""}`} ref={contentRef}>{children}</main>
+          <main className={`${styles.content} ${fullBleed ? styles.contentFullBleed : ""}`} ref={contentRef}>
+            {/* Documents that changed but are told rather than agreed to.
+                Suppressed entirely while something blocking is outstanding:
+                that screen settles every document at once, so a notice beside
+                it would be asking twice for the same thing. */}
+            <LegalNotice
+              documents={
+                user?.legal?.blocking
+                  ? []
+                  : (user?.legal?.outstanding ?? []).filter((doc) => !doc.blocking)
+              }
+            />
+            {children}
+          </main>
 
           <MobileTabBar currentTripId={currentTrip?.id ?? navTripId} />
         </div>

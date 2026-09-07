@@ -48,6 +48,7 @@ def test_register_verify_login_and_me_flow():
             "username": "alice",
             "email": "alice@example.com",
             "password": "TriplinePass123!",
+            "accept_terms": True,
         },
         format="json",
     )
@@ -113,6 +114,7 @@ def test_register_without_required_verification_auto_signs_in_and_later_prompts(
             "username": "milo",
             "email": "milo@example.com",
             "password": "TriplinePass123!",
+            "accept_terms": True,
         },
         format="json",
     )
@@ -537,6 +539,7 @@ def test_verification_email_is_branded_and_multipart():
             "username": "brandcheck",
             "email": "brandcheck@example.com",
             "password": "StrongPass123",
+            "accept_terms": True,
         },
         format="json",
     )
@@ -578,7 +581,12 @@ def broken_mail(monkeypatch):
 def test_registration_is_rolled_back_when_the_email_cannot_be_sent(broken_mail):
     response = APIClient().post(
         "/api/v1/auth/register/",
-        {"username": "stranded", "email": "stranded@example.com", "password": "StrongPass123"},
+        {
+            "username": "stranded",
+            "email": "stranded@example.com",
+            "password": "StrongPass123",
+            "accept_terms": True,
+        },
         format="json",
     )
 
@@ -594,7 +602,12 @@ def test_registration_is_rolled_back_when_the_email_cannot_be_sent(broken_mail):
     with override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend"):
         retry = monkeypatched.post(
             "/api/v1/auth/register/",
-            {"username": "stranded", "email": "stranded@example.com", "password": "StrongPass123"},
+            {
+                "username": "stranded",
+                "email": "stranded@example.com",
+                "password": "StrongPass123",
+                "accept_terms": True,
+            },
             format="json",
         )
     assert retry.status_code == 201, retry.data

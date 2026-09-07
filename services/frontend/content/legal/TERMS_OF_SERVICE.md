@@ -1,15 +1,15 @@
 # Trippy Terms of Service
 
-**Effective date:** 6 September 2026  
-**Last updated:** 6 September 2026
+**Effective date:** 7 September 2026  
+**Last updated:** 7 September 2026
 
-> **Publication blocker:** Replace every bracketed field before publishing these Terms, especially the operator identity, support contact and legal/jurisdiction details.
+> **Publication blocker:** Two bracketed fields remain, in sections 20 and 21, and both are questions for a lawyer rather than drafting: whether to set a monetary liability cap, and which courts and consumer-dispute procedure apply.
 
 ## 1. About these Terms
 
-These Terms of Service ("Terms") govern your use of Trippy, operated from Albania by **[CONTROLLER NAME — REQUIRED BEFORE PUBLICATION]** ("Trippy", "we", "us", or "our"). You can reach us about anything at **info@kvn.onl**.
+These Terms of Service ("Terms") govern your use of Trippy, an independent project currently in **open beta**, built and run from Albania by an individual developer rather than by a company. In these Terms, "Trippy", "we", "us" and "our" mean that developer. You can reach us about anything at **info@kvn.onl**. If Trippy is ever incorporated, this section will name the company and these Terms will be updated before that happens.
 
-By creating an account or using Trippy, you agree to these Terms. If you do not agree, do not use the service.
+You agree to these Terms by ticking the box on the sign-up form, or, if you created your account another way, by accepting them when Trippy asks you to. Trippy records which version you agreed to and when. If you do not agree, do not use the service.
 
 Our Privacy Policy explains how we process personal data and forms part of the information provided with these Terms.
 
@@ -278,13 +278,13 @@ Before publication, confirm the appropriate courts, consumer-dispute procedure a
 
 ## 22. Changes to these Terms
 
-We may update these Terms as Trippy changes.
+We may update these Terms as Trippy changes. The "Last updated" date identifies the current version.
 
-For material changes, we will provide reasonable notice where required and will not rely on an updated term retroactively where doing so would be unlawful.
+When we do, Trippy asks you to agree to the new version the next time you open the app, and tells you it has changed rather than presenting it as though you were seeing it for the first time. Until you agree, you can still read your account, take a copy of your data, delete your account and sign out — you are never locked away from your own trips by a document you have not accepted. What you cannot do is carry on using the rest of the service, because the rest of the service is what these Terms govern.
 
-The "Last updated" date identifies the current version.
+We will not rely on an updated term retroactively where doing so would be unlawful.
 
 ## 23. Contact
 
-**Operator:** [CONTROLLER NAME — REQUIRED BEFORE PUBLICATION], Albania  
+**Operator:** the independent developer who runs Trippy, Albania (open beta; see section 1)  
 **Everything, support and privacy alike:** info@kvn.onl

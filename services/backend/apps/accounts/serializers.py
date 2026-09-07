@@ -3,6 +3,8 @@ from django.contrib.auth.password_validation import validate_password
 from django.conf import settings
 from rest_framework import serializers
 
+from .legal import record_acceptance
+from .models import LegalAcceptance
 from .services import (
     ensure_primary_email_address,
     is_email_verified,
@@ -17,11 +19,30 @@ User = get_user_model()
 
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=8)
+    accept_terms = serializers.BooleanField(write_only=True)
 
     class Meta:
         model = User
-        fields = ("id", "username", "email", "password", "first_name", "last_name")
+        fields = (
+            "id",
+            "username",
+            "email",
+            "password",
+            "first_name",
+            "last_name",
+            "accept_terms",
+        )
         read_only_fields = ("id",)
+
+    def validate_accept_terms(self, value):
+        # Required rather than defaulted. An account that exists without this
+        # having been sent is an account nobody can show agreement for, which is
+        # the whole condition this field exists to remove.
+        if not value:
+            raise serializers.ValidationError(
+                "Accept the Terms of Service to create an account."
+            )
+        return value
 
     def validate_email(self, value):
         if value and User.objects.filter(email__iexact=value).exists():
@@ -39,10 +60,19 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         password = validated_data.pop("password")
+        validated_data.pop("accept_terms")
         username = validated_data.pop("username", "") or validated_data.get("email")
         user = User(**validated_data, username=username)
         user.set_password(password)
         user.save()
+        # Both documents, from the one tick. The Terms are agreed to; the
+        # Privacy Policy is acknowledged as read, which is what stops the
+        # reader being shown it again the moment they get in.
+        record_acceptance(
+            user,
+            settings.LEGAL_DOCUMENTS,
+            LegalAcceptance.Source.REGISTRATION,
+        )
         ensure_primary_email_address(self.context["request"], user)
         if settings.REQUIRE_VERIFIED_EMAIL:
             send_verification_email(self.context["request"], user, signup=True)
@@ -52,6 +82,7 @@ class RegisterSerializer(serializers.ModelSerializer):
 class UserSerializer(serializers.ModelSerializer):
     email_verified = serializers.SerializerMethodField()
     deletion_scheduled_for = serializers.SerializerMethodField()
+    legal = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -63,6 +94,7 @@ class UserSerializer(serializers.ModelSerializer):
             "last_name",
             "email_verified",
             "deletion_scheduled_for",
+            "legal",
         )
         read_only_fields = fields
 
@@ -80,6 +112,18 @@ class UserSerializer(serializers.ModelSerializer):
 
         pending = pending_request_for(obj)
         return pending.scheduled_for if pending else None
+
+    def get_legal(self, obj):
+        """Which documents this account is behind on, and whether that blocks it.
+
+        Carried here for the same reason as the deletion date: `/auth/me/` is
+        one of the few routes an account in this state may still reach, so the
+        client finds out on the first request of a page load rather than by
+        having the second request refused.
+        """
+        from .legal import acceptance_state
+
+        return acceptance_state(obj)
 
 
 class ProfileUpdateSerializer(serializers.ModelSerializer):
@@ -194,3 +238,12 @@ class AccountDeletionRequestSerializer(serializers.Serializer):
                 {"credential": ["That Google account is not this account."]}
             )
         return attrs
+
+
+class LegalAcceptanceSerializer(serializers.Serializer):
+    """Which documents are being agreed to. The version is never taken from here."""
+
+    documents = serializers.ListField(
+        child=serializers.ChoiceField(choices=LegalAcceptance.Document.choices),
+        allow_empty=False,
+    )

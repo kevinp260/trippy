@@ -10,12 +10,14 @@ import {
 } from "react";
 
 import { ApiError, appRequest } from "../../lib/api/client";
-import type { User } from "../../types";
+import type { LegalState, User } from "../../types";
 
 type RegisterPayload = {
   username: string;
   email: string;
   password: string;
+  /** The tick on the form. The backend refuses the request without it. */
+  accept_terms: boolean;
 };
 
 type LoginPayload = {
@@ -61,6 +63,7 @@ type AuthContextValue = {
   authorizedRequest: <T>(path: string, options?: RequestInit) => Promise<T>;
   refreshProfile: () => Promise<void>;
   resendVerificationEmail: (login?: string) => Promise<string>;
+  acceptLegalDocuments: (documents: LegalState["outstanding"][number]["document"][]) => Promise<void>;
 };
 
 type ProfileUpdatePayload = {
@@ -247,6 +250,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return response.detail;
   }, []);
 
+  // Records the agreement and nothing else. What happens next is the caller's
+  // to decide, because the two callers need different things: lifting a block
+  // has to reload (see `LegalGate`), while dismissing a notice must not.
+  const acceptLegalDocuments = useCallback(
+    async (documents: LegalState["outstanding"][number]["document"][]) => {
+      await appRequest("/api/proxy/auth/account/legal", {
+        method: "POST",
+        body: JSON.stringify({ documents }),
+      });
+    },
+    [],
+  );
+
   const authorizedRequest = useCallback(async <T,>(path: string, options: RequestInit = {}) => {
     try {
       return await appRequest<T>(`/api/proxy${path}`, options);
@@ -281,9 +297,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       authorizedRequest,
       refreshProfile,
       resendVerificationEmail,
+      acceptLegalDocuments,
     }),
     [
       authState,
+      acceptLegalDocuments,
       authorizedRequest,
       changePassword,
       confirmPasswordReset,

@@ -5,6 +5,7 @@ from .views import (
     AccountExportDownloadView,
     AccountExportView,
     GoogleLoginView,
+    LegalView,
     LoginView,
     LogoutView,
     MeView,
@@ -41,6 +42,7 @@ urlpatterns = [
         name="auth-resend-verification",
     ),
     path("verify-email/<str:key>/", VerifyEmailView.as_view(), name="auth-verify-email"),
+    path("account/legal/", LegalView.as_view(), name="account-legal"),
     path("account/deletion/", AccountDeletionView.as_view(), name="account-deletion"),
     path("account/export/", AccountExportView.as_view(), name="account-export"),
     path(
