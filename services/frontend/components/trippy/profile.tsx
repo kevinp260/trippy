@@ -164,6 +164,10 @@ export function Profile() {
                 Email cannot be changed here yet, because a new address has to be verified before it can be
                 used to sign in.
               </p>
+              <p className={styles.mutedCopy}>
+                <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms of Service</a> ·{" "}
+                <a href="mailto:info@kvn.onl">info@kvn.onl</a>
+              </p>
             </DetailSection>
           </aside>
         </div>

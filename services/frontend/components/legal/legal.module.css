@@ -1,0 +1,209 @@
+/* A reading surface, not an app screen.
+   Legal text is read in long runs, so this is set for the eye rather than for
+   density: one narrow column, generous leading, and the app's own tokens so it
+   still looks like Trippy rather than a pasted document. */
+
+.page {
+  --legal-measure: 68ch;
+
+  min-height: 100vh;
+  background: var(--trippy-bg, #f7f9fc);
+  color: var(--trippy-text, #15294b);
+  font-family: var(--font-inter), Inter, system-ui, sans-serif;
+}
+
+.masthead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: min(var(--legal-measure), calc(100% - 36px));
+  padding: 20px 0;
+  margin: 0 auto;
+}
+
+.brand {
+  color: var(--trippy-text, #15294b);
+  font-size: 20px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.masthead nav a,
+.footer a {
+  color: var(--trippy-primary-active, #086f9c);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.masthead nav a:hover,
+.footer a:hover,
+.document a:hover {
+  text-decoration: underline;
+}
+
+.document {
+  width: min(var(--legal-measure), calc(100% - 36px));
+  padding: 20px 0 56px;
+  margin: 0 auto;
+  border-top: 1px solid var(--trippy-border, #dbe3ed);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.document h1 {
+  margin: 28px 0 6px;
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.dates {
+  margin: 0 0 8px;
+  color: var(--trippy-muted, #66758e);
+  font-size: 13px;
+}
+
+.document h2 {
+  margin: 38px 0 10px;
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.25;
+  scroll-margin-top: 20px;
+}
+
+.document h3 {
+  margin: 26px 0 8px;
+  font-size: 16px;
+  font-weight: 750;
+  scroll-margin-top: 20px;
+}
+
+.document p {
+  margin: 0 0 14px;
+}
+
+.document ul,
+.document ol {
+  margin: 0 0 16px;
+  padding-left: 22px;
+}
+
+.document li {
+  margin-bottom: 7px;
+}
+
+.document a {
+  color: var(--trippy-primary-active, #086f9c);
+}
+
+.document code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--trippy-surface-subtle, #f1f5f9);
+  font-size: 13px;
+}
+
+/* The contents list is the one piece of chrome: a long policy is unusable
+   without a way to reach the section you actually came for. */
+.contents {
+  padding: 14px 18px;
+  border: 1px solid var(--trippy-border, #dbe3ed);
+  border-radius: 8px;
+  margin: 22px 0 30px;
+  background: var(--trippy-surface, #ffffff);
+}
+
+.contents h2 {
+  margin: 0 0 8px;
+  font-family: var(--font-inter), Inter, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  color: var(--trippy-primary-active, #086f9c);
+}
+
+.contents ol {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.tableScroll {
+  overflow-x: auto;
+  border: 1px solid var(--trippy-border, #dbe3ed);
+  border-radius: 8px;
+  margin: 0 0 18px;
+  background: var(--trippy-surface, #ffffff);
+}
+
+.tableScroll table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.tableScroll th,
+.tableScroll td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--trippy-border, #dbe3ed);
+  text-align: left;
+  vertical-align: top;
+}
+
+.tableScroll th {
+  color: var(--trippy-muted, #66758e);
+  font-size: 11px;
+  font-weight: 850;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.tableScroll tr:last-child td {
+  border-bottom: 0;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  width: min(var(--legal-measure), calc(100% - 36px));
+  padding: 18px 0 40px;
+  margin: 0 auto;
+  border-top: 1px solid var(--trippy-border, #dbe3ed);
+}
+
+.document a:focus-visible,
+.masthead a:focus-visible,
+.footer a:focus-visible {
+  outline: 3px solid rgba(7, 136, 183, 0.4);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .document h1 { font-size: 28px; }
+  .document h2 { font-size: 20px; }
+}
+
+@media print {
+  .masthead nav,
+  .contents,
+  .footer {
+    display: none;
+  }
+
+  .page {
+    background: white;
+  }
+
+  .document {
+    width: 100%;
+    border-top: 0;
+  }
+}

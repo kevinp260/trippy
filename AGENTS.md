@@ -52,6 +52,24 @@ The Trippy upgrade has been merged into the primary product routes. Do not creat
 - Do not run destructive database commands without explicit approval and a backup plan.
 - Prefer additive migrations and preserve existing fields unless a data migration is explicitly planned and tested.
 
+## Legal, privacy, and account lifecycle
+
+- Public Privacy Policy and Terms of Service pages must remain accessible without authentication.
+- Legal pages must describe actual application behavior and configured providers; never invent controller identity, retention periods, hosting regions, subprocessors, or transfer mechanisms.
+- Treat privacy-copy changes as product changes: when data collection, sharing, storage, map/provider integrations, authentication, notifications, analytics, advertising, billing, or retention behavior changes, review the Privacy Policy and Terms.
+- Google Maps/Places integrations must keep the required Google terms/privacy references and attribution behavior.
+- Do not describe the Privacy Policy as blanket user consent. Consent must be requested separately when a feature legally depends on consent.
+- Account deletion must never be implemented as a bare `User.delete()` call.
+- Before deleting an account, calculate impact on owned private trips, owned shared trips, memberships, places, timeline data, attachments, media, reminders, push subscriptions, auth/social records, caches, and physical stored files.
+- Shared-trip ownership transfer must preserve referential integrity, including user-owned `Place` records and media ownership.
+- A trip that more than one person can edit is a shared workspace, not one person's property. When an owner deletes their account it passes to one of the existing editors and keeps its content, including media contributed by the departing user. Readers do not count towards this; a trip shared only with readers is deleted like a private one.
+- That rule only holds because the Terms state it as a condition of collaborating. If the Terms stop saying so, the behaviour must change with them.
+- Outside a shared trip, do not transfer a user's personal media to another account. Deletion is the default.
+- Do not guess historical creator/uploader attribution. Add nullable attribution fields prospectively if required.
+- Database deletion is not complete while applicable personal files remain in active object/local storage.
+- Document backup/log retention before claiming a deletion timeline in user-facing legal text.
+- Account deletion implementation is a separate task from publishing legal pages unless the user explicitly combines the scopes.
+
 ## Definition of done
 
 A feature is done only when:

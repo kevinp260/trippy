@@ -355,6 +355,13 @@ export function AuthLanding({
                     {registerSubmitting ? "Creating account..." : "Create account"}
                   </button>
                 </div>
+                {/* Linked, not asserted. Nothing here records that the terms
+                    were accepted, so claiming agreement by clicking would be a
+                    statement the backend cannot back up. */}
+                <p className="landing-auth-legal">
+                  Read the <Link href="/terms">Terms of Service</Link> and{" "}
+                  <Link href="/privacy">Privacy Policy</Link>.
+                </p>
               </form>
             )}
 
@@ -380,6 +387,14 @@ export function AuthLanding({
           </div>
         </section>
       </div>
+
+      {/* The legal pages have to be reachable without an account, and this is
+          the only page someone signed out ever sees. */}
+      <footer className="landing-footer">
+        <Link href="/privacy">Privacy Policy</Link>
+        <Link href="/terms">Terms of Service</Link>
+        <a href="mailto:info@kvn.onl">info@kvn.onl</a>
+      </footer>
     </main>
   );
 }
