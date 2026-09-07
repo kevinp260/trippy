@@ -15,9 +15,12 @@ This is what replaced that.
 ```python
 LEGAL_DOCUMENTS = {
     "terms":   {"label": ..., "version": "2026-09-07", "path": "/terms",   "blocking": True},
-    "privacy": {"label": ..., "version": "2026-09-07", "path": "/privacy", "blocking": False},
+    "privacy": {"label": ..., "version": "2026-09-08", "path": "/privacy", "blocking": False},
 }
 ```
+
+The two drift apart, which is normal: each moves only when its own document
+is edited.
 
 A constant, not an environment variable. A version identifies one exact wording,
 and a deployment able to set it independently of the text could record that
