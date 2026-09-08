@@ -281,18 +281,20 @@ bucket:
 | A leaked key wipes or encrypts the bucket | Versioning **with a noncurrent-version expiration**, so there is a window to recover and then the bytes really go. |
 | The provider loses or corrupts the bucket | Only a copy somewhere else helps. Versions live in the same bucket, in the same region, under the same account. |
 
-If versioning is switched on, set the noncurrent expiration to **14 days**, the
-same window the backups use — long enough to notice a compromise, and short
-enough that a user's deletion still completes inside a period the policy already
-describes. Two things follow from it:
+This is now configured. `config/s3/` holds the bucket settings — versioning on,
+with a noncurrent expiration of **14 days** on the `media/` prefix, the same
+window the backups use. Long enough to notice a compromise, short enough that a
+user's deletion still completes inside a period the policy describes. Apply it
+with `./config/s3/apply.sh <bucket>`, using an administrative key rather than the
+application's; it is idempotent and reads the result back.
 
-- `storage.delete()` starts writing a delete marker rather than removing the
-  object. The sweeper in `apps/accounts/storage_cleanup.py` still reports
-  success and needs no change, but the bytes are gone only when the expiration
-  fires.
-- Section 12 of the Privacy Policy needs a sentence saying deleted files can
-  persist for up to 14 days in retained versions. Without it the policy is
-  wrong, and the version has to be bumped with the wording — see `AGENTS.md`.
+Two things follow from it:
+
+- `storage.delete()` writes a delete marker rather than removing the object. The
+  sweeper in `apps/accounts/storage_cleanup.py` still reports success and needs
+  no change, but the bytes go when the expiration fires.
+- Privacy Policy section 12 says so, in the "Deleted files" line, and 10.4 points
+  at it. Change the window and both change with it.
 
 The backup job is already safe either way: it deletes its own objects by version
 id, so a versioned bucket cannot leave a dump sitting behind a delete marker

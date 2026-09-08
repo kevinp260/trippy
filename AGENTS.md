@@ -78,7 +78,7 @@ The Trippy upgrade has been merged into the primary product routes. Do not creat
 - Backups are pruned strictly by age even when a dump has failed. Do not add a rule that keeps the last backup alive indefinitely: it would hold personal data past the period the policy promises.
 - Database backups share the media bucket under a `backups/` prefix. `AWS_LOCATION` must stay set, or the application's own storage covers that prefix too; keep the backup job's credentials separate from the application's where possible. Never let a failed encrypted upload retry unencrypted.
 - Backups are deleted by version id, so a bucket with versioning enabled cannot leave a dump behind a delete marker past its retention period. Keep it that way.
-- Media a user deleted is not kept. Do not enable object versioning without a bounded noncurrent-version expiration: retained versions are retained personal data, and indefinite ones contradict Privacy Policy sections 12 and 10.4. Versioning protects against a leaked key, not against the provider — only a copy elsewhere does that.
+- Media a user deleted is not kept. The bucket keeps versions (`config/s3/`) only so a leaked key or a mistaken mass delete can be undone, and a 14-day noncurrent expiration is what stops that becoming an archive of things people asked us to erase — retained versions are retained personal data. Never enable versioning on a prefix without a bounded expiration, and never lengthen it without changing Privacy Policy section 12. Versioning does not protect against the provider; only a copy elsewhere does.
 - Account deletion implementation is a separate task from publishing legal pages unless the user explicitly combines the scopes.
 
 ## Definition of done
