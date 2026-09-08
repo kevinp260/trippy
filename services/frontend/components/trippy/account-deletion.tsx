@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, Package, Trash2, TriangleAlert } from "lucide-react";
+import { ChevronRight, Download, Package, Trash2, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Field, TextInput } from "../forms/field-controls";
@@ -174,7 +174,10 @@ export function AccountDeletionSection() {
                 they pass to, is what somebody checks once they have decided to
                 look — so it is here, closed, rather than in the page behind. */}
             <details className={styles.deletionImpact}>
-              <summary>What happens to each trip</summary>
+              <summary>
+                <ChevronRight aria-hidden="true" size={14} />
+                What happens to each trip
+              </summary>
               <div>
                 {deleted.length ? (
                   <p className={styles.formError}>
