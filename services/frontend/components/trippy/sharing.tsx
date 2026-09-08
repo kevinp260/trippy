@@ -7,6 +7,7 @@ import type { Trip, TripCollaboratorsResponse, TripMembership, TripShareLink } f
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import { DetailSection, InlineEmpty, ResourceList, ResourceRow } from "./detail-components";
+import { ConfirmDialog } from "./confirm-dialog";
 import { formatRequestError, PageHeading, RequestSurface } from "./common";
 import { SelectInput, type SelectOption } from "../forms/field-controls";
 import styles from "./styles.module.css";
@@ -271,18 +272,15 @@ export function Sharing({ tripId }: { tripId: string }) {
         ) : null}
 
         {pendingRemoval ? (
-          <div aria-label={`Remove ${pendingRemoval.user.username}`} aria-modal="true" className={styles.v2ModalOverlay} role="dialog">
-            <div className={styles.v2ConfirmDialog}>
-              <h2>Remove collaborator?</h2>
-              <p>{pendingRemoval.user.username} will lose access to this trip immediately.</p>
-              <div className={styles.headingActions}>
-                <Button onClick={() => setPendingRemoval(null)} variant="secondary">Cancel</Button>
-                <Button disabled={removingId === pendingRemoval.id} onClick={() => void removeMembership(pendingRemoval)} variant="danger">
-                  {removingId === pendingRemoval.id ? "Removing" : "Remove"}
-                </Button>
-              </div>
-            </div>
-          </div>
+          <ConfirmDialog
+            body={`${pendingRemoval.user.username} will lose access to this trip immediately.`}
+            busy={removingId === pendingRemoval.id}
+            busyLabel="Removing"
+            confirmLabel="Remove"
+            onCancel={() => setPendingRemoval(null)}
+            onConfirm={() => void removeMembership(pendingRemoval)}
+            title="Remove collaborator?"
+          />
         ) : null}
       </Shell>
     </AuthGuard>
