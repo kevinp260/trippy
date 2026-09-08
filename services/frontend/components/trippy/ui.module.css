@@ -2310,3 +2310,39 @@
     justify-content: center;
   }
 }
+
+/* Uploads are backgrounded, so this is the only trace of them once you leave
+   the page that started them. Quiet, in the flow, and gone the moment the queue
+   empties — it reports work, it does not ask for anything. */
+.uploadActivity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--trippy-border);
+  border-radius: 8px;
+  background: var(--trippy-surface);
+  color: var(--trippy-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.uploadActivity svg {
+  flex: none;
+  color: var(--trippy-primary);
+}
+
+.uploadActivity small {
+  color: var(--trippy-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+@media (max-width: 640px) {
+  .uploadActivity {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+}

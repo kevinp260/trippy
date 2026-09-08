@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Camera, Check, ChevronLeft, ChevronRight, Download, Grid2X2, ImageIcon, List, MapPin, Maximize2, Pencil, Repeat2, Sparkles, Trash2, Upload, UserRound, Video, X } from "lucide-react";
+import { ArrowRight, Camera, Check, ChevronLeft, CircleAlert, ChevronRight, Download, Grid2X2, ImageIcon, List, MapPin, Maximize2, Pencil, Repeat2, Sparkles, Trash2, Upload, UserRound, Video, X } from "lucide-react";
 import type { ChangeEvent, FormEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -12,6 +12,7 @@ import { DateInput, Field, SelectInput, TextInput, type SelectOption } from "../
 import { ApiError } from "../../lib/api/client";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
+import { useUploadQueue } from "../upload/upload-queue-provider";
 import styles from "./styles.module.css";
 import { tripDateRange, tripStatus } from "./data";
 import { formatRequestError, PageHeading, RequestSurface } from "./common";
@@ -255,9 +256,36 @@ function MediaViewer({
   );
 }
 
+/**
+ * A file waiting in the tray, before anything is sent.
+ *
+ * Every field is per file. Ten photos from one afternoon often share a place,
+ * but not always, and a tray that decides that for you is a tray you have to
+ * undo afterwards.
+ */
+type StagedUpload = {
+  id: string;
+  file: File;
+  title: string;
+  place: string;
+  /** Null until the encoder has worked out the options for this file. */
+  variants: UploadVariant[] | null;
+  compression: CompressionId;
+};
+
+/** Enough to empty a camera roll from one outing without holding the browser. */
+const MAX_BATCH = 10;
+
+let stagedId = 0;
+
 export function Memories({ tripId }: { tripId: string }) {
   const router = useRouter();
   const { authorizedRequest, isAuthenticated, ready } = useAuth();
+  const { enqueue, items: queuedUploads, completed, acknowledge, retry, dismiss } = useUploadQueue();
+  const pendingUploads = useMemo(
+    () => queuedUploads.filter((item) => item.tripId === tripId),
+    [queuedUploads, tripId],
+  );
   const [trip, setTrip] = useState<Trip | null>(null);
   const [trips, setTrips] = useState<GlobeTrip[]>([]);
   const [mapData, setMapData] = useState<TripMapDataResponse | null>(null);
@@ -267,14 +295,9 @@ export function Memories({ tripId }: { tripId: string }) {
   const [reloadKey, setReloadKey] = useState(0);
   const [selectedPlace, setSelectedPlace] = useState("all");
   const [view, setView] = useState<"grid" | "list">("grid");
-  const [title, setTitle] = useState("");
-  const [uploadPlace, setUploadPlace] = useState("");
-  const [file, setFile] = useState<File | null>(null);
-  const [uploading, setUploading] = useState(false);
-  const [uploadStage, setUploadStage] = useState<"idle" | "preparing" | "uploading">("idle");
+  const [staged, setStaged] = useState<StagedUpload[]>([]);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [variants, setVariants] = useState<UploadVariant[] | null>(null);
-  const [compression, setCompression] = useState<CompressionId>("original");
+  const [overflowNote, setOverflowNote] = useState<string | null>(null);
   const [storage, setStorage] = useState<TripStorage | null>(null);
   const [editingMedia, setEditingMedia] = useState<MediaAsset | null>(null);
   const [editTitle, setEditTitle] = useState("");
@@ -288,6 +311,21 @@ export function Memories({ tripId }: { tripId: string }) {
   const uploadInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
   const loadRequest = useRef(0);
+  const refreshStorageRef = useRef<(() => Promise<void>) | null>(null);
+
+  // Uploads that finished while this page was mounted, or before it was. The
+  // queue holds them until somebody claims them, so navigating back to a trip
+  // mid-batch still shows what landed in the meantime.
+  useEffect(() => {
+    const mine = completed.filter((asset) => asset.trip === tripId);
+    if (mine.length === 0) return;
+    setMedia((current) => {
+      const known = new Set(current.map((asset) => asset.id));
+      return [...mine.filter((asset) => !known.has(asset.id)), ...current];
+    });
+    acknowledge(mine.map((asset) => asset.id));
+    void refreshStorageRef.current?.();
+  }, [completed, tripId, acknowledge]);
 
   const refreshStorage = useCallback(async () => {
     try {
@@ -298,6 +336,7 @@ export function Memories({ tripId }: { tripId: string }) {
       setStorage(null);
     }
   }, [authorizedRequest, tripId]);
+  refreshStorageRef.current = refreshStorage;
 
   const loadMemories = useCallback(async () => {
     const requestId = ++loadRequest.current;
@@ -333,10 +372,9 @@ export function Memories({ tripId }: { tripId: string }) {
     setEditingMedia(null);
     setPendingDelete(null);
     setTripSwitcherOpen(false);
-    setTitle("");
-    setUploadPlace("");
-    setFile(null);
+    setStaged([]);
     setUploadError(null);
+    setOverflowNote(null);
     if (uploadInput.current) uploadInput.current.value = "";
     if (cameraInput.current) cameraInput.current.value = "";
   }, [tripId]);
@@ -434,15 +472,18 @@ export function Memories({ tripId }: { tripId: string }) {
     return fitting?.id ?? preferred.id;
   }
 
-  function cancelUpload() {
-    setFile(null);
-    setVariants(null);
-    setTitle("");
-    setUploadError(null);
+  function clearInputs() {
     // Without this, choosing the same file again fires no change event and the
-    // dialog never reopens.
+    // tray never reopens.
     if (uploadInput.current) uploadInput.current.value = "";
     if (cameraInput.current) cameraInput.current.value = "";
+  }
+
+  function cancelUpload() {
+    setStaged([]);
+    setUploadError(null);
+    setOverflowNote(null);
+    clearInputs();
   }
 
   /** The server's own sentence when an upload will not fit, or null. */
@@ -452,71 +493,85 @@ export function Memories({ tripId }: { tripId: string }) {
       : null;
   }
 
-  function selectFile(event: ChangeEvent<HTMLInputElement>) {
-    const picked = event.target.files?.[0] ?? null;
-    setFile(picked);
+  function selectFiles(event: ChangeEvent<HTMLInputElement>) {
+    const picked = Array.from(event.target.files ?? []);
     setUploadError(null);
-    setVariants(null);
-    if (!picked) return;
+    if (picked.length === 0) return;
 
-    // Encode every option now, so the form can show what each one costs
-    // against the space left rather than asking people to guess.
-    setUploadStage("preparing");
-    void buildUploadVariants(picked)
-      .then((options) => {
-        setVariants(options);
-        setCompression(defaultCompression(options, storage?.remaining_bytes ?? null));
-      })
-      .finally(() => setUploadStage("idle"));
+    // A cap rather than a refusal: taking the first ten and saying so beats
+    // rejecting the whole selection and making somebody pick again.
+    const taken = picked.slice(0, MAX_BATCH);
+    setOverflowNote(
+      picked.length > MAX_BATCH
+        ? `${picked.length} files chosen. The first ${MAX_BATCH} are here; add the rest afterwards.`
+        : null,
+    );
+
+    const rows: StagedUpload[] = taken.map((file) => ({
+      id: `staged-${stagedId++}`,
+      file,
+      title: "",
+      place: "",
+      variants: null,
+      compression: "original",
+    }));
+    setStaged((current) => [...current, ...rows]);
+
+    // Encoding every option up front is what lets each row show what it costs
+    // against the space left, rather than asking anybody to guess. Videos come
+    // back with one option and no choice to make.
+    const remaining = storage?.remaining_bytes ?? null;
+    rows.forEach((row) => {
+      void buildUploadVariants(row.file).then((options) => {
+        setStaged((current) => current.map((item) => item.id === row.id
+          ? { ...item, variants: options, compression: defaultCompression(options, remaining) }
+          : item));
+      });
+    });
+    clearInputs();
   }
 
-  const selectedVariant = variants?.find((option) => option.id === compression) ?? variants?.[0] ?? null;
-  const remainingBytes = storage?.remaining_bytes ?? null;
-  const wouldNotFit = selectedVariant !== null
-    && remainingBytes !== null
-    && selectedVariant.bytes > remainingBytes;
+  function updateStaged(id: string, patch: Partial<StagedUpload>) {
+    setStaged((current) => current.map((item) => item.id === id ? { ...item, ...patch } : item));
+  }
 
-  async function uploadMedia(event: FormEvent<HTMLFormElement>) {
+  function removeStaged(id: string) {
+    setStaged((current) => current.filter((item) => item.id !== id));
+  }
+
+  function variantFor(item: StagedUpload) {
+    return item.variants?.find((option) => option.id === item.compression)
+      ?? item.variants?.[0]
+      ?? null;
+  }
+
+  const remainingBytes = storage?.remaining_bytes ?? null;
+  const stagedReady = staged.every((item) => item.variants !== null);
+  const stagedBytes = staged.reduce((total, item) => total + (variantFor(item)?.bytes ?? 0), 0);
+  // Checked against the batch, not each file: ten photos that each fit
+  // individually can still overrun the allowance together.
+  const wouldNotFit = remainingBytes !== null && stagedBytes > remainingBytes;
+
+  function submitBatch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!file) {
-      setUploadError("Choose a photo or video first.");
-      return;
-    }
-    const chosen = selectedVariant;
-    if (!chosen) {
-      setUploadError("Still preparing this file. Try again in a moment.");
-      return;
-    }
-    setUploading(true);
-    setUploadStage("uploading");
-    setUploadError(null);
-    try {
-      const payload = new FormData();
-      payload.set("file", chosen.file);
-      payload.set("source_filename", file.name);
-      payload.set("compression", chosen.id);
-      if (title.trim()) payload.set("title", title.trim());
-      if (uploadPlace) payload.set("place", uploadPlace);
-      const created = await authorizedRequest<MediaAsset>(`/trips/${tripId}/media/`, {
-        method: "POST",
-        body: payload,
-      });
-      setMedia((current) => [created, ...current]);
-      setTitle("");
-      setFile(null);
-      setVariants(null);
-      if (uploadInput.current) uploadInput.current.value = "";
-      if (cameraInput.current) cameraInput.current.value = "";
-      void refreshStorage();
-    } catch (saveError) {
-      setUploadError(quotaMessage(saveError) ?? formatRequestError(saveError, "Unable to upload media."));
-      // The server is the authority on space, and it just disagreed with what
-      // the bar was showing. Re-read rather than leave a stale number up.
-      void refreshStorage();
-    } finally {
-      setUploading(false);
-      setUploadStage("idle");
-    }
+    if (staged.length === 0 || !stagedReady || wouldNotFit) return;
+
+    enqueue(staged.map((item) => {
+      const variant = variantFor(item);
+      return {
+        tripId,
+        file: variant?.file ?? item.file,
+        displayName: item.title.trim() || item.file.name,
+        sourceFilename: item.file.name,
+        compression: variant?.id ?? "original",
+        title: item.title,
+        place: item.place,
+        bytes: variant?.bytes ?? item.file.size,
+      };
+    }));
+
+    // Closed at once. The queue owns these now, and the grid shows them.
+    cancelUpload();
   }
 
   function openEdit(item: MediaAsset) {
@@ -632,11 +687,15 @@ export function Memories({ tripId }: { tripId: string }) {
                 <div className={styles.mediaUploadForm}>
                   <div className={styles.captureActions}>
                     <button onClick={() => cameraInput.current?.click()} type="button"><span><Camera aria-hidden="true" size={20} /></span><strong>Take photo</strong><small>Use device camera</small><ArrowRight aria-hidden="true" size={17} /></button>
-                    <button onClick={() => uploadInput.current?.click()} type="button"><span><Upload aria-hidden="true" size={20} /></span><strong>Upload media</strong><small>Photos and videos</small><ArrowRight aria-hidden="true" size={17} /></button>
+                    <button onClick={() => uploadInput.current?.click()} type="button"><span><Upload aria-hidden="true" size={20} /></span><strong>Upload media</strong><small>Photos and videos, up to 10</small><ArrowRight aria-hidden="true" size={17} /></button>
                   </div>
-                  <input accept="image/*" capture="environment" className={styles.hiddenFileInput} onChange={selectFile} ref={cameraInput} type="file" />
-                  <input accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm" className={styles.hiddenFileInput} onChange={selectFile} ref={uploadInput} type="file" />
-                  {!file && uploadError ? <p className={styles.formError}>{uploadError}</p> : null}
+                  <input accept="image/*" capture="environment" className={styles.hiddenFileInput} onChange={selectFiles} ref={cameraInput} type="file" />
+                  {/* Extensions as well as MIME types: the browser reports
+                      application/octet-stream for plenty of ordinary videos,
+                      and on a type-only accept list those files are greyed out
+                      in the picker before anybody can choose them. */}
+                  <input accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm,.jpg,.jpeg,.png,.webp,.mp4,.m4v,.mov,.webm" className={styles.hiddenFileInput} multiple onChange={selectFiles} ref={uploadInput} type="file" />
+                  {staged.length === 0 && uploadError ? <p className={styles.formError}>{uploadError}</p> : null}
                 </div>
               ) : null}
 
@@ -648,8 +707,45 @@ export function Memories({ tripId }: { tripId: string }) {
                 </div>
               </div>
 
-              {filteredMedia.length ? (
+              {filteredMedia.length || pendingUploads.length ? (
                 <div className={`${styles.gallery} ${view === "list" ? styles.galleryList : ""}`}>
+                  {/* Ahead of the real ones, because they are the newest thing
+                      the person did. These are the whole point of not blocking
+                      the tray: the upload is visibly happening somewhere rather
+                      than holding a dialog open. */}
+                  {pendingUploads.map((item) => (
+                    <article className={`${styles.memoryCard} ${styles.pendingCard}`} key={item.id}>
+                      <div className={`${styles.memoryImage} ${styles.realMediaPreview}`}>
+                        <div className={styles.mediaProcessingState}>
+                          {item.status === "failed" ? (
+                            <>
+                              <CircleAlert aria-hidden="true" size={28} />
+                              <strong>Not uploaded</strong>
+                              <small>{item.error}</small>
+                            </>
+                          ) : (
+                            <>
+                              <Upload aria-hidden="true" size={28} />
+                              <strong>{item.status === "uploading" ? "Uploading" : "Waiting"}</strong>
+                              <small>It will appear here when it lands.</small>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      <div className={styles.memoryCopy}>
+                        <strong>{item.displayName}</strong>
+                        <span>{formatBytes(item.bytes)}</span>
+                        {item.status === "failed" ? (
+                          <div className={styles.mediaCardActions}>
+                            {/* The browser still holds the File, so this costs
+                                nothing and nobody has to find the photo again. */}
+                            <Button compact icon={Repeat2} onClick={() => retry(item.id)} variant="secondary">Retry</Button>
+                            <Button compact onClick={() => dismiss(item.id)} variant="secondary">Discard</Button>
+                          </div>
+                        ) : null}
+                      </div>
+                    </article>
+                  ))}
                   {filteredMedia.map((item) => {
                     const mediaUrl = `/api/proxy/media/${item.id}/download/`;
                     return (
@@ -736,56 +832,78 @@ export function Memories({ tripId }: { tripId: string }) {
           </div>
         ) : null}
 
-        {file ? (
-          <div aria-label={`Add ${file.name}`} aria-modal="true" className={styles.v2ModalOverlay} role="dialog">
-            <form className={`${styles.v2Modal} ${styles.mediaUploadModal}`} onSubmit={uploadMedia}>
-              <h2>Add to memories</h2>
-              <p className={styles.uploadFileLine}>
-                <strong>{file.name}</strong>
-                <span>{formatBytes(file.size)}</span>
-              </p>
+        {staged.length > 0 ? (
+          <div aria-label="Add to memories" aria-modal="true" className={styles.v2ModalOverlay} role="dialog">
+            <form className={`${styles.v2Modal} ${styles.mediaUploadModal}`} onSubmit={submitBatch}>
+              <h2>{staged.length === 1 ? "Add to memories" : `Add ${staged.length} to memories`}</h2>
+              {overflowNote ? <p className={styles.uploadPreparing}>{overflowNote}</p> : null}
 
-              {/* The app's own field primitives, the same ones the trip item
-                  form uses. A bare <label><input> here rendered a raw browser
-                  input beside its label while the Place row underneath — which
-                  gets its shell from SelectInput — looked like the rest of the
-                  app. */}
-              <Field label="Title">
-                <TextInput
-                  autoFocus
-                  onChange={(event) => setTitle(event.target.value)}
-                  placeholder="Optional"
-                  value={title}
-                />
-              </Field>
-              <Field label="Place">
-                <SelectInput ariaLabel="Place" options={placeOptions} value={uploadPlace} onValueChange={setUploadPlace} />
-              </Field>
+              <div className={styles.uploadTray}>
+                {staged.map((item) => {
+                  const variant = variantFor(item);
+                  return (
+                    <div className={styles.uploadRow} key={item.id}>
+                      <p className={styles.uploadFileLine}>
+                        <strong>{item.file.name}</strong>
+                        <span>{variant ? formatBytes(variant.bytes) : formatBytes(item.file.size)}</span>
+                      </p>
 
-              {uploadStage === "preparing" ? (
-                <p className={styles.uploadPreparing}>Working out the size options…</p>
-              ) : null}
-              {variants && variants.length > 1 ? (
-                <CompressionChoice
-                  onChange={setCompression}
-                  remainingBytes={remainingBytes}
-                  value={compression}
-                  variants={variants}
-                />
-              ) : null}
-              {storage ? <StorageMeter storage={storage} pendingBytes={selectedVariant?.bytes ?? 0} /> : null}
+                      <Field label="Title">
+                        <TextInput
+                          onChange={(event) => updateStaged(item.id, { title: event.target.value })}
+                          placeholder="Optional"
+                          value={item.title}
+                        />
+                      </Field>
+                      <Field label="Place">
+                        <SelectInput
+                          ariaLabel={`Place for ${item.file.name}`}
+                          options={placeOptions}
+                          value={item.place}
+                          onValueChange={(value) => updateStaged(item.id, { place: value })}
+                        />
+                      </Field>
 
-              {wouldNotFit && selectedVariant ? (
+                      {item.variants === null ? (
+                        <p className={styles.uploadPreparing}>Working out the size options…</p>
+                      ) : null}
+                      {/* Videos come back with one option, so there is nothing
+                          to choose and the control does not appear. */}
+                      {item.variants && item.variants.length > 1 ? (
+                        <CompressionChoice
+                          onChange={(value) => updateStaged(item.id, { compression: value })}
+                          remainingBytes={remainingBytes}
+                          value={item.compression}
+                          variants={item.variants}
+                        />
+                      ) : null}
+
+                      <button
+                        aria-label={`Remove ${item.file.name}`}
+                        className={styles.uploadRowRemove}
+                        onClick={() => removeStaged(item.id)}
+                        type="button"
+                      >
+                        <X aria-hidden="true" size={15} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {storage ? <StorageMeter storage={storage} pendingBytes={stagedBytes} /> : null}
+
+              {wouldNotFit ? (
                 <p className={styles.formError}>
-                  {`This needs ${formatBytes(selectedVariant.bytes)} and only ${formatBytes(remainingBytes ?? 0)} is left. Pick a smaller version, delete some memories, or raise the limit.`}
+                  {`These need ${formatBytes(stagedBytes)} together and only ${formatBytes(remainingBytes ?? 0)} is left. Remove some, pick smaller versions, or raise the limit.`}
                 </p>
               ) : null}
               {uploadError ? <p className={styles.formError}>{uploadError}</p> : null}
 
               <div>
-                <Button disabled={uploading} onClick={cancelUpload} type="button" variant="secondary">Cancel</Button>
-                <Button disabled={uploading || !selectedVariant || wouldNotFit} icon={Upload} type="submit">
-                  {uploadStage === "uploading" ? "Uploading" : "Add memory"}
+                <Button onClick={cancelUpload} type="button" variant="secondary">Cancel</Button>
+                <Button disabled={!stagedReady || wouldNotFit} icon={Upload} type="submit">
+                  {staged.length === 1 ? "Add memory" : `Add ${staged.length} memories`}
                 </Button>
               </div>
             </form>

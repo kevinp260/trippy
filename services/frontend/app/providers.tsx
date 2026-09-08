@@ -5,13 +5,18 @@ import { I18nProvider } from "react-aria-components";
 
 import { AuthProvider } from "../components/layout/auth-provider";
 import { ServiceWorkerRegistration } from "../components/pwa/service-worker-registration";
+import { UploadQueueProvider } from "../components/upload/upload-queue-provider";
 
 export function Providers({ children }: { children: ReactNode }) {
   return (
     <I18nProvider locale="en-GB">
       <AuthProvider>
-        <ServiceWorkerRegistration />
-        {children}
+        {/* Above the router, so an upload started on the memories page survives
+            navigating away from it. */}
+        <UploadQueueProvider>
+          <ServiceWorkerRegistration />
+          {children}
+        </UploadQueueProvider>
       </AuthProvider>
     </I18nProvider>
   );

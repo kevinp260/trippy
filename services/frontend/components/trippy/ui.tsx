@@ -46,6 +46,7 @@ import { usePathname, useRouter } from "next/navigation";
 
 import type { GlobeResponse, LegalDocumentState } from "../../types";
 import { useAuth } from "../layout/auth-provider";
+import { useUploadQueue } from "../upload/upload-queue-provider";
 import { ChecklistRow, DetailSection, Fact, FactGrid, ResourceList, ResourceRow } from "./detail-components";
 import { PlaceIcon, TravelIcon } from "./travel-components";
 import styles from "./ui.module.css";
@@ -702,6 +703,19 @@ function LegalNotice({ documents }: { documents: LegalDocumentState[] }) {
   );
 }
 
+/** A count of uploads still running, wherever you have wandered off to. */
+function UploadActivity() {
+  const { activeCount } = useUploadQueue();
+  if (activeCount === 0) return null;
+  return (
+    <p aria-live="polite" className={styles.uploadActivity} role="status">
+      <Upload aria-hidden="true" size={15} />
+      {activeCount === 1 ? "Uploading 1 memory" : `Uploading ${activeCount} memories`}
+      <small>They will appear on the trip&apos;s memories page.</small>
+    </p>
+  );
+}
+
 export function Shell({
   children,
   currentTrip,
@@ -927,6 +941,9 @@ export function Shell({
           </header>
 
           <main className={`${styles.content} ${fullBleed ? styles.contentFullBleed : ""}`} ref={contentRef}>
+            {/* Uploads outlive the page that started them, so once you have
+                navigated off memories this is the only sign they are running. */}
+            <UploadActivity />
             {/* Documents that changed but are told rather than agreed to.
                 Suppressed entirely while something blocking is outstanding:
                 that screen settles every document at once, so a notice beside
