@@ -1609,7 +1609,7 @@ export function TripPage({ tripId }: { tripId: string }) {
 
             {editingPlace ? (
               <div aria-label={`Edit ${editingPlace.label || editingPlace.place.name}`} aria-modal="true" className={styles.v2ModalOverlay} role="dialog">
-                <form className={`${styles.v2Modal} ${styles.mediaEditModal} ${styles.placeEditModal}`} onSubmit={savePlaceEdit}>
+                <form className={`${styles.v2Modal} ${styles.placeEditModal}`} onSubmit={savePlaceEdit}>
                   <h2>Edit saved place</h2>
                   <p>Exact place details update everywhere this place is used, including existing timeline items and destinations.</p>
                   <label>
