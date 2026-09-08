@@ -134,8 +134,14 @@ export function ItemReminderSection({ item }: { item: TimelineItem }) {
     setError(null);
     try {
       // Permission first, so the browser prompt arrives while the person is
-      // still looking at the button they pressed.
-      await registerThisDevice();
+      // still looking at the button they pressed. In its own try: registering
+      // this browser is a courtesy, and failing at it was being reported as
+      // "Unable to save the reminder" — for a reminder not yet attempted.
+      try {
+        await registerThisDevice();
+      } catch {
+        // Saved below regardless; the permission banners explain the rest.
+      }
       const saved = await authorizedRequest<{ reminder: ItemReminder }>(
         `/timeline-items/${item.id}/reminder/`,
         { method: "PUT", body: JSON.stringify({ send_at: sendAtIso }) },
