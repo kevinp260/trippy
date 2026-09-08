@@ -894,7 +894,12 @@
 .resourceTrailing {
   display: flex;
   align-items: center;
-  padding-left: 8px;
+  /* The row's inset, on the one side the row cannot supply it. The content
+     element carries `padding: 10px 16px`, but this sits outside it, so once
+     the list went full-bleed every trailing control — the device delete, the
+     collaborator's role switch, the attachment delete — ended up flush
+     against the card's border. */
+  padding: 0 16px 0 8px;
 }
 
 .inlineEmpty {
