@@ -143,26 +143,44 @@ export function RequestSurface({
   error,
   onRetry,
   backHref = "/globe",
+  title,
+  copy,
+  action,
 }: {
   state: "empty" | "error";
   noun: string;
   error?: string | null;
   onRetry?: () => void;
   backHref?: string;
+  /** When `No <noun> yet` is not what happened. */
+  title?: string;
+  /** A line under the heading, for saying why it is empty. */
+  copy?: string;
+  /**
+   * What to offer instead of a way back.
+   *
+   * The default assumes the reader arrived from somewhere else and would like
+   * to return. That is wrong whenever the panel is the result of something they
+   * did on this page — a filter that matched nothing is not somewhere you go
+   * back from, and the link would point at the page it is already on.
+   */
+  action?: ReactNode;
 }) {
   const Icon = state === "error" ? CircleAlert : Plus;
-  const title = state === "empty" ? `No ${noun} yet` : `Could not load ${noun}`;
+  const heading = title ?? (state === "empty" ? `No ${noun} yet` : `Could not load ${noun}`);
+  const fallback = state === "error" && onRetry ? (
+    <Button icon={RotateCcw} onClick={onRetry} variant="secondary">Try again</Button>
+  ) : (
+    <LinkButton href={backHref} icon={ArrowLeft} variant="secondary">Back to {destinationLabel(backHref)}</LinkButton>
+  );
 
   return (
     <section className={styles.stateSurface}>
       <span className={styles.stateIcon}><Icon aria-hidden="true" size={24} /></span>
-      <h2>{title}</h2>
-      {state === "error" ? <p>{error || "Your saved data is unchanged."}</p> : null}
-      {state === "error" && onRetry ? (
-        <Button icon={RotateCcw} onClick={onRetry} variant="secondary">Try again</Button>
-      ) : (
-        <LinkButton href={backHref} icon={ArrowLeft} variant="secondary">Back to {destinationLabel(backHref)}</LinkButton>
-      )}
+      <h2>{heading}</h2>
+      {copy ? <p>{copy}</p> : null}
+      {!copy && state === "error" ? <p>{error || "Your saved data is unchanged."}</p> : null}
+      {action ?? fallback}
     </section>
   );
 }

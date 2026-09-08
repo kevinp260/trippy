@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, MapPin, Plus, Search } from "lucide-react";
+import { ArrowRight, MapPin, Plus, Search, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -10,7 +10,7 @@ import { useAuth } from "../layout/auth-provider";
 import styles from "./styles.module.css";
 import { chooseCurrentTrip, tripDateRange, tripLocationSummary, tripStatus } from "./data";
 import { formatRequestError, PageHeading, RequestSurface } from "./common";
-import { Badge, Shell } from "./ui";
+import { Badge, Button, LinkButton, Shell } from "./ui";
 
 // "Draft" is what tripStatus() calls a trip with neither date, and it renders
 // as a badge. A mobile-layout commit dropped the chip and left the badge, so
@@ -53,6 +53,23 @@ export function Trips() {
   useEffect(() => {
     if (ready && isAuthenticated) void loadTrips();
   }, [isAuthenticated, loadTrips, ready]);
+
+  const filtering = query.trim() !== "" || status !== "All";
+
+  /** Which filter is hiding everything, so the panel can name it. */
+  const filterSummary = (() => {
+    const search = query.trim();
+    if (search && status !== "All") {
+      return `Nothing matches "${search}" in ${status.toLowerCase()} trips.`;
+    }
+    if (search) return `Nothing matches "${search}".`;
+    return `You have no ${status.toLowerCase()} trips.`;
+  })();
+
+  function clearFilters() {
+    setQuery("");
+    setStatus("All");
+  }
 
   const filteredTrips = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -138,11 +155,34 @@ export function Trips() {
                   ))}
                 </div>
               ) : (
-                <RequestSurface
-                  backHref={trips.length ? "/trips" : "/trips/new"}
-                  noun={trips.length ? "matching trips" : "trips"}
-                  state="empty"
-                />
+                /* Two different empty pages that used to share one answer.
+                   A filter that matched nothing offered "Back to trips" from
+                   the trips page, which did nothing at all; having no trips
+                   offered "Back to trip setup", which is not somewhere anybody
+                   had been. What is useful in each case is the thing that
+                   changes the state you are looking at. */
+                filtering ? (
+                  <RequestSurface
+                    action={
+                      <Button icon={X} onClick={clearFilters} variant="secondary">
+                        {query.trim() && status === "All" ? "Clear search" : "Clear filters"}
+                      </Button>
+                    }
+                    copy={filterSummary}
+                    noun="matching trips"
+                    state="empty"
+                    title="No trips match"
+                  />
+                ) : (
+                  <RequestSurface
+                    action={
+                      <LinkButton href="/trips/new" icon={Plus}>Create a trip</LinkButton>
+                    }
+                    copy="Add where you are going and when, and the timeline follows."
+                    noun="trips"
+                    state="empty"
+                  />
+                )
               )}
             </section>
           </>
