@@ -26,6 +26,24 @@ MAX_UPLOAD_SIZE_MB = int(os.getenv("MAX_UPLOAD_SIZE_MB", "20"))
 MAX_UPLOAD_SIZE_BYTES = MAX_UPLOAD_SIZE_MB * 1024 * 1024
 MAX_MEDIA_UPLOAD_SIZE_MB = int(os.getenv("MAX_MEDIA_UPLOAD_SIZE_MB", "100"))
 MAX_MEDIA_UPLOAD_SIZE_BYTES = MAX_MEDIA_UPLOAD_SIZE_MB * 1024 * 1024
+
+# How long a browser may keep a photo or video it has already downloaded.
+#
+# The bytes behind a media URL never change: the serializer refuses to replace a
+# file, and the storage key is the asset's own UUID, so the URL and the content
+# are one and the same. Without this every thumbnail was fetched again on every
+# visit to a memories page, because the download view said `no-store`.
+#
+# `private` keeps it out of shared caches; only the viewer's own browser reuses
+# it. The period is a week rather than a year because these files include
+# tickets and passport copies: long enough that revisiting a trip over a few
+# days costs nothing, short enough that a deleted memory does not sit in a
+# browser cache indefinitely. Lower it for shared machines.
+MEDIA_CACHE_MAX_AGE_SECONDS = int(
+    os.getenv("MEDIA_CACHE_MAX_AGE_SECONDS", str(7 * 24 * 60 * 60))
+)
+if MEDIA_CACHE_MAX_AGE_SECONDS < 0:
+    raise ValueError("MEDIA_CACHE_MAX_AGE_SECONDS must not be negative.")
 MEDIA_IMAGE_MAX_DIMENSION = int(os.getenv("MEDIA_IMAGE_MAX_DIMENSION", "2560"))
 MEDIA_IMAGE_WEBP_QUALITY = int(os.getenv("MEDIA_IMAGE_WEBP_QUALITY", "85"))
 MEDIA_IMAGE_WEBP_METHOD = int(os.getenv("MEDIA_IMAGE_WEBP_METHOD", "4"))

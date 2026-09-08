@@ -81,6 +81,15 @@ because most views set their own `permission_classes` and would drop a global
 one. `/auth/me/` carries `deletion_scheduled_for` so a client learns the state
 on its first request rather than by having something else refused.
 
+Media responses carry cache headers, which is the difference between a memories
+page costing its photos once and costing them on every visit.
+`GET /media/{id}/download/` answers `private, max-age=<MEDIA_CACHE_MAX_AGE_SECONDS>,
+immutable` — safe because a media file cannot be replaced and its storage key is
+the asset's own UUID, so the URL and the bytes are the same thing.
+`GET /trips/{id}/media/` answers `private, no-cache` with an `ETag` over the
+newest `updated_at`, the row count and the query string; send it back as
+`If-None-Match` and an unchanged list returns `304` with no body.
+
 `POST /auth/account/export/` queues a full archive — a JSON document plus every
 media file and attachment — built by the account worker. `GET` reports its
 status; the download streams the zip once it is `ready`. Exports expire after

@@ -1,8 +1,12 @@
+import hashlib
+
+from django.conf import settings
 from django.db import models, transaction
 from django.http import FileResponse
-from rest_framework import generics
+from rest_framework import generics, status
 from rest_framework.exceptions import APIException, PermissionDenied
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
 
 from apps.common.permissions import TripResourcePermission
 from apps.sharing.services import accessible_trips_queryset, can_edit_trip
@@ -115,6 +119,45 @@ class TripMediaListCreateView(generics.ListCreateAPIView):
             queryset = queryset.filter(media_type=media_type)
         return queryset
 
+    def list(self, request, *args, **kwargs):
+        """Answer 304 when the client already has this exact list.
+
+        The body is a page of metadata rather than the files themselves, so it
+        is small — but it is fetched on every visit to the page, and most visits
+        find nothing new. A conditional request turns those into an empty
+        response.
+
+        `no-cache` rather than a max-age: always ask, but expect to be told
+        nothing has changed. A stale gallery is worse than a round trip.
+        """
+        queryset = self.filter_queryset(self.get_queryset())
+        etag = self._list_etag(queryset, request)
+        headers = {"ETag": etag, "Cache-Control": "private, no-cache"}
+
+        if request.headers.get("If-None-Match") == etag:
+            return Response(status=status.HTTP_304_NOT_MODIFIED, headers=headers)
+
+        response = super().list(request, *args, **kwargs)
+        for header, value in headers.items():
+            response[header] = value
+        return response
+
+    def _list_etag(self, queryset, request):
+        """What this list is, cheaply.
+
+        The newest `updated_at` plus the row count: an edit moves the first, an
+        upload or a delete moves the second, and one aggregate query answers
+        both. The query string is folded in because it selects which rows are
+        being described — a place filter and no filter are different lists at
+        the same URL path.
+        """
+        state = queryset.aggregate(
+            latest=models.Max("updated_at"), total=models.Count("id")
+        )
+        latest = state["latest"].timestamp() if state["latest"] else 0
+        raw = f"{latest}:{state['total']}:{request.META.get('QUERY_STRING', '')}"
+        return f'"{hashlib.sha256(raw.encode()).hexdigest()[:32]}"'
+
     def perform_create(self, serializer):
         trip = self.get_trip()
         if not can_edit_trip(self.request.user, trip):
@@ -172,5 +215,12 @@ class MediaAssetDownloadView(generics.GenericAPIView):
         response["Content-Disposition"] = (
             f'{disposition}; filename="{media.original_filename}"'
         )
-        response["Cache-Control"] = "private, no-store"
+        # The bytes behind this URL cannot change — a media file cannot be
+        # replaced and the storage key is this asset's UUID — so a browser that
+        # has it never needs it again. `no-store` used to forbid keeping it at
+        # all, which meant every thumbnail on a memories page was downloaded in
+        # full on every visit. `private` keeps it out of shared caches.
+        response["Cache-Control"] = (
+            f"private, max-age={settings.MEDIA_CACHE_MAX_AGE_SECONDS}, immutable"
+        )
         return response
