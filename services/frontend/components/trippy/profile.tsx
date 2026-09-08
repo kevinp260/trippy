@@ -1,9 +1,12 @@
 "use client";
 
+import { useState } from "react";
+
 import { BellRing, DatabaseBackup, KeyRound, LogOut, Scale, ShieldCheck, UserRound } from "lucide-react";
 
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
+import { ConfirmDialog } from "./confirm-dialog";
 import { DetailSection, ResourceList, ResourceRow } from "./detail-components";
 import styles from "./styles.module.css";
 import { PageHeading } from "./common";
@@ -23,6 +26,7 @@ import { Button, Shell } from "./ui";
  */
 export function Profile() {
   const { user, logout } = useAuth();
+  const [confirmingLogout, setConfirmingLogout] = useState(false);
 
   const name = [user?.first_name, user?.last_name].filter(Boolean).join(" ").trim();
   const displayName = name || user?.username || "Your account";
@@ -36,7 +40,7 @@ export function Profile() {
           title={displayName}
         />
 
-        <div className={styles.accountMenu}>
+        <div className={styles.accountColumn}>
           <DetailSection eyebrow="Settings" title="Your account">
             <ResourceList>
               <ResourceRow
@@ -73,19 +77,37 @@ export function Profile() {
               <ResourceRow href="/privacy" icon={ShieldCheck} title="Privacy Policy" />
               <ResourceRow href="/terms" icon={Scale} title="Terms of Service" />
             </ResourceList>
-            <p className={styles.mutedCopy}>
-              Questions about any of it go to <a href="mailto:info@kvn.onl">info@kvn.onl</a>.
-            </p>
           </DetailSection>
+
+          {/* Below the card, not in it: a sentence is not a row, and keeping it
+              out lets the list run to the card's edges like the one above. */}
+          <p className={styles.mutedCopy}>
+            Questions about any of it go to <a href="mailto:info@kvn.onl">info@kvn.onl</a>.
+          </p>
 
           {/* Apart from the rest, because it is the one control here that ends
               the session rather than opening something. */}
           <div className={styles.accountSignOut}>
-            <Button icon={LogOut} onClick={() => void logout()} variant="secondary">
+            <Button icon={LogOut} onClick={() => setConfirmingLogout(true)} variant="secondary">
               Log out
             </Button>
           </div>
         </div>
+
+        {confirmingLogout ? (
+          <ConfirmDialog
+            /* What somebody hesitating at this button is actually unsure of is
+               whether it costs them anything. It does not, and saying so is
+               more use than asking "are you sure?". */
+            body="Your trips, memories and reminders stay exactly as they are. You will need your password to get back in."
+            cancelLabel="Stay signed in"
+            confirmIcon={LogOut}
+            confirmLabel="Log out"
+            onCancel={() => setConfirmingLogout(false)}
+            onConfirm={() => void logout()}
+            title="Log out of Trippy?"
+          />
+        ) : null}
       </Shell>
     </AuthGuard>
   );

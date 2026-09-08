@@ -11,20 +11,27 @@ export function DetailSection({
   actions,
   children,
 }: {
-  title: string;
+  /**
+   * Optional, because a header earns its place only when a page holds more
+   * than one card. On a page with a single section the page's own heading has
+   * already said the name, and repeating it in the card says it twice.
+   */
+  title?: string;
   eyebrow?: string;
   actions?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <section className={styles.detailSection}>
-      <header className={styles.detailSectionHeader}>
-        <div>
-          {eyebrow ? <span>{eyebrow}</span> : null}
-          <h2>{title}</h2>
-        </div>
-        {actions ? <div className={styles.detailSectionActions}>{actions}</div> : null}
-      </header>
+      {title || actions ? (
+        <header className={styles.detailSectionHeader}>
+          <div>
+            {eyebrow ? <span>{eyebrow}</span> : null}
+            {title ? <h2>{title}</h2> : null}
+          </div>
+          {actions ? <div className={styles.detailSectionActions}>{actions}</div> : null}
+        </header>
+      ) : null}
       <div className={styles.detailSectionBody}>{children}</div>
     </section>
   );

@@ -40,12 +40,9 @@ export function ProfilePassword() {
   return (
     <AuthGuard>
       <Shell>
-        <PageHeading
-          copy="Changing your password signs out every other device."
-          eyebrow="Account"
-          title="Password"
-        />
-        <DetailSection eyebrow="Security" title="Change password">
+        <PageHeading copy="Signs out your other devices." eyebrow="Account" title="Password" />
+        <div className={styles.accountColumn}>
+        <DetailSection>
           <div className={styles.trippyFormBridge}>
             <form className={styles.profileForm} onSubmit={save}>
               <Field label="Current password">
@@ -78,6 +75,7 @@ export function ProfilePassword() {
             </form>
           </div>
         </DetailSection>
+        </div>
       </Shell>
     </AuthGuard>
   );

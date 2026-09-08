@@ -53,12 +53,9 @@ export function ProfileDetails() {
   return (
     <AuthGuard>
       <Shell>
-        <PageHeading
-          copy="The name shown across Trippy, and the username you sign in with."
-          eyebrow="Account"
-          title="Personal details"
-        />
-        <DetailSection eyebrow="Personal details" title="Your details">
+        <PageHeading eyebrow="Account" title="Personal details" />
+        <div className={styles.accountColumn}>
+        <DetailSection>
           <div className={styles.trippyFormBridge}>
             <form className={styles.profileForm} onSubmit={save}>
               <Field label="First name">
@@ -90,6 +87,7 @@ export function ProfileDetails() {
             </form>
           </div>
         </DetailSection>
+        </div>
       </Shell>
     </AuthGuard>
   );
