@@ -703,3 +703,90 @@ def test_a_video_created_outside_the_upload_form_is_not_stuck_pending(tmp_path):
     # A photo keeps the default, because a photo really is waiting for the worker.
     photo = MediaAsset(owner=owner, trip=trip, media_type=MediaAsset.MediaType.PHOTO)
     assert photo.processing_status == MediaAsset.ProcessingStatus.PENDING
+
+
+@pytest.mark.django_db
+def test_the_uploader_is_recorded_and_does_not_move_with_the_trip(tmp_path):
+    """Custody and authorship are different facts, and only one of them moves.
+
+    `transfer_trip` reassigns `owner` so a departing account cannot take a
+    shared trip's memories with it. Crediting the recipient for the photos as
+    well would be the wrong answer to a different question.
+    """
+    from apps.accounts.transfer import transfer_trip
+
+    uploader = User.objects.create_user(username="the-uploader", password="Password123!")
+    editor = User.objects.create_user(username="the-editor", password="Password123!")
+    trip = Trip.objects.create(owner=uploader, title="Shared trip")
+    TripMembership.objects.create(
+        trip=trip, user=editor, role=TripMembership.Role.EDITOR, invited_by=uploader
+    )
+
+    with override_settings(MEDIA_ROOT=tmp_path):
+        response = auth_client(uploader).post(
+            f"/api/v1/trips/{trip.id}/media/", {"file": image_upload()}
+        )
+        assert response.status_code == 201
+        assert response.json()["uploaded_by_name"] == "the-uploader"
+
+        asset = MediaAsset.objects.get(id=response.json()["id"])
+        assert asset.uploaded_by == uploader
+
+        transfer_trip(trip, editor)
+
+        asset.refresh_from_db()
+        assert asset.owner == editor, "custody follows the trip"
+        assert asset.uploaded_by == uploader, "authorship does not"
+
+
+@pytest.mark.django_db
+def test_deleting_the_uploader_anonymises_rather_than_deletes(tmp_path):
+    """Privacy Policy 10.3, kept by the schema.
+
+    The media belongs to the shared trip and stays; the name attached to it
+    goes. SET_NULL is what makes that automatic rather than a cleanup step
+    somebody has to remember.
+    """
+    from apps.accounts.deletion import delete_account
+    from apps.accounts.transfer import transfer_trip
+
+    uploader = User.objects.create_user(username="departing", password="Password123!")
+    editor = User.objects.create_user(username="staying", password="Password123!")
+    trip = Trip.objects.create(owner=editor, title="Their shared trip")
+    TripMembership.objects.create(
+        trip=trip, user=uploader, role=TripMembership.Role.EDITOR, invited_by=editor
+    )
+
+    with override_settings(MEDIA_ROOT=tmp_path):
+        response = auth_client(uploader).post(
+            f"/api/v1/trips/{trip.id}/media/", {"file": image_upload()}
+        )
+        assert response.status_code == 201
+        asset_id = response.json()["id"]
+
+        transfer_trip(trip, editor) if trip.owner_id != editor.pk else None
+        delete_account(uploader)
+
+        asset = MediaAsset.objects.get(id=asset_id)
+        assert asset.uploaded_by is None
+        assert asset.owner == editor
+        assert default_storage.exists(asset.file.name), "the photo stays with the trip"
+
+        listed = auth_client(editor).get(f"/api/v1/trips/{trip.id}/media/").json()
+        assert listed["results"][0]["uploaded_by_name"] is None
+
+
+@pytest.mark.django_db
+def test_memories_uploaded_before_the_field_report_no_uploader(tmp_path):
+    """Null, not a guess. `owner` is the wrong answer and would look right."""
+    owner = User.objects.create_user(username="legacy-owner", password="Password123!")
+    trip = Trip.objects.create(owner=owner, title="Legacy trip")
+
+    with override_settings(MEDIA_ROOT=tmp_path):
+        response = auth_client(owner).post(
+            f"/api/v1/trips/{trip.id}/media/", {"file": image_upload()}
+        )
+        MediaAsset.objects.filter(id=response.json()["id"]).update(uploaded_by=None)
+
+        listed = auth_client(owner).get(f"/api/v1/trips/{trip.id}/media/").json()
+        assert listed["results"][0]["uploaded_by_name"] is None

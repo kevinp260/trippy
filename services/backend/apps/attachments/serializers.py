@@ -144,6 +144,10 @@ class MediaAssetSerializer(serializers.ModelSerializer):
         required=False,
     )
     place_name = serializers.CharField(source="place.name", read_only=True)
+    # Deliberately the display name and not the username: this line exists so
+    # collaborators can tell each other apart, and it is null on everything
+    # uploaded before the field existed rather than guessed at from `owner`.
+    uploaded_by_name = serializers.SerializerMethodField()
     download_url = serializers.SerializerMethodField()
     compression = serializers.ChoiceField(
         choices=MediaAsset.Compression.choices,
@@ -157,6 +161,7 @@ class MediaAssetSerializer(serializers.ModelSerializer):
             "trip",
             "place",
             "place_name",
+            "uploaded_by_name",
             "file",
             "source_filename",
             "title",
@@ -198,6 +203,12 @@ class MediaAssetSerializer(serializers.ModelSerializer):
 
     def get_download_url(self, obj):
         return f"/api/v1/media/{obj.id}/download/"
+
+    def get_uploaded_by_name(self, obj):
+        uploader = obj.uploaded_by
+        if uploader is None:
+            return None
+        return uploader.get_full_name().strip() or uploader.username
 
     def validate_file(self, value):
         if self.instance is not None:
@@ -287,7 +298,9 @@ class MediaAssetSerializer(serializers.ModelSerializer):
         metadata = getattr(self, "_media_metadata", {})
         original_filename = safe_upload_basename(source_filename or upload.name)
         media_type = metadata.get("media_type")
+        user = getattr(self.context.get("request"), "user", None)
         return MediaAsset.objects.create(
+            uploaded_by=user if user is not None and user.is_authenticated else None,
             file=upload,
             original_filename=original_filename,
             content_type=metadata.get(

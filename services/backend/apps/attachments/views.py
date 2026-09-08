@@ -106,7 +106,7 @@ class TripMediaListCreateView(generics.ListCreateAPIView):
         queryset = MediaAsset.objects.filter(
             trip_id=self.kwargs["trip_id"],
             trip__in=accessible_trips_queryset(self.request.user),
-        ).select_related("trip", "place", "owner")
+        ).select_related("trip", "place", "owner", "uploaded_by")
         place_id = self.request.query_params.get("place")
         media_type = self.request.query_params.get("media_type")
         if place_id:
@@ -145,7 +145,7 @@ class MediaAssetDetailView(generics.RetrieveUpdateDestroyAPIView):
     def get_queryset(self):
         return MediaAsset.objects.filter(
             trip__in=accessible_trips_queryset(self.request.user)
-        ).select_related("trip", "place", "owner")
+        ).select_related("trip", "place", "owner", "uploaded_by")
 
 
 class MediaAssetDownloadView(generics.GenericAPIView):

@@ -67,6 +67,22 @@ class TimelineItemAttachment(UUIDTimeStampedModel):
 
 
 class MediaAsset(UUIDTimeStampedModel):
+    """A photo or video on a trip, and the two people attached to it.
+
+    `owner` is custody and it moves: `transfer_trip()` reassigns every asset on
+    a shared trip when the trip changes hands, which is what stops a departing
+    account taking the trip's memories with it. So it answers "whose storage
+    allowance does this count against", not "who added this".
+
+    `uploaded_by` answers the second question and never moves. It is nullable
+    because it has to survive the uploader: media on a shared trip outlives the
+    account that added it, and the Privacy Policy undertakes to remove that
+    attribution when an account is deleted — SET_NULL is that undertaking, kept
+    by the schema rather than by a step somebody has to remember to run. It is
+    also null on everything uploaded before the field existed, which is honest:
+    nobody recorded it at the time and `owner` is not the answer.
+    """
+
     class MediaType(models.TextChoices):
         PHOTO = "photo", "Photo"
         VIDEO = "video", "Video"
@@ -93,6 +109,14 @@ class MediaAsset(UUIDTimeStampedModel):
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="media_assets",
+    )
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="uploaded_media",
+        help_text="Who added this. Not the same as owner, which follows the trip.",
     )
     trip = models.ForeignKey(
         "trips.Trip",

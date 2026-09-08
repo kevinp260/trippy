@@ -30,7 +30,8 @@ When you create or use an account, we may process:
 - email-verification status;
 - account creation and update timestamps;
 - account/storage-plan information and limits;
-- which version of these documents you agreed to, and when. We keep the earlier entries as well as the current one, so the record shows what you were shown at the time.
+- which version of these documents you agreed to, and when. We keep the earlier entries as well as the current one, so the record shows what you were shown at the time;
+- which photos and videos you added to a trip, so collaborators can tell whose is whose. See section 10.3.
 
 We do not store your password in plain text.
 
@@ -252,9 +253,9 @@ Content you added to that trip stays with it, on the same basis as above: a shar
 
 ### 10.3 Attribution in shared content
 
-Where Trippy records that you created or uploaded an item, we should remove or anonymise that attribution when your account is deleted unless there is a lawful reason to retain it.
+Photos and videos record who added them, so that people working on a trip together can tell each other's contributions apart. When your account is deleted that name is removed automatically — the record keeps the photo, which belongs to the trip, and forgets who added it.
 
-Some older shared content may not contain reliable creator/uploader attribution. Such content can remain as trip content if it is not otherwise required to be erased, but you can contact us about personal data contained in that content.
+Memories added before we started recording this carry no uploader at all, and we do not guess one. Such content can remain as trip content if it is not otherwise required to be erased, but you can contact us about personal data contained in it.
 
 ### 10.4 Files, providers and backups
 
