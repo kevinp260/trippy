@@ -4578,7 +4578,9 @@ button.textLink {
 .mediaUploadModal {
   display: grid;
   gap: 12px;
-  width: min(460px, 100%);
+  /* Wider than the other dialogs: a batch is a column of rows that each carry
+     two fields, and 460px made every one of them feel cramped. */
+  width: min(520px, 100%);
 }
 
 /* The file being added, stated once at the top: a quiet caption, not a field. */
@@ -4845,6 +4847,9 @@ button.textLink {
 .uploadTray {
   display: grid;
   gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
   max-height: min(52vh, 460px);
   overflow-y: auto;
   /* Room for the scrollbar so it never sits over a Place control. */

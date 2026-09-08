@@ -838,11 +838,14 @@ export function Memories({ tripId }: { tripId: string }) {
               <h2>{staged.length === 1 ? "Add to memories" : `Add ${staged.length} to memories`}</h2>
               {overflowNote ? <p className={styles.uploadPreparing}>{overflowNote}</p> : null}
 
-              <div className={styles.uploadTray}>
+              {/* A list, not a div. `.v2Modal > div` exists to lay out the
+                  button row and would otherwise turn this into a flex row of
+                  ten files scrolling sideways — and a list is what it is. */}
+              <ul className={styles.uploadTray}>
                 {staged.map((item) => {
                   const variant = variantFor(item);
                   return (
-                    <div className={styles.uploadRow} key={item.id}>
+                    <li className={styles.uploadRow} key={item.id}>
                       <p className={styles.uploadFileLine}>
                         <strong>{item.file.name}</strong>
                         <span>{variant ? formatBytes(variant.bytes) : formatBytes(item.file.size)}</span>
@@ -886,10 +889,10 @@ export function Memories({ tripId }: { tripId: string }) {
                       >
                         <X aria-hidden="true" size={15} />
                       </button>
-                    </div>
+                    </li>
                   );
                 })}
-              </div>
+              </ul>
 
               {storage ? <StorageMeter storage={storage} pendingBytes={stagedBytes} /> : null}
 
