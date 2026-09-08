@@ -1,13 +1,21 @@
-# Host nginx access and error logs, which carry IP addresses.
+# Trippy's nginx access and error logs, which carry IP addresses.
 #
 # 30 days is stated publicly in the Privacy Policy, section 12. Change the two
 # together or the policy stops being true — see AGENTS.md.
 #
-# Install as /etc/logrotate.d/trippy-nginx AND remove or empty the distribution's
-# own /etc/logrotate.d/nginx. Two files matching the same glob makes logrotate
-# refuse the run with "duplicate log entry", which would leave nothing rotating
-# at all. Check with: logrotate --debug /etc/logrotate.conf
-/var/log/nginx/*.log {
+# Scoped to Trippy's own directory, not /var/log/nginx/*.log. That matters on a
+# server hosting more than Trippy. The distribution ships its own config over
+# that glob, and two files matching one path is an error: logrotate reports
+# "duplicate log entry" and skips the offending file, so Trippy's logs would
+# never rotate. Deleting the distribution's file to avoid that would hand our
+# 30 days to every other site the server answers for. This directory is
+# Trippy's alone, so the two configs never meet and nothing else changes.
+#
+# nginx must be writing here, which is what the access_log and error_log lines
+# in config/nginx/*.trippy.conf do. Install as /etc/logrotate.d/trippy-nginx and
+# leave /etc/logrotate.d/nginx exactly as it is.
+/var/log/nginx/trippy/*.log
+/var/log/nginx/trippy-staging/*.log {
     daily
     rotate 30
     maxage 30
@@ -17,7 +25,14 @@
     delaycompress
     sharedscripts
     postrotate
-        [ -f /var/run/nginx.pid ] && kill -USR1 "$(cat /var/run/nginx.pid)"
+        # nginx keeps writing to the renamed file until it is told to reopen.
+        # The pid lives in /run on systemd hosts and /var/run on older ones,
+        # which is usually a symlink to the same file — take whichever is there.
+        if [ -f /run/nginx.pid ]; then
+            kill -USR1 "$(cat /run/nginx.pid)"
+        elif [ -f /var/run/nginx.pid ]; then
+            kill -USR1 "$(cat /var/run/nginx.pid)"
+        fi
     endscript
     su root adm
     create 0640 www-data adm

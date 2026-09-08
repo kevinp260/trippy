@@ -308,22 +308,38 @@ one, so it is deliberately not built.
 
 ## Log retention
 
-Container logs go to Docker's `json-file` driver; host nginx writes to
-`/var/log/nginx/`. Both are kept **30 days**, which is what Privacy Policy
-section 12 states.
+Container logs go to Docker's `json-file` driver; nginx writes to
+`/var/log/nginx/trippy/`. Both are kept **30 days**, which is what Privacy
+Policy section 12 states.
 
-Age is enforced by logrotate, using the files in `config/logrotate/`. Install
-them on the host:
+Age is enforced by logrotate, using the files in `config/logrotate/`. Without
+this nothing enforces the period and the policy's 30 days is not true, because
+Docker keeps container logs forever by default.
 
 ```sh
+# nginx needs the directory before it starts, or it will not come up.
+sudo mkdir -p /var/log/nginx/trippy && sudo chown www-data:adm /var/log/nginx/trippy
+
 sudo cp config/logrotate/trippy-docker /etc/logrotate.d/trippy-docker
 sudo cp config/logrotate/trippy-nginx  /etc/logrotate.d/trippy-nginx
-sudo rm /etc/logrotate.d/nginx          # or two globs collide; see the file
-sudo logrotate --debug /etc/logrotate.conf
+sudo nginx -t && sudo systemctl reload nginx
+sudo logrotate --debug /etc/logrotate.conf | grep -A1 'rotating pattern'
 ```
 
-Without that step nothing enforces the period and the policy's 30 days is not
-true, because Docker's default keeps container logs forever.
+**Leave `/etc/logrotate.d/nginx` alone.** Trippy's vhosts write to their own
+directory (the `access_log` and `error_log` lines in `config/nginx/`), so this
+config does not overlap the distribution's `/var/log/nginx/*.log` and the two
+coexist. That is the point of the separate directory: on a server hosting more
+than Trippy, one glob over the shared path would collide — logrotate reports
+`duplicate log entry` and skips the file, so Trippy's logs would never rotate —
+and deleting the distribution's config to make room would impose our 30 days on
+every other site the server answers for.
+
+The Docker file is different, and worth a decision: Docker stores every
+container's log under the same path with no name to filter on, so it governs the
+whole host. Where that host runs other containers, this bounds their logs too.
+The current state is Docker's default of keeping them forever, so it is a gain
+unless something there needs more than 30 days.
 
 The `logging:` blocks in the compose files are a separate thing: a 20 MB cap per
 container so a runaway loop cannot fill the host between nightly rotations. They
