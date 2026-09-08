@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Field, TextInput } from "../../../components/forms/field-controls";
 import { useAuth } from "../../../components/layout/auth-provider";
 import { FormMessage } from "../../../components/ui/form-message";
+import { PublicFooter, PublicHeader, proseLinks } from "../../../components/public/public-chrome";
 
 export default function ForgotPasswordPage() {
   const { requestPasswordReset } = useAuth();
@@ -34,8 +35,9 @@ export default function ForgotPasswordPage() {
 
   return (
     <main className="auth-screen">
-      <section className="auth-screen-card">
-        <span className="auth-screen-eyebrow">Trippy</span>
+      <PublicHeader />
+      <div className="auth-screen-body">
+      <section className={`auth-screen-card ${proseLinks}`}>
         <h1>Reset your password</h1>
         <p>
           Enter the address you signed up with and we will send a link to choose a new
@@ -68,6 +70,8 @@ export default function ForgotPasswordPage() {
           Remembered it? <Link href="/?mode=login">Back to log in</Link>.
         </p>
       </section>
+      </div>
+      <PublicFooter />
     </main>
   );
 }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { PublicFooter, PublicHeader, proseLinks } from "../public/public-chrome";
 import { Field, TextInput } from "../forms/field-controls";
 import { GoogleSignInButton, googleSignInConfigured } from "./google-sign-in-button";
 import { useAuth } from "../layout/auth-provider";
@@ -31,12 +32,10 @@ const RAIL: RailEntry[] = [
 type AuthMode = "login" | "register";
 
 export function AuthLanding({
-  fontClassName = "",
   initialMode = "login",
   initialNextPath = "/globe",
   initialNotice = null,
 }: {
-  fontClassName?: string;
   initialMode?: AuthMode;
   initialNextPath?: string;
   initialNotice?: string | null;
@@ -159,14 +158,13 @@ export function AuthLanding({
   }
 
   return (
-    <main className={`landing ${fontClassName}`}>
+    <main className="landing">
       <div className="landing-shell">
-        <header className="landing-bar">
-          <span className="landing-wordmark">Trippy</span>
-          <a className="landing-bar-link" href="#get-started">
-            {mode === "login" ? "Log in" : "Create account"}
-          </a>
-        </header>
+        <PublicHeader
+          trailing={
+            <a href="#get-started">{mode === "login" ? "Log in" : "Create account"}</a>
+          }
+        />
 
         <section className="landing-hero">
           <div className="landing-hero-copy">
@@ -252,7 +250,10 @@ export function AuthLanding({
         <section className="landing-auth" id="get-started">
           <span className="rail-dot rail-dot-terminal" aria-hidden="true" />
 
-          <div className="landing-auth-inner">
+          {/* Every link in the card sits inside a sentence — the forgotten
+              password, the consent line, the switch between modes — so they all
+              take the prose treatment rather than three of their own. */}
+          <div className={`landing-auth-inner ${proseLinks}`}>
             <div className="landing-auth-header">
               <div>
                 <span className="landing-auth-kicker">
@@ -405,11 +406,7 @@ export function AuthLanding({
 
       {/* The legal pages have to be reachable without an account, and this is
           the only page someone signed out ever sees. */}
-      <footer className="landing-footer">
-        <Link href="/privacy">Privacy Policy</Link>
-        <Link href="/terms">Terms of Service</Link>
-        <a href="mailto:info@kvn.onl">info@kvn.onl</a>
-      </footer>
+      <PublicFooter />
     </main>
   );
 }

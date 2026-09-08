@@ -27,6 +27,11 @@
   --trippy-surface-strong: #e6eef5;
   --trippy-text: #15294b;
   --trippy-muted: #66758e;
+  /* The muted grey, corrected for this ground. #66758e measures 4.42:1 on
+     #f7f9fc, which is under AA for body-sized text; the signed-out pages set
+     small print in it, so they use this instead. Inside the Shell the muted
+     text is larger or on white, where the lighter value holds. */
+  --trippy-muted-strong: #626f87;
   --trippy-border: #dbe3ed;
   --trippy-primary: #0788b7;
   --trippy-primary-active: #086f9c;
@@ -34,9 +39,13 @@
   --trippy-success: #1b907b;
   --trippy-success-soft: #e4f5f0;
   --trippy-warning: #d97820;
+  --trippy-warning-text: #a85a10;
   --trippy-warning-soft: #fff1e3;
   --trippy-danger: #b94747;
   --trippy-danger-soft: #fbe7e7;
+  /* Defined inside the Shell only, so a card rendered anywhere else silently
+     lost its shadow. */
+  --trippy-shadow: 0 8px 24px rgba(29, 55, 88, 0.08);
 
   /* Mirrors the trippy motion tokens so the landing and the legacy shell move
      on the same curve. See components/trippy/ui.module.css. */
@@ -742,16 +751,20 @@ textarea {
    ========================================================================= */
 
 .landing {
-  --l-ground: #f7f9fc;
-  --l-surface: #ffffff;
-  --l-ink: #15294b;
-  /* The app's #66758e reads 4.42:1 here; nudged to clear AA on this ground. */
-  --l-muted: #626f87;
-  --l-border: #dbe3ed;
+  /* Aliases onto the app's palette rather than a second copy of the same hex
+     values. They were identical to the --trippy-* set except for the muted
+     grey, which is the AA-corrected one and now lives in :root as
+     --trippy-muted-strong. --l-line has no counterpart: it is the dashed rule
+     down the rail and nothing else uses it. */
+  --l-ground: var(--trippy-bg);
+  --l-surface: var(--trippy-surface);
+  --l-ink: var(--trippy-text);
+  --l-muted: var(--trippy-muted-strong);
+  --l-border: var(--trippy-border);
   --l-line: #cbd8e2;
-  --l-live: #086f9c;
-  --l-live-soft: #e6f5fa;
-  --l-gap: #a85a10;
+  --l-live: var(--trippy-primary-active);
+  --l-live-soft: var(--trippy-primary-soft);
+  --l-gap: var(--trippy-warning-text);
 
   --rail-x: 92px;
   --stop-dot: 11px;
@@ -760,7 +773,7 @@ textarea {
   padding: 0 24px 96px;
   background: var(--l-ground);
   color: var(--l-ink);
-  font-family: var(--landing-body), system-ui, sans-serif;
+  font-family: var(--font-inter), Inter, system-ui, sans-serif;
   font-size: 16px;
   line-height: 1.6;
 }
@@ -771,34 +784,6 @@ textarea {
 }
 
 /* --- bar --------------------------------------------------------------- */
-
-.landing-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 22px 0 26px;
-}
-
-.landing-wordmark {
-  font-family: var(--landing-display), system-ui, sans-serif;
-  font-size: 19px;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-}
-
-.landing-bar-link {
-  color: var(--l-live);
-  font-size: 14px;
-  font-weight: 600;
-  text-decoration: none;
-  border-bottom: 1px solid rgba(8, 111, 156, 0.32);
-  padding-bottom: 2px;
-}
-
-.landing-bar-link:hover {
-  border-bottom-color: var(--l-live);
-}
 
 /* --- hero: the trip seen from orbit ------------------------------------ */
 
@@ -817,20 +802,20 @@ textarea {
 .landing-kicker {
   margin: 0 0 16px;
   color: var(--l-muted);
-  font-family: var(--landing-data), ui-monospace, monospace;
+  font-family: var(--font-inter), Inter, system-ui, sans-serif;
   font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.14em;
+  font-weight: 850;
+  letter-spacing: 0;
   text-transform: uppercase;
 }
 
 .landing-headline {
   margin: 0;
-  font-family: var(--landing-display), system-ui, sans-serif;
-  font-size: clamp(1.85rem, 3.1vw, 2.6rem);
-  font-weight: 800;
-  line-height: 1.04;
-  letter-spacing: -0.028em;
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-size: clamp(2rem, 3.4vw, 2.9rem);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.012em;
   text-wrap: balance;
   color: var(--l-ink);
 }
@@ -895,10 +880,10 @@ textarea {
 
 .landing-day-heading {
   margin: 0;
-  font-family: var(--landing-display), system-ui, sans-serif;
-  font-size: 1.35rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-size: 1.4rem;
+  font-weight: 600;
+  letter-spacing: -0.008em;
 }
 
 .landing-day-note {
@@ -934,7 +919,7 @@ textarea {
 }
 
 .rail-time {
-  font-family: var(--landing-data), ui-monospace, monospace;
+  font-family: var(--font-inter), Inter, system-ui, sans-serif;
   font-size: 0.95rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -948,10 +933,11 @@ textarea {
 }
 
 .rail-detail strong {
-  font-family: var(--landing-display), system-ui, sans-serif;
+  /* Inter, not the serif. Fraunces is the page title here as it is in the app;
+     a stop on the rail is a timeline item, and those are set in the sans. */
   font-size: 1.06rem;
   font-weight: 700;
-  letter-spacing: -0.008em;
+  letter-spacing: -0.005em;
 }
 
 .rail-detail span {
@@ -978,7 +964,7 @@ textarea {
 }
 
 .rail-gap-duration {
-  font-family: var(--landing-data), ui-monospace, monospace;
+  font-family: var(--font-inter), Inter, system-ui, sans-serif;
   font-size: 0.78rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
@@ -1035,18 +1021,19 @@ textarea {
   display: block;
   margin-bottom: 6px;
   color: var(--l-muted);
-  font-family: var(--landing-data), ui-monospace, monospace;
-  font-size: 10px;
-  letter-spacing: 0.13em;
+  font-family: var(--font-inter), Inter, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: 0;
   text-transform: uppercase;
 }
 
 .landing-auth-header h2 {
   margin: 0;
-  font-family: var(--landing-display), system-ui, sans-serif;
-  font-size: 1.6rem;
-  font-weight: 800;
-  letter-spacing: -0.018em;
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-size: 1.7rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
   color: var(--l-ink);
 }
 
@@ -1091,9 +1078,10 @@ textarea {
 
 .landing .field-label {
   color: var(--l-muted);
-  font-family: var(--landing-data), ui-monospace, monospace;
-  font-size: 10px;
-  letter-spacing: 0.11em;
+  font-family: var(--font-inter), Inter, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: 0;
   text-transform: uppercase;
 }
 
@@ -1165,20 +1153,34 @@ textarea {
    colours locally, the way the landing block does, rather than restyling
    tokens the older component tree still depends on. */
 .auth-screen {
-  --a-ground: #f7f9fc;
-  --a-surface: #ffffff;
-  --a-ink: #15294b;
-  --a-muted: #66758e;
-  --a-border: #dbe3ed;
-  --a-primary: #0788b7;
-  --a-primary-active: #086f9c;
+  /* Aliases onto the app's palette. These were a third copy of the same seven
+     values, under a third set of names, on pages the same visitor sees in the
+     same session as the landing and the legal documents. */
+  --a-ground: var(--trippy-bg);
+  --a-surface: var(--trippy-surface);
+  --a-ink: var(--trippy-text);
+  --a-muted: var(--trippy-muted-strong);
+  --a-border: var(--trippy-border);
+  --a-primary: var(--trippy-primary);
+  --a-primary-active: var(--trippy-primary-active);
+  --public-measure: 460px;
 
-  display: grid;
-  place-items: center;
+  /* A column now, so the shared header and footer sit above and below the card
+     rather than the card floating alone on an unmarked page. */
+  display: flex;
+  flex-direction: column;
   min-height: 100svh;
-  padding: 32px 16px;
+  padding: 0 16px;
   background: var(--a-ground);
   color: var(--a-ink);
+}
+
+/* The card keeps the middle of the page, and the chrome keeps the edges. */
+.auth-screen > .auth-screen-body {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  padding: 24px 0;
 }
 
 .auth-screen-card {
@@ -1187,15 +1189,6 @@ textarea {
   border: 1px solid var(--a-border);
   border-radius: 8px;
   background: var(--a-surface);
-}
-
-.auth-screen-eyebrow {
-  display: block;
-  margin-bottom: 6px;
-  color: var(--a-primary-active);
-  font-size: 11px;
-  font-weight: 850;
-  text-transform: uppercase;
 }
 
 .auth-screen h1 {
@@ -1306,11 +1299,6 @@ textarea {
   font-size: 14px;
 }
 
-.auth-screen a {
-  color: var(--a-primary-active);
-  font-weight: 600;
-}
-
 .auth-screen .form-message {
   margin: 0 0 14px;
   padding: 11px 13px;
@@ -1371,11 +1359,6 @@ textarea {
   font-size: 13px;
 }
 
-.landing-auth-aside a {
-  color: var(--l-live);
-  font-weight: 600;
-}
-
 .landing-auth-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1425,16 +1408,6 @@ textarea {
   font-size: 0.87rem;
 }
 
-.landing-auth-footnote a {
-  color: var(--l-live);
-  text-decoration: none;
-  border-bottom: 1px solid rgba(8, 111, 156, 0.32);
-}
-
-.landing-auth-footnote a:hover {
-  border-bottom-color: var(--l-live);
-}
-
 /* The one step in signing up that is a decision rather than a detail, so it
    sits directly above the button it releases and reads at body size. */
 .landing-auth-consent {
@@ -1456,36 +1429,6 @@ textarea {
   height: 16px;
   accent-color: var(--l-live);
   cursor: pointer;
-}
-
-.landing-auth-consent a {
-  color: var(--l-live);
-  text-decoration: none;
-  border-bottom: 1px solid rgba(8, 111, 156, 0.32);
-}
-
-.landing-auth-consent a:hover {
-  border-bottom-color: var(--l-live);
-}
-
-.landing-footer {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 20px;
-  padding: 28px 18px 36px;
-  color: var(--l-muted);
-  font-size: 0.82rem;
-}
-
-.landing-footer a {
-  color: var(--l-muted);
-  text-decoration: none;
-}
-
-.landing-footer a:hover {
-  color: var(--l-live);
-  text-decoration: underline;
 }
 
 .landing a:focus-visible,
@@ -1560,7 +1503,6 @@ textarea {
     padding: 0 18px 64px;
   }
 
-  .landing-bar { padding: 18px 0 20px; }
   .landing-hero { padding-bottom: 52px; }
   .landing-lead { font-size: 0.95rem; }
   .landing-day-note { margin-bottom: 30px; }

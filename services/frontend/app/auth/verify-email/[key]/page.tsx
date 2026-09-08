@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { apiBaseUrl } from "../../../../lib/api/client";
+import { PublicFooter, PublicHeader, proseLinks } from "../../../../components/public/public-chrome";
 
 export default function VerifyEmailPage() {
   const params = useParams<{ key: string }>();
@@ -26,11 +27,14 @@ export default function VerifyEmailPage() {
 
   return (
     <main className="auth-screen">
-      <section className="auth-screen-card">
-        <span className="auth-screen-eyebrow">Trippy</span>
+      <PublicHeader />
+      <div className="auth-screen-body">
+      <section className={`auth-screen-card ${proseLinks}`}>
         <h1>Verify email</h1>
         <p>{message}</p>
       </section>
+      </div>
+      <PublicFooter />
     </main>
   );
 }
