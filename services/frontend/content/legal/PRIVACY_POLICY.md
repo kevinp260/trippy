@@ -224,6 +224,7 @@ We keep personal data only for as long as reasonably necessary for the purposes 
 - Share links: a newly created link is normally valid for 24 hours; membership created by joining is separate and can persist beyond the link expiry.
 - Security, application and reverse-proxy logs: **30 days**, after which they are rotated away automatically. These logs can contain IP addresses and request paths. We keep a specific log longer only where it is necessary to investigate a particular security incident or legal claim.
 - Backups: the database is backed up daily and each backup is deleted **14 days** after it is made. Data removed from active systems can therefore remain in a backup for up to 14 days after removal. In the case of a deleted account, that is at most 14 days after the 30-day deletion window closes. Backups are never used to serve the product; if one is ever restored, deletions are reapplied.
+- Deleted files: when you delete a photo, video or document, it stops being available immediately, and the storage service keeps a recoverable copy for a further **14 days** before erasing it. This exists so that a mistake on our side — a compromised key, an accidental mass deletion — can be undone rather than losing your trips permanently. It is not used to restore anything you deleted yourself, and after 14 days the file is gone.
 
 We may retain minimal information longer where required by law or reasonably necessary for the establishment, exercise or defence of legal claims.
 
@@ -257,7 +258,7 @@ Some older shared content may not contain reliable creator/uploader attribution.
 
 ### 10.4 Files, providers and backups
 
-Account deletion must include deletion of applicable files from active local/object storage, not only deletion of database records.
+Account deletion includes deleting the applicable files from local and object storage, not only the database records. As described in section 12, the storage service then holds a recoverable copy of each deleted file for 14 days before erasing it.
 
 Some provider-side technical records are controlled by the relevant provider and are retained under that provider's policies.
 
