@@ -161,52 +161,24 @@ function navigation(currentTripId?: string) {
   return items;
 }
 
+/**
+ * The account button. A link, not a menu.
+ *
+ * It used to be a dropdown holding Profile, the two legal pages and Log out —
+ * a menu whose only job was to offer a menu. All of it now lives on the
+ * account page, which is one tap away instead of two and is a place you can
+ * link to, go back to, and land on from a phone.
+ */
 function ProfileMenu({ initials, name, compact = false }: { initials: string; name: string; compact?: boolean }) {
-  const { logout } = useAuth();
-  const [open, setOpen] = useState(false);
-  const close = useCallback(() => setOpen(false), []);
-  const containerRef = useDismissOnOutside(open, close);
-
-  async function handleLogout() {
-    close();
-    // No navigation here. Signing out drops hasSession, and AuthGuard sends
-    // the reader on; doing it here as well raced that with a second, different
-    // destination.
-    await logout();
-  }
-
   return (
-    <details className={styles.profileMenu} onToggle={(event) => setOpen(event.currentTarget.open)} open={open} ref={containerRef}>
-      <summary aria-label={name ? `Account menu for ${name}` : "Account menu"} onClick={(event) => {
-        event.preventDefault();
-        setOpen((current) => !current);
-      }}>
-        <span className={styles.avatar}>{initials}</span>
-        {compact ? null : <span className={styles.profileName}>{name}</span>}
-      </summary>
-      <div>
-        <span className={styles.profileMenuHeader}>{name}</span>
-        <Link className={styles.profileMenuItem} href="/profile" onClick={close}>
-          <UserRound aria-hidden="true" size={15} />
-          Profile
-        </Link>
-        {/* The only route to the legal pages from inside the app. Signed-out
-            visitors have the landing footer; signed-in ones had nothing but the
-            profile page. */}
-        <Link className={styles.profileMenuItem} href="/privacy" onClick={close}>
-          <ShieldCheck aria-hidden="true" size={15} />
-          Privacy Policy
-        </Link>
-        <Link className={styles.profileMenuItem} href="/terms" onClick={close}>
-          <Scale aria-hidden="true" size={15} />
-          Terms of Service
-        </Link>
-        <button className={styles.profileMenuItem} onClick={() => void handleLogout()} type="button">
-          <LogOut aria-hidden="true" size={15} />
-          Log out
-        </button>
-      </div>
-    </details>
+    <Link
+      aria-label={name ? `Account: ${name}` : "Account"}
+      className={styles.profileLink}
+      href="/profile"
+    >
+      <span className={styles.avatar}>{initials}</span>
+      {compact ? null : <span className={styles.profileName}>{name}</span>}
+    </Link>
   );
 }
 
@@ -523,6 +495,9 @@ const ROOT_PATHS = new Set(["/globe", "/dashboard", "/trips", "/today", "/memori
 export function backTarget(pathname: string, currentTrip?: { id: string; title: string } | null) {
   if (ROOT_PATHS.has(pathname)) return null;
   if (pathname === "/profile") return { href: "/globe", label: "Globe" };
+  // Everything under the account hub returns to it, the way everything under a
+  // trip returns to the trip.
+  if (pathname.startsWith("/profile/")) return { href: "/profile", label: "Account" };
 
   const trip = /^\/trips\/([^/]+)(\/.+)?$/.exec(pathname);
   if (!trip) return null;
@@ -757,9 +732,6 @@ export function Shell({
   const [titleTaken, setTitleTaken] = useState(false);
   const contentRef = useRef<HTMLElement | null>(null);
   const back = backTarget(pathname, currentTrip);
-  // The account menu is the way to Profile and to signing out, and it lives on
-  // the home tab. Everywhere else the bar belongs to the page.
-  const showAvatar = pathname === "/globe" || pathname === "/dashboard";
 
   const publish = useCallback((payload: PageChromePayload) => setChrome(payload), []);
 
@@ -909,9 +881,7 @@ export function Shell({
 
             <div className={styles.mobileBarTrailing}>
               <MobileBarActions actions={chrome.actions} />
-              <span className={showAvatar ? undefined : styles.phoneHidden}>
-                <ProfileMenu compact initials={initials} name={displayName} />
-              </span>
+              <ProfileMenu compact initials={initials} name={displayName} />
             </div>
           </div>
 

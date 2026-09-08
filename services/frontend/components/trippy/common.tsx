@@ -134,6 +134,7 @@ function destinationLabel(href: string) {
   if (href === "/globe") return "the globe";
   if (href === "/trips") return "trips";
   if (href === "/trips/new") return "trip setup";
+  if (href === "/profile") return "your account";
   return "the trip";
 }
 
