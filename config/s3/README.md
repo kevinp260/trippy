@@ -28,12 +28,22 @@ policy does — see `AGENTS.md`.
 
 ## Applying it
 
-Needs `s3:PutBucketVersioning` and `s3:PutLifecycleConfiguration`, so run it with
-an administrative key rather than the application's:
+Needs `s3:PutBucketVersioning` and `s3:PutLifecycleConfiguration` — permissions
+the application's own key may well not have.
+
+The AWS CLI does not need to be installed on the server. Run the script inside a
+container that already has one, with the bucket's details from the env file:
 
 ```sh
-./config/s3/apply.sh <bucket-name>
+docker run --rm -v "$PWD/config/s3:/s3:ro" --env-file ./.env.prod \
+  --entrypoint sh amazon/aws-cli:latest /s3/apply.sh
 ```
+
+The bucket name comes from `AWS_STORAGE_BUCKET_NAME`, or pass it as an argument.
+If the application's key may not change bucket settings, supply an
+administrative one instead of `--env-file`. With the CLI on the host,
+`./config/s3/apply.sh <bucket-name>` does the same thing; the script prints the
+container form if it cannot find one.
 
 Both operations are idempotent; running it again changes nothing. It prints what
 is set afterwards so the result is visible rather than assumed.
