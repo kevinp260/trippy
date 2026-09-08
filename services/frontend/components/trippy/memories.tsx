@@ -6,9 +6,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import type { GlobeResponse, GlobeTrip, MediaAsset, PaginatedResponse, StorageQuotaError, Trip, TripMapDataResponse, TripStorage } from "../../types";
-import { formatDateTimeInput, parseDateTimeInput } from "../../lib/formatters";
+import { formatLocalDateInput, parseDateInputPreservingTime } from "../../lib/formatters";
 import { buildUploadVariants, formatBytes, type CompressionId, type UploadVariant } from "../../lib/media-images";
-import { DateTimeInput, Field, SelectInput, TextInput, type SelectOption } from "../forms/field-controls";
+import { DateInput, Field, SelectInput, TextInput, type SelectOption } from "../forms/field-controls";
 import { ApiError } from "../../lib/api/client";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
@@ -520,7 +520,7 @@ export function Memories({ tripId }: { tripId: string }) {
     setEditingMedia(item);
     setEditTitle(item.title);
     setEditPlace(item.place ?? "");
-    setEditCapturedAt(formatDateTimeInput(item.captured_at));
+    setEditCapturedAt(formatLocalDateInput(item.captured_at));
     setUploadError(null);
   }
 
@@ -535,7 +535,8 @@ export function Memories({ tripId }: { tripId: string }) {
         body: JSON.stringify({
           title: editTitle.trim(),
           place: editPlace || null,
-          captured_at: parseDateTimeInput(editCapturedAt),
+          // The day is all this form edits; the time on the record rides along.
+          captured_at: parseDateInputPreservingTime(editCapturedAt, editingMedia.captured_at),
         }),
       });
       setMedia((current) => current.map((item) => item.id === updated.id ? updated : item));
@@ -782,7 +783,7 @@ export function Memories({ tripId }: { tripId: string }) {
 
         {editingMedia && mapData ? (
           <div aria-label={`Edit ${editingMedia.title || editingMedia.original_filename}`} aria-modal="true" className={styles.v2ModalOverlay} role="dialog">
-            <form className={`${styles.v2Modal} ${styles.mediaEditModal}`} onSubmit={saveMediaDetails}>
+            <form className={styles.v2Modal} onSubmit={saveMediaDetails}>
               <h2>Edit media details</h2>
               <Field label="Title">
                 <TextInput onChange={(event) => setEditTitle(event.target.value)} value={editTitle} />
@@ -791,7 +792,7 @@ export function Memories({ tripId }: { tripId: string }) {
                 <SelectInput ariaLabel="Place" options={placeOptions} value={editPlace} onValueChange={setEditPlace} />
               </Field>
               <Field label="Captured at">
-                <DateTimeInput onChange={setEditCapturedAt} value={editCapturedAt} />
+                <DateInput onChange={setEditCapturedAt} value={editCapturedAt} />
               </Field>
               <p>The image file cannot be replaced. Delete this item and upload a new image if the file needs to change.</p>
               {uploadError ? <p className={styles.formError}>{uploadError}</p> : null}

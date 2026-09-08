@@ -2455,8 +2455,7 @@ button.textLink {
 }
 
 .integrationForm label,
-.googlePlaceField,
-.mediaUploadFields label {
+.googlePlaceField {
   display: grid;
   gap: 6px;
   color: var(--trippy-muted);
@@ -2471,9 +2470,7 @@ button.textLink {
 }
 
 .integrationForm input,
-.integrationForm select,
-.mediaUploadFields input,
-.mediaUploadFields select {
+.integrationForm select {
   width: 100%;
   min-height: 40px;
   padding: 0 10px;
@@ -2485,9 +2482,7 @@ button.textLink {
 }
 
 .integrationForm input:focus-visible,
-.integrationForm select:focus-visible,
-.mediaUploadFields input:focus-visible,
-.mediaUploadFields select:focus-visible {
+.integrationForm select:focus-visible {
   outline: 2px solid var(--trippy-primary);
   outline-offset: 1px;
 }
@@ -2791,25 +2786,8 @@ button.textLink {
   clip-path: inset(50%);
 }
 
-.mediaUploadFields {
-  display: grid;
-  grid-template-columns: minmax(140px, 1fr) minmax(140px, 1fr) minmax(140px, 1fr) auto;
-  align-items: end;
-  gap: 10px;
-}
 
-.mediaUploadFields label:first-child {
-  align-self: center;
-  min-width: 0;
-}
 
-.mediaUploadFields label:first-child strong {
-  overflow: hidden;
-  color: var(--trippy-text);
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 .realMediaPreview {
   display: grid;
@@ -3080,10 +3058,23 @@ button.textLink {
   line-height: 1.4;
 }
 
-.mediaEditModal label,
+/* Named for the place editor because that is the only dialog still building its
+   fields by hand — bare <label><input> pairs, with no Field or ControlShell.
+   These rules dress those raw elements.
+ *
+ * They used to be scoped to .mediaEditModal, which the place editor also
+ * carries, and that reached into the memory editor as well. There the fields go
+ * through Field -> ControlShell, which already renders a bordered .field-control
+ * around a deliberately border-less input; re-bordering the inner element put a
+ * box inside a box. Only Title showed it, because Place renders a <button> and
+ * the date picker renders divs, so neither matched the element selector.
+ *
+ * The fix for the place editor is to move it onto Field too, and then these can
+ * go. Until then they stay, scoped to the one dialog that needs them. */
+.placeEditModal label,
 /* The date picker is a composite widget with its own button, so it cannot sit
    inside a <label> — the label would forward the button's click to the input. */
-.mediaEditModal .modalField {
+.placeEditModal .modalField {
   display: grid;
   gap: 6px;
   color: var(--trippy-muted);
@@ -3091,9 +3082,9 @@ button.textLink {
   font-weight: 800;
 }
 
-.mediaEditModal input,
-.mediaEditModal select,
-.mediaEditModal textarea {
+.placeEditModal input,
+.placeEditModal select,
+.placeEditModal textarea {
   width: 100%;
   min-height: 40px;
   padding: 8px 10px;
@@ -3104,7 +3095,7 @@ button.textLink {
   font: inherit;
 }
 
-.mediaEditModal textarea {
+.placeEditModal textarea {
   resize: vertical;
 }
 
@@ -3857,7 +3848,6 @@ button.textLink {
     grid-template-columns: 1fr;
   }
   .todayLead { grid-template-columns: 1fr; }
-  .mediaUploadFields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .itemDetailLayout { grid-template-columns: 1fr; }
   .itemDetailAside { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .itemActionSummary { grid-template-columns: 1fr; }
@@ -4220,7 +4210,6 @@ button.textLink {
     padding-left: 0;
   }
   .coordinateFields,
-  .mediaUploadFields { grid-template-columns: 1fr; }
   .mapUrlField { grid-template-columns: 1fr; }
   .detailComposer,
   .detailComposerCompact { grid-template-columns: 1fr; }

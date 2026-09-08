@@ -240,6 +240,20 @@ export function DateInput({
   name,
   id,
 }: DatePickerProps) {
+  // Guarded the same way as `DateTimeInput` below: `parseDate` throws on
+  // anything malformed, and this is a controlled field, so one bad value from a
+  // caller took the whole render down rather than showing an empty picker.
+  const parsed = useMemo(() => {
+    if (!value) {
+      return null;
+    }
+    try {
+      return parseDate(value);
+    } catch {
+      return null;
+    }
+  }, [value]);
+
   return (
     <AriaDatePicker
       className="tripline-aria-picker"
@@ -247,7 +261,7 @@ export function DateInput({
       id={id}
       isDisabled={disabled}
       name={name}
-      value={value ? parseDate(value) : null}
+      value={parsed}
       onChange={(nextValue) => onChange(nextValue?.toString() ?? "")}
     >
       <AriaGroup className="field-control has-icon tripline-aria-picker-group">

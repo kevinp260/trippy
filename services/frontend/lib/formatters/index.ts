@@ -50,6 +50,57 @@ export function formatDateTimeInput(value: string | null | undefined) {
   ].join("-") + `T${padDateTimePart(date.getHours())}:${padDateTimePart(date.getMinutes())}`;
 }
 
+/**
+ * The local calendar date of a stored datetime, for a date-only picker.
+ *
+ * Not `formatDateInput`, which slices the raw ISO string and so answers in UTC:
+ * a memory captured at 23:30 on the 2nd in Tirane is stored as 21:30Z and would
+ * come back as the 2nd there but the 2nd everywhere west of it too. This goes
+ * through the same local conversion the datetime picker uses.
+ */
+export function formatLocalDateInput(value: string | null | undefined) {
+  return formatDateTimeInput(value).slice(0, 10);
+}
+
+/**
+ * A date the reader picked, carrying forward the time already on the record.
+ *
+ * `captured_at` is a datetime and this form only edits the date, so the time
+ * has to come from somewhere. Taking it from the existing value keeps whatever
+ * the camera recorded rather than flattening every edited memory to midnight;
+ * a memory that never had one starts at local midnight.
+ */
+export function parseDateInputPreservingTime(
+  value: string | null | undefined,
+  previous: string | null | undefined,
+) {
+  if (!value) {
+    return null;
+  }
+
+  const [year, month, day] = value.split("-").map(Number);
+  if (!year || !month || !day) {
+    return null;
+  }
+
+  const carried = previous ? new Date(previous) : null;
+  const hasTime = carried !== null && !Number.isNaN(carried.getTime());
+  const date = new Date(
+    year,
+    month - 1,
+    day,
+    hasTime ? carried.getHours() : 0,
+    hasTime ? carried.getMinutes() : 0,
+    hasTime ? carried.getSeconds() : 0,
+  );
+
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+
+  return date.toISOString();
+}
+
 export function parseDateTimeInput(value: string | null | undefined) {
   if (!value) {
     return null;
