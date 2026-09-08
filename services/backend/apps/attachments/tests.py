@@ -168,7 +168,10 @@ def test_trip_media_upload_list_download_and_delete_are_private(tmp_path, django
         assert outsider_download.status_code == 404
         assert owner_download.status_code == 200
         assert reader_download.status_code == 200
-        assert owner_download["Cache-Control"] == "private, no-store"
+        # Reusable by the viewer's own browser, invisible to any shared cache.
+        assert owner_download["Cache-Control"] == (
+            f"private, max-age={settings.MEDIA_CACHE_MAX_AGE_SECONDS}, immutable"
+        )
 
         stored_path = MediaAsset.objects.get(id=media_id).file.path
         with django_capture_on_commit_callbacks(execute=True):
@@ -790,3 +793,120 @@ def test_memories_uploaded_before_the_field_report_no_uploader(tmp_path):
 
         listed = auth_client(owner).get(f"/api/v1/trips/{trip.id}/media/").json()
         assert listed["results"][0]["uploaded_by_name"] is None
+
+
+@pytest.mark.django_db
+def test_media_files_may_be_kept_by_the_browser_that_downloaded_them(tmp_path):
+    """A media URL and its bytes are the same thing, permanently.
+
+    The file cannot be replaced and the storage key is the asset's UUID, so
+    there is nothing a cached copy could become wrong about. Before this, every
+    thumbnail on a memories page was downloaded again on every visit.
+    """
+    owner = User.objects.create_user(username="cache-owner", password="Password123!")
+    trip = Trip.objects.create(owner=owner, title="Cache trip")
+
+    with override_settings(MEDIA_ROOT=tmp_path, MEDIA_CACHE_MAX_AGE_SECONDS=604800):
+        created = auth_client(owner).post(
+            f"/api/v1/trips/{trip.id}/media/", {"file": image_upload()}
+        )
+        download = auth_client(owner).get(f"/api/v1/media/{created.json()['id']}/download/")
+
+        assert download.status_code == 200
+        cache_control = download["Cache-Control"]
+        assert "max-age=604800" in cache_control
+        assert "immutable" in cache_control
+        # Never a shared cache: these are somebody's tickets and passport scans.
+        assert "private" in cache_control
+        assert "public" not in cache_control
+
+
+@pytest.mark.django_db
+def test_the_media_list_answers_304_when_nothing_has_changed(tmp_path):
+    owner = User.objects.create_user(username="etag-owner", password="Password123!")
+    trip = Trip.objects.create(owner=owner, title="Etag trip")
+
+    with override_settings(MEDIA_ROOT=tmp_path):
+        auth_client(owner).post(f"/api/v1/trips/{trip.id}/media/", {"file": image_upload()})
+
+        first = auth_client(owner).get(f"/api/v1/trips/{trip.id}/media/")
+        assert first.status_code == 200
+        etag = first["ETag"]
+        assert etag
+        assert first["Cache-Control"] == "private, no-cache"
+
+        again = auth_client(owner).get(
+            f"/api/v1/trips/{trip.id}/media/", HTTP_IF_NONE_MATCH=etag
+        )
+        assert again.status_code == 304
+        assert again["ETag"] == etag
+        assert not again.content
+
+        # An upload changes the count.
+        auth_client(owner).post(
+            f"/api/v1/trips/{trip.id}/media/", {"file": image_upload("second.png")}
+        )
+        after_upload = auth_client(owner).get(
+            f"/api/v1/trips/{trip.id}/media/", HTTP_IF_NONE_MATCH=etag
+        )
+        assert after_upload.status_code == 200
+        assert after_upload["ETag"] != etag
+
+
+@pytest.mark.django_db
+def test_the_list_etag_notices_an_edit_and_a_deletion(tmp_path):
+    """Count alone would miss an edit; the newest timestamp alone would miss a
+    deletion. The tag is both, which is why it is both."""
+    owner = User.objects.create_user(username="etag-changes", password="Password123!")
+    trip = Trip.objects.create(owner=owner, title="Etag change trip")
+
+    with override_settings(MEDIA_ROOT=tmp_path):
+        created = auth_client(owner).post(
+            f"/api/v1/trips/{trip.id}/media/", {"file": image_upload()}
+        ).json()
+        auth_client(owner).post(
+            f"/api/v1/trips/{trip.id}/media/", {"file": image_upload("other.png")}
+        )
+
+        before = auth_client(owner).get(f"/api/v1/trips/{trip.id}/media/")["ETag"]
+
+        # Renaming one leaves the count alone and moves the timestamp.
+        auth_client(owner).patch(
+            f"/api/v1/media/{created['id']}/", {"title": "Renamed"}, format="json"
+        )
+        after_edit = auth_client(owner).get(f"/api/v1/trips/{trip.id}/media/")["ETag"]
+        assert after_edit != before
+
+        # Deleting one leaves the newest timestamp alone and moves the count.
+        auth_client(owner).delete(f"/api/v1/media/{created['id']}/")
+        after_delete = auth_client(owner).get(f"/api/v1/trips/{trip.id}/media/")["ETag"]
+        assert after_delete != after_edit
+
+
+@pytest.mark.django_db
+def test_a_filtered_list_is_a_different_list(tmp_path):
+    """Same path, different rows. An ETag blind to the query string would serve
+    the unfiltered gallery as the answer to a place filter."""
+    owner = User.objects.create_user(username="etag-filter", password="Password123!")
+    trip = Trip.objects.create(owner=owner, title="Etag filter trip")
+    place = Place.objects.create(owner=owner, name="A square")
+    TripPlace.objects.create(trip=trip, place=place, category="venue")
+
+    with override_settings(MEDIA_ROOT=tmp_path):
+        auth_client(owner).post(
+            f"/api/v1/trips/{trip.id}/media/",
+            {"file": image_upload(), "place": str(place.id)},
+        )
+
+        everything = auth_client(owner).get(f"/api/v1/trips/{trip.id}/media/")["ETag"]
+        filtered = auth_client(owner).get(
+            f"/api/v1/trips/{trip.id}/media/?place={place.id}"
+        )["ETag"]
+        assert everything != filtered
+
+        # And the filtered one still revalidates against itself.
+        repeat = auth_client(owner).get(
+            f"/api/v1/trips/{trip.id}/media/?place={place.id}",
+            HTTP_IF_NONE_MATCH=filtered,
+        )
+        assert repeat.status_code == 304
