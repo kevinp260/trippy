@@ -4828,3 +4828,62 @@ button.textLink {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+/* A memory that is on its way. Same card as a real one so the grid keeps its
+   rhythm, dimmed so it reads as not-yet rather than as something to click. */
+.pendingCard {
+  opacity: 0.72;
+}
+
+.pendingCard .memoryImage {
+  background: var(--trippy-surface-sunk, var(--trippy-surface));
+}
+
+/* The upload tray. One scrollable column of rows: everything is per file, so
+   ten files is ten of everything and the dialog has to give in vertically
+   rather than grow past the viewport. */
+.uploadTray {
+  display: grid;
+  gap: 12px;
+  max-height: min(52vh, 460px);
+  overflow-y: auto;
+  /* Room for the scrollbar so it never sits over a Place control. */
+  padding-right: 4px;
+}
+
+.uploadRow {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  padding-right: 38px;
+  border: 1px solid var(--trippy-border);
+  border-radius: 8px;
+  background: var(--trippy-surface);
+}
+
+.uploadRowRemove {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--trippy-muted);
+  cursor: pointer;
+}
+
+.uploadRowRemove:hover {
+  border-color: var(--trippy-border);
+  color: var(--trippy-text);
+}
+
+.uploadRowRemove:focus-visible {
+  outline: 2px solid var(--trippy-primary);
+  outline-offset: 1px;
+}
