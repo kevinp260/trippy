@@ -17,8 +17,8 @@ import { useAuth } from "../layout/auth-provider";
 import { FormMessage } from "../ui/form-message";
 import type { NotificationSettings, VapidKeyResponse } from "../../types";
 import { formatRequestError } from "./common";
-import { DetailSection, ResourceList, ResourceRow } from "./detail-components";
-import { Button, IconButton } from "./ui";
+import { ResourceList, ResourceRow } from "./detail-components";
+import { IconButton } from "./ui";
 import styles from "./styles.module.css";
 
 /**
@@ -70,42 +70,52 @@ export function NotificationSettingsSection() {
   useEffect(() => {
     setPermission(pushPermission());
     void load();
-    void currentEndpoint().then(setThisEndpoint);
+    // Guarded: `currentEndpoint` waits on `serviceWorker.ready`, which never
+    // settles when no worker is registered, and an unsettled promise here
+    // left this browser unrecognisable in its own device list.
+    void currentEndpoint().then(setThisEndpoint).catch(() => setThisEndpoint(null));
   }, [load]);
 
+  /**
+   * Switching this on is the whole intention, so it does the whole job.
+   *
+   * It used to PATCH a server flag and stop, which left somebody with the
+   * switch on, no error, no device registered, and a second button as the only
+   * way to finish what they had already asked for. Permission comes first
+   * because it has to happen inside the gesture that started this — a browser
+   * ignores a request that did not come from a click.
+   */
   async function toggle(enabled: boolean) {
     setBusy(true);
     setError(null);
     try {
+      let granted = permission;
+      if (enabled) {
+        granted = await requestPushPermission();
+        setPermission(granted);
+      }
+
       const saved = await authorizedRequest<NotificationSettings>("/notifications/settings/", {
         method: "PATCH",
         body: JSON.stringify({ reminders_enabled: enabled }),
       });
       setSettings(saved);
-    } catch (saveError) {
-      setError(formatRequestError(saveError, "Unable to change that setting."));
-    } finally {
-      setBusy(false);
-    }
-  }
 
-  async function addThisDevice() {
-    setBusy(true);
-    setError(null);
-    try {
-      const granted = await requestPushPermission();
-      setPermission(granted);
-      if (granted !== "granted" || !vapidKey?.public_key) return;
+      // A refusal is not an error to report here: the banner below already
+      // explains that the browser will not ask again, and the setting saved.
+      if (!enabled || granted !== "granted" || !vapidKey?.public_key) return;
+
       const subscription = await ensureSubscription(vapidKey.public_key);
       if (!subscription) return;
+      // Keyed on endpoint server-side, so re-registering this browser is free.
       await authorizedRequest("/notifications/subscriptions/", {
         method: "POST",
         body: JSON.stringify(subscriptionPayload(subscription)),
       });
       setThisEndpoint(subscription.endpoint);
       await load();
-    } catch (addError) {
-      setError(formatRequestError(addError, "Unable to allow notifications here."));
+    } catch (saveError) {
+      setError(formatRequestError(saveError, "Unable to change that setting."));
     } finally {
       setBusy(false);
     }
@@ -133,10 +143,9 @@ export function NotificationSettingsSection() {
   if (!settings) return null;
 
   const devices = settings.devices;
-  const registeredHere = thisEndpoint !== null && devices.some((d) => d.endpoint === thisEndpoint);
 
   return (
-    <DetailSection eyebrow="Notifications" title="Reminders">
+    <>
       <div className={styles.notificationToggleRow}>
         <span>
           <strong>Send reminders</strong>
@@ -196,15 +205,7 @@ export function NotificationSettingsSection() {
         </p>
       )}
 
-      {!registeredHere && permission !== "denied" && permission !== "unsupported" ? (
-        <div className={styles.headingActions}>
-          <Button disabled={busy} onClick={() => void addThisDevice()} variant="secondary">
-            Allow notifications on this device
-          </Button>
-        </div>
-      ) : null}
-
       {error ? <FormMessage>{error}</FormMessage> : null}
-    </DetailSection>
+    </>
   );
 }

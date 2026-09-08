@@ -372,7 +372,9 @@
   align-items: center;
   gap: 10px;
   min-height: 40px;
-  padding: 0 4px;
+  /* Asymmetric on purpose: the avatar's circle gives the left side its own
+     optical inset, while the name had nothing between it and the pill's edge. */
+  padding: 0 12px 0 4px;
   border-radius: 999px;
   color: var(--trippy-text);
   font-size: 14px;
@@ -721,6 +723,19 @@
   padding: 16px;
 }
 
+/* A list reaches the card's edges wherever it appears.
+   The rows carry the body's own 16px inset, so pulling the list out by that
+   much lines the text back up while the dividers and hover bands run full
+   width. Without it a list in a padded body sits in a 16px trench and its
+   highlight stops short of the border, which reads as a mistake. */
+.detailSectionBody > .resourceList {
+  margin: 0 -16px;
+}
+
+.detailSectionBody > .resourceList:only-child {
+  margin: -16px;
+}
+
 .factGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -801,7 +816,12 @@
   width: 100%;
   min-width: 0;
   min-height: 56px;
-  padding: 6px 4px;
+  /* The row carries the card's inset itself. It used to sit inside
+     .detailSectionBody's 16px with only 4px of its own, so a hover tint began
+     four pixels from the icon and ended on a hard vertical edge well short of
+     the card's border — which read as a mistake rather than a highlight. With
+     `flush` on the section the band runs edge to edge and the radius clips it. */
+  padding: 10px 16px;
   border: 0;
   background: transparent;
   color: var(--trippy-text);
@@ -813,14 +833,26 @@
   cursor: pointer;
 }
 
-.resourceRow > a:hover,
+/* Only where there is a pointer. On a phone this fired on tap and left the row
+   shaded behind whatever it had navigated to. */
+@media (hover: hover) {
+  .resourceRow > a:hover,
+  .resourceRow > button:hover {
+    background: var(--trippy-surface-subtle);
+  }
+}
+
 .resourceRow > a:active,
-.resourceRow > button:hover,
-.resourceRow > button:active,
+.resourceRow > button:active {
+  background: var(--trippy-surface-subtle);
+}
+
+/* A ring, not a tint. `outline: none` plus a background change was the only
+   keyboard indicator, which makes focus indistinguishable from hover. */
 .resourceRow > a:focus-visible,
 .resourceRow > button:focus-visible {
-  outline: none;
-  background: var(--trippy-surface-subtle);
+  outline: 2px solid var(--trippy-primary);
+  outline-offset: -2px;
 }
 
 .resourceIcon {

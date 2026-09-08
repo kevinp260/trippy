@@ -4948,8 +4948,10 @@ button.textLink {
   padding: 2px 0 14px;
 }
 
-/* The account hub: a short column of destinations, not a page of forms. */
-.accountMenu {
+/* Every account page, one column. The hub was 560px and everything it linked
+   to inherited the Shell's 1320px, so a card holding two buttons stretched
+   across the screen. */
+.accountColumn {
   display: grid;
   gap: 16px;
   max-width: 560px;
@@ -4964,8 +4966,17 @@ button.textLink {
 
 /* The one link in running text on the account hub. Matches the treatment the
    legal notice and the consent line already use. */
-.accountMenu .mutedCopy a {
+.accountColumn .mutedCopy a {
   color: var(--trippy-primary);
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+/* One action per card on the data page, so nothing wraps into a second
+   right-aligned line the way a shared button row did. */
+.dataAction {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
 }

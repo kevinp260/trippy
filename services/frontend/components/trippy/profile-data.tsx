@@ -2,6 +2,7 @@
 
 import { AuthGuard } from "../layout/auth-guard";
 import { AccountDeletionSection } from "./account-deletion";
+import styles from "./styles.module.css";
 import { PageHeading } from "./common";
 import { Shell } from "./ui";
 
@@ -13,12 +14,10 @@ export function ProfileData() {
   return (
     <AuthGuard>
       <Shell>
-        <PageHeading
-          copy="Take a copy of everything you have stored, or close the account."
-          eyebrow="Account"
-          title="Your data"
-        />
-        <AccountDeletionSection />
+        <PageHeading copy="Take a copy, or close your account." eyebrow="Account" title="Your data" />
+        <div className={styles.accountColumn}>
+          <AccountDeletionSection />
+        </div>
       </Shell>
     </AuthGuard>
   );
