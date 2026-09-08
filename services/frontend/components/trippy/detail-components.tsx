@@ -1,5 +1,6 @@
-import { Check, ExternalLink } from "lucide-react";
+import { Check, ChevronRight, ExternalLink } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import styles from "./ui.module.css";
@@ -59,13 +60,21 @@ export function ResourceRow({
   title,
   meta,
   href,
+  to,
   onOpen,
   trailing,
 }: {
   icon: LucideIcon;
   title: string;
   meta?: string | null;
+  /** Somewhere outside Trippy. Opens in a new tab and says so. */
   href?: string;
+  /**
+   * Somewhere inside Trippy. Kept apart from `href` because the two mean
+   * different things to the reader: one leaves, one goes deeper, and the
+   * arrow at the end of the row is how they tell them apart.
+   */
+  to?: string;
   onOpen?: () => void;
   trailing?: ReactNode;
 }) {
@@ -77,6 +86,7 @@ export function ResourceRow({
         {meta ? <small>{meta}</small> : null}
       </span>
       {href ? <ExternalLink aria-hidden="true" className={styles.resourceOpenIcon} size={15} /> : null}
+      {to ? <ChevronRight aria-hidden="true" className={styles.resourceOpenIcon} size={16} /> : null}
     </>
   );
 
@@ -84,6 +94,8 @@ export function ResourceRow({
     <div className={styles.resourceRow}>
       {href ? (
         <a href={href} rel="noreferrer" target="_blank">{content}</a>
+      ) : to ? (
+        <Link href={to}>{content}</Link>
       ) : onOpen ? (
         <button onClick={onOpen} type="button">{content}</button>
       ) : (

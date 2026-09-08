@@ -358,14 +358,16 @@
   gap: 10px;
 }
 
-/* Account menu. Same <details> popover idiom as the saved-place menu on the
-   trip page, right-anchored so it never leaves the viewport. */
-.profileMenu,
 .mobileBarMenu {
   position: relative;
 }
 
-.profileMenu summary {
+.mobileBarMenu summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The account button: the avatar, and the name where there is room. */
+.profileLink {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -375,13 +377,16 @@
   color: var(--trippy-text);
   font-size: 14px;
   font-weight: 700;
-  list-style: none;
-  cursor: pointer;
+  text-decoration: none;
 }
 
-.profileMenu summary::-webkit-details-marker,
-.mobileBarMenu summary::-webkit-details-marker {
-  display: none;
+.profileLink:hover {
+  background: var(--trippy-surface-subtle);
+}
+
+.profileLink:focus-visible {
+  outline: 3px solid rgba(7, 136, 183, 0.4);
+  outline-offset: 2px;
 }
 
 .profileName {
@@ -391,16 +396,6 @@
   white-space: nowrap;
 }
 
-.profileMenu summary:hover {
-  background: var(--trippy-surface-subtle);
-}
-
-.profileMenu summary:focus-visible {
-  outline: 3px solid rgba(7, 136, 183, 0.4);
-  outline-offset: 2px;
-}
-
-.profileMenu > div,
 .mobileBarMenu > div {
   position: absolute;
   z-index: 40;
@@ -420,47 +415,6 @@
    [open]-driven transition were tried and neither runs. Doing it properly needs
    ::details-content (Chrome 131+) or replacing the native disclosure, and this
    popover is not worth either. */
-
-.profileMenuHeader {
-  padding: 7px 9px 9px;
-  border-bottom: 1px solid var(--trippy-border);
-  margin-bottom: 5px;
-  overflow: hidden;
-  color: var(--trippy-muted);
-  font-size: 11px;
-  font-weight: 750;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.profileMenuItem {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 40px;
-  padding: 0 9px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--trippy-text);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  text-align: left;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.profileMenuItem:hover,
-.profileMenuItem:active {
-  background: var(--trippy-surface-subtle);
-}
-
-.profileMenuItem:focus-visible {
-  outline: 2px solid var(--trippy-primary);
-  outline-offset: -2px;
-}
 
 .avatar {
   display: inline-grid;
@@ -485,7 +439,6 @@
     transform: translateY(4px);
   }
 }
-
 
 .tabDock {
   display: none;
@@ -2030,13 +1983,6 @@
   .mobileBarTrailing {
     flex: none;
     gap: 4px;
-  }
-
-  /* The wordmark on a root page, the avatar off the home tab. Each is rendered
-     once and dropped here rather than rendered twice, so neither leaves a copy
-     in the tab order. */
-  .phoneHidden {
-    display: none;
   }
 
   /* An arrow alone: the bar's title says where you are, so spelling out where

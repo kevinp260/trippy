@@ -614,6 +614,8 @@ export interface AccountDeletionImpact {
   memberships: number;
   media_count: number;
   media_bytes: number;
+  /** Photos added to other people's shared trips. These survive the deletion. */
+  media_kept_on_shared_trips: number;
 }
 
 export interface AccountDeletionState {

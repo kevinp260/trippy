@@ -32,7 +32,7 @@ export function AccountDeletionSection() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLFormElement | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -105,6 +105,11 @@ export function AccountDeletionSection() {
       await refreshProfile();
     } catch (deleteError) {
       setError(formatRequestError(deleteError, "Unable to schedule deletion."));
+    } finally {
+      // Cleared either way. It used to be reset only on failure, on the
+      // assumption that success swaps this tree for the restore screen — but
+      // if `refreshProfile` is the thing that fails, the button stays disabled
+      // with no way back.
       setBusy(false);
     }
   }
@@ -112,6 +117,9 @@ export function AccountDeletionSection() {
   if (!state) return null;
 
   const { trips_transferred: transferred, trips_deleted: deleted } = state.impact;
+  // Photos added to other people's shared trips, which survive this. The
+  // backend has sent this count since the attribution work and nothing read it.
+  const kept = state.impact.media_kept_on_shared_trips;
   const ready = exportState?.status === "ready";
   const building = exportState?.status === "pending" || exportState?.status === "processing";
 
@@ -139,22 +147,11 @@ export function AccountDeletionSection() {
         ) : null}
       </div>
 
-      {deleted.length ? (
-        <p className={styles.formError}>
-          <TriangleAlert aria-hidden="true" size={15} />{" "}
-          {deleted.length === 1 ? "This trip will be deleted" : `${deleted.length} trips will be deleted`}
-          , with everything on them: {deleted.map((trip) => trip.title).join(", ")}.
-        </p>
-      ) : null}
-      {transferred.length ? (
-        <p className={styles.mutedCopy}>
-          {transferred.length === 1 ? "This trip passes" : `${transferred.length} trips pass`} to
-          another editor and keeps its memories:{" "}
-          {transferred.map((trip) => `${trip.title} (to ${trip.successor})`).join(", ")}.
-        </p>
-      ) : null}
-
-      {error ? <FormMessage>{error}</FormMessage> : null}
+      {/* No trip names here. This section used to list every trip that would be
+          destroyed and every editor yours would pass to, permanently, to
+          somebody who had not asked to delete anything. The detail belongs to
+          the moment it is acted on, which is the dialog. */}
+      {!confirming && error ? <FormMessage>{error}</FormMessage> : null}
 
       <div className={styles.headingActions}>
         <Button icon={Trash2} onClick={() => setConfirming(true)} variant="danger">
@@ -164,14 +161,48 @@ export function AccountDeletionSection() {
 
       {confirming ? (
         <div aria-label="Delete your account" aria-modal="true" className={styles.v2ModalOverlay} role="dialog">
-          <div className={styles.v2ConfirmDialog} ref={dialogRef}>
+          <form className={styles.v2ConfirmDialog} onSubmit={(event) => { event.preventDefault(); void scheduleDeletion(); }} ref={dialogRef}>
             <h2>Delete your account?</h2>
             <p>
               {deleted.length
-                ? `${deleted.map((trip) => trip.title).join(", ")} will be deleted for everyone, along with every photo, ticket and document on ${deleted.length === 1 ? "it" : "them"}.`
+                ? `${deleted.length === 1 ? "One trip" : `${deleted.length} trips`} will be deleted for everyone, along with every photo, ticket and document on ${deleted.length === 1 ? "it" : "them"}.`
                 : "Nothing you own will be lost — every trip you own has another editor to pass to."}{" "}
               This happens in 30 days. Signing in before then cancels it.
             </p>
+
+            {/* The counts above are what nobody may miss. Which trips, and who
+                they pass to, is what somebody checks once they have decided to
+                look — so it is here, closed, rather than in the page behind. */}
+            <details className={styles.deletionImpact}>
+              <summary>What happens to each trip</summary>
+              <div>
+                {deleted.length ? (
+                  <p className={styles.formError}>
+                    <TriangleAlert aria-hidden="true" size={15} />{" "}
+                    Deleted: {deleted.map((trip) => (
+                      trip.shared_with ? `${trip.title} (shared with ${trip.shared_with})` : trip.title
+                    )).join(", ")}.
+                  </p>
+                ) : null}
+                {transferred.length ? (
+                  <p className={styles.mutedCopy}>
+                    {transferred.length === 1 ? "Passes" : "Pass"} to another editor, keeping every
+                    memory: {transferred.map((trip) => `${trip.title} → ${trip.successor}`).join(", ")}.
+                  </p>
+                ) : null}
+                {kept ? (
+                  <p className={styles.mutedCopy}>
+                    {kept === 1 ? "One photo you added" : `${kept} photos you added`} to other
+                    people&apos;s trips {kept === 1 ? "stays" : "stay"} with those trips, without your
+                    name on {kept === 1 ? "it" : "them"}.
+                  </p>
+                ) : null}
+                {!deleted.length && !transferred.length && !kept ? (
+                  <p className={styles.mutedCopy}>You have no trips, so there is nothing to pass on.</p>
+                ) : null}
+              </div>
+            </details>
+
             <Field label={user?.email ? `Confirm with the password for ${user.email}` : "Confirm with your password"}>
               {/* Deliberately not `current-password`: the browser autofills that
                   on sight, which leaves a field that looks answered next to a
@@ -189,11 +220,11 @@ export function AccountDeletionSection() {
               <Button disabled={busy} onClick={() => setConfirming(false)} variant="secondary">
                 Keep my account
               </Button>
-              <Button disabled={busy || !password} icon={Trash2} onClick={() => void scheduleDeletion()} variant="danger">
+              <Button disabled={busy || !password} icon={Trash2} type="submit" variant="danger">
                 {busy ? "Scheduling" : "Delete my account"}
               </Button>
             </div>
-          </div>
+          </form>
         </div>
       ) : null}
     </DetailSection>

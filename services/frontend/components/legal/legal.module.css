@@ -10,13 +10,19 @@
   --public-measure: 68ch;
 
   min-height: 100vh;
+  /* The gutter belongs to the page, not to each child's width calculation.
+     The document used to subtract it from its own width while the shared
+     header and footer did not, so below 68ch the chrome sat 18px proud of the
+     text it was supposed to line up with. The landing and the auth screens
+     have always padded the parent; this now matches them. */
+  padding: 0 18px;
   background: var(--trippy-bg, #f7f9fc);
   color: var(--trippy-text, #15294b);
   font-family: var(--font-inter), Inter, system-ui, sans-serif;
 }
 
 .document {
-  width: min(var(--legal-measure), calc(100% - 36px));
+  width: min(var(--legal-measure), 100%);
   padding: 20px 0 56px;
   margin: 0 auto;
   border-top: 1px solid var(--trippy-border, #dbe3ed);
@@ -153,6 +159,7 @@
   }
 
   .page {
+    padding: 0;
     background: white;
   }
 
