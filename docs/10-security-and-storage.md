@@ -335,11 +335,16 @@ than Trippy, one glob over the shared path would collide — logrotate reports
 and deleting the distribution's config to make room would impose our 30 days on
 every other site the server answers for.
 
-The Docker file is different, and worth a decision: Docker stores every
-container's log under the same path with no name to filter on, so it governs the
-whole host. Where that host runs other containers, this bounds their logs too.
-The current state is Docker's default of keeping them forever, so it is a gain
-unless something there needs more than 30 days.
+The Docker file is different: Docker stores every container's log under the same
+path with no name to filter on, so it governs the whole host. Where that host
+runs other containers, this bounds their logs too.
+
+That was put to the operator in September 2026 and accepted — the production
+host runs other applications, and 30 days applies to all of them. The
+alternative was Docker's default of keeping them forever. If some future service
+on that host needs longer history, it needs its own logging arrangement rather
+than a change here, because this file is what makes the Privacy Policy's 30 days
+true for Trippy.
 
 The `logging:` blocks in the compose files are a separate thing: a 20 MB cap per
 container so a runaway loop cannot fill the host between nightly rotations. They
