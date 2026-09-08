@@ -1,0 +1,106 @@
+/* The chrome and the link system every signed-out page shares.
+ *
+ * There used to be four of these. The landing had its own tokens and typefaces,
+ * the legal documents had a third set, the small auth screens a fourth, and the
+ * only thing they agreed on was the colour of the accent. Links alone came in
+ * five treatments, which is what gave the game away: bold-and-blue on one page,
+ * a faked underline made of border-bottom on the next, and a browser default on
+ * the one link that forgot to say anything.
+ *
+ * Everything here reads the app's own tokens, so these pages and the signed-in
+ * product stay in step by construction rather than by memory.
+ */
+
+.header,
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: min(var(--public-measure, 980px), 100%);
+  margin: 0 auto;
+}
+
+.header {
+  justify-content: space-between;
+  padding: 22px 0 26px;
+}
+
+/* Inter, not the serif. The serif is for titles; the wordmark is the app's own
+   and it is set in the sans everywhere the Shell draws it. */
+.wordmark {
+  color: var(--trippy-text);
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+
+.footer {
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding: 28px 18px 36px;
+  font-size: 0.82rem;
+}
+
+/* --- the two link roles ------------------------------------------------- */
+
+/* A list of destinations — the footer, a table of contents. Quiet until
+   wanted. Accented and bold is right for one link and wrong for seventeen:
+   a contents box in bold blue is a hedge, not a list. */
+.nav a,
+.footer a {
+  color: var(--trippy-muted-strong);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.nav a:hover,
+.footer a:hover {
+  color: var(--trippy-primary-active);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Except in the header, which holds exactly one link and it is the way in. */
+.header .nav a {
+  color: var(--trippy-primary-active);
+  font-weight: 700;
+}
+
+/* Named rather than linked: the page you are already on. */
+.footerCurrent {
+  color: var(--trippy-text);
+  font-weight: 700;
+}
+
+/* In a sentence: underlined, because that is what marks a link in running text.
+   Not bold — weight belongs to the paragraph, and a bold word in the middle of
+   one reads as emphasis rather than as somewhere to go. */
+.prose a {
+  color: var(--trippy-primary-active);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.prose a:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* One ring, everywhere. There were three: a blue-indigo in the app, a wider
+   teal on the legal pages, and an inset shadow on the auth screens. */
+.header a:focus-visible,
+.footer a:focus-visible,
+.prose a:focus-visible {
+  outline: 3px solid rgba(8, 111, 156, 0.4);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+@media print {
+  .nav,
+  .footer {
+    display: none;
+  }
+}

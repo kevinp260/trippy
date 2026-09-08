@@ -7,6 +7,7 @@ import { use, useState } from "react";
 import { Field, TextInput } from "../../../../components/forms/field-controls";
 import { useAuth } from "../../../../components/layout/auth-provider";
 import { FormMessage } from "../../../../components/ui/form-message";
+import { PublicFooter, PublicHeader, proseLinks } from "../../../../components/public/public-chrome";
 
 export default function ResetPasswordPage({
   params,
@@ -49,8 +50,9 @@ export default function ResetPasswordPage({
 
   return (
     <main className="auth-screen">
-      <section className="auth-screen-card">
-        <span className="auth-screen-eyebrow">Trippy</span>
+      <PublicHeader />
+      <div className="auth-screen-body">
+      <section className={`auth-screen-card ${proseLinks}`}>
         <h1>Choose a new password</h1>
         <p>
           Setting a new password signs you out everywhere else.
@@ -88,6 +90,8 @@ export default function ResetPasswordPage({
           Link expired? <Link href="/auth/forgot-password">Request a new one</Link>.
         </p>
       </section>
+      </div>
+      <PublicFooter />
     </main>
   );
 }

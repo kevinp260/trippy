@@ -4,43 +4,15 @@
    still looks like Trippy rather than a pasted document. */
 
 .page {
+  /* The measure the document is set to, handed to the shared header and footer
+     so all three line up on the same column. */
   --legal-measure: 68ch;
+  --public-measure: 68ch;
 
   min-height: 100vh;
   background: var(--trippy-bg, #f7f9fc);
   color: var(--trippy-text, #15294b);
   font-family: var(--font-inter), Inter, system-ui, sans-serif;
-}
-
-.masthead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  width: min(var(--legal-measure), calc(100% - 36px));
-  padding: 20px 0;
-  margin: 0 auto;
-}
-
-.brand {
-  color: var(--trippy-text, #15294b);
-  font-size: 20px;
-  font-weight: 800;
-  text-decoration: none;
-}
-
-.masthead nav a,
-.footer a {
-  color: var(--trippy-primary-active, #086f9c);
-  font-size: 13px;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.masthead nav a:hover,
-.footer a:hover,
-.document a:hover {
-  text-decoration: underline;
 }
 
 .document {
@@ -63,7 +35,7 @@
 
 .dates {
   margin: 0 0 8px;
-  color: var(--trippy-muted, #66758e);
+  color: var(--trippy-muted-strong, #626f87);
   font-size: 13px;
 }
 
@@ -97,10 +69,6 @@
   margin-bottom: 7px;
 }
 
-.document a {
-  color: var(--trippy-primary-active, #086f9c);
-}
-
 .document code {
   padding: 1px 5px;
   border-radius: 4px;
@@ -132,6 +100,10 @@
   display: grid;
   gap: 4px;
   margin: 0;
+  /* No marker: every heading already begins with its own number, so the list
+     was counting to seventeen twice — "1. 1. Who we are". */
+  padding: 0;
+  list-style: none;
   font-size: 13px;
 }
 
@@ -158,7 +130,7 @@
 }
 
 .tableScroll th {
-  color: var(--trippy-muted, #66758e);
+  color: var(--trippy-muted-strong, #626f87);
   font-size: 11px;
   font-weight: 850;
   text-transform: uppercase;
@@ -169,32 +141,14 @@
   border-bottom: 0;
 }
 
-.footer {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 18px;
-  width: min(var(--legal-measure), calc(100% - 36px));
-  padding: 18px 0 40px;
-  margin: 0 auto;
-  border-top: 1px solid var(--trippy-border, #dbe3ed);
-}
-
-.document a:focus-visible,
-.masthead a:focus-visible,
-.footer a:focus-visible {
-  outline: 3px solid rgba(7, 136, 183, 0.4);
-  outline-offset: 2px;
-}
-
 @media (max-width: 640px) {
   .document h1 { font-size: 28px; }
   .document h2 { font-size: 20px; }
 }
 
 @media print {
-  .masthead nav,
-  .contents,
-  .footer {
+  /* The shared header and footer hide themselves; this is the page's own. */
+  .contents {
     display: none;
   }
 

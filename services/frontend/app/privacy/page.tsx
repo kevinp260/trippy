@@ -12,6 +12,6 @@ export const metadata: Metadata = {
 export default async function PrivacyPage() {
   const document = await loadLegalDocument("PRIVACY_POLICY");
   return (
-    <LegalDocumentView document={document} other={{ href: "/terms", label: "Terms of Service" }} />
+    <LegalDocumentView current="privacy" document={document} other={{ href: "/terms", label: "Terms of Service" }} />
   );
 }

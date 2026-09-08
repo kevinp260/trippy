@@ -1,5 +1,5 @@
-import Link from "next/link";
 import type { Block, Inline, LegalDocument } from "../../lib/legal";
+import { navLinks, PublicFooter, PublicHeader, proseLinks } from "../public/public-chrome";
 import styles from "./legal.module.css";
 
 function InlineText({ parts }: { parts: Inline[] }) {
@@ -72,9 +72,12 @@ function BlockView({ block }: { block: Block }) {
 export function LegalDocumentView({
   document,
   other,
+  current,
 }: {
   document: LegalDocument;
   other: { href: string; label: string };
+  /** Which of the two this is, so the footer can name it instead of linking it. */
+  current: "privacy" | "terms";
 }) {
   const sections = document.blocks.filter(
     (block): block is Extract<Block, { kind: "heading" }> =>
@@ -83,12 +86,7 @@ export function LegalDocumentView({
 
   return (
     <main className={styles.page}>
-      <header className={styles.masthead}>
-        <Link className={styles.brand} href="/">Trippy</Link>
-        <nav aria-label="Legal">
-          <Link href={other.href}>{other.label}</Link>
-        </nav>
-      </header>
+      <PublicHeader trailing={<a href={other.href}>{other.label}</a>} />
 
       <article className={styles.document}>
         <h1>{document.title}</h1>
@@ -100,8 +98,11 @@ export function LegalDocumentView({
           </p>
         ) : null}
 
+        {/* Seventeen destinations, not seventeen sentences: underlining every
+            one turns the box into a hedge, so the contents take the chrome
+            treatment and the document body takes the prose one. */}
         {sections.length ? (
-          <nav aria-label="Contents" className={styles.contents}>
+          <nav aria-label="Contents" className={`${styles.contents} ${navLinks}`}>
             <h2>Contents</h2>
             <ol>
               {sections.map((section) => (
@@ -115,13 +116,14 @@ export function LegalDocumentView({
           </nav>
         ) : null}
 
-        {document.blocks.map((block, index) => <BlockView block={block} key={index} />)}
+        {/* The document proper. Links here sit inside sentences, so they are
+            underlined; the contents list above is navigation and is not. */}
+        <div className={proseLinks}>
+          {document.blocks.map((block, index) => <BlockView block={block} key={index} />)}
+        </div>
       </article>
 
-      <footer className={styles.footer}>
-        <Link href={other.href}>{other.label}</Link>
-        <Link href="/">Back to Trippy</Link>
-      </footer>
+      <PublicFooter current={current} />
     </main>
   );
 }

@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../../components/layout/auth-provider";
 import { FormMessage } from "../../components/ui/form-message";
 import { LoadingCard } from "../../components/ui/loading-card";
+import { PublicFooter, PublicHeader, proseLinks } from "../../components/public/public-chrome";
 
 const RESEND_STORAGE_PREFIX = "tripline-verification-sent";
 
@@ -97,15 +98,20 @@ export default function VerifyEmailRequiredPage() {
   if (!ready) {
     return (
       <main className="auth-screen">
-        <LoadingCard message="Checking your verification status..." />
+        <PublicHeader />
+        <div className="auth-screen-body">
+          <LoadingCard message="Checking your verification status..." />
+        </div>
+        <PublicFooter />
       </main>
     );
   }
 
   return (
     <main className="auth-screen">
-      <section className="auth-screen-card">
-        <span className="auth-screen-eyebrow">Trippy</span>
+      <PublicHeader />
+      <div className="auth-screen-body">
+      <section className={`auth-screen-card ${proseLinks}`}>
         <h1>Verify your email to continue</h1>
         <p>
           Email verification is now required for account access. We&apos;ll keep the process here so it doesn&apos;t feel like a broken session.
@@ -132,6 +138,8 @@ export default function VerifyEmailRequiredPage() {
           Need to use a different account? <Link href="/login">Back to login</Link>.
         </p>
       </section>
+      </div>
+      <PublicFooter />
     </main>
   );
 }
