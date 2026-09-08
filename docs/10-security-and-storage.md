@@ -253,10 +253,56 @@ that file the same way.
 ### Not covered
 
 - **Media.** Photos, videos and attachments are not backed up by this job. With
-  `USE_S3_STORAGE` on they live in the bucket, so they survive losing the host,
-  but nothing protects them from deletion or overwrite. Turn on bucket
-  versioning with its own lifecycle rule; that is the media half of this.
+  `USE_S3_STORAGE` on they live in the bucket, so they survive losing the host.
+  What is and is not worth protecting them from is a decision, recorded below.
 - **Alerting.** Nothing tells you dumps or uploads have stopped.
+
+## Media durability, and what it is for
+
+The operator's position, and the one this repository is built around: **media a
+user deleted is not ours to keep.** Losing it is the point. What we take
+responsibility for is media lost for reasons the user had no part in — a leaked
+key, a mass delete nobody asked for, a failure at the provider.
+
+That rules out the obvious answer. Plain bucket versioning retains every deleted
+object indefinitely, which means the tickets, passport copies and photos people
+asked us to remove would sit in the bucket instead. It would also make two
+sentences of the Privacy Policy untrue: section 12 keeps photos and videos "until
+deleted from the trip or the account", and section 10.4 says account deletion
+includes the files in object storage. Retained versions are retained personal
+data, whatever the console calls them.
+
+The two risks split cleanly, and only one of them has an answer inside the
+bucket:
+
+| | |
+|---|---|
+| A user deletes their own media | Nothing to do. It should go, and it does. |
+| A leaked key wipes or encrypts the bucket | Versioning **with a noncurrent-version expiration**, so there is a window to recover and then the bytes really go. |
+| The provider loses or corrupts the bucket | Only a copy somewhere else helps. Versions live in the same bucket, in the same region, under the same account. |
+
+If versioning is switched on, set the noncurrent expiration to **14 days**, the
+same window the backups use — long enough to notice a compromise, and short
+enough that a user's deletion still completes inside a period the policy already
+describes. Two things follow from it:
+
+- `storage.delete()` starts writing a delete marker rather than removing the
+  object. The sweeper in `apps/accounts/storage_cleanup.py` still reports
+  success and needs no change, but the bytes are gone only when the expiration
+  fires.
+- Section 12 of the Privacy Policy needs a sentence saying deleted files can
+  persist for up to 14 days in retained versions. Without it the policy is
+  wrong, and the version has to be bumped with the wording — see `AGENTS.md`.
+
+The backup job is already safe either way: it deletes its own objects by version
+id, so a versioned bucket cannot leave a dump sitting behind a delete marker
+past its fourteen days. Verified against a versioned bucket, not assumed.
+
+Protection against the provider itself is still open. It needs a second bucket
+in another region, or another provider, and replication that does **not** copy
+delete markers — otherwise the copy either loses deletions or keeps them
+forever, and both are wrong here. That is a cost decision as much as a technical
+one, so it is deliberately not built.
 
 ## Log retention
 

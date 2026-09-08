@@ -138,28 +138,47 @@ prune_remote() {
     [ -n "${S3_BUCKET}" ] || return 0
 
     cutoff="$(cutoff_stamp)"
-    keys=$(aws_s3 s3api list-objects-v2 \
-        --bucket "${S3_BUCKET}" \
-        --prefix "${S3_PREFIX}/trippy-" \
-        --query 'Contents[].Key' --output text 2>/dev/null || echo "")
-    # An empty listing prints "None" rather than nothing.
-    [ -n "${keys}" ] && [ "${keys}" != "None" ] || return 0
+    listing=/tmp/backup-versions
+
+    # Every version and delete marker, not just what is currently visible.
+    #
+    # If the bucket has versioning switched on — which it may well, to protect
+    # media from a leaked key — then a plain delete only writes a delete marker
+    # and the dump stays there, whole, until some lifecycle rule gets round to
+    # it. The backup would have vanished from listings while still holding every
+    # account's data past the fourteen days the Privacy Policy states. Deleting
+    # by version id is what actually removes it, and it works the same on a
+    # bucket without versioning, where the id is the literal "null".
+    : > "${listing}"
+    for query in 'Versions[].[Key,VersionId]' 'DeleteMarkers[].[Key,VersionId]'; do
+        aws_s3 s3api list-object-versions \
+            --bucket "${S3_BUCKET}" \
+            --prefix "${S3_PREFIX}/trippy-" \
+            --query "${query}" --output text 2>/dev/null >> "${listing}" || true
+    done
 
     removed=0
-    for key in ${keys}; do
+    tab="$(printf '\t')"
+    while IFS="${tab}" read -r key version; do
+        # An empty result prints "None" rather than nothing.
+        [ -n "${key}" ] && [ "${key}" != "None" ] || continue
         stamp="$(stamp_of "${key}")"
         # A name this script did not write is left alone rather than guessed at.
         [ -n "${stamp}" ] || continue
-        if [ "${stamp}" \< "${cutoff}" ]; then
-            if aws_s3 s3api delete-object --bucket "${S3_BUCKET}" --key "${key}" >/dev/null; then
-                removed=$((removed + 1))
-            else
-                log "ERROR could not delete ${key}; it is past its retention period"
-            fi
+        [ "${stamp}" \< "${cutoff}" ] || continue
+
+        if aws_s3 s3api delete-object \
+            --bucket "${S3_BUCKET}" --key "${key}" --version-id "${version}" >/dev/null 2>&1
+        then
+            removed=$((removed + 1))
+        else
+            log "ERROR could not delete ${key} (version ${version}); it is past its retention period"
         fi
-    done
+    done < "${listing}"
+    rm -f "${listing}"
+
     if [ "${removed}" -gt 0 ]; then
-        log "pruned ${removed} stored backup(s) older than ${RETENTION_DAYS} days"
+        log "pruned ${removed} stored backup version(s) older than ${RETENTION_DAYS} days"
     fi
 }
 
