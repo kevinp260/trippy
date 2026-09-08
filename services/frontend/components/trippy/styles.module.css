@@ -4906,11 +4906,35 @@ button.textLink {
   min-height: 40px;
   display: flex;
   align-items: center;
+  gap: 6px;
   color: var(--trippy-primary-active);
   font-size: 11px;
   font-weight: 850;
   text-transform: uppercase;
   cursor: pointer;
+  /* `display: flex` drops the native marker, so the row would read as a
+     heading rather than a control. The chevron in the summary is the
+     replacement, and it turns to point down when the section is open. */
+  list-style: none;
+}
+
+.deletionImpact > summary::-webkit-details-marker {
+  display: none;
+}
+
+.deletionImpact > summary svg {
+  flex: none;
+  transition: transform var(--trippy-motion-fast) var(--trippy-ease);
+}
+
+.deletionImpact[open] > summary svg {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deletionImpact > summary svg {
+    transition: none;
+  }
 }
 
 .deletionImpact > summary:focus-visible {
@@ -4935,4 +4959,13 @@ button.textLink {
   display: flex;
   justify-content: flex-start;
   padding-top: 2px;
+}
+
+
+/* The one link in running text on the account hub. Matches the treatment the
+   legal notice and the consent line already use. */
+.accountMenu .mutedCopy a {
+  color: var(--trippy-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
