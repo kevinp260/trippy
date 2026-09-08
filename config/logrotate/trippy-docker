@@ -6,6 +6,12 @@
 #
 # Install as /etc/logrotate.d/trippy-docker.
 #
+# Note the scope: Docker stores every container's log under this path, so this
+# governs everything on the host, not only Trippy. There is no container name in
+# the path to filter on. On a host that also runs other things, that is a change
+# to their logs too — but the current state is Docker's default, which is to keep
+# them forever, so a 30-day bound is a gain unless something there needs longer.
+#
 # The compose files also cap each file's size, which is a disk-space guard
 # rather than a retention rule: it stops a runaway loop filling the host between
 # nightly rotations. Age is enforced here.
