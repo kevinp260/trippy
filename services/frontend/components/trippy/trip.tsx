@@ -44,6 +44,7 @@ import styles from "./styles.module.css";
 import { useDismissOnOutside } from "./use-dismiss-on-outside";
 import { timelineDate, timelineLocation, timelineTime, tripDateRange, tripMapDataToPlaces, tripStatus } from "./data";
 import { formatRequestError, MapAction, RequestSurface } from "./common";
+import { ConfirmDialog } from "./confirm-dialog";
 import { PlaceIcon, TravelIcon } from "./travel-components";
 import { backTarget, Badge, Button, LinkButton, PageActionButtons, PageChrome, Shell } from "./ui";
 import type { PageAction } from "./ui";
@@ -1659,31 +1660,31 @@ export function TripPage({ tripId }: { tripId: string }) {
             ) : null}
 
             {pendingDestinationDelete ? (
-              <div aria-label={`Remove ${pendingDestinationDelete.label}`} aria-modal="true" className={styles.v2ModalOverlay} role="dialog">
-                <div className={styles.v2ConfirmDialog}>
-                  <h2>Remove this destination?</h2>
-                  <p>{pendingDestinationDelete.label} will no longer appear in this trip&apos;s globe route. Saved places and timeline items are not removed.</p>
-                  {destinationError ? <p className={styles.formError}>{destinationError}</p> : null}
-                  <div className={styles.headingActions}>
-                    <Button disabled={Boolean(deletingDestinationId)} onClick={() => setPendingDestinationDelete(null)} variant="secondary">Cancel</Button>
-                    <Button disabled={Boolean(deletingDestinationId)} icon={Trash2} onClick={() => void deleteDestination()} variant="danger">{deletingDestinationId ? "Removing" : "Remove destination"}</Button>
-                  </div>
-                </div>
-              </div>
+              <ConfirmDialog
+                body={`${pendingDestinationDelete.label} will no longer appear in this trip's globe route. Saved places and timeline items are not removed.`}
+                busy={Boolean(deletingDestinationId)}
+                busyLabel="Removing"
+                confirmIcon={Trash2}
+                confirmLabel="Remove destination"
+                error={destinationError}
+                onCancel={() => setPendingDestinationDelete(null)}
+                onConfirm={() => void deleteDestination()}
+                title="Remove this destination?"
+              />
             ) : null}
 
             {pendingPlaceDelete ? (
-              <div aria-label={`Delete ${pendingPlaceDelete.label || pendingPlaceDelete.place.name}`} aria-modal="true" className={styles.v2ModalOverlay} role="dialog">
-                <div className={styles.v2ConfirmDialog}>
-                  <h2>Delete this saved place?</h2>
-                  <p>This removes {pendingPlaceDelete.label || pendingPlaceDelete.place.name} from this trip&apos;s place library. Existing timeline items, destinations, and media using the location will remain unchanged.</p>
-                  {placeManagementError ? <p className={styles.formError}>{placeManagementError}</p> : null}
-                  <div className={styles.headingActions}>
-                    <Button disabled={deletingPlace} onClick={() => setPendingPlaceDelete(null)} variant="secondary">Cancel</Button>
-                    <Button disabled={deletingPlace} icon={Trash2} onClick={() => void deleteSavedPlace()} variant="danger">{deletingPlace ? "Deleting" : "Delete place"}</Button>
-                  </div>
-                </div>
-              </div>
+              <ConfirmDialog
+                body={`This removes ${pendingPlaceDelete.label || pendingPlaceDelete.place.name} from this trip's place library. Existing timeline items, destinations and media using the location are unchanged.`}
+                busy={deletingPlace}
+                busyLabel="Deleting"
+                confirmIcon={Trash2}
+                confirmLabel="Delete place"
+                error={placeManagementError}
+                onCancel={() => setPendingPlaceDelete(null)}
+                onConfirm={() => void deleteSavedPlace()}
+                title="Delete this saved place?"
+              />
             ) : null}
           </>
         ) : null}

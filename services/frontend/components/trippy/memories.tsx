@@ -13,6 +13,7 @@ import { ApiError } from "../../lib/api/client";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import { useUploadQueue } from "../upload/upload-queue-provider";
+import { ConfirmDialog } from "./confirm-dialog";
 import styles from "./styles.module.css";
 import { tripDateRange, tripStatus } from "./data";
 import { formatRequestError, PageHeading, RequestSurface } from "./common";
@@ -934,14 +935,17 @@ export function Memories({ tripId }: { tripId: string }) {
         ) : null}
 
         {pendingDelete ? (
-          <div aria-label={`Delete ${pendingDelete.title || pendingDelete.original_filename}`} aria-modal="true" className={styles.v2ModalOverlay} role="dialog">
-            <div className={styles.v2ConfirmDialog}>
-              <h2>Delete this media item?</h2>
-              <p>{pendingDelete.title || pendingDelete.original_filename} and its stored file will be removed permanently.</p>
-              {uploadError ? <p className={styles.formError}>{uploadError}</p> : null}
-              <div className={styles.headingActions}><Button disabled={deleting} onClick={() => setPendingDelete(null)} variant="secondary">Cancel</Button><Button disabled={deleting} icon={Trash2} onClick={() => void deleteMedia()} variant="danger">{deleting ? "Deleting" : "Delete"}</Button></div>
-            </div>
-          </div>
+          <ConfirmDialog
+            body={`${pendingDelete.title || pendingDelete.original_filename} and its stored file will be removed permanently.`}
+            busy={deleting}
+            busyLabel="Deleting"
+            confirmIcon={Trash2}
+            confirmLabel="Delete"
+            error={uploadError}
+            onCancel={() => setPendingDelete(null)}
+            onConfirm={() => void deleteMedia()}
+            title="Delete this memory?"
+          />
         ) : null}
 
         {viewerMedia ? (
