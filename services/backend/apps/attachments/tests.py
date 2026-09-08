@@ -543,3 +543,163 @@ def test_download_flag_switches_the_disposition(tmp_path):
 
     assert inline["Content-Disposition"] == 'inline; filename="holiday.png"'
     assert attached["Content-Disposition"] == 'attachment; filename="holiday.png"'
+
+
+def video_upload(name="clip.mp4", content_type="video/mp4", size_bytes=2048, header=None):
+    """A file the sniff in `validate_file` will accept as video.
+
+    Real enough for the check that matters: an ISO base-media file announces
+    itself with a `ftyp` box four bytes in, and that is what the serializer
+    looks for. The payload after it is filler — nothing here decodes video.
+    """
+    if header is None:
+        header = b"\x00\x00\x00\x20ftypisom\x00\x00\x02\x00isomiso2avc1mp41"
+    body = header + b"\x00" * max(size_bytes - len(header), 0)
+    return SimpleUploadedFile(name, body, content_type=content_type)
+
+
+@pytest.mark.django_db
+def test_video_upload_is_accepted_and_stored(tmp_path):
+    """The case that was reported as failing, at the size it was reported at."""
+    owner = User.objects.create_user(username="video-owner", password="Password123!")
+    trip = Trip.objects.create(owner=owner, title="Video trip")
+
+    with override_settings(MEDIA_ROOT=tmp_path):
+        # 30MB, which is over FILE_UPLOAD_MAX_MEMORY_SIZE, so Django spools it
+        # to a temporary file and the storage backend has to move it across
+        # devices rather than write it from memory.
+        response = auth_client(owner).post(
+            f"/api/v1/trips/{trip.id}/media/",
+            {"file": video_upload(size_bytes=30 * 1024 * 1024), "title": "The clip"},
+        )
+
+        assert response.status_code == 201, response.json()
+        body = response.json()
+        assert body["media_type"] == "video"
+        assert body["size_bytes"] == 30 * 1024 * 1024
+        # Videos are not queued: the worker only claims photos.
+        assert body["processing_status"] == "ready"
+        assert process_next_media() is False
+
+        asset = MediaAsset.objects.get(id=body["id"])
+        assert default_storage.exists(asset.file.name)
+
+
+@pytest.mark.django_db
+def test_video_upload_accepts_the_types_browsers_actually_report(tmp_path):
+    """The browser's Content-Type is a guess, and it guesses badly.
+
+    A file dragged in from a network share, an `.m4v`, or anything the OS has
+    no mapping for arrives as `application/octet-stream` or a vendor spelling.
+    The bytes say what it is; the header only says what the browser thought.
+    """
+    owner = User.objects.create_user(username="video-types", password="Password123!")
+    trip = Trip.objects.create(owner=owner, title="Video type trip")
+
+    reported = [
+        ("clip.mp4", "video/mp4"),
+        ("clip.mp4", "application/octet-stream"),
+        ("clip.m4v", "video/x-m4v"),
+        ("clip.mov", "video/quicktime"),
+        ("clip.mp4", ""),
+    ]
+
+    with override_settings(MEDIA_ROOT=tmp_path):
+        for index, (name, content_type) in enumerate(reported):
+            response = auth_client(owner).post(
+                f"/api/v1/trips/{trip.id}/media/",
+                {"file": video_upload(name=name, content_type=content_type), "title": f"Clip {index}"},
+            )
+            assert response.status_code == 201, (name, content_type, response.json())
+            assert response.json()["media_type"] == "video"
+            # Whatever was reported, the record says what the bytes are.
+            assert response.json()["content_type"] in {
+                "video/mp4",
+                "video/quicktime",
+                "video/webm",
+            }
+
+
+@pytest.mark.django_db
+def test_legacy_quicktime_containers_are_accepted(tmp_path):
+    """A .mov need not start with `ftyp`.
+
+    QuickTime files written before the ISO format settled begin with any
+    top-level atom — `moov`, `wide`, `free`, `mdat`. They are exactly what an
+    older camera or an iPhone export produces, both extensions the upload form
+    already offers, and the sniff used to reject every one of them.
+    """
+    owner = User.objects.create_user(username="video-legacy", password="Password123!")
+    trip = Trip.objects.create(owner=owner, title="Legacy video trip")
+
+    with override_settings(MEDIA_ROOT=tmp_path):
+        for atom in (b"moov", b"wide", b"free", b"mdat", b"pnot", b"skip"):
+            header = b"\x00\x00\x00\x10" + atom + b"\x00" * 8
+            response = auth_client(owner).post(
+                f"/api/v1/trips/{trip.id}/media/",
+                {
+                    "file": video_upload(
+                        name=f"{atom.decode()}.mov",
+                        content_type="video/quicktime",
+                        header=header,
+                    ),
+                },
+            )
+            assert response.status_code == 201, (atom, response.json())
+
+
+@pytest.mark.django_db
+def test_video_upload_still_rejects_files_that_are_not_video(tmp_path):
+    """Widening what is accepted must not stop the sniff being the real check."""
+    owner = User.objects.create_user(username="video-reject", password="Password123!")
+    trip = Trip.objects.create(owner=owner, title="Video reject trip")
+
+    with override_settings(MEDIA_ROOT=tmp_path):
+        # An executable wearing a video extension and a video content type.
+        disguised = SimpleUploadedFile(
+            "payload.mp4", b"MZ\x90\x00" + b"\x00" * 1024, content_type="video/mp4"
+        )
+        response = auth_client(owner).post(
+            f"/api/v1/trips/{trip.id}/media/", {"file": disguised}
+        )
+        assert response.status_code == 400
+        assert "file" in response.json()["errors"]
+
+        # An extension nobody offered.
+        response = auth_client(owner).post(
+            f"/api/v1/trips/{trip.id}/media/",
+            {"file": video_upload(name="clip.avi", content_type="video/mp4")},
+        )
+        assert response.status_code == 400
+
+
+@pytest.mark.django_db
+def test_a_video_created_outside_the_upload_form_is_not_stuck_pending(tmp_path):
+    """The worker claims photos only, so PENDING on a video never resolves.
+
+    Reachable through the admin, which registers this model. The download view
+    refuses anything not ready, so such a row would 409 for as long as it
+    existed.
+    """
+    owner = User.objects.create_user(username="video-admin", password="Password123!")
+    trip = Trip.objects.create(owner=owner, title="Admin video trip")
+
+    with override_settings(MEDIA_ROOT=tmp_path):
+        asset = MediaAsset.objects.create(
+            owner=owner,
+            trip=trip,
+            file=video_upload(),
+            original_filename="clip.mp4",
+            content_type="video/mp4",
+            media_type=MediaAsset.MediaType.VIDEO,
+            size_bytes=2048,
+        )
+
+        assert asset.processing_status == MediaAsset.ProcessingStatus.READY
+        assert process_next_media() is False
+        download = auth_client(owner).get(f"/api/v1/media/{asset.id}/download/")
+        assert download.status_code == 200
+
+    # A photo keeps the default, because a photo really is waiting for the worker.
+    photo = MediaAsset(owner=owner, trip=trip, media_type=MediaAsset.MediaType.PHOTO)
+    assert photo.processing_status == MediaAsset.ProcessingStatus.PENDING

@@ -151,6 +151,24 @@ class MediaAsset(UUIDTimeStampedModel):
     def __str__(self):
         return self.title or self.original_filename
 
+    def save(self, *args, **kwargs):
+        """Videos arrive finished, because nothing processes them.
+
+        `processing_status` defaults to PENDING, which is right for a photo
+        waiting on the worker. The worker claims photos only, so a video left at
+        PENDING is waiting for something that will never come, and the download
+        view refuses it with `media_not_ready` for as long as it exists. The
+        upload serializer already sets READY; this covers every other way a row
+        gets made, the admin included.
+        """
+        if (
+            self._state.adding
+            and self.media_type != self.MediaType.PHOTO
+            and self.processing_status == self.ProcessingStatus.PENDING
+        ):
+            self.processing_status = self.ProcessingStatus.READY
+        super().save(*args, **kwargs)
+
 
 @receiver(post_delete, sender=MediaAsset)
 @receiver(post_delete, sender=TimelineItemAttachment)

@@ -17,15 +17,40 @@ ALLOWED_CONTENT_TYPES = {
     "image/webp",
 }
 ALLOWED_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg", ".webp"}
-MEDIA_CONTENT_TYPES = {
-    "image/jpeg": MediaAsset.MediaType.PHOTO,
-    "image/png": MediaAsset.MediaType.PHOTO,
-    "image/webp": MediaAsset.MediaType.PHOTO,
-    "video/mp4": MediaAsset.MediaType.VIDEO,
-    "video/quicktime": MediaAsset.MediaType.VIDEO,
-    "video/webm": MediaAsset.MediaType.VIDEO,
+# What a file with this extension is recorded as, whatever the browser called it.
+#
+# The Content-Type on an upload is the browser's opinion, and it is often wrong:
+# a file dragged from a network share, an `.m4v`, or anything the OS has no
+# mapping for arrives as `application/octet-stream`, and some send nothing at
+# all. Rejecting on that string turned working videos away. The extension picks
+# the candidate; the bytes decide (see `validate_file`), and the sniff is what
+# actually keeps a renamed executable out.
+MEDIA_EXTENSION_TYPES = {
+    ".jpg": ("image/jpeg", MediaAsset.MediaType.PHOTO),
+    ".jpeg": ("image/jpeg", MediaAsset.MediaType.PHOTO),
+    ".png": ("image/png", MediaAsset.MediaType.PHOTO),
+    ".webp": ("image/webp", MediaAsset.MediaType.PHOTO),
+    ".mp4": ("video/mp4", MediaAsset.MediaType.VIDEO),
+    ".m4v": ("video/mp4", MediaAsset.MediaType.VIDEO),
+    ".mov": ("video/quicktime", MediaAsset.MediaType.VIDEO),
+    ".webm": ("video/webm", MediaAsset.MediaType.VIDEO),
 }
-MEDIA_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".mp4", ".mov", ".webm"}
+MEDIA_EXTENSIONS = set(MEDIA_EXTENSION_TYPES)
+
+# Kept for the content types the upload form advertises and anything importing
+# it; resolution now goes through the extension table above.
+MEDIA_CONTENT_TYPES = {
+    content_type: media_type
+    for content_type, media_type in MEDIA_EXTENSION_TYPES.values()
+}
+
+# Top-level atoms a QuickTime or ISO base-media file may open with.
+#
+# `ftyp` is the modern one and the only one previously accepted. Files written
+# before that box was standardised — an older camera, some iPhone exports —
+# begin with any of these instead, and `.mov` is on the extension list, so every
+# one of them was being offered and then refused.
+QUICKTIME_ATOMS = {b"ftyp", b"moov", b"mdat", b"wide", b"free", b"skip", b"pnot"}
 
 
 def safe_upload_basename(value):
@@ -180,17 +205,18 @@ class MediaAssetSerializer(serializers.ModelSerializer):
                 "Media files cannot be replaced. Upload a new media item instead."
             )
         extension = os.path.splitext(value.name)[1].lower()
-        content_type = getattr(value, "content_type", "")
-        if extension not in MEDIA_EXTENSIONS:
+        if extension not in MEDIA_EXTENSION_TYPES:
             raise serializers.ValidationError("Unsupported media file extension.")
-        if content_type not in MEDIA_CONTENT_TYPES:
-            raise serializers.ValidationError("Unsupported media content type.")
         if value.size > settings.MAX_MEDIA_UPLOAD_SIZE_BYTES:
             raise serializers.ValidationError(
                 f"File exceeds the {settings.MAX_MEDIA_UPLOAD_SIZE_MB}MB media upload limit."
             )
 
-        media_type = MEDIA_CONTENT_TYPES[content_type]
+        # The extension decides what this claims to be, and the checks below
+        # decide whether it is. The browser's Content-Type is not consulted: it
+        # is a guess that is frequently `application/octet-stream`, and refusing
+        # on it rejected videos that were perfectly valid.
+        content_type, media_type = MEDIA_EXTENSION_TYPES[extension]
         metadata = {
             "media_type": media_type,
             "width": None,
@@ -211,10 +237,16 @@ class MediaAssetSerializer(serializers.ModelSerializer):
         else:
             header = value.read(16)
             value.seek(0)
+            # Matroska/WebM opens with the EBML magic; QuickTime and MP4 open
+            # with a four-byte box length followed by an atom name. This is the
+            # only place the bytes are inspected, so it is what stands between
+            # the store and a renamed executable.
             is_webm = header.startswith(b"\x1aE\xdf\xa3")
-            is_iso_video = len(header) >= 12 and header[4:8] == b"ftyp"
-            if not (is_webm or is_iso_video):
-                raise serializers.ValidationError("Video content is invalid.")
+            is_quicktime = len(header) >= 8 and header[4:8] in QUICKTIME_ATOMS
+            if not (is_webm or is_quicktime):
+                raise serializers.ValidationError(
+                    "This does not look like a video file we can read."
+                )
 
         value.seek(0)
         self._media_metadata = metadata
