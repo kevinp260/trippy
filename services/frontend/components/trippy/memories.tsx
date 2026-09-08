@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Camera, Check, ChevronLeft, ChevronRight, Download, Grid2X2, ImageIcon, List, MapPin, Maximize2, Pencil, Repeat2, Sparkles, Trash2, Upload, Video, X } from "lucide-react";
+import { ArrowRight, Camera, Check, ChevronLeft, ChevronRight, Download, Grid2X2, ImageIcon, List, MapPin, Maximize2, Pencil, Repeat2, Sparkles, Trash2, Upload, UserRound, Video, X } from "lucide-react";
 import type { ChangeEvent, FormEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -379,6 +379,9 @@ export function Memories({ tripId }: { tripId: string }) {
   const viewerIndex = viewerMediaId ? viewerItems.findIndex((item) => item.id === viewerMediaId) : -1;
   const viewerMedia = viewerIndex >= 0 ? viewerItems[viewerIndex] : null;
   const canEdit = trip ? trip.access_role !== "reader" : false;
+  // Anyone besides the owner. Who added a memory is only worth saying when more
+  // than one person could have.
+  const isShared = (trip?.collaborator_count ?? 0) > 0;
 
   useEffect(() => {
     if (viewerMediaId && viewerIndex < 0) setViewerMediaId(null);
@@ -679,6 +682,14 @@ export function Memories({ tripId }: { tripId: string }) {
                         <div className={styles.memoryCopy}>
                           <strong>{item.title || item.original_filename}</strong>
                           <span><MapPin aria-hidden="true" size={13} />{item.place_name || "Unassigned"} · {new Date(item.captured_at || item.created_at).toLocaleDateString()}</span>
+                          {/* Only where it tells anybody something. On a trip
+                              nobody else can see, every memory is yours and the
+                              line would repeat your own name down the page.
+                              Absent, rather than guessed at, on memories that
+                              predate the field. */}
+                          {isShared && item.uploaded_by_name ? (
+                            <span><UserRound aria-hidden="true" size={13} />Added by {item.uploaded_by_name}</span>
+                          ) : null}
                           {canEdit ? <div className={styles.mediaCardActions}><button aria-label={`Edit ${item.title || item.original_filename}`} className={styles.mediaEdit} onClick={() => openEdit(item)} type="button"><Pencil aria-hidden="true" size={15} /></button><button aria-label={`Delete ${item.title || item.original_filename}`} className={styles.mediaDelete} onClick={() => setPendingDelete(item)} type="button"><Trash2 aria-hidden="true" size={15} /></button></div> : null}
                         </div>
                       </article>

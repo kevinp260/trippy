@@ -1,6 +1,6 @@
 """Working out what deleting an account would cost, and then doing it."""
 
-from django.db import transaction
+from django.db import models, transaction
 from rest_framework_simplejwt.token_blacklist.models import (
     BlacklistedToken,
     OutstandingToken,
@@ -43,12 +43,17 @@ def deletion_impact(user) -> dict:
             deleted.append({**entry, "shared_with": reader_count})
 
     media = MediaAsset.objects.filter(trip__owner=user)
+    # Photos added to other people's shared trips. They stay, so they are
+    # counted separately rather than folded into the number above — one of these
+    # figures is what goes and the other is what does not.
+    contributed = MediaAsset.objects.filter(owner=user).exclude(trip__owner=user)
     return {
         "trips_transferred": transferred,
         "trips_deleted": deleted,
         "memberships": TripMembership.objects.filter(user=user).count(),
         "media_count": media.count(),
         "media_bytes": sum(media.values_list("size_bytes", flat=True)),
+        "media_kept_on_shared_trips": contributed.count(),
     }
 
 
@@ -68,6 +73,25 @@ def delete_account(user) -> None:
 
     # Whatever is still owned here had no editor to inherit it.
     Trip.objects.filter(owner=user).delete()
+
+    # Media this account added to trips it does not own.
+    #
+    # `MediaAsset.owner` cascades from the user, so without this the cascade
+    # reaches into other people's shared trips and deletes the photos this
+    # account contributed to them. Terms section 7 and Privacy Policy 10.2 both
+    # say that content stays with the trip — a shared trip belongs to the people
+    # collaborating on it rather than to any one of them — and until now only
+    # trips this account *owned* were handled.
+    #
+    # Custody passes to whoever owns the trip, which is also where the storage
+    # already counts: allowances are summed by `trip__owner`, never by uploader.
+    # `uploaded_by` is deliberately not touched here; it goes to NULL with the
+    # account, which is the attribution removal 10.3 promises.
+    MediaAsset.objects.filter(owner=user).exclude(trip__owner=user).update(
+        owner=models.Subquery(
+            Trip.objects.filter(pk=models.OuterRef("trip_id")).values("owner_id")[:1]
+        )
+    )
 
     # Places that no surviving trip references. Anything a transferred trip
     # still needs was moved by `transfer_places` and is no longer owned here.

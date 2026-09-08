@@ -93,6 +93,8 @@ export interface Trip {
   is_owner: boolean;
   items_count?: number;
   media_count?: number;
+  /** People on the trip other than the owner. 0 on a private trip. */
+  collaborator_count?: number;
   created_at: string;
   updated_at: string;
 }
@@ -503,6 +505,13 @@ export interface MediaAsset {
   trip: string;
   place: string | null;
   place_name: string | null;
+  /**
+   * Who added this, or null. Null on everything uploaded before the field
+   * existed and on anything whose uploader has since deleted their account —
+   * not a gap to fill in from `owner`, which follows the trip rather than the
+   * person.
+   */
+  uploaded_by_name: string | null;
   title: string;
   original_filename: string;
   content_type: string;

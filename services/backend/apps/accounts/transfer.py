@@ -148,6 +148,11 @@ def transfer_trip(trip, new_owner):
 
     Media ownership moves with `.update()`, which fires no signals — nothing
     here should touch a file.
+
+    `MediaAsset.uploaded_by` is deliberately left alone. Only custody changes
+    hands here; who added a photo is a fact about the past and reassigning it
+    would credit the recipient for work they did not do. That distinction is the
+    entire reason the field exists separately from `owner` — see the model.
     """
     previous_owner_id = trip.owner_id
     trip.owner = new_owner

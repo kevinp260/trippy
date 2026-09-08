@@ -339,6 +339,10 @@ class TripDestinationSerializer(serializers.ModelSerializer):
 class TripSerializer(serializers.ModelSerializer):
     items_count = serializers.IntegerField(read_only=True)
     media_count = serializers.IntegerField(read_only=True)
+    # Memberships, so it counts everyone but the owner: 0 on a private trip.
+    # The client uses it to decide whether naming who added a memory tells
+    # anybody anything.
+    collaborator_count = serializers.IntegerField(read_only=True, default=0)
     owner_username = serializers.CharField(source="owner.username", read_only=True)
     access_role = serializers.SerializerMethodField()
     is_owner = serializers.SerializerMethodField()
@@ -361,6 +365,7 @@ class TripSerializer(serializers.ModelSerializer):
             "is_owner",
             "items_count",
             "media_count",
+            "collaborator_count",
             "created_at",
             "updated_at",
         )
@@ -374,6 +379,7 @@ class TripSerializer(serializers.ModelSerializer):
             "updated_at",
             "items_count",
             "media_count",
+            "collaborator_count",
         )
 
     def validate(self, attrs):

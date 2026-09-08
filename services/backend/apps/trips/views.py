@@ -72,6 +72,9 @@ class TripViewSet(viewsets.ModelViewSet):
             .annotate(
                 items_count=Count("timeline_items", distinct=True),
                 media_count=Count("media_assets", distinct=True),
+                # People other than the owner. Annotated beside the others so
+                # the trips list does not gain a query per row for it.
+                collaborator_count=Count("memberships", distinct=True),
                 trip_order_priority=Case(
                     When(start_date__isnull=True, end_date__isnull=True, then=Value(3)),
                     When(start_date__gt=today, then=Value(1)),
