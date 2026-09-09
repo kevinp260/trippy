@@ -455,6 +455,63 @@
   box-shadow: 0 14px 36px rgba(15, 23, 42, 0.16);
 }
 
+/* The rows inside that panel.
+ *
+ * These were pointing at .profileMenuItem, which went away when the account
+ * menu became a plain link to /profile — leaving `styles.profileMenuItem`
+ * undefined, `className={undefined}` on the element, and browser-default links
+ * and buttons sitting in a styled popover. It only showed on pages that have
+ * overflow actions, which is why the trip and memories pages were the ones
+ * that looked broken.
+ *
+ * Same vocabulary as .navItem, sized for a popover rather than a column. */
+.mobileBarMenuItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--trippy-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* The label is the action; the icon is only there to help find it. */
+.mobileBarMenuItem svg {
+  flex: 0 0 auto;
+  color: var(--trippy-muted);
+}
+
+/* Only where there is a pointer, so a tap does not leave the row shaded
+   behind whatever it just opened. */
+@media (hover: hover) {
+  .mobileBarMenuItem:hover:not(:disabled) {
+    background: var(--trippy-surface-subtle);
+  }
+}
+
+.mobileBarMenuItem:active:not(:disabled) {
+  background: var(--trippy-surface-subtle);
+}
+
+.mobileBarMenuItem:focus-visible {
+  outline: 2px solid var(--trippy-primary);
+  outline-offset: -2px;
+}
+
+.mobileBarMenuItem:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 /* Not animated. <details> hides its panel with content-visibility, so there is
    no rendered start state to transition from: both @starting-style and an
    [open]-driven transition were tried and neither runs. Doing it properly needs

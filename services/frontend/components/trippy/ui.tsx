@@ -609,13 +609,13 @@ function MobileBarActions({ actions }: { actions: PageAction[] }) {
             {overflow.map((action) => {
               const Icon = action.icon;
               return action.href ? (
-                <Link className={styles.profileMenuItem} href={action.href} key={action.id} onClick={close}>
+                <Link className={styles.mobileBarMenuItem} href={action.href} key={action.id} onClick={close}>
                   <Icon aria-hidden="true" size={15} />
                   {action.label}
                 </Link>
               ) : (
                 <button
-                  className={styles.profileMenuItem}
+                  className={styles.mobileBarMenuItem}
                   disabled={action.disabled}
                   key={action.id}
                   onClick={() => {
