@@ -2098,6 +2098,7 @@
   .toggle::after,
   .segment,
   .tabBarPill,
+  .tabBarCenter,
   .tabBarItem svg,
   .mobileOverlay,
   .mobileDrawer {
@@ -2114,8 +2115,12 @@
    becomes the same icon-action square already used by the Place Library
    (.savedPlaceActions a), so icon-only actions share one idiom. */
 @media (max-width: 640px) {
-  /* Phones navigate from the tab bar, so the drawer and its trigger go. */
+  /* Phones navigate from the tab bar, so the drawer and its trigger go — and
+     so does the header's account button, which is a tab down there now. Hidden
+     rather than removed, because the bar itself runs to 860px and a tablet has
+     no tab bar to reach the account from. */
   .mobileMenuButton,
+  .mobileBarAccount,
   .mobileOverlay,
   .mobileDrawer {
     display: none;
@@ -2243,7 +2248,10 @@
     left: 0;
     z-index: 25;
     display: block;
-    padding: 14px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    /* 22px at the top, not 14: the centre button rises 15px clear of the bar
+       and would otherwise start outside the dock, where the blur beneath it
+       stops. */
+    padding: 22px 12px calc(10px + env(safe-area-inset-bottom, 0px));
   }
 
   /* Blurs and fades whatever passes behind the bar, so the bar reads as chrome
@@ -2324,6 +2332,70 @@
 
   .tabBarItemActive {
     color: var(--trippy-primary-active);
+  }
+
+  /* The way home, and the only tab that says so. It keeps its column in the
+     five-track grid — so the sliding pill still lines up on the other four —
+     and simply draws a disc in it rather than an icon over a label. */
+  .tabBarCenter {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    width: 56px;
+    height: 56px;
+    place-self: center;
+    place-items: center;
+    /* The grid row is sized by the ordinary tabs (46px). Without this the disc
+       would be the tallest item and stretch the bar from 58px to 68px, so its
+       margin box is pulled back to the row's height and only the border box
+       overhangs. */
+    margin-block: -5px;
+    border-radius: 50%;
+    background: var(--trippy-primary);
+    color: #ffffff;
+    /* Its own shadow rather than the bar's: it is meant to sit in front of the
+       bar, not on the same plane. */
+    box-shadow: 0 8px 20px rgba(7, 136, 183, 0.38);
+    transform: translateY(-15px);
+    transition:
+      background-color var(--trippy-motion-fast) var(--trippy-ease),
+      transform var(--trippy-motion-fast) var(--trippy-ease);
+  }
+
+  .tabBarCenterActive {
+    background: var(--trippy-primary-active);
+  }
+
+  /* Presses the disc rather than shrinking the glyph inside it, which is what
+     .tabBarItem does — the disc is the control here. */
+  .tabBarCenter:active {
+    transform: translateY(-15px) scale(0.94);
+  }
+
+  .tabBarCenter:focus-visible {
+    outline: 3px solid rgba(7, 136, 183, 0.4);
+    outline-offset: 3px;
+  }
+
+  /* The avatar that used to sit in the header, at tab size. Who you are, not
+     just where you would go. */
+  .tabBarAvatar {
+    display: inline-grid;
+    /* Exactly the icon size the other four tabs use. At 22px it was the
+       tallest thing in the row and grew the bar from 58px to 62px. */
+    width: 20px;
+    height: 20px;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--trippy-surface-strong);
+    color: var(--trippy-primary-active);
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0;
+  }
+
+  .tabBarItemActive .tabBarAvatar {
+    box-shadow: 0 0 0 2px var(--trippy-primary-active);
   }
 
   /* Clearance so the bar never covers the end of a page. */

@@ -162,6 +162,27 @@ function navigation(currentTripId?: string) {
 }
 
 /**
+ * The phone tab bar's own destinations, in its own order.
+ *
+ * Deliberately not `navigation()`. That list is shared with the sidebar and
+ * the drawer, so reordering it would reorder the desktop navigation too, and
+ * Profile does not belong there — the account button is its own control on a
+ * wide screen. It also carries the dev-only Components entry, and five tabs
+ * with Globe dead centre only works at five.
+ */
+function tabBarItems(currentTripId?: string) {
+  const tripPath = currentTripId ? `/trips/${currentTripId}` : null;
+  return [
+    { label: "Memories", icon: ImageIcon, href: tripPath ? `${tripPath}/memories` : "/memories" },
+    { label: "Trips", icon: Luggage, href: "/trips" },
+    // The way home, and the only one that says so.
+    { label: "Globe", icon: Globe2, href: "/globe", center: true },
+    { label: "Today", icon: Clock3, href: "/today" },
+    { label: "Profile", icon: UserRound, href: "/profile", avatar: true },
+  ];
+}
+
+/**
  * The account button. A link, not a menu.
  *
  * It used to be a dropdown holding Profile, the two legal pages and Log out —
@@ -193,6 +214,10 @@ function isNavItemActive(label: string, href: string, pathname: string) {
   }
   if (label === "Memories") {
     return pathname.endsWith("/memories");
+  }
+  // Every account sub-page is still the account tab.
+  if (label === "Profile") {
+    return pathname.startsWith("/profile");
   }
   return pathname === href;
 }
@@ -226,10 +251,11 @@ function AppNavigation({ onNavigate, currentTripId }: { onNavigate?: () => void;
  * away, and marks the active tab with a rail segment that travels to it: the
  * same figure as the loading line and the timeline rail.
  */
-function MobileTabBar({ currentTripId }: { currentTripId?: string }) {
+function MobileTabBar({ currentTripId, initials }: { currentTripId?: string; initials: string }) {
   const pathname = usePathname();
-  const items = navigation(currentTripId);
+  const items = tabBarItems(currentTripId);
   const activeIndex = items.findIndex(({ label, href }) => isNavItemActive(label, href, pathname));
+  const centerActive = activeIndex >= 0 && Boolean(items[activeIndex].center);
 
   return (
     /* The dock spans the full width beneath the bar. It exists so taps in the
@@ -243,11 +269,31 @@ function MobileTabBar({ currentTripId }: { currentTripId?: string }) {
           style={{
             "--tab-count": items.length,
             "--tab-index": Math.max(activeIndex, 0),
-            opacity: activeIndex < 0 ? 0 : 1,
+            // The grid is still five equal columns, so the pill's arithmetic
+            // lands correctly on the four ordinary tabs. On Globe it hides:
+            // the disc carries its own active state, and a pill sliding
+            // underneath it would read as a second one.
+            opacity: activeIndex < 0 || centerActive ? 0 : 1,
           } as CSSProperties}
         />
-        {items.map(({ label, icon: Icon, href }) => {
+        {items.map((item) => {
+          const { label, icon: Icon, href } = item;
           const active = isNavItemActive(label, href, pathname);
+
+          if (item.center) {
+            return (
+              <Link
+                aria-current={active ? "page" : undefined}
+                aria-label={label}
+                className={`${styles.tabBarCenter} ${active ? styles.tabBarCenterActive : ""}`}
+                href={href}
+                key={label}
+              >
+                <Icon aria-hidden="true" size={26} />
+              </Link>
+            );
+          }
+
           return (
             <Link
               aria-current={active ? "page" : undefined}
@@ -255,7 +301,11 @@ function MobileTabBar({ currentTripId }: { currentTripId?: string }) {
               href={href}
               key={label}
             >
-              <Icon aria-hidden="true" size={20} />
+              {item.avatar ? (
+                <span aria-hidden="true" className={styles.tabBarAvatar}>{initials}</span>
+              ) : (
+                <Icon aria-hidden="true" size={20} />
+              )}
               <span>{label}</span>
             </Link>
           );
@@ -881,7 +931,12 @@ export function Shell({
 
             <div className={styles.mobileBarTrailing}>
               <MobileBarActions actions={chrome.actions} />
-              <ProfileMenu compact initials={initials} name={displayName} />
+              {/* Phones reach the account from the tab bar, so this is hidden
+                  at that breakpoint — the same arrangement the drawer trigger
+                  above uses. Tablets have no tab bar and keep it. */}
+              <span className={styles.mobileBarAccount}>
+                <ProfileMenu compact initials={initials} name={displayName} />
+              </span>
             </div>
           </div>
 
@@ -928,7 +983,7 @@ export function Shell({
             {children}
           </main>
 
-          <MobileTabBar currentTripId={currentTrip?.id ?? navTripId} />
+          <MobileTabBar currentTripId={currentTrip?.id ?? navTripId} initials={initials} />
         </div>
       </div>
     </div>
