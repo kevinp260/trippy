@@ -171,7 +171,28 @@ class ResendVerificationSerializer(serializers.Serializer):
 
 
 class GoogleLoginSerializer(serializers.Serializer):
-    credential = serializers.CharField(write_only=True)
+    """Either half of the same sign-in.
+
+    `code` is the redirect flow: our own button sends people to Google, and our
+    callback brings back a code to redeem here. `credential` is an ID token
+    minted in the browser, which is what Google Identity Services produced.
+    Exactly one is required.
+    """
+
+    credential = serializers.CharField(write_only=True, required=False)
+    code = serializers.CharField(write_only=True, required=False)
+    code_verifier = serializers.CharField(write_only=True, required=False)
+
+    def validate(self, attrs):
+        if bool(attrs.get("credential")) == bool(attrs.get("code")):
+            raise serializers.ValidationError(
+                "Provide either a Google credential or an authorization code."
+            )
+        if attrs.get("code") and not attrs.get("code_verifier"):
+            raise serializers.ValidationError(
+                {"code_verifier": ["Required when signing in with a code."]}
+            )
+        return attrs
 
 
 class PasswordResetSerializer(serializers.Serializer):

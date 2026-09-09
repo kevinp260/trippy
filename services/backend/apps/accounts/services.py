@@ -1,5 +1,7 @@
+import logging
 import smtplib
 
+import requests
 from django.conf import settings
 from django.contrib.auth.models import User
 
@@ -16,6 +18,10 @@ from rest_framework_simplejwt.token_blacklist.models import (
     OutstandingToken,
 )
 from rest_framework_simplejwt.tokens import RefreshToken
+
+logger = logging.getLogger(__name__)
+
+GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
 
 
 # What a broken or unreachable mail transport raises: smtplib for a server that
@@ -70,6 +76,53 @@ def resolve_google_identity(request, credential):
     provider = social_get_adapter().get_provider(request, "google")
     social_login = provider.verify_token(request, {"id_token": credential})
     return social_login.account.extra_data
+
+
+class GoogleCodeExchangeError(Exception):
+    """Google refused the authorization code. Carries nothing the caller shows."""
+
+
+def exchange_google_code(code, code_verifier):
+    """Trades an authorization code for the ID token the rest of this flow wants.
+
+    The browser never sees a token: it carries an opaque code back to our own
+    callback, which hands it here with the PKCE verifier. What comes back goes
+    straight into `resolve_google_identity`, so every check and every account
+    rule downstream is the same as for the widget flow that preceded this.
+
+    `redirect_uri` is sent again and must match the one the code was issued
+    for — Google's own guard against a code stolen mid-flight being redeemed
+    somewhere else.
+    """
+    if not settings.GOOGLE_OAUTH_CLIENT_ID or not settings.GOOGLE_OAUTH_CLIENT_SECRET:
+        raise GoogleCodeExchangeError("Google sign-in is not configured.")
+
+    try:
+        response = requests.post(
+            GOOGLE_TOKEN_ENDPOINT,
+            data={
+                "code": code,
+                "client_id": settings.GOOGLE_OAUTH_CLIENT_ID,
+                "client_secret": settings.GOOGLE_OAUTH_CLIENT_SECRET,
+                "redirect_uri": settings.GOOGLE_OAUTH_REDIRECT_URI,
+                "grant_type": "authorization_code",
+                "code_verifier": code_verifier,
+            },
+            timeout=10,
+        )
+    except requests.RequestException as exc:
+        raise GoogleCodeExchangeError("Could not reach Google.") from exc
+
+    if response.status_code != 200:
+        # Logged rather than returned: the body names our own misconfiguration
+        # (redirect_uri_mismatch, invalid_client) and is not the caller's.
+        logger.warning("Google code exchange failed: %s %s", response.status_code, response.text[:300])
+        raise GoogleCodeExchangeError("Google rejected that sign-in.")
+
+    id_token = response.json().get("id_token")
+    if not id_token:
+        raise GoogleCodeExchangeError("Google returned no ID token.")
+    return id_token
 
 
 def find_user_for_google(uid, email):
@@ -161,7 +214,7 @@ def send_password_reset(request, email, users):
         )
         return
 
-    signup_url = f"{settings.FRONTEND_APP_URL.rstrip('/')}/?mode=register"
+    signup_url = f"{settings.FRONTEND_APP_URL.rstrip('/')}/register"
     account_get_adapter().send_mail(
         "account/email/unknown_account",
         email,

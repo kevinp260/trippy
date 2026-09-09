@@ -370,6 +370,106 @@ def test_google_login_rejects_a_token_the_provider_refuses(google_identity):
     assert User.objects.count() == 0
 
 
+# --- Google, the redirect flow --------------------------------------------
+# Our own button sends people to Google and our callback brings back a code.
+# Only the way the ID token is obtained differs, so these cover the exchange
+# and the argument checks; everything past it is the same code the tests above
+# already exercise.
+
+
+class _FakeTokenResponse:
+    def __init__(self, status_code, payload=None, text=""):
+        self.status_code = status_code
+        self._payload = payload or {}
+        self.text = text
+
+    def json(self):
+        return self._payload
+
+
+@pytest.fixture
+def google_token_endpoint(monkeypatch, settings):
+    """Stands in for oauth2.googleapis.com, recording what was sent to it."""
+    settings.GOOGLE_OAUTH_CLIENT_ID = "client-id"
+    settings.GOOGLE_OAUTH_CLIENT_SECRET = "client-secret"
+    settings.GOOGLE_OAUTH_REDIRECT_URI = "http://testserver/api/auth/google/callback"
+    state = {"sent": None, "response": _FakeTokenResponse(200, {"id_token": "good-token"})}
+
+    def fake_post(url, data=None, timeout=None):
+        state["sent"] = {"url": url, "data": data}
+        return state["response"]
+
+    monkeypatch.setattr("apps.accounts.services.requests.post", fake_post)
+    return state
+
+
+@pytest.mark.django_db
+def test_google_code_signs_in_the_same_way_a_credential_does(
+    google_identity, google_token_endpoint
+):
+    response = APIClient().post(
+        "/api/v1/auth/google/",
+        {"code": "auth-code", "code_verifier": "verifier"},
+        format="json",
+    )
+
+    assert response.status_code == 200
+    assert "access" in response.data
+    assert User.objects.get().email == "traveler@example.com"
+
+    # The verifier and the redirect_uri are what stop a stolen code being
+    # redeemed by anyone else, so assert they actually leave the building.
+    sent = google_token_endpoint["sent"]["data"]
+    assert sent["code"] == "auth-code"
+    assert sent["code_verifier"] == "verifier"
+    assert sent["redirect_uri"] == "http://testserver/api/auth/google/callback"
+    assert sent["grant_type"] == "authorization_code"
+
+
+@pytest.mark.django_db
+def test_google_code_reports_a_refused_exchange_without_leaking_why(
+    google_identity, google_token_endpoint
+):
+    # What Google says here names our own misconfiguration.
+    google_token_endpoint["response"] = _FakeTokenResponse(
+        400, {}, text="redirect_uri_mismatch"
+    )
+
+    response = APIClient().post(
+        "/api/v1/auth/google/",
+        {"code": "auth-code", "code_verifier": "verifier"},
+        format="json",
+    )
+
+    assert response.status_code == 400
+    assert "redirect_uri_mismatch" not in str(response.data)
+    assert User.objects.count() == 0
+
+
+@pytest.mark.django_db
+def test_google_code_requires_its_verifier(google_identity, google_token_endpoint):
+    response = APIClient().post(
+        "/api/v1/auth/google/", {"code": "auth-code"}, format="json"
+    )
+
+    assert response.status_code == 400
+    assert google_token_endpoint["sent"] is None
+
+
+@pytest.mark.django_db
+def test_google_login_refuses_both_or_neither(google_identity, google_token_endpoint):
+    both = APIClient().post(
+        "/api/v1/auth/google/",
+        {"credential": "t", "code": "c", "code_verifier": "v"},
+        format="json",
+    )
+    neither = APIClient().post("/api/v1/auth/google/", {}, format="json")
+
+    assert both.status_code == 400
+    assert neither.status_code == 400
+    assert User.objects.count() == 0
+
+
 # --- Password reset -------------------------------------------------------
 
 
