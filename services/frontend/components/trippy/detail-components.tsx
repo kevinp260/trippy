@@ -9,6 +9,7 @@ export function DetailSection({
   title,
   eyebrow,
   actions,
+  tone,
   children,
 }: {
   /**
@@ -19,10 +20,12 @@ export function DetailSection({
   title?: string;
   eyebrow?: string;
   actions?: ReactNode;
+  /** Carries the weight of an irreversible section, so its button need not. */
+  tone?: "danger";
   children: ReactNode;
 }) {
   return (
-    <section className={styles.detailSection}>
+    <section className={`${styles.detailSection} ${tone === "danger" ? styles.detailSectionDanger : ""}`}>
       {title || actions ? (
         <header className={styles.detailSectionHeader}>
           <div>

@@ -140,7 +140,7 @@ export function AccountDeletionSection() {
         </div>
       </DetailSection>
 
-      <DetailSection title="Delete your account">
+      <DetailSection title="Delete your account" tone="danger">
         <p className={styles.mutedCopy}>
           Scheduled 30 days ahead. Signing in during that time cancels it, and nothing is
           destroyed until it runs.

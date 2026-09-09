@@ -21,6 +21,12 @@
   --trippy-warning-soft: #fff1e3;
   --trippy-danger: #b94747;
   --trippy-danger-soft: #fbe7e7;
+  /* A card that is dangerous the whole way through, rather than a neutral
+     card holding a red button. Kept well off --trippy-danger-soft, which is
+     sized for a badge: across a whole panel that reads as an error the page
+     is already in, not a section you have to choose to act on. */
+  --trippy-danger-border: #eec9c9;
+  --trippy-danger-surface: #fdf8f8;
   --trippy-shadow: 0 8px 24px rgba(29, 55, 88, 0.08);
   --trippy-glass-surface: rgba(248, 252, 255, 0.7);
   --trippy-glass-surface-strong: rgba(252, 254, 255, 0.8);
@@ -721,6 +727,24 @@
 
 .detailSectionBody {
   padding: 16px;
+}
+
+/* Closing an account is the one irreversible thing on this page, and a red
+   button in an otherwise neutral card put all of that weight on the last two
+   words the reader meets. The card carries it instead: the border, a wash
+   behind the copy, and the heading itself. */
+.detailSectionDanger {
+  border-color: var(--trippy-danger-border);
+  background: var(--trippy-danger-surface);
+}
+
+.detailSectionDanger .detailSectionHeader {
+  border-bottom-color: var(--trippy-danger-border);
+}
+
+.detailSectionDanger .detailSectionHeader h2,
+.detailSectionDanger .detailSectionHeader span {
+  color: var(--trippy-danger);
 }
 
 /* A list reaches the card's edges wherever it appears.
