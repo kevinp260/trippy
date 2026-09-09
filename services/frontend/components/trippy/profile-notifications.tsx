@@ -16,7 +16,7 @@ export function ProfileNotifications() {
             keeps the reminders and only stops delivering them. Saying it twice
             taught nobody anything the second time. */}
         <PageHeading eyebrow="Account" title="Reminders" />
-        <div className={styles.accountColumn}>
+        <div className={`${styles.accountColumn} ${styles.trippyFormBridge}`}>
           <DetailSection>
             <NotificationSettingsSection />
           </DetailSection>
