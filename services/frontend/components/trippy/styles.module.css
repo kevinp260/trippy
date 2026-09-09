@@ -3919,7 +3919,14 @@ button.textLink {
     display: flex;
     overflow-x: auto;
   }
-  .locationRailHeading { min-width: 116px; }
+  /* The rail is a row here, so the heading sits beside the places rather than
+     above them — and its 8px of bottom padding, which is clearance for the
+     list underneath on desktop, now just lifts "Locations" 4px off the centre
+     line the buttons share. */
+  .locationRailHeading {
+    min-width: 116px;
+    padding: 0 5px;
+  }
   .locationRail > button { min-width: 190px; }
   .savedPlaceList article { min-height: 72px; }
   .savedPlaceActions a,
