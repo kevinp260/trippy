@@ -30,8 +30,8 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
       const next = encodeURIComponent(pathname);
       router.replace(
         sessionExpired
-          ? `/?mode=login&expired=1&next=${next}`
-          : `/?mode=login&next=${next}`,
+          ? `/login?expired=1&next=${next}`
+          : `/login?next=${next}`,
       );
       return;
     }

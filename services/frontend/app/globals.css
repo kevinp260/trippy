@@ -1327,40 +1327,78 @@ textarea {
   color: #075f86;
 }
 
-/* Google renders its own button into .google-signin, so this block sizes the
-   slot and the divider around it rather than styling the control itself. */
-.landing-social {
+/* Our own button now, not an iframe we could only size. Google's guidelines
+   for a custom control: their mark at its own colours, unmodified, on a plain
+   surface, with the wordmark in the label. Everything else is ours, so it can
+   be the same height and radius as the submit button under it. */
+.google-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 18px;
+  border: 1px solid var(--a-border, #dbe3ed);
+  border-radius: 10px;
+  background: #ffffff;
+  color: #1f2937;
+  font-size: 15px;
+  font-weight: 650;
+  text-decoration: none;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.google-button:hover {
+  border-color: #b8c6d6;
+  background: #f8fafc;
+}
+
+.google-button:focus-visible {
+  outline: 2px solid var(--a-primary, #0788b7);
+  outline-offset: 2px;
+}
+
+.auth-screen-social {
   display: grid;
   gap: 14px;
   margin: 4px 0 18px;
 }
 
-.google-signin {
-  display: flex;
-  justify-content: center;
-  min-height: 44px;
-}
-
-.google-signin-note,
-.landing-social-divider {
-  margin: 0;
-  color: var(--l-muted);
-  font-size: 13px;
-}
-
-.landing-social-divider {
+.auth-screen-divider {
   display: flex;
   align-items: center;
   gap: 12px;
+  margin: 0;
+  color: var(--a-muted, #66758e);
+  font-size: 13px;
   text-align: center;
 }
 
-.landing-social-divider::before,
-.landing-social-divider::after {
+.auth-screen-divider::before,
+.auth-screen-divider::after {
   content: "";
   flex: 1;
   height: 1px;
-  background: var(--l-border);
+  background: var(--a-border, #dbe3ed);
+}
+
+.auth-screen-aside {
+  margin: -4px 0 0;
+  font-size: 13px;
+}
+
+.auth-screen-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.auth-screen-consent input {
+  margin-top: 2px;
+  flex: 0 0 auto;
 }
 
 .landing-auth-aside {
