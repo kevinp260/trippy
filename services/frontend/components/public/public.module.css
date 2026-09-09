@@ -11,36 +11,107 @@
  * product stay in step by construction rather than by memory.
  */
 
+/* One masthead width for the whole signed-out site.
+   This used to follow --public-measure, which each page set for its own
+   content — 980px on the landing, 68ch on a legal document, 460px behind an
+   auth card. So the header changed width as a visitor moved between pages,
+   which is the one element that should prove they have not left. The content
+   column still varies; the frame around it no longer does. */
 .header,
 .footer {
   display: flex;
   align-items: center;
   gap: 16px;
-  width: min(var(--public-measure, 980px), 100%);
+  width: min(var(--public-shell, 1040px), 100%);
   margin: 0 auto;
 }
 
 .header {
   justify-content: space-between;
-  padding: 22px 0 26px;
+  padding: 20px 0 24px;
 }
 
-/* Inter, not the serif. The serif is for titles; the wordmark is the app's own
-   and it is set in the sans everywhere the Shell draws it. */
 .wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  /* Fraunces, as the app's name rather than as another label. The mark beside
+     it is the one the Shell draws, so signing in does not change the brand. */
   color: var(--trippy-text);
-  font-size: 19px;
-  font-weight: 800;
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-size: 23px;
+  font-weight: 600;
   letter-spacing: -0.01em;
   text-decoration: none;
 }
 
+.mark {
+  display: inline-grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+}
+
+.mark img {
+  grid-area: 1 / 1;
+}
+
+.markDark {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .markLight { display: none; }
+  .markDark { display: block; }
+}
+
+/* A rule and two groups, rather than three links adrift in the middle. */
 .footer {
-  justify-content: center;
+  justify-content: space-between;
   flex-wrap: wrap;
-  gap: 20px;
-  padding: 28px 18px 36px;
+  gap: 12px 28px;
+  padding: 22px 0 32px;
+  border-top: 1px solid var(--trippy-border);
+  margin-top: 40px;
   font-size: 0.82rem;
+}
+
+.footerBrand {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: var(--trippy-muted);
+}
+
+.footerName {
+  color: var(--trippy-text);
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.footerLinks {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 22px;
+}
+
+@media (max-width: 620px) {
+  .footer {
+    justify-content: center;
+    text-align: center;
+  }
+
+  .footerBrand {
+    justify-content: center;
+    width: 100%;
+  }
+
+  .footerLinks {
+    justify-content: center;
+  }
 }
 
 /* --- the two link roles ------------------------------------------------- */

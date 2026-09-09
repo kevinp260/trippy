@@ -8,6 +8,11 @@
   /* Form labels only. Lighter and less saturated than --text-secondary,
      which at label size and weight read as a link rather than a caption. */
   --field-label: #7a8699;
+  /* The signed-out frame. The masthead and footer hold this width on every
+     page so the site stays one site; the content column inside it varies
+     with what it holds — a form, a reading measure, a landing hero. */
+  --public-shell: 1040px;
+  --public-gutter: clamp(16px, 4vw, 32px);
   --border: #e2e8f0;
   --primary: #2563eb;
   --primary-soft: #dbeafe;
@@ -779,7 +784,7 @@ textarea {
   --stop-dot: 11px;
 
   min-height: 100vh;
-  padding: 0 24px 96px;
+  padding: 0 var(--public-gutter) 0;
   background: var(--l-ground);
   color: var(--l-ink);
   font-family: var(--font-inter), Inter, system-ui, sans-serif;
@@ -787,8 +792,11 @@ textarea {
   line-height: 1.6;
 }
 
+/* The hero's left edge and the wordmark above it are the same line. They were
+   980 and 1040, which read as a masthead that did not belong to the page. */
 .landing-shell {
-  width: min(980px, 100%);
+  width: min(var(--public-shell), 100%);
+  padding-bottom: 72px;
   margin: 0 auto;
 }
 
@@ -1172,16 +1180,21 @@ textarea {
   --a-border: var(--trippy-border);
   --a-primary: var(--trippy-primary);
   --a-primary-active: var(--trippy-primary-active);
-  --public-measure: 460px;
-
-  /* A column now, so the shared header and footer sit above and below the card
+  /* A column, so the shared header and footer sit above and below the card
      rather than the card floating alone on an unmarked page. */
   display: flex;
   flex-direction: column;
   min-height: 100svh;
-  padding: 0 16px;
-  background: var(--a-ground);
+  padding: 0 var(--public-gutter);
   color: var(--a-ink);
+
+  /* A flat ground under a hairline box is what made these pages read as a
+     placeholder. The wash is the app's own primary at the top of the page,
+     barely there — enough that the card sits on something rather than in
+     front of nothing, and it fades out well before the footer. */
+  background:
+    radial-gradient(120% 70% at 50% -10%, rgba(7, 136, 183, 0.10), transparent 62%),
+    var(--a-ground);
 }
 
 /* The card keeps the middle of the page, and the chrome keeps the edges. */
@@ -1193,25 +1206,37 @@ textarea {
 }
 
 .auth-screen-card {
-  width: min(460px, 100%);
-  padding: 32px;
+  width: min(440px, 100%);
+  padding: 34px 32px 30px;
   border: 1px solid var(--a-border);
-  border-radius: 8px;
+  border-radius: 14px;
   background: var(--a-surface);
+  /* Lifted off the wash. The border alone left it looking like a wireframe of
+     itself; this is the same shadow the app's own surfaces use. */
+  box-shadow: var(--trippy-shadow);
+}
+
+@media (max-width: 480px) {
+  .auth-screen-card {
+    padding: 26px 20px 24px;
+  }
 }
 
 .auth-screen h1 {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
   font-family: var(--font-fraunces), Georgia, serif;
-  font-size: 28px;
+  font-size: 30px;
   font-weight: 600;
-  line-height: 1.16;
+  line-height: 1.14;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
 }
 
 .auth-screen p {
-  margin: 0 0 18px;
+  margin: 0 0 22px;
   color: var(--a-muted);
-  line-height: 1.5;
+  font-size: 14px;
+  line-height: 1.55;
 }
 
 .auth-screen .auth-form {

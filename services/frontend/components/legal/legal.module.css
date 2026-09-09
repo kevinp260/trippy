@@ -4,10 +4,11 @@
    still looks like Trippy rather than a pasted document. */
 
 .page {
-  /* The measure the document is set to, handed to the shared header and footer
-     so all three line up on the same column. */
+  /* The measure the document is set to. The header and footer no longer take
+     it: they hold --public-shell like every other signed-out page, so the
+     masthead is the same width here as on the landing, and the reading column
+     is free to be a reading column. */
   --legal-measure: 68ch;
-  --public-measure: 68ch;
 
   min-height: 100vh;
   /* The gutter belongs to the page, not to each child's width calculation.
@@ -15,7 +16,7 @@
      header and footer did not, so below 68ch the chrome sat 18px proud of the
      text it was supposed to line up with. The landing and the auth screens
      have always padded the parent; this now matches them. */
-  padding: 0 18px;
+  padding: 0 var(--public-gutter);
   background: var(--trippy-bg, #f7f9fc);
   color: var(--trippy-text, #15294b);
   font-family: var(--font-inter), Inter, system-ui, sans-serif;
@@ -25,7 +26,6 @@
   width: min(var(--legal-measure), 100%);
   padding: 20px 0 56px;
   margin: 0 auto;
-  border-top: 1px solid var(--trippy-border, #dbe3ed);
   font-size: 15px;
   line-height: 1.65;
 }
@@ -165,6 +165,5 @@
 
   .document {
     width: 100%;
-    border-top: 0;
   }
 }
