@@ -204,6 +204,10 @@
   gap: 6px;
 }
 
+/* A label, not a button. This set no font-size, so it inherited the root 16px
+   at weight 700 — one notch off what .button carries — and five destinations
+   were all shouting at the size of body copy. Nothing then distinguished the
+   page you were on from the four you were not. */
 .navItem {
   display: flex;
   align-items: center;
@@ -214,17 +218,44 @@
   border-radius: 8px;
   background: transparent;
   color: var(--trippy-muted);
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 600;
   text-align: left;
+  transition:
+    background-color var(--trippy-motion-fast) var(--trippy-ease),
+    color var(--trippy-motion-fast) var(--trippy-ease);
+}
+
+/* Only where there is a pointer: on a phone this sticks after the tap that
+   navigated away, leaving a row shaded behind the page it opened. The sidebar
+   had no hover at all, so moving a mouse down it produced no acknowledgement
+   of any kind — which is most of what made it feel unwelcoming. */
+@media (hover: hover) {
+  .navItem:hover {
+    background: var(--trippy-surface-subtle);
+    color: var(--trippy-text);
+  }
 }
 
 .navItem:active {
   background: var(--trippy-surface-subtle);
 }
 
-.navItemActive {
+/* A ring, not a tint. There was no focus indicator here at all, and a
+   background change alone would be indistinguishable from hover. */
+.navItem:focus-visible {
+  outline: 2px solid var(--trippy-primary);
+  outline-offset: -2px;
+}
+
+/* The one item that keeps the old weight. The hierarchy is the contrast
+   between where you are and where you are not, rather than every item being
+   bold at once. */
+.navItemActive,
+.navItemActive:hover {
   background: var(--trippy-primary-soft);
   color: var(--trippy-primary-active);
+  font-weight: 700;
 }
 
 .sidebarFooter {
