@@ -176,6 +176,14 @@ REQUIRE_VERIFIED_EMAIL = env_bool("REQUIRE_VERIFIED_EMAIL", False)
 # and allauth verifies it as the token's audience.
 GOOGLE_OAUTH_CLIENT_ID = os.getenv("GOOGLE_OAUTH_CLIENT_ID", "")
 GOOGLE_OAUTH_CLIENT_SECRET = os.getenv("GOOGLE_OAUTH_CLIENT_SECRET", "")
+# Sent again when redeeming the code, and Google checks it matches the one the
+# code was issued for. Derived from the app URL so the two ends cannot drift:
+# a mismatch is a redirect_uri_mismatch at exchange time, not a bad login.
+# Must also be registered under Authorized redirect URIs in the Google console.
+GOOGLE_OAUTH_REDIRECT_URI = os.getenv(
+    "GOOGLE_OAUTH_REDIRECT_URI",
+    f"{FRONTEND_APP_URL.rstrip('/')}/api/auth/google/callback",
+)
 WEATHER_PROVIDER_URL = os.getenv("WEATHER_PROVIDER_URL", "")
 WEATHER_ATTRIBUTION_URL = os.getenv("WEATHER_ATTRIBUTION_URL", "")
 WEATHER_CACHE_SECONDS = int(os.getenv("WEATHER_CACHE_SECONDS", "1800"))

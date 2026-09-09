@@ -42,7 +42,9 @@ from .serializers import (
 from .services import (
     EMAIL_TRANSPORT_ERRORS,
     create_user_for_google,
+    exchange_google_code,
     find_user_for_google,
+    GoogleCodeExchangeError,
     is_email_verified,
     issue_auth_tokens,
     link_google_account,
@@ -263,11 +265,12 @@ class VerifyEmailView(APIView):
 
 
 class GoogleLoginView(APIView):
-    """Signs in with a Google ID token, returning the same pair as /auth/login/.
+    """Signs in with Google, returning the same pair as /auth/login/.
 
-    The browser obtains the credential from Google Identity Services; this
-    verifies it server-side and never trusts anything the page claims about who
-    the user is.
+    Two ways in, one verification. Our own button sends people to Google and
+    our callback redeems the authorization code here; an ID token minted in the
+    browser is still accepted. Either way the token is verified server-side and
+    nothing the page claims about who the user is, is trusted.
     """
 
     permission_classes = [AllowAny]
@@ -278,10 +281,23 @@ class GoogleLoginView(APIView):
         serializer = GoogleLoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
+        credential = serializer.validated_data.get("credential")
+        if not credential:
+            try:
+                credential = exchange_google_code(
+                    serializer.validated_data["code"],
+                    serializer.validated_data["code_verifier"],
+                )
+            except GoogleCodeExchangeError:
+                # Why it failed is either Google's business or our own
+                # misconfiguration, and it is logged where it happened.
+                return Response(
+                    {"detail": "Could not complete that Google sign-in. Try again."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
         try:
-            claims = resolve_google_identity(
-                request, serializer.validated_data["credential"]
-            )
+            claims = resolve_google_identity(request, credential)
         except Exception:
             # Anything the provider rejects is the same answer to the caller:
             # signature, issuer, audience and expiry are not their business.

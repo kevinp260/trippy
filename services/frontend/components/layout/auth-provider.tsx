@@ -53,7 +53,6 @@ type AuthContextValue = {
   isAuthenticated: boolean;
   sessionExpired: boolean;
   login: (payload: LoginPayload) => Promise<void>;
-  loginWithGoogle: (credential: string) => Promise<void>;
   register: (payload: RegisterPayload) => Promise<RegisterResult>;
   requestPasswordReset: (email: string) => Promise<string>;
   confirmPasswordReset: (payload: PasswordResetConfirmPayload) => Promise<void>;
@@ -169,14 +168,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     applySignedInState(response.user);
   }, [applySignedInState]);
 
-  const loginWithGoogle = useCallback(async (credential: string) => {
-    const response = await appRequest<LoginResponse>("/api/auth/google", {
-      method: "POST",
-      body: JSON.stringify({ credential }),
-    });
-    applySignedInState(response.user);
-  }, [applySignedInState]);
-
   const requestPasswordReset = useCallback(async (email: string) => {
     const response = await appRequest<{ detail: string }>("/api/auth/password-reset", {
       method: "POST",
@@ -287,7 +278,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isAuthenticated: authState.hasSession,
       sessionExpired: authState.sessionExpired,
       login,
-      loginWithGoogle,
       register,
       requestPasswordReset,
       confirmPasswordReset,
@@ -306,7 +296,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       changePassword,
       confirmPasswordReset,
       login,
-      loginWithGoogle,
       logout,
       requestPasswordReset,
       refreshProfile,

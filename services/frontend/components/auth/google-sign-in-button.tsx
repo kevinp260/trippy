@@ -1,9 +1,3 @@
-"use client";
-
-import { useEffect, useRef, useState } from "react";
-
-const GSI_SRC = "https://accounts.google.com/gsi/client";
-
 /**
  * Whether Google sign-in is set up for this build. NEXT_PUBLIC_* values are
  * inlined at build time, so callers can use this to drop the surrounding
@@ -11,127 +5,51 @@ const GSI_SRC = "https://accounts.google.com/gsi/client";
  */
 export const googleSignInConfigured = Boolean(process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID);
 
-type CredentialResponse = { credential?: string };
-
-type GoogleIdentity = {
-  accounts: {
-    id: {
-      initialize: (config: {
-        client_id: string;
-        callback: (response: CredentialResponse) => void;
-        auto_select?: boolean;
-      }) => void;
-      renderButton: (parent: HTMLElement, options: Record<string, unknown>) => void;
-    };
-  };
-};
-
-declare global {
-  interface Window {
-    google?: GoogleIdentity;
-  }
-}
-
-/** Loads Google Identity Services once, however many buttons ask for it. */
-function loadGoogleScript(): Promise<void> {
-  if (typeof window === "undefined") return Promise.resolve();
-  if (window.google?.accounts?.id) return Promise.resolve();
-
-  const existing = document.querySelector<HTMLScriptElement>(`script[src="${GSI_SRC}"]`);
-  if (existing) {
-    return new Promise((resolve, reject) => {
-      existing.addEventListener("load", () => resolve(), { once: true });
-      existing.addEventListener("error", () => reject(new Error("load failed")), { once: true });
-    });
-  }
-
-  return new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = GSI_SRC;
-    script.async = true;
-    script.defer = true;
-    script.addEventListener("load", () => resolve(), { once: true });
-    script.addEventListener("error", () => reject(new Error("load failed")), { once: true });
-    document.head.appendChild(script);
-  });
+/** Google's mark, from their branding guidelines. Four colours, one path each. */
+function GoogleMark() {
+  return (
+    <svg aria-hidden="true" height="18" viewBox="0 0 48 48" width="18">
+      <path d="M45.12 24.5c0-1.56-.14-3.06-.4-4.5H24v8.51h11.84c-.51 2.75-2.06 5.08-4.39 6.64v5.52h7.11c4.16-3.83 6.56-9.47 6.56-16.17z" fill="#4285F4" />
+      <path d="M24 46c5.94 0 10.92-1.97 14.56-5.33l-7.11-5.52c-1.97 1.32-4.49 2.1-7.45 2.1-5.73 0-10.58-3.87-12.31-9.07H4.34v5.7C7.96 41.07 15.4 46 24 46z" fill="#34A853" />
+      <path d="M11.69 28.18C11.25 26.86 11 25.45 11 24s.25-2.86.69-4.18v-5.7H4.34C2.85 17.09 2 20.45 2 24s.85 6.91 2.34 9.88l7.35-5.7z" fill="#FBBC05" />
+      <path d="M24 10.75c3.23 0 6.13 1.11 8.41 3.29l6.31-6.31C34.91 4.18 29.93 2 24 2 15.4 2 7.96 6.93 4.34 14.12l7.35 5.7c1.73-5.2 6.58-9.07 12.31-9.07z" fill="#EA4335" />
+    </svg>
+  );
 }
 
 /**
- * Renders Google's own button rather than a bespoke one. Google's branding
- * terms constrain how a custom sign-in button may look, and their widget also
- * keeps the credential handling inside their frame.
+ * Our own button, on Google's redirect flow.
  *
- * Renders nothing when no client id is configured, so a checkout without
- * Google credentials still shows a working email form.
+ * It used to be Google's rendered widget, which personalises itself the moment
+ * it can see a session — "Sign in as Kevin", before anyone has asked to sign in
+ * as anybody. That is a property of their button with no setting to disable it,
+ * so the button is ours now and the flow starts at /api/auth/google/start,
+ * which asks Google for the account chooser every time.
+ *
+ * A link rather than a button: it is a navigation, so it should middle-click,
+ * open in a new tab, and work before hydration like any other link.
+ *
+ * Renders nothing when no client id is configured, so a checkout without Google
+ * credentials still shows a working email form.
  */
 export function GoogleSignInButton({
-  onCredential,
-  onError,
-  text = "continue_with",
+  next,
+  label = "Continue with Google",
 }: {
-  onCredential: (credential: string) => void;
-  onError: (message: string) => void;
-  text?: "signin_with" | "signup_with" | "continue_with";
+  /** Where to land afterwards. Validated again server-side. */
+  next?: string;
+  label?: string;
 }) {
-  const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [unavailable, setUnavailable] = useState(false);
+  if (!googleSignInConfigured) return null;
 
-  // Google calls back into whatever was registered at initialize() time, so
-  // read the current handlers through a ref instead of re-initializing.
-  const handlers = useRef({ onCredential, onError });
-  handlers.current = { onCredential, onError };
+  const href = next
+    ? `/api/auth/google/start?next=${encodeURIComponent(next)}`
+    : "/api/auth/google/start";
 
-  useEffect(() => {
-    if (!clientId || !containerRef.current) return;
-
-    let cancelled = false;
-    const container = containerRef.current;
-
-    loadGoogleScript()
-      .then(() => {
-        if (cancelled || !window.google?.accounts?.id) return;
-
-        window.google.accounts.id.initialize({
-          client_id: clientId,
-          callback: (response) => {
-            if (!response.credential) {
-              handlers.current.onError("Google did not return a sign-in token. Try again.");
-              return;
-            }
-            handlers.current.onCredential(response.credential);
-          },
-        });
-
-        container.replaceChildren();
-        window.google.accounts.id.renderButton(container, {
-          type: "standard",
-          theme: "outline",
-          size: "large",
-          text,
-          shape: "rectangular",
-          logo_alignment: "center",
-          width: Math.min(Math.round(container.offsetWidth) || 320, 400),
-        });
-      })
-      .catch(() => {
-        if (!cancelled) setUnavailable(true);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [clientId, text]);
-
-  if (!clientId) return null;
-
-  if (unavailable) {
-    return (
-      <p className="google-signin-note">
-        Google sign-in could not load. Use your email and password below.
-      </p>
-    );
-  }
-
-  return <div className="google-signin" ref={containerRef} />;
+  return (
+    <a className="google-button" href={href}>
+      <GoogleMark />
+      <span>{label}</span>
+    </a>
+  );
 }
