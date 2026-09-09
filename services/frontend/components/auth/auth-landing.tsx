@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -46,6 +47,7 @@ export function AuthLanding() {
             </p>
             <Link className="landing-button landing-button-primary landing-hero-cta" href="/register">
               Get started
+              <ArrowRight aria-hidden="true" size={18} />
             </Link>
           </div>
 

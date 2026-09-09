@@ -848,8 +848,31 @@ textarea {
 .landing-hero-cta {
   display: inline-flex;
   align-items: center;
+  /* Centred, because .landing-button-primary carries a 150px min-width that
+     was sized for a longer label. Left-aligned, the slack it leaves sat as
+     dead space to the right of the text and read as a missing icon. */
+  justify-content: center;
+  gap: 10px;
   margin-top: 26px;
   text-decoration: none;
+}
+
+/* The arrow leads by a couple of pixels on hover. One small movement on the
+   page's only call to action, and nothing else on the landing moves. */
+.landing-hero-cta svg {
+  transition: transform 160ms var(--trippy-ease, ease);
+}
+
+.landing-hero-cta:hover svg {
+  transform: translateX(3px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-hero-cta svg,
+  .landing-hero-cta:hover svg {
+    transform: none;
+    transition: none;
+  }
 }
 
 .landing-hero-visual {
