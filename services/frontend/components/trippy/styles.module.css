@@ -4997,11 +4997,3 @@ button.textLink {
   text-underline-offset: 2px;
 }
 
-/* One action per card on the data page, so nothing wraps into a second
-   right-aligned line the way a shared button row did. */
-.dataAction {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 12px;
-}

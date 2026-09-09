@@ -15,7 +15,7 @@ export function ProfileData() {
     <AuthGuard>
       <Shell>
         <PageHeading copy="Take a copy, or close your account." eyebrow="Account" title="Your data" />
-        <div className={styles.accountColumn}>
+        <div className={`${styles.accountColumn} ${styles.trippyFormBridge}`}>
           <AccountDeletionSection />
         </div>
       </Shell>
