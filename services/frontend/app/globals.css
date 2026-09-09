@@ -43,6 +43,12 @@
   --trippy-warning-soft: #fff1e3;
   --trippy-danger: #b94747;
   --trippy-danger-soft: #fbe7e7;
+  /* A card that is dangerous the whole way through, rather than a neutral
+     card holding a red button. Kept well off --trippy-danger-soft, which is
+     sized for a badge: across a whole panel that reads as an error the page
+     is already in, not a section you have to choose to act on. */
+  --trippy-danger-border: #eec9c9;
+  --trippy-danger-surface: #fdf8f8;
   /* Defined inside the Shell only, so a card rendered anywhere else silently
      lost its shadow. */
   --trippy-shadow: 0 8px 24px rgba(29, 55, 88, 0.08);
