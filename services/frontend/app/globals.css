@@ -5,6 +5,9 @@
   --surface-muted: #f1f5f9;
   --text-primary: #0f172a;
   --text-secondary: #64748b;
+  /* Form labels only. Lighter and less saturated than --text-secondary,
+     which at label size and weight read as a link rather than a caption. */
+  --field-label: #7a8699;
   --border: #e2e8f0;
   --primary: #2563eb;
   --primary-soft: #dbeafe;
@@ -2182,13 +2185,19 @@ textarea {
 
 .field {
   display: grid;
-  gap: 8px;
+  gap: 5px;
   align-content: start;
   align-self: start;
 }
 
+/* A caption, not a control. At 0.95rem/600 in --text-secondary this was the
+   same size as the value it labelled, nearly as heavy, and tinted — which
+   reads as a text button sitting above an input rather than as its name. The
+   colour is stated here rather than left to `.field span`, which is where the
+   tint came from. */
 .field-label {
-  font-size: 0.95rem;
+  color: var(--field-label);
+  font-size: 12.5px;
   font-weight: 600;
 }
 

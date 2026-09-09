@@ -4454,7 +4454,7 @@ button.textLink {
    form with a stray control bolted underneath. */
 .compressionChoice {
   display: grid;
-  gap: 8px;
+  gap: 5px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -4462,11 +4462,11 @@ button.textLink {
 
 .compressionChoice legend {
   padding: 0;
-  /* .field-label sets only size and weight and inherits its colour, which a
-     <legend> does not pick up the same way. Stated explicitly so "Store this
-     as" matches Title and Place rather than sitting a shade darker. */
-  color: var(--text-secondary);
-  font-size: 0.95rem;
+  /* Mirrors .field-label by hand, because a <legend> does not inherit the
+     colour the same way. These three must move whenever that rule does, or
+     "Store this as" drifts away from the Title and Place labels above it. */
+  color: var(--field-label);
+  font-size: 12.5px;
   font-weight: 600;
 }
 
