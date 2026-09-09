@@ -60,6 +60,26 @@ function encodeKey(subscription: globalThis.PushSubscription, name: "p256dh" | "
 }
 
 /**
+ * The active service worker registration, or null if there isn't one.
+ *
+ * `navigator.serviceWorker.ready` waits for an *active* worker, and when there
+ * is never going to be one it does not reject — it simply never settles. Every
+ * caller that awaited it bare therefore hung forever rather than failing:
+ * `currentEndpoint()` left this browser unidentifiable in its own device list,
+ * and `ensureSubscription()` left the button that called it stuck busy. A race
+ * turns "never" into "no", which callers can actually report.
+ */
+async function activeRegistration(timeoutMs = 5000) {
+  if (!pushSupported()) return null;
+  return Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise<null>((resolve) => {
+      setTimeout(() => resolve(null), timeoutMs);
+    }),
+  ]);
+}
+
+/**
  * Ask, if asking is still possible.
  *
  * Must be called from a user gesture — browsers ignore a permission request
@@ -85,7 +105,8 @@ export async function ensureSubscription(vapidPublicKey: string) {
     return null;
   }
 
-  const registration = await navigator.serviceWorker.ready;
+  const registration = await activeRegistration();
+  if (!registration) return null;
   const existing = await registration.pushManager.getSubscription();
   if (existing) return existing;
 
@@ -110,16 +131,16 @@ export function subscriptionPayload(
 
 /** The endpoint of this browser's subscription, for marking it in a list. */
 export async function currentEndpoint() {
-  if (!pushSupported()) return null;
-  const registration = await navigator.serviceWorker.ready;
+  const registration = await activeRegistration();
+  if (!registration) return null;
   const subscription = await registration.pushManager.getSubscription();
   return subscription?.endpoint ?? null;
 }
 
 /** Drop this browser's subscription locally. The server row is deleted separately. */
 export async function unsubscribeHere() {
-  if (!pushSupported()) return;
-  const registration = await navigator.serviceWorker.ready;
+  const registration = await activeRegistration();
+  if (!registration) return;
   const subscription = await registration.pushManager.getSubscription();
   await subscription?.unsubscribe();
 }

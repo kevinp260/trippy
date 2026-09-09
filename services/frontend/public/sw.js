@@ -1,4 +1,7 @@
-const CACHE_NAME = "trippy-shell-v3";
+// v4: the fetch handler changed. The bump is what makes `activate` drop the
+// v3 cache, which on a development machine holds chunks from whichever
+// build happened to install the worker first.
+const CACHE_NAME = "trippy-shell-v4";
 const APP_SHELL = [
   "/",
   "/today",
@@ -13,7 +16,23 @@ const APP_SHELL = [
   "/pwa/apple-touch-icon.png",
 ];
 
+/**
+ * Development serves a different file from the same URL on every rebuild, so
+ * the caching below is not just useless there but actively wrong: a cache-first
+ * `/_next/` chunk pins one build's JavaScript against another build's HTML, and
+ * the page wedges half-hydrated. Precaching the shell is no better — it fires a
+ * compile of `/`, `/today` and `/trips` the moment the worker installs.
+ *
+ * Both are skipped on localhost. Push is not: reminders need a registered
+ * worker, and testing them in development is the whole point of having one.
+ */
+const DEV = self.location.hostname === "localhost" || self.location.hostname === "127.0.0.1";
+
 self.addEventListener("install", (event) => {
+  if (DEV) {
+    event.waitUntil(self.skipWaiting());
+    return;
+  }
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()),
   );
@@ -43,6 +62,9 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (request.mode === "navigate") {
+    if (DEV) {
+      return;
+    }
     event.respondWith(
       fetch(request).catch(() => caches.match("/trips") || caches.match("/")),
     );
@@ -54,7 +76,7 @@ self.addEventListener("fetch", (event) => {
     || url.pathname.startsWith("/pwa/")
     || /\.(png|svg|jpg|jpeg|webp|gif|ico|css|js)$/.test(url.pathname);
 
-  if (!isStaticAsset) {
+  if (!isStaticAsset || DEV) {
     return;
   }
 
