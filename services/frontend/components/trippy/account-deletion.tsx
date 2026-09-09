@@ -123,9 +123,9 @@ export function AccountDeletionSection() {
           A zip of everything you have stored: your trips and timelines, and every photo,
           ticket and document on them. Ready to download for {exportTtlCopy}.
         </p>
-        <div className={styles.dataAction}>
+        <div className={styles.headingActions}>
           <Button disabled={busy || building} icon={Package} onClick={() => void startExport()} variant="secondary">
-            {building ? "Preparing your archive" : "Export my data"}
+            {building ? "Preparing your archive" : "Export data"}
           </Button>
           {ready && exportState?.id ? (
             <Button
@@ -150,9 +150,9 @@ export function AccountDeletionSection() {
             somebody who had not asked to delete anything. The detail belongs to
             the moment it is acted on, which is the dialog. */}
         {!confirming && error ? <FormMessage>{error}</FormMessage> : null}
-        <div className={styles.dataAction}>
+        <div className={styles.headingActions}>
           <Button icon={Trash2} onClick={() => setConfirming(true)} variant="danger">
-            Delete my account
+            Delete account
           </Button>
         </div>
       </DetailSection>
