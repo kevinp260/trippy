@@ -45,7 +45,7 @@ export function AuthLanding() {
               the gaps you would otherwise discover at the gate.
             </p>
             <Link className="landing-button landing-button-primary landing-hero-cta" href="/register">
-              Create account
+              Get started
             </Link>
           </div>
 

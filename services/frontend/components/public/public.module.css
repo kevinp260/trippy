@@ -24,6 +24,12 @@
   gap: 16px;
   width: min(var(--public-shell, 1040px), 100%);
   margin: 0 auto;
+  /* The chrome sets its own leading rather than inheriting the page's. The
+     landing sets line-height 1.6 on itself and every other signed-out page
+     leaves it `normal`, so the same header was 80.8px tall there and 76px
+     everywhere else — the wordmark moved 2.4px down and the whole bar grew,
+     visibly, on every navigation between them. */
+  line-height: 1.4;
 }
 
 .header {
@@ -42,6 +48,9 @@
   font-size: 23px;
   font-weight: 600;
   letter-spacing: -0.01em;
+  /* The 32px mark sets this row's height, not the text's line box, so the
+     wordmark cannot change height with the type around it. */
+  line-height: 1;
   text-decoration: none;
 }
 
