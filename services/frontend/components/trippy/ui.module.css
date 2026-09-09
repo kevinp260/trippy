@@ -156,6 +156,10 @@
   background: var(--trippy-surface);
 }
 
+/* The same wordmark the signed-out header wears. It was Inter 800 here and
+   Fraunces there, so the brand changed typeface at the moment somebody signed
+   in — the one moment they are most likely to be checking they are still in
+   the right place. The mark is unchanged; only the name is set differently. */
 .brand {
   display: inline-flex;
   align-items: center;
@@ -163,8 +167,10 @@
   min-height: 40px;
   padding: 0 8px;
   color: var(--trippy-text);
-  font-size: 22px;
-  font-weight: 800;
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-size: 23px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .brandMark {
