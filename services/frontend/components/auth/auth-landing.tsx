@@ -2,15 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
 
-import { PublicFooter, PublicHeader, proseLinks } from "../public/public-chrome";
-import { Field, TextInput } from "../forms/field-controls";
-import { GoogleSignInButton, googleSignInConfigured } from "./google-sign-in-button";
-import { useAuth } from "../layout/auth-provider";
-import { FormMessage } from "../ui/form-message";
-import { ApiError } from "../../lib/api/client";
+import { PublicFooter, PublicHeader } from "../public/public-chrome";
 import globeEurope from "../../public/trippy/globe-europe.png";
 
 // One real Friday. Gap heights on the rail are driven by `minutes`, so the
@@ -29,142 +22,19 @@ const RAIL: RailEntry[] = [
   { kind: "stop", time: "15:10", title: "Gothic Quarter walking tour", meta: "Pla\u00e7a Nova \u00b7 ticket saved to the item" },
 ];
 
-type AuthMode = "login" | "register";
-
-export function AuthLanding({
-  initialMode = "login",
-  initialNextPath = "/globe",
-  initialNotice = null,
-}: {
-  initialMode?: AuthMode;
-  initialNextPath?: string;
-  initialNotice?: string | null;
-}) {
-  const { login, loginWithGoogle, register, ready, isAuthenticated, resendVerificationEmail } = useAuth();
-  const router = useRouter();
-  const [mode, setMode] = useState<AuthMode>(initialMode);
-  const [nextPath] = useState(initialNextPath);
-  const [loginValue, setLoginValue] = useState("");
-  const [password, setPassword] = useState("");
-  const [registerForm, setRegisterForm] = useState({
-    username: "",
-    email: "",
-    password: "",
-  });
-  // Deliberately not part of `registerForm`: it is a condition of submitting,
-  // not a field of the account, and it resets when the reader leaves the tab.
-  const [acceptTerms, setAcceptTerms] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(initialNotice);
-  const [verificationLogin, setVerificationLogin] = useState<string | null>(null);
-  const [loginSubmitting, setLoginSubmitting] = useState(false);
-  const [registerSubmitting, setRegisterSubmitting] = useState(false);
-  const [googleSubmitting, setGoogleSubmitting] = useState(false);
-
-  useEffect(() => {
-    setMode(initialMode);
-  }, [initialMode]);
-
-  useEffect(() => {
-    setNotice(initialNotice);
-  }, [initialNotice]);
-
-  useEffect(() => {
-    if (ready && isAuthenticated) {
-      router.replace(nextPath);
-    }
-  }, [ready, isAuthenticated, nextPath, router]);
-
-  function switchMode(nextMode: AuthMode) {
-    setMode(nextMode);
-    setError(null);
-  }
-
-  async function handleLogin(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setLoginSubmitting(true);
-    setError(null);
-    setVerificationLogin(null);
-
-    try {
-      await login({ login: loginValue, password });
-      router.replace(nextPath);
-    } catch (submitError) {
-      if (
-        submitError instanceof ApiError &&
-        submitError.code === "email_verification_required"
-      ) {
-        setVerificationLogin(loginValue);
-        try {
-          const detail = await resendVerificationEmail(loginValue);
-          setNotice(detail);
-        } catch {
-          setNotice("Email verification is required before you can log in.");
-        }
-      } else {
-        setError(submitError instanceof Error ? submitError.message : "Unable to log in.");
-      }
-    } finally {
-      setLoginSubmitting(false);
-    }
-  }
-
-  async function handleRegister(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setRegisterSubmitting(true);
-    setError(null);
-
-    try {
-      const response = await register({ ...registerForm, accept_terms: acceptTerms });
-      if (response.autoLoggedIn) {
-        router.replace(nextPath);
-        return;
-      }
-
-      setMode("login");
-      setLoginValue(registerForm.email);
-      setVerificationLogin(registerForm.email);
-      setNotice(response.detail);
-    } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Unable to create your account.");
-    } finally {
-      setRegisterSubmitting(false);
-    }
-  }
-
-  async function handleGoogleCredential(credential: string) {
-    setGoogleSubmitting(true);
-    setError(null);
-    setNotice(null);
-
-    try {
-      await loginWithGoogle(credential);
-      router.replace(nextPath);
-    } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Unable to sign in with Google.");
-    } finally {
-      setGoogleSubmitting(false);
-    }
-  }
-
-  async function handleResend() {
-    if (!verificationLogin) {
-      return;
-    }
-
-    setError(null);
-    const detail = await resendVerificationEmail(verificationLogin);
-    setNotice(detail);
-  }
-
+/**
+ * The marketing page, and only that.
+ *
+ * The sign-in and register forms used to sit at the bottom of this page, below
+ * the hero and the demo timeline, which put a screenful of pitch between a
+ * returning visitor and the form they came for. They are their own pages now;
+ * this one's job is to argue for the product and point at /register.
+ */
+export function AuthLanding() {
   return (
     <main className="landing">
       <div className="landing-shell">
-        <PublicHeader
-          trailing={
-            <a href="#get-started">{mode === "login" ? "Log in" : "Create account"}</a>
-          }
-        />
+        <PublicHeader trailing={<Link href="/login">Log in</Link>} />
 
         <section className="landing-hero">
           <div className="landing-hero-copy">
@@ -174,16 +44,9 @@ export function AuthLanding({
               Trippy lays your flights, stays, transfers and tickets on one timeline, then shows you
               the gaps you would otherwise discover at the gate.
             </p>
-            <button
-              className="landing-button landing-button-primary landing-hero-cta"
-              onClick={() => {
-                switchMode("register");
-                document.getElementById("get-started")?.scrollIntoView({ behavior: "smooth", block: "center" });
-              }}
-              type="button"
-            >
+            <Link className="landing-button landing-button-primary landing-hero-cta" href="/register">
               Create account
-            </button>
+            </Link>
           </div>
 
           <div className="landing-hero-visual">
@@ -247,161 +110,6 @@ export function AuthLanding({
           </ol>
         </section>
 
-        <section className="landing-auth" id="get-started">
-          <span className="rail-dot rail-dot-terminal" aria-hidden="true" />
-
-          {/* Every link in the card sits inside a sentence — the forgotten
-              password, the consent line, the switch between modes — so they all
-              take the prose treatment rather than three of their own. */}
-          <div className={`landing-auth-inner ${proseLinks}`}>
-            <div className="landing-auth-header">
-              <div>
-                <span className="landing-auth-kicker">
-                  {mode === "login" ? "Welcome back" : "Start your first trip"}
-                </span>
-                <h2>{mode === "login" ? "Log in" : "Create account"}</h2>
-              </div>
-              <div className="auth-mode-switch" role="tablist" aria-label="Authentication mode">
-                <button
-                  aria-selected={mode === "login"}
-                  className={`auth-mode-button ${mode === "login" ? "is-active" : ""}`}
-                  onClick={() => switchMode("login")}
-                  role="tab"
-                  type="button"
-                >
-                  Log in
-                </button>
-                <button
-                  aria-selected={mode === "register"}
-                  className={`auth-mode-button ${mode === "register" ? "is-active" : ""}`}
-                  onClick={() => switchMode("register")}
-                  role="tab"
-                  type="button"
-                >
-                  Register
-                </button>
-              </div>
-            </div>
-
-            <p className="landing-auth-copy">
-              {mode === "login"
-                ? "Pick up the timeline where you left it."
-                : "Start with one booking. The timeline fills in as you add the rest."}
-            </p>
-
-            {googleSignInConfigured ? (
-              <div className="landing-social" aria-busy={googleSubmitting}>
-                <GoogleSignInButton
-                  onCredential={(credential) => void handleGoogleCredential(credential)}
-                  onError={setError}
-                  text={mode === "login" ? "signin_with" : "signup_with"}
-                />
-                <p className="landing-social-divider"><span>or</span></p>
-              </div>
-            ) : null}
-
-            {mode === "login" ? (
-              <form className="auth-form" onSubmit={handleLogin}>
-                <Field label="Username or email">
-                  <TextInput value={loginValue} onChange={(event) => setLoginValue(event.target.value)} />
-                </Field>
-                <Field label="Password">
-                  <TextInput type="password" value={password} onChange={(event) => setPassword(event.target.value)} />
-                </Field>
-                <p className="landing-auth-aside">
-                  <Link href="/auth/forgot-password">Forgot your password?</Link>
-                </p>
-                {notice ? <FormMessage tone="success">{notice}</FormMessage> : null}
-                {error ? <FormMessage>{error}</FormMessage> : null}
-                <div className="landing-auth-actions">
-                  {verificationLogin ? (
-                    <button className="landing-button landing-button-quiet" onClick={() => void handleResend()} type="button">
-                      Send verification email again
-                    </button>
-                  ) : null}
-                  <button className="landing-button landing-button-primary" disabled={loginSubmitting} type="submit">
-                    {loginSubmitting ? "Logging in..." : "Log in"}
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <form className="auth-form" onSubmit={handleRegister}>
-                <Field label="Username">
-                  <TextInput
-                    value={registerForm.username}
-                    onChange={(event) =>
-                      setRegisterForm((current) => ({ ...current, username: event.target.value }))
-                    }
-                  />
-                </Field>
-                <Field label="Email">
-                  <TextInput
-                    type="email"
-                    value={registerForm.email}
-                    onChange={(event) =>
-                      setRegisterForm((current) => ({ ...current, email: event.target.value }))
-                    }
-                  />
-                </Field>
-                <Field label="Password">
-                  <TextInput
-                    type="password"
-                    value={registerForm.password}
-                    onChange={(event) =>
-                      setRegisterForm((current) => ({ ...current, password: event.target.value }))
-                    }
-                  />
-                </Field>
-                {notice ? <FormMessage tone="success">{notice}</FormMessage> : null}
-                {error ? <FormMessage>{error}</FormMessage> : null}
-                {/* A tick, recorded against the version of the documents in
-                    force at the moment it is made. The button waits for it
-                    rather than the sentence claiming agreement on the reader's
-                    behalf, which is a claim nothing could back up. */}
-                <label className="landing-auth-consent">
-                  <input
-                    checked={acceptTerms}
-                    onChange={(event) => setAcceptTerms(event.target.checked)}
-                    type="checkbox"
-                  />
-                  <span>
-                    I agree to the <Link href="/terms">Terms of Service</Link> and have read the{" "}
-                    <Link href="/privacy">Privacy Policy</Link>.
-                  </span>
-                </label>
-                <div className="landing-auth-actions">
-                  <button
-                    className="landing-button landing-button-primary"
-                    disabled={registerSubmitting || !acceptTerms}
-                    type="submit"
-                  >
-                    {registerSubmitting ? "Creating account..." : "Create account"}
-                  </button>
-                </div>
-              </form>
-            )}
-
-            <p className="landing-auth-footnote">
-              {mode === "login" ? (
-                <>
-                  Need an account?{" "}
-                  <Link href="/?mode=register" onClick={() => switchMode("register")}>
-                    Create one here
-                  </Link>
-                  .
-                </>
-              ) : (
-                <>
-                  Already registered?{" "}
-                  <Link href="/?mode=login" onClick={() => switchMode("login")}>
-                    Log in here
-                  </Link>
-                  .
-                </>
-              )}
-            </p>
-          </div>
-        </section>
       </div>
 
       {/* The legal pages have to be reachable without an account, and this is

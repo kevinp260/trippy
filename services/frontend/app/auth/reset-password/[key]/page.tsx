@@ -37,7 +37,7 @@ export default function ResetPasswordPage({
 
     try {
       await confirmPasswordReset({ key, new_password: password });
-      router.replace("/?mode=login&reset=success");
+      router.replace("/login?reset=success");
     } catch (submitError) {
       setError(
         submitError instanceof Error

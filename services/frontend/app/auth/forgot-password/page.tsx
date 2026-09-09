@@ -67,7 +67,7 @@ export default function ForgotPasswordPage() {
         </form>
 
         <p className="auth-screen-footer">
-          Remembered it? <Link href="/?mode=login">Back to log in</Link>.
+          Remembered it? <Link href="/login">Back to log in</Link>.
         </p>
       </section>
       </div>
