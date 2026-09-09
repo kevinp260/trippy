@@ -4743,6 +4743,31 @@ button.textLink {
   flex: 1 1 220px;
 }
 
+/* Names the list under the switch, and explains what removing a device does.
+   Without either, the switch and the delete button in the rows below read as
+   two ways to do the same thing. Quieter than a card eyebrow: this groups a
+   list inside a card, it does not head one. */
+.settingGroupLabel {
+  margin: 18px 0 4px;
+  color: var(--trippy-muted);
+  font-size: 11px;
+  font-weight: 850;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.settingGroupCopy {
+  margin: 0 0 10px;
+  color: var(--trippy-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* Anything following the list is about the list, not a new block. */
+.resourceList + .settingGroupCopy {
+  margin: 12px 0 0;
+}
+
 .notificationToggleRow {
   display: flex;
   align-items: center;
