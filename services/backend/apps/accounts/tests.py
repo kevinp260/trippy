@@ -277,6 +277,64 @@ def test_password_change_can_sign_out_everywhere_but_keeps_this_browser():
     assert list(Device.objects.filter(user=user)) == [here]
 
 
+def _laptop_client(user, issued_seconds_ago=60):
+    """Another device, signed in a minute ago with a still-valid access token."""
+    from rest_framework_simplejwt.tokens import AccessToken
+    from django.utils import timezone
+
+    token = AccessToken.for_user(user)
+    token.set_iat(at_time=timezone.now() - timedelta(seconds=issued_seconds_ago))
+    client = APIClient()
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+    return client
+
+
+@pytest.mark.django_db
+def test_signing_out_everywhere_ends_other_sessions_at_once_not_at_expiry():
+    client, user = _signed_in_client()
+    laptop = _laptop_client(user)
+    assert laptop.get("/api/v1/auth/me/").status_code == 200
+
+    response = client.post(
+        "/api/v1/auth/password/",
+        {
+            "current_password": "OriginalPass123",
+            "new_password": "BrandNewPass456",
+            "sign_out_everywhere": True,
+        },
+        format="json",
+    )
+    assert response.status_code == 204
+
+    # Its access token has minutes left, and is refused anyway.
+    refused = laptop.get("/api/v1/auth/me/")
+    assert refused.status_code == 401
+    # kvn-notify's endpoints use the same login check.
+    assert laptop.post("/api/v1/notify/test/", {}, format="json").status_code == 401
+
+    # The browser that made the change signs straight back in and carries on.
+    again = APIClient().post(
+        "/api/v1/auth/login/", {"login": user.username, "password": "BrandNewPass456"}, format="json"
+    )
+    fresh = APIClient()
+    fresh.credentials(HTTP_AUTHORIZATION=f"Bearer {again.data['access']}")
+    assert fresh.get("/api/v1/auth/me/").status_code == 200
+
+
+@pytest.mark.django_db
+def test_a_plain_password_change_leaves_other_sessions_alone():
+    client, user = _signed_in_client()
+    laptop = _laptop_client(user)
+
+    client.post(
+        "/api/v1/auth/password/",
+        {"current_password": "OriginalPass123", "new_password": "BrandNewPass456"},
+        format="json",
+    )
+
+    assert laptop.get("/api/v1/auth/me/").status_code == 200
+
+
 # --- Google sign-in -------------------------------------------------------
 #
 # The ID token is verified by allauth against Google's live certificates, so

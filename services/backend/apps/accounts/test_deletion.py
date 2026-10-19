@@ -290,9 +290,21 @@ def test_the_wrong_password_does_not_schedule_anything():
 def test_a_scheduled_account_is_locked_out_of_everything_but_leaving():
     user = make_user("locked")
     Trip.objects.create(owner=user, title="Frozen")
-    client = auth_client(user)
-    client.post("/api/v1/auth/account/deletion/", {"current_password": "Password123!"}, format="json")
+    from rest_framework_simplejwt.tokens import AccessToken
 
+    other_token = AccessToken.for_user(user)
+    other_token.set_iat(at_time=timezone.now() - timedelta(minutes=1))
+    other_device = APIClient()
+    other_device.credentials(HTTP_AUTHORIZATION=f"Bearer {other_token}")
+    client = auth_client(user)
+    asked = client.post(
+        "/api/v1/auth/account/deletion/", {"current_password": "Password123!"}, format="json"
+    )
+    # Like the frontend: carry on with the fresh pair the request hands back.
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {asked.data['access']}")
+
+    # Every other device is signed out at once.
+    assert other_device.get("/api/v1/auth/me/").status_code == 401
     assert client.get("/api/v1/trips/").status_code == 403
     # But it can still see itself, and change its mind.
     assert client.get("/api/v1/auth/me/").status_code == 200

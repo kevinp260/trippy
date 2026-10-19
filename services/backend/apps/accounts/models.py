@@ -234,3 +234,29 @@ class LegalAcceptance(UUIDTimeStampedModel):
 
     def __str__(self) -> str:
         return f"{self.user} accepted {self.document} {self.version}"
+
+
+class SessionCutoff(UUIDTimeStampedModel):
+    """When this account last signed out everywhere.
+
+    Revoking refresh tokens ends a session only once its access token runs
+    out, which can be up to `ACCESS_TOKEN_LIFETIME` later. Access tokens are
+    checked by signature alone, so the authenticator also compares each one's
+    issue time with this and refuses anything older: the other devices are
+    signed out on their next request, not fifteen minutes later.
+
+    One row per account that has ever signed out everywhere; no row means no
+    cutoff, so nothing needs backfilling.
+    """
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="session_cutoff",
+    )
+    # Whole seconds, because a token's `iat` is whole seconds: the browser that
+    # signs straight back in, within the same second, must not be refused.
+    signed_out_at = models.DateTimeField()
+
+    def __str__(self) -> str:
+        return f"{self.user} signed out everywhere at {self.signed_out_at:%Y-%m-%d %H:%M:%S}"
