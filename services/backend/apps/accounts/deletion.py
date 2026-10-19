@@ -15,13 +15,23 @@ from .transfer import places_referenced_by, successor_for, transfer_trip
 
 
 def revoke_sessions(user) -> None:
-    """Blacklist every refresh token the account holds.
+    """End every session the account has, now.
 
-    Django does not invalidate JWTs on its own, so this is what actually ends
-    the sessions — the same loop `PasswordChangeView` runs.
+    Django does not invalidate JWTs on its own. Blacklisting the refresh
+    tokens stops new access tokens being issued; the cutoff makes the
+    authenticator refuse the access tokens already out there, which would
+    otherwise keep working until they expire. A caller that wants to stay
+    signed in is issued fresh tokens afterwards, which the cutoff allows.
     """
+    from django.utils import timezone
+
+    from .models import SessionCutoff
+
     for outstanding in OutstandingToken.objects.filter(user=user):
         BlacklistedToken.objects.get_or_create(token=outstanding)
+    SessionCutoff.objects.update_or_create(
+        user=user, defaults={"signed_out_at": timezone.now().replace(microsecond=0)}
+    )
 
 
 def deletion_impact(user) -> dict:

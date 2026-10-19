@@ -13,10 +13,6 @@ from allauth.account.utils import setup_user_email, url_str_to_user_pk
 from allauth.socialaccount.adapter import get_adapter as social_get_adapter
 from allauth.socialaccount.models import SocialAccount
 from allauth.utils import generate_unique_username
-from rest_framework_simplejwt.token_blacklist.models import (
-    BlacklistedToken,
-    OutstandingToken,
-)
 from rest_framework_simplejwt.tokens import RefreshToken
 
 logger = logging.getLogger(__name__)
@@ -254,8 +250,9 @@ def sign_out_everywhere(user, *, keep_device: str = ""):
     """
     from kvn_notify.models import PushSubscription, endpoint_hash
 
-    for outstanding in OutstandingToken.objects.filter(user=user):
-        BlacklistedToken.objects.get_or_create(token=outstanding)
+    from .deletion import revoke_sessions
+
+    revoke_sessions(user)
     devices = PushSubscription.objects.filter(user=user)
     if keep_device:
         devices = devices.exclude(endpoint_hash=endpoint_hash(keep_device))
