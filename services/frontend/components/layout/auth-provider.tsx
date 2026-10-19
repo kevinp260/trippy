@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { ApiError, appRequest } from "../../lib/api/client";
+import { unregisterThisBrowser } from "../../lib/push";
 import type { LegalState, User } from "../../types";
 
 type RegisterPayload = {
@@ -208,6 +209,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
+      // While still signed in, so the server knows whose device it is: a
+      // browser that has signed out must not keep receiving trip reminders.
+      await unregisterThisBrowser().catch(() => undefined);
       await appRequest("/api/auth/logout", {
         method: "POST",
       });

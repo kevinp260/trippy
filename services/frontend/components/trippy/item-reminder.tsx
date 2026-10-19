@@ -4,16 +4,10 @@ import { BellOff, BellRing, Check, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { formatDateTime, utcToZonedInput, zonedInputToUtc, zoneAbbreviation } from "../../lib/formatters";
-import {
-  ensureSubscription,
-  pushPermission,
-  requestPushPermission,
-  subscriptionPayload,
-  type PushPermission,
-} from "../../lib/push";
+import { pushPermission, registerThisBrowser, type PushPermission } from "../../lib/push";
 import { DateTimeInput, Field } from "../forms/field-controls";
 import { useAuth } from "../layout/auth-provider";
-import type { ItemReminder, TimelineItem, VapidKeyResponse } from "../../types";
+import type { ItemReminder, NotificationSettings, TimelineItem } from "../../types";
 import { formatRequestError } from "./common";
 import { DetailSection } from "./detail-components";
 import { Badge, Button } from "./ui";
@@ -59,7 +53,7 @@ export function ItemReminderSection({ item }: { item: TimelineItem }) {
   const [reminder, setReminder] = useState<ItemReminder | null>(null);
   const [draft, setDraft] = useState("");
   const [permission, setPermission] = useState<PushPermission>("unsupported");
-  const [vapidKey, setVapidKey] = useState<VapidKeyResponse | null>(null);
+  const [pushConfigured, setPushConfigured] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -69,12 +63,12 @@ export function ItemReminderSection({ item }: { item: TimelineItem }) {
 
   const load = useCallback(async () => {
     try {
-      const [current, key] = await Promise.all([
+      const [current, settings] = await Promise.all([
         authorizedRequest<{ reminder: ItemReminder | null }>(`/timeline-items/${item.id}/reminder/`),
-        authorizedRequest<VapidKeyResponse>("/notifications/vapid-key/"),
+        authorizedRequest<NotificationSettings>("/notifications/settings/"),
       ]);
       setReminder(current.reminder);
-      setVapidKey(key);
+      setPushConfigured(settings.push_configured);
       setDraft(current.reminder ? utcToZonedInput(current.reminder.send_at, zone) : "");
     } catch (loadError) {
       setError(formatRequestError(loadError, "Unable to load the reminder."));
@@ -117,16 +111,11 @@ export function ItemReminderSection({ item }: { item: TimelineItem }) {
   }, [reminder, anchor]);
 
   async function registerThisDevice() {
-    const granted = await requestPushPermission();
-    setPermission(granted);
-    if (granted !== "granted" || !vapidKey?.public_key) return;
-
-    const subscription = await ensureSubscription(vapidKey.public_key);
-    if (!subscription) return;
-    await authorizedRequest("/notifications/subscriptions/", {
-      method: "POST",
-      body: JSON.stringify(subscriptionPayload(subscription)),
-    });
+    if (!pushConfigured) return;
+    // Asks, subscribes and registers this browser; a "no" from the browser
+    // comes back as null and the banners below explain it.
+    await registerThisBrowser();
+    setPermission(pushPermission());
   }
 
   async function save(sendAtIso: string) {
@@ -210,13 +199,19 @@ export function ItemReminderSection({ item }: { item: TimelineItem }) {
           will still be waiting on a device that can.
         </p>
       ) : null}
+      {permission === "needs-install" ? (
+        <p className={styles.mutedCopy}>
+          <BellOff aria-hidden="true" size={15} /> iPhone and iPad only deliver reminders to apps on the Home Screen.
+          In Safari, tap Share, then Add to Home Screen, and open Trippy from there.
+        </p>
+      ) : null}
       {permission === "denied" ? (
         <p className={styles.formError}>
           Notifications are blocked for this site, so nothing can be delivered here. Allow them in your browser&apos;s
           site settings — the browser will not ask again on its own.
         </p>
       ) : null}
-      {vapidKey && !vapidKey.configured ? (
+      {!pushConfigured ? (
         <p className={styles.formError}>Push is not configured on this server, so reminders will not be delivered.</p>
       ) : null}
 
