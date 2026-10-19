@@ -4863,6 +4863,31 @@ button.textLink {
   text-underline-offset: 2px;
 }
 
+/* A checkbox with a label and a quieter explanation under it, e.g. "Sign out
+   of all other devices" on the password page. */
+.checkboxOption {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.checkboxOption input {
+  flex: none;
+  margin-top: 3px;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--trippy-primary);
+  cursor: pointer;
+}
+
+.checkboxOption small {
+  display: block;
+  color: var(--trippy-muted);
+  font-size: 0.85em;
+}
+
 /* A memory that is on its way. Same card as a real one so the grid keeps its
    rhythm, dimmed so it reads as not-yet rather than as something to click. */
 .pendingCard {

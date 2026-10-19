@@ -102,6 +102,10 @@ KVN_NOTIFY = {
     # Copies of sent notifications (title, text, link, delivery status) are
     # deleted after this many days. The Privacy Policy states this number.
     "DELIVERY_RETENTION_DAYS": 90,
+    # A password change keeps devices unless the person ticks "sign out of
+    # other devices" (accounts.services.sign_out_everywhere); a reset always
+    # signs out everywhere.
+    "REMOVE_DEVICES_ON_PASSWORD_CHANGE": False,
     # Served by the frontend (services/frontend/public/pwa); a path starting
     # with "/" is used as is, on the origin the service worker runs on. The
     # badge is the white symbol Android shows in the status bar.
