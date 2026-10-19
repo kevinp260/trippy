@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { ApiError, appRequest } from "../../lib/api/client";
+import { unregisterThisBrowser } from "../../lib/push";
 import type { LegalState, User } from "../../types";
 
 type RegisterPayload = {
@@ -74,6 +75,10 @@ type ProfileUpdatePayload = {
 type PasswordChangePayload = {
   current_password: string;
   new_password: string;
+  // Sign out every other session and remove the push devices behind them.
+  sign_out_everywhere: boolean;
+  // This browser's push endpoint, kept when signing out elsewhere.
+  keep_device?: string | null;
 };
 
 type PasswordResetConfirmPayload = {
@@ -204,6 +209,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
+      // While still signed in, so the server knows whose device it is: a
+      // browser that has signed out must not keep receiving trip reminders.
+      await unregisterThisBrowser().catch(() => undefined);
       await appRequest("/api/auth/logout", {
         method: "POST",
       });

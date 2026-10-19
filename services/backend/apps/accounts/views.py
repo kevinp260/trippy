@@ -14,7 +14,6 @@ from rest_framework.views import APIView
 from allauth.account.models import EmailConfirmationHMAC
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
-from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from .authentication import EmailOrUsernameTokenSerializer
@@ -53,6 +52,7 @@ from .services import (
     send_password_reset,
     send_verification_email,
     users_for_password_reset,
+    sign_out_everywhere,
 )
 
 
@@ -201,11 +201,13 @@ class PasswordChangeView(APIView):
         user.set_password(serializer.validated_data["new_password"])
         user.save(update_fields=["password"])
 
-        # Django does not invalidate JWTs on a password change, so revoke every
-        # outstanding refresh token. The caller re-authenticates straight after
-        # to keep the current session alive.
-        for outstanding in OutstandingToken.objects.filter(user=user):
-            BlacklistedToken.objects.get_or_create(token=outstanding)
+        # Django does not invalidate JWTs on a password change, so signing out
+        # is explicit. When asked, every refresh token is revoked and the
+        # caller re-authenticates straight after to keep its own session.
+        if serializer.validated_data["sign_out_everywhere"]:
+            sign_out_everywhere(
+                user, keep_device=serializer.validated_data.get("keep_device", "")
+            )
 
         return Response(status=status.HTTP_204_NO_CONTENT)
 

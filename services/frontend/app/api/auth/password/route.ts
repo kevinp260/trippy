@@ -10,7 +10,10 @@ export async function POST(request: NextRequest) {
     login?: string;
     current_password?: string;
     new_password?: string;
+    sign_out_everywhere?: boolean;
+    keep_device?: string | null;
   };
+  const signOutEverywhere = payload.sign_out_everywhere === true;
 
   const changeResponse = await fetchBackendJson("/auth/password/", {
     method: "POST",
@@ -18,6 +21,8 @@ export async function POST(request: NextRequest) {
     body: JSON.stringify({
       current_password: payload.current_password,
       new_password: payload.new_password,
+      sign_out_everywhere: signOutEverywhere,
+      keep_device: payload.keep_device ?? "",
     }),
     headers: { "Content-Type": "application/json" },
   });
@@ -31,9 +36,15 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  // The change blacklists every outstanding refresh token, this browser's
-  // included. Re-authenticate with the new password so the person who just
-  // changed it is not signed out of their own session.
+  // Without "sign out of other devices", every session carries on, this one
+  // included, so there is nothing more to do.
+  if (!signOutEverywhere) {
+    return NextResponse.json({ detail: "Password changed." });
+  }
+
+  // Signing out everywhere blacklists every outstanding refresh token, this
+  // browser's included. Re-authenticate with the new password so the person
+  // who just changed it is not signed out of their own session.
   const loginResponse = await fetchBackendJson<{ access: string; refresh: string }>(
     "/auth/login/",
     {

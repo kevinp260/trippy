@@ -10,4 +10,7 @@ urlpatterns = [
     path("", include("apps.attachments.urls")),
     path("", include("apps.sharing.urls")),
     path("", include("apps.notifications.urls")),
+    # kvn-notify: vapid-key, subscriptions, test, preferences. Reached from the
+    # browser as /api/proxy/notify/... like every other API call.
+    path("notify/", include("kvn_notify.urls")),
 ]

@@ -16,8 +16,10 @@ import zipfile
 
 from django.core.files import File
 from django.core.serializers.json import DjangoJSONEncoder
+from kvn_notify import export_user_data
 
 from apps.attachments.models import MediaAsset, TimelineItemAttachment
+from apps.notifications.models import ItemReminder
 from apps.sharing.models import TripMembership
 from apps.timeline.models import ChecklistItem, TimelineItem, TimelineItemLink, TimelinePlan
 from apps.trips.models import Place, Trip, TripDestination, TripPlace
@@ -112,6 +114,13 @@ def build_document(user) -> dict:
             ("id", "trip_id", "place_id", "title", "original_filename",
              "content_type", "media_type", "size_bytes", "captured_at", "compression"),
         ),
+        "reminders": _rows(
+            ItemReminder.objects.filter(user=user),
+            ("id", "item_id", "send_at", "status", "sent_at", "error"),
+        ),
+        # Devices (without push keys), notifications sent in the last 90 days
+        # and the reminders switch, as kvn-notify keeps them.
+        "notifications": export_user_data(user),
     }
 
 

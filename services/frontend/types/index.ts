@@ -588,22 +588,24 @@ export interface ItemReminder {
 }
 
 /** A browser that has agreed to receive notifications. */
+/** A browser that receives this person's reminders (a kvn-notify device). */
 export interface PushDevice {
-  id: string;
+  id: number;
+  /** Worked out on the server from the user agent, e.g. "Chrome on Android". */
+  name: string;
   endpoint: string;
   user_agent: string;
-  last_seen_at: string | null;
+  /** False once the push service has said this device is gone. */
+  active: boolean;
+  last_success_at: string | null;
   created_at: string;
 }
 
 export interface NotificationSettings {
   reminders_enabled: boolean;
+  /** False when the server has no push keys, so nothing can be delivered. */
+  push_configured: boolean;
   devices: PushDevice[];
-}
-
-export interface VapidKeyResponse {
-  public_key: string;
-  configured: boolean;
 }
 
 

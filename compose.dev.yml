@@ -91,6 +91,26 @@ services:
     networks:
       - trippy_dev
 
+  notify_worker:
+    build:
+      context: ./services/backend
+      dockerfile: Dockerfile
+    container_name: trippy_dev_notify_worker
+    restart: unless-stopped
+    env_file:
+      - ./.env.dev
+    environment:
+      SKIP_DJANGO_STARTUP_TASKS: "true"
+    # Sends what the reminder worker queued (kvn-notify), with retries.
+    command: python manage.py notify_worker
+    volumes:
+      - ./services/backend:/app
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - trippy_dev
+
   account_worker:
     build:
       context: ./services/backend

@@ -150,6 +150,11 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
 class PasswordChangeSerializer(serializers.Serializer):
     current_password = serializers.CharField(write_only=True)
     new_password = serializers.CharField(write_only=True, min_length=8)
+    # The "sign out of other devices" box. Off, other sessions and devices
+    # carry on as they were.
+    sign_out_everywhere = serializers.BooleanField(default=False)
+    # This browser's push endpoint, so signing out elsewhere keeps its reminders.
+    keep_device = serializers.CharField(required=False, allow_blank=True, max_length=2048)
 
     def validate_current_password(self, value):
         user = self.context["request"].user
