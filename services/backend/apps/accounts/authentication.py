@@ -2,8 +2,10 @@ from django.contrib.auth import get_user_model
 from django.db.models import Q
 from rest_framework import serializers
 from rest_framework_simplejwt.authentication import JWTAuthentication
+from rest_framework_simplejwt.exceptions import InvalidToken
 
 from .exceptions import AccountScheduledForDeletion, LegalAcceptanceRequired
+from .models import SessionCutoff
 from .services import issue_auth_tokens, is_email_verified
 
 User = get_user_model()
@@ -51,7 +53,18 @@ class AccountStateJWTAuthentication(JWTAuthentication):
         if result is None:
             return None
 
-        user, _ = result
+        user, token = result
+        # Signed out everywhere after this token was issued: refused at once,
+        # not when it expires. The proxy then finds the refresh token revoked
+        # too and clears this browser's cookies.
+        cutoff = (
+            SessionCutoff.objects.filter(user=user)
+            .values_list("signed_out_at", flat=True)
+            .first()
+        )
+        if cutoff is not None and token.get("iat", 0) < cutoff.timestamp():
+            raise InvalidToken("This session was signed out.")
+
         match = getattr(request, "resolver_match", None)
         url_name = match.url_name if match is not None else None
 
