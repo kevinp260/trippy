@@ -1,4 +1,5 @@
-from django.conf import settings
+from kvn_notify import list_devices
+from kvn_notify.models import PushSubscription
 from rest_framework import generics, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -7,80 +8,53 @@ from rest_framework.views import APIView
 from apps.sharing.services import accessible_trips_queryset
 from apps.timeline.models import TimelineItem
 
-from .models import ItemReminder, NotificationSetting, PushSubscription
+from .models import ItemReminder
 from .serializers import (
+    DeviceSerializer,
     ItemReminderSerializer,
     NotificationSettingSerializer,
-    PushSubscriptionSerializer,
 )
+from .services.reminders import reminders_enabled_for, set_reminders_enabled
 
 
-class VapidKeyView(APIView):
-    """The public half of the signing key, and only ever that half.
+class NotificationSettingView(APIView):
+    """The reminders switch and the devices reminders go to.
 
-    Served rather than baked into the frontend bundle so rotating the pair does
-    not need a rebuild — and so a browser cannot be handed a stale key that the
-    server no longer signs with.
+    Subscribing a browser, the push key and test pushes are kvn-notify's own
+    endpoints under /notify/; this view adds what is particular to Trippy.
     """
 
     permission_classes = [IsAuthenticated]
 
+    def payload(self, user):
+        return {
+            "reminders_enabled": reminders_enabled_for(user),
+            "devices": DeviceSerializer(list_devices(user), many=True).data,
+        }
+
     def get(self, request):
-        return Response(
-            {
-                "public_key": settings.VAPID_PUBLIC_KEY,
-                "configured": bool(
-                    settings.VAPID_PUBLIC_KEY and settings.VAPID_PRIVATE_KEY
-                ),
-            }
-        )
+        return Response(self.payload(request.user))
 
-
-class NotificationSettingView(generics.RetrieveUpdateAPIView):
-    serializer_class = NotificationSettingSerializer
-    permission_classes = [IsAuthenticated]
-
-    def get_object(self):
-        # Created on first read rather than at signup, so existing accounts do
-        # not need a backfill and a missing row still means "on".
-        setting, _ = NotificationSetting.objects.get_or_create(user=self.request.user)
-        return setting
-
-
-class PushSubscriptionCreateView(generics.CreateAPIView):
-    serializer_class = PushSubscriptionSerializer
-    permission_classes = [IsAuthenticated]
-
-    def create(self, request, *args, **kwargs):
-        serializer = self.get_serializer(data=request.data)
+    def patch(self, request):
+        serializer = NotificationSettingSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        set_reminders_enabled(request.user, serializer.validated_data["reminders_enabled"])
+        return Response(self.payload(request.user))
 
-        # The endpoint is the device's identity. Re-subscribing in the same
-        # browser returns the same endpoint, so this updates instead of
-        # collecting a new row every visit — and it re-points the row at the
-        # current user if a different person signed in on a shared machine.
-        subscription, created = PushSubscription.objects.update_or_create(
-            endpoint=serializer.validated_data["endpoint"],
-            defaults={
-                "user": request.user,
-                "p256dh": serializer.validated_data["p256dh"],
-                "auth": serializer.validated_data["auth"],
-                "user_agent": serializer.validated_data.get("user_agent", ""),
-                "last_failed_at": None,
-            },
-        )
-        return Response(
-            self.get_serializer(subscription).data,
-            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
-        )
+    put = patch
 
 
-class PushSubscriptionDeleteView(generics.DestroyAPIView):
+class DeviceDeleteView(APIView):
+    """Stop one of your devices receiving reminders, e.g. a lost phone. The
+    browser you are in removes itself through kvn-notify's unsubscribe."""
+
     permission_classes = [IsAuthenticated]
-    lookup_url_kwarg = "subscription_id"
 
-    def get_queryset(self):
-        return PushSubscription.objects.filter(user=self.request.user)
+    def delete(self, request, device_id):
+        deleted, _ = PushSubscription.objects.filter(user=request.user, id=device_id).delete()
+        if not deleted:
+            return Response(status=status.HTTP_404_NOT_FOUND)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class ItemReminderView(APIView):

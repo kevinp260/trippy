@@ -1,10 +1,15 @@
-"""Finding reminders that are due and getting them to the right devices.
+"""Finding reminders that are due and handing them to kvn-notify.
+
+This module decides *when*; kvn-notify (the notify_worker container) does the
+sending, one delivery per device, with retries while the push service is
+having a moment. A reminder counts as sent once it has been handed over for at
+least one device; how each device fared is in the admin under Deliveries.
 
 Claiming mirrors `apps/attachments/processing.py`: take one row under
-`select_for_update(skip_locked=True)`, mark it, then do the slow part outside
-the lock. Two workers can run without either sending the same reminder twice,
-and a worker that dies mid-send leaves a row that is visibly failed rather than
-silently lost.
+`select_for_update(skip_locked=True)`, mark it, then do the rest outside the
+lock. Two workers can run without either sending the same reminder twice, and
+the hand-over carries a dedupe key, so a worker that dies between handing over
+and marking the row cannot send it twice either.
 """
 
 from __future__ import annotations
@@ -16,21 +21,49 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from kvn_notify import notify
+from kvn_notify.conf import notify_settings
+from kvn_notify.models import Preference, PushSubscription
+
 from apps.notifications.models import ItemReminder
-from apps.notifications.services.push import push_configured, send_to_user
+from apps.notifications.notification_types import ITEM_REMINDER
 
 
 logger = logging.getLogger(__name__)
 
 
+def push_configured() -> bool:
+    return bool(notify_settings.VAPID_PUBLIC_KEY and notify_settings.VAPID_PRIVATE_KEY)
+
+
 def reminders_enabled_for(user) -> bool:
-    """The master switch. No row means on, so nothing needs backfilling."""
-    setting = getattr(user, "notification_setting", None)
-    return setting.reminders_enabled if setting else True
+    """The master switch, kept as kvn-notify's preference for this type. No row
+    means on, so nothing needs backfilling."""
+    return not Preference.objects.filter(
+        user=user, type=ITEM_REMINDER, channel="push", enabled=False
+    ).exists()
+
+
+def set_reminders_enabled(user, enabled: bool) -> None:
+    from kvn_notify import set_preference
+
+    set_preference(user, ITEM_REMINDER, "push", enabled)
+
+
+def remove_retired_devices() -> int:
+    """Forget devices the push service has said are gone for good.
+
+    kvn-notify switches a device off when its push service answers 404 or 410
+    (site data cleared, app uninstalled, permission revoked) and keeps the row.
+    Trippy deletes it, as it always has: the Privacy Policy keeps subscriptions
+    only until they are invalidated.
+    """
+    deleted, _ = PushSubscription.objects.filter(active=False).delete()
+    return deleted
 
 
 def build_payload(reminder: ItemReminder) -> dict:
-    """What the service worker receives.
+    """What the notification says, and where tapping it goes.
 
     The URL is the item itself, so tapping the notification lands on the thing
     it is about rather than the home page.
@@ -92,12 +125,31 @@ def _finish(reminder_id: str, *, delivered: int, error: str = "") -> None:
             reminder.error = ""
         else:
             reminder.status = ItemReminder.Status.FAILED
-            reminder.error = error or "No device accepted the notification."
+            reminder.error = error or "No device to send it to."
         reminder.save(update_fields=("status", "sent_at", "error", "updated_at"))
 
 
+def _hand_over(reminder: ItemReminder) -> int:
+    """Queue the reminder for every device of its owner and mark the row, in one
+    transaction: nothing is sent unless the row is marked too. Returns how many
+    devices it was queued for."""
+    with transaction.atomic():
+        notifications = notify(
+            reminder.user,
+            ITEM_REMINDER,
+            build_payload(reminder),
+            # A moved reminder has a new send_at, so it is a new message.
+            dedupe_key=f"item-reminder:{reminder.id}:{reminder.send_at.isoformat()}",
+        )
+        devices = sum(
+            item.deliveries.filter(channel="push").count() for item in notifications
+        )
+        _finish(str(reminder.id), delivered=devices)
+    return devices
+
+
 def send_due_reminders() -> bool:
-    """Send at most one due reminder. True when there was work to do.
+    """Hand over at most one due reminder. True when there was work to do.
 
     One per call, like `process_next_media`, so the command loop stays the
     thing that decides pacing.
@@ -126,11 +178,8 @@ def send_due_reminders() -> bool:
         return True
 
     try:
-        delivered = send_to_user(reminder.user, build_payload(reminder))
+        _hand_over(reminder)
     except Exception as exc:  # noqa: BLE001 - one bad reminder must not stop the loop
         logger.exception("Reminder %s failed to send", reminder_id)
         _finish(reminder_id, delivered=0, error=str(exc)[:500])
-        return True
-
-    _finish(reminder_id, delivered=delivered)
     return True

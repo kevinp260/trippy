@@ -319,6 +319,9 @@ def test_the_worker_waits_for_the_window():
 
 @pytest.mark.django_db
 def test_deleting_an_account_revokes_its_sessions_and_devices():
+    from kvn_notify import notify
+    from kvn_notify.models import Notification
+    from kvn_notify.models import PushSubscription as Device
     from apps.notifications.models import ItemReminder, PushSubscription
     from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken
 
@@ -326,12 +329,16 @@ def test_deleting_an_account_revokes_its_sessions_and_devices():
     trip = Trip.objects.create(owner=user, title="Last")
     item = TimelineItem.objects.create(trip=trip, type="custom", title="Item")
     PushSubscription.objects.create(user=user, endpoint="https://push.example/x", p256dh="k", auth="a")
+    Device.objects.create(user=user, endpoint="https://push.example/y", p256dh="k", auth="a")
+    notify(user, "trip.item_reminder", {"title": "T", "body": "B", "url": "/", "tag": "t"})
     ItemReminder.objects.create(user=user, item=item, send_at=timezone.now() + timedelta(days=1))
     RefreshToken.for_user(user)
 
     delete_account(user)
 
     assert not PushSubscription.objects.filter(endpoint="https://push.example/x").exists()
+    assert not Device.objects.filter(endpoint="https://push.example/y").exists()
+    assert not Notification.objects.exists()
     assert not ItemReminder.objects.exists()
     assert BlacklistedToken.objects.exists()
 
@@ -360,6 +367,31 @@ def test_an_export_carries_the_trips_and_their_files():
     assert any(name.startswith("media/") for name in names)
     assert document["account"]["username"] == "packer"
     assert document["trips"][0]["title"] == "Portugal"
+
+
+@pytest.mark.django_db
+def test_an_export_carries_reminders_devices_and_notifications_without_push_keys():
+    from kvn_notify import notify
+    from kvn_notify.models import PushSubscription as Device
+
+    from apps.accounts.export import build_document
+    from apps.notifications.models import ItemReminder
+
+    user = make_user("notified")
+    item = TimelineItem.objects.create(
+        trip=Trip.objects.create(owner=user, title="Japan"), type="flight", title="NRT"
+    )
+    ItemReminder.objects.create(user=user, item=item, send_at=timezone.now() + timedelta(hours=1))
+    Device.objects.create(user=user, endpoint="https://push.example/secret", p256dh="key-1", auth="auth-1")
+    notify(user, "trip.item_reminder", {"title": "NRT", "body": "Soon", "url": "/today", "tag": "t"})
+
+    document = build_document(user)
+
+    assert document["reminders"][0]["item_id"] == item.id
+    assert document["notifications"]["notifications"][0]["title"] == "NRT"
+    assert len(document["notifications"]["devices"]) == 1
+    flat = str(document)
+    assert "push.example/secret" not in flat and "key-1" not in flat and "auth-1" not in flat
 
 
 @pytest.mark.django_db

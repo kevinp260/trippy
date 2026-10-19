@@ -1,52 +1,26 @@
 from rest_framework import serializers
 
-from .models import ItemReminder, NotificationSetting, PushSubscription
+from .models import ItemReminder
 
 
-class PushSubscriptionSerializer(serializers.ModelSerializer):
-    """What the browser hands over when someone allows notifications.
+class DeviceSerializer(serializers.Serializer):
+    """One browser that receives this person's reminders (a kvn-notify device).
 
-    `endpoint` and the two keys come straight from `PushSubscription.toJSON()`
-    in the browser; nothing here is chosen by the app.
+    `endpoint` is the person's own subscription address. The settings page uses
+    it to tell which row is the browser it is running in.
     """
 
-    # The model's `unique=True` on endpoint would otherwise make DRF reject a
-    # re-subscribe with a 400 before the view's upsert runs — and re-subscribing
-    # is the normal case, not an error: a browser returns the same endpoint
-    # every time it is asked. Uniqueness is still enforced by the database.
-    endpoint = serializers.URLField(max_length=500, validators=[])
-
-    class Meta:
-        model = PushSubscription
-        fields = (
-            "id",
-            "endpoint",
-            "p256dh",
-            "auth",
-            "user_agent",
-            "last_seen_at",
-            "created_at",
-        )
-        read_only_fields = ("id", "last_seen_at", "created_at")
-        extra_kwargs = {
-            # Write-only would be tidier, but the client needs to recognise its
-            # own row in the device list, and it already knows its endpoint.
-            "p256dh": {"write_only": True},
-            "auth": {"write_only": True},
-        }
+    id = serializers.IntegerField()
+    name = serializers.CharField(source="label")
+    endpoint = serializers.CharField()
+    user_agent = serializers.CharField()
+    active = serializers.BooleanField()
+    last_success_at = serializers.DateTimeField(allow_null=True)
+    created_at = serializers.DateTimeField()
 
 
-class NotificationSettingSerializer(serializers.ModelSerializer):
-    devices = serializers.SerializerMethodField()
-
-    class Meta:
-        model = NotificationSetting
-        fields = ("reminders_enabled", "devices")
-
-    def get_devices(self, obj):
-        return PushSubscriptionSerializer(
-            obj.user.push_subscriptions.all(), many=True
-        ).data
+class NotificationSettingSerializer(serializers.Serializer):
+    reminders_enabled = serializers.BooleanField()
 
 
 class ItemReminderSerializer(serializers.ModelSerializer):

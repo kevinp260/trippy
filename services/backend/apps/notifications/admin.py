@@ -1,23 +1,9 @@
 from django.contrib import admin
 
-from .models import ItemReminder, NotificationSetting, PushSubscription
+from .models import ItemReminder
 
-
-@admin.register(PushSubscription)
-class PushSubscriptionAdmin(admin.ModelAdmin):
-    list_display = ("user", "user_agent", "last_seen_at", "last_failed_at", "created_at")
-    list_filter = ("created_at",)
-    search_fields = ("user__username", "user__email", "user_agent", "endpoint")
-    list_select_related = ("user",)
-    readonly_fields = ("endpoint", "p256dh", "auth")
-
-
-@admin.register(NotificationSetting)
-class NotificationSettingAdmin(admin.ModelAdmin):
-    list_display = ("user", "reminders_enabled", "updated_at")
-    list_filter = ("reminders_enabled",)
-    search_fields = ("user__username", "user__email")
-    list_select_related = ("user",)
+# Devices, sent notifications and their deliveries are under kvn-notify's own
+# section of the admin.
 
 
 @admin.register(ItemReminder)

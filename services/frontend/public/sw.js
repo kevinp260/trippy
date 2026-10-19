@@ -102,7 +102,8 @@ self.addEventListener("fetch", (event) => {
 });
 
 // --- Reminders ------------------------------------------------------------
-// The payload is written by apps/notifications/services/reminders.py. A push
+// The payload is kvn-notify's (title, body, url, tag, icon, badge); the
+// reminder text comes from apps/notifications/services/reminders.py. A push
 // event must show a notification: browsers permit `userVisibleOnly` pushes
 // only, and silently swallowing one costs the site its permission.
 
@@ -118,8 +119,9 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(title, {
       body: payload.body || "Something on your trip is coming up.",
-      icon: "/pwa/icon-192.png",
-      badge: "/pwa/icon-192.png",
+      icon: payload.icon || "/pwa/icon-192.png",
+      // A white symbol on transparent: Android's status bar shows only the shape.
+      badge: payload.badge || "/pwa/badge-96.png",
       // Tagged per reminder so re-sending replaces rather than stacks.
       tag: payload.tag || "trippy-reminder",
       data: { url: payload.url || "/today" },
