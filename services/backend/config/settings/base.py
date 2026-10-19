@@ -62,12 +62,11 @@ if MEDIA_PROCESSING_STALE_SECONDS <= 0:
     raise ValueError("MEDIA_PROCESSING_STALE_SECONDS must be greater than zero.")
 if MEDIA_PROCESSING_MAX_ATTEMPTS <= 0:
     raise ValueError("MEDIA_PROCESSING_MAX_ATTEMPTS must be greater than zero.")
-# Web Push. The keypair signs every notification so the push service knows the
-# sender. Generate one with `python manage.py generate_vapid_keys`.
-#
-# The public key must be the uncompressed X9.62 point and the private key PKCS8
-# DER, both base64url — that is what `pushManager.subscribe` and `pywebpush`
-# each expect, and the shapes py-vapid writes to a PEM file are not it.
+# Web Push, delivered by kvn-notify (https://github.com/kevinp260/kvn-notify).
+# The keypair signs every notification so the push service knows the sender.
+# Generate one with `python manage.py notify_vapid_keys`; pairs made by the old
+# `generate_vapid_keys` command are the same format and keep working, and
+# changing the pair would cut off every browser already subscribed.
 #
 # Only the public half ever reaches a browser. VAPID_SUBJECT must be a mailto:
 # or https: URL the push service can use to contact you about abuse.
@@ -85,6 +84,30 @@ if REMINDER_POLL_SECONDS <= 0:
     raise ValueError("REMINDER_POLL_SECONDS must be greater than zero.")
 if REMINDER_MAX_LATENESS_SECONDS <= 0:
     raise ValueError("REMINDER_MAX_LATENESS_SECONDS must be greater than zero.")
+
+KVN_NOTIFY = {
+    "VAPID_PUBLIC_KEY": VAPID_PUBLIC_KEY,
+    "VAPID_PRIVATE_KEY": VAPID_PRIVATE_KEY,
+    "VAPID_SUBJECT": VAPID_SUBJECT,
+    # The reminder worker decides *when*; kvn-notify's notify_worker container
+    # sends, retrying when a push service has a moment.
+    "DISPATCH": "worker",
+    # Requests reach Django through the Next.js proxy with the access token in
+    # an Authorization header, which DRF's authentication (the "auto" default)
+    # already reads, account-state checks included.
+    "AUTH": "drf",
+    # A push service holds a message for an offline phone this long, then drops
+    # it: a reminder that arrives after the flight left is worse than none.
+    "PUSH_TTL": REMINDER_MAX_LATENESS_SECONDS,
+    # Copies of sent notifications (title, text, link, delivery status) are
+    # deleted after this many days. The Privacy Policy states this number.
+    "DELIVERY_RETENTION_DAYS": 90,
+    # Served by the frontend (services/frontend/public/pwa); a path starting
+    # with "/" is used as is, on the origin the service worker runs on. The
+    # badge is the white symbol Android shows in the status bar.
+    "ICON": "/pwa/icon-192.png",
+    "BADGE": "/pwa/badge-96.png",
+}
 
 # Account deletion is irreversible, so it waits. Nothing is destroyed until the
 # window closes, and signing in during it cancels the whole thing.
@@ -126,7 +149,7 @@ LEGAL_DOCUMENTS = {
     },
     "privacy": {
         "label": "Privacy Policy",
-        "version": "2026-09-08",
+        "version": "2026-10-19",
         "path": "/privacy",
         "blocking": False,
     },
@@ -211,6 +234,7 @@ INSTALLED_APPS = [
     "apps.attachments",
     "apps.notifications",
     "apps.sharing",
+    "kvn_notify",
 ]
 
 MIDDLEWARE = [
