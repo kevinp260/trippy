@@ -14,7 +14,12 @@ from apps.common.models import UUIDTimeStampedModel
 
 
 class PushSubscription(UUIDTimeStampedModel):
-    """One browser on one device that has agreed to receive notifications.
+    """Legacy: devices now live in kvn-notify (`kvn_notify.PushSubscription`).
+
+    Migration 0002 copied every row there. Nothing reads or writes this table
+    any more; a later migration drops it once that has run in production.
+
+    One browser on one device that has agreed to receive notifications.
 
     The endpoint is the address the push service gave that browser, and it is
     the identity: the same person on a phone and a laptop is two rows, and the
@@ -45,7 +50,12 @@ class PushSubscription(UUIDTimeStampedModel):
 
 
 class NotificationSetting(UUIDTimeStampedModel):
-    """The master switch.
+    """Legacy: the switch is now kvn-notify's preference for the reminder type.
+
+    Migration 0002 copied every "off" there. Nothing reads or writes this table
+    any more; a later migration drops it once that has run in production.
+
+    The master switch.
 
     Off silences delivery without deleting a single reminder or subscription,
     so turning it back on restores exactly what was there. A user with no row

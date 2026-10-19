@@ -227,14 +227,12 @@ def test_password_change_rejects_wrong_current_password():
 
 
 @pytest.mark.django_db
-def test_password_change_sets_password_and_revokes_refresh_tokens():
-    from rest_framework_simplejwt.token_blacklist.models import (
-        BlacklistedToken,
-        OutstandingToken,
-    )
+def test_password_change_keeps_other_sessions_and_devices_by_default():
+    from kvn_notify.models import PushSubscription as Device
+    from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken
 
     client, user = _signed_in_client()
-    assert OutstandingToken.objects.filter(user=user).exists()
+    Device.objects.create(user=user, endpoint="https://push.example/phone", p256dh="k", auth="a")
 
     response = client.post(
         "/api/v1/auth/password/",
@@ -245,11 +243,38 @@ def test_password_change_sets_password_and_revokes_refresh_tokens():
     assert response.status_code == 204, getattr(response, "data", response)
     user.refresh_from_db()
     assert user.check_password("BrandNewPass456")
+    assert not BlacklistedToken.objects.filter(token__user=user).exists()
+    assert Device.objects.filter(user=user).exists()
 
-    outstanding = OutstandingToken.objects.filter(user=user)
-    assert outstanding.exists()
-    for token in outstanding:
+
+@pytest.mark.django_db
+def test_password_change_can_sign_out_everywhere_but_keeps_this_browser():
+    from kvn_notify.models import PushSubscription as Device
+    from rest_framework_simplejwt.token_blacklist.models import (
+        BlacklistedToken,
+        OutstandingToken,
+    )
+
+    client, user = _signed_in_client()
+    here = Device.objects.create(user=user, endpoint="https://push.example/here", p256dh="k", auth="a")
+    Device.objects.create(user=user, endpoint="https://push.example/lost-phone", p256dh="k", auth="a")
+    assert OutstandingToken.objects.filter(user=user).exists()
+
+    response = client.post(
+        "/api/v1/auth/password/",
+        {
+            "current_password": "OriginalPass123",
+            "new_password": "BrandNewPass456",
+            "sign_out_everywhere": True,
+            "keep_device": here.endpoint,
+        },
+        format="json",
+    )
+
+    assert response.status_code == 204, getattr(response, "data", response)
+    for token in OutstandingToken.objects.filter(user=user):
         assert BlacklistedToken.objects.filter(token=token).exists()
+    assert list(Device.objects.filter(user=user)) == [here]
 
 
 # --- Google sign-in -------------------------------------------------------
@@ -490,6 +515,9 @@ def test_password_reset_sets_the_password_and_revokes_refresh_tokens():
         format="json",
     )
     old_refresh = signed_in.data["refresh"]
+    from kvn_notify.models import PushSubscription as Device
+
+    Device.objects.create(user=user, endpoint="https://push.example/old", p256dh="k", auth="a")
 
     requested = client.post(
         "/api/v1/auth/password/reset/", {"email": user.email}, format="json"
@@ -534,6 +562,8 @@ def test_password_reset_sets_the_password_and_revokes_refresh_tokens():
         ).status_code
         == 401
     )
+    # And so are its devices: a reset may be taking an account back from someone.
+    assert not Device.objects.filter(user=user).exists()
 
 
 @pytest.mark.django_db

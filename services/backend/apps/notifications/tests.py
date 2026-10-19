@@ -1,10 +1,16 @@
+import json
 from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
+from django.apps import apps as django_apps
+from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.test import override_settings
 from django.utils import timezone
+from kvn_notify.models import Delivery, Notification, Preference
+from kvn_notify.models import PushSubscription as Device
 from pywebpush import WebPushException
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -14,19 +20,24 @@ from apps.timeline.models import TimelineItem
 from apps.trips.models import Trip
 
 from .models import ItemReminder, NotificationSetting, PushSubscription
+from .notification_types import ITEM_REMINDER
 from .services.reminders import send_due_reminders
 
 
 User = get_user_model()
 
-VAPID = {
+KVN = {
+    **settings.KVN_NOTIFY,
     "VAPID_PUBLIC_KEY": "test-public",
     "VAPID_PRIVATE_KEY": "test-private",
     "VAPID_SUBJECT": "mailto:test@trippy.app",
+    # Test endpoints are not real hosts; skip the DNS safety lookup.
+    "VALIDATE_PUSH_ENDPOINTS": False,
 }
 
 
 def auth_client(user):
+    """Like the Next.js proxy: the access token in an Authorization header."""
     client = APIClient()
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {RefreshToken.for_user(user).access_token}")
     return client
@@ -44,9 +55,24 @@ def make_item(owner, **kwargs):
 
 
 def subscribe(user, endpoint="https://push.example/abc"):
-    return PushSubscription.objects.create(
-        user=user, endpoint=endpoint, p256dh="key", auth="auth"
+    return Device.objects.create(user=user, endpoint=endpoint, p256dh="key", auth="auth")
+
+
+def due_reminder(user, item, **kwargs):
+    return ItemReminder.objects.create(
+        user=user, item=item, send_at=timezone.now() - timedelta(seconds=5), **kwargs
     )
+
+
+def push_failure(status):
+    class Response:
+        status_code = status
+        text = ""
+        headers = {}
+
+    failure = WebPushException("push service said no")
+    failure.response = Response()
+    return failure
 
 
 @pytest.mark.django_db
@@ -125,113 +151,167 @@ def test_reminder_must_be_in_the_future():
     assert response.status_code == 400
 
 
+
 @pytest.mark.django_db
-def test_subscribing_twice_from_one_browser_updates_rather_than_duplicates():
+@override_settings(KVN_NOTIFY=KVN)
+def test_a_browser_subscribes_through_kvn_notify_with_the_proxy_token():
+    """The proxy's Authorization header is the login; no CSRF token is needed."""
     user = User.objects.create_user(username="resubscriber", password="Password123!")
     client = auth_client(user)
-    payload = {
-        "endpoint": "https://push.example/same",
-        "p256dh": "first",
-        "auth": "first-auth",
-        "user_agent": "Chrome",
-    }
+    payload = {"endpoint": "https://push.example/same", "keys": {"p256dh": "first", "auth": "first-auth"}}
 
-    created = client.post("/api/v1/notifications/subscriptions/", payload, format="json")
+    created = client.post("/api/v1/notify/subscriptions/", payload, format="json", HTTP_USER_AGENT="Mozilla/5.0 (Android 14) Chrome/130.0")
     again = client.post(
-        "/api/v1/notifications/subscriptions/", {**payload, "p256dh": "second"}, format="json"
+        "/api/v1/notify/subscriptions/",
+        {**payload, "keys": {"p256dh": "second", "auth": "first-auth"}},
+        format="json",
     )
 
     assert created.status_code == 201
     assert again.status_code == 200
-    assert PushSubscription.objects.filter(user=user).count() == 1
-    assert PushSubscription.objects.get(user=user).p256dh == "second"
+    assert Device.objects.filter(user=user).count() == 1
+    assert Device.objects.get(user=user).p256dh == "second"
+
+    removed = client.delete("/api/v1/notify/subscriptions/", {"endpoint": payload["endpoint"]}, format="json")
+    assert removed.status_code == 204
+    assert not Device.objects.filter(user=user).exists()
 
 
 @pytest.mark.django_db
-@override_settings(**VAPID)
-def test_a_due_reminder_is_delivered_and_marked_sent():
-    user = User.objects.create_user(username="receiver", password="Password123!")
-    item = make_item(user)
-    subscribe(user)
-    reminder = ItemReminder.objects.create(
-        user=user, item=item, send_at=timezone.now() - timedelta(seconds=5)
+def test_kvn_notify_endpoints_need_a_login():
+    response = APIClient().post(
+        "/api/v1/notify/subscriptions/",
+        {"endpoint": "https://push.example/x", "keys": {"p256dh": "k", "auth": "a"}},
+        format="json",
     )
+    assert response.status_code == 401
 
-    with patch("apps.notifications.services.push.webpush") as sender:
-        assert send_due_reminders() is True
 
-    assert sender.call_count == 1
+@pytest.mark.django_db
+def test_an_account_scheduled_for_deletion_cannot_add_devices():
+    """Trippy's account-state checks run on kvn-notify's endpoints too."""
+    from apps.accounts.exceptions import AccountScheduledForDeletion
+
+    user = User.objects.create_user(username="leaving", password="Password123!")
+    with patch(
+        "apps.accounts.deletion.pending_request_for",
+        return_value=type("Pending", (), {"scheduled_for": timezone.now()})(),
+    ):
+        response = auth_client(user).post(
+            "/api/v1/notify/subscriptions/",
+            {"endpoint": "https://push.example/x", "keys": {"p256dh": "k", "auth": "a"}},
+            format="json",
+        )
+    assert AccountScheduledForDeletion.status_code == response.status_code == 403
+    assert not Device.objects.filter(user=user).exists()
+
+
+@pytest.mark.django_db
+@override_settings(KVN_NOTIFY=KVN)
+def test_a_due_reminder_is_handed_over_and_the_worker_sends_it():
+    user = User.objects.create_user(username="receiver", password="Password123!")
+    item = make_item(user, location_name="Tirana Airport")
+    subscribe(user)
+    subscribe(user, "https://push.example/laptop")
+    reminder = due_reminder(user, item)
+
+    assert send_due_reminders() is True
+
     reminder.refresh_from_db()
     assert reminder.status == ItemReminder.Status.SENT
     assert reminder.sent_at is not None
+    notification = Notification.objects.get(user=user, type=ITEM_REMINDER)
+    assert notification.title == "Flight to Barcelona"
+    assert notification.body == "Coming up at Tirana Airport."
+    assert notification.url == f"/trips/{item.trip_id}/timeline/{item.id}"
+    assert notification.deliveries.filter(status=Delivery.Status.PENDING).count() == 2
+
+    with patch("pywebpush.webpush") as sender:
+        call_command("notify_worker", "--once", verbosity=0)
+
+    assert sender.call_count == 2
+    payload = json.loads(sender.call_args.kwargs["data"])
+    assert payload["tag"] == f"reminder-{reminder.id}"
+    assert payload["badge"] == "/pwa/badge-96.png"
+    assert not Delivery.objects.exclude(status=Delivery.Status.SENT).exists()
 
 
 @pytest.mark.django_db
-@override_settings(**VAPID)
+@override_settings(KVN_NOTIFY=KVN)
 def test_the_master_switch_suppresses_delivery_without_deleting_anything():
     user = User.objects.create_user(username="silenced", password="Password123!")
     item = make_item(user)
     subscribe(user)
-    NotificationSetting.objects.create(user=user, reminders_enabled=False)
-    reminder = ItemReminder.objects.create(
-        user=user, item=item, send_at=timezone.now() - timedelta(seconds=5)
+    reminder = due_reminder(user, item)
+
+    response = auth_client(user).patch(
+        "/api/v1/notifications/settings/", {"reminders_enabled": False}, format="json"
     )
+    assert response.status_code == 200
+    assert response.json()["reminders_enabled"] is False
+    assert Preference.objects.get(user=user, type=ITEM_REMINDER, channel="push").enabled is False
 
-    with patch("apps.notifications.services.push.webpush") as sender:
-        assert send_due_reminders() is True
+    assert send_due_reminders() is True
 
-    assert sender.call_count == 0
     reminder.refresh_from_db()
     assert reminder.status == ItemReminder.Status.FAILED
+    assert reminder.error == "Notifications are turned off."
+    assert not Notification.objects.exists()
     # Silenced, not cancelled: the row and the device both survive.
     assert ItemReminder.objects.filter(id=reminder.id).exists()
-    assert PushSubscription.objects.filter(user=user).exists()
+    assert Device.objects.filter(user=user).exists()
 
 
 @pytest.mark.django_db
-@override_settings(**VAPID)
-def test_a_gone_subscription_is_deleted_rather_than_retried():
+@override_settings(KVN_NOTIFY=KVN)
+def test_a_reminder_with_no_device_is_marked_failed():
+    user = User.objects.create_user(username="deviceless", password="Password123!")
+    reminder = due_reminder(user, make_item(user))
+
+    assert send_due_reminders() is True
+
+    reminder.refresh_from_db()
+    assert reminder.status == ItemReminder.Status.FAILED
+    assert reminder.error == "No device to send it to."
+
+
+@pytest.mark.django_db
+@override_settings(KVN_NOTIFY=KVN)
+def test_a_gone_device_is_deleted_rather_than_retried():
     user = User.objects.create_user(username="stale-device", password="Password123!")
-    item = make_item(user)
     subscribe(user)
-    ItemReminder.objects.create(user=user, item=item, send_at=timezone.now() - timedelta(seconds=5))
+    due_reminder(user, make_item(user))
+    send_due_reminders()
 
-    class Gone:
-        status_code = 410
+    with patch("pywebpush.webpush", side_effect=push_failure(410)):
+        call_command("notify_worker", "--once", verbosity=0)
+    assert Device.objects.get(user=user).active is False
 
-    failure = WebPushException("gone")
-    failure.response = Gone()
-
-    with patch("apps.notifications.services.push.webpush", side_effect=failure):
-        assert send_due_reminders() is True
-
-    assert not PushSubscription.objects.filter(user=user).exists()
+    # The reminder loop forgets it when idle, as Trippy always has.
+    call_command("send_due_reminders", "--once")
+    assert not Device.objects.filter(user=user).exists()
 
 
 @pytest.mark.django_db
-@override_settings(**VAPID)
-def test_a_transient_failure_keeps_the_subscription():
-    """A 500 from the push service is the service having a moment, not a dead device."""
+@override_settings(KVN_NOTIFY=KVN)
+def test_a_transient_failure_keeps_the_device_and_retries():
+    """A 503 from the push service is the service having a moment, not a dead device."""
     user = User.objects.create_user(username="flaky-push", password="Password123!")
-    item = make_item(user)
     subscribe(user)
-    ItemReminder.objects.create(user=user, item=item, send_at=timezone.now() - timedelta(seconds=5))
+    due_reminder(user, make_item(user))
+    send_due_reminders()
 
-    class ServerError:
-        status_code = 503
+    with patch("pywebpush.webpush", side_effect=push_failure(503)):
+        call_command("notify_worker", "--once", verbosity=0)
 
-    failure = WebPushException("unavailable")
-    failure.response = ServerError()
-
-    with patch("apps.notifications.services.push.webpush", side_effect=failure):
-        assert send_due_reminders() is True
-
-    assert PushSubscription.objects.filter(user=user).exists()
-    assert PushSubscription.objects.get(user=user).last_failed_at is not None
+    assert Device.objects.get(user=user).active is True
+    delivery = Delivery.objects.get()
+    assert delivery.status == Delivery.Status.PENDING
+    assert delivery.next_attempt_at > timezone.now()
 
 
 @pytest.mark.django_db
-@override_settings(REMINDER_MAX_LATENESS_SECONDS=3600, **VAPID)
+@override_settings(REMINDER_MAX_LATENESS_SECONDS=3600, KVN_NOTIFY=KVN)
 def test_a_reminder_missed_by_hours_is_not_delivered_late():
     user = User.objects.create_user(username="overslept", password="Password123!")
     item = make_item(user)
@@ -240,16 +320,15 @@ def test_a_reminder_missed_by_hours_is_not_delivered_late():
         user=user, item=item, send_at=timezone.now() - timedelta(hours=9)
     )
 
-    with patch("apps.notifications.services.push.webpush") as sender:
-        assert send_due_reminders() is True
+    assert send_due_reminders() is True
 
-    assert sender.call_count == 0
     reminder.refresh_from_db()
     assert reminder.status == ItemReminder.Status.FAILED
+    assert not Notification.objects.exists()
 
 
 @pytest.mark.django_db
-@override_settings(**VAPID)
+@override_settings(KVN_NOTIFY=KVN)
 def test_nothing_due_is_not_work():
     user = User.objects.create_user(username="quiet", password="Password123!")
     item = make_item(user)
@@ -259,7 +338,7 @@ def test_nothing_due_is_not_work():
 
 
 @pytest.mark.django_db
-@override_settings(**VAPID)
+@override_settings(KVN_NOTIFY=KVN)
 def test_moving_a_sent_reminder_queues_it_again():
     user = User.objects.create_user(username="mover", password="Password123!")
     item = make_item(user)
@@ -282,13 +361,83 @@ def test_moving_a_sent_reminder_queues_it_again():
     assert reminder.sent_at is None
 
 
-@pytest.mark.django_db
-def test_the_private_vapid_key_is_never_served():
-    user = User.objects.create_user(username="curious", password="Password123!")
 
-    with override_settings(**VAPID):
-        body = auth_client(user).get("/api/v1/notifications/vapid-key/").json()
+
+@pytest.mark.django_db
+@override_settings(KVN_NOTIFY=KVN)
+def test_a_moved_reminder_is_sent_again_at_its_new_time():
+    user = User.objects.create_user(username="twice", password="Password123!")
+    subscribe(user)
+    reminder = due_reminder(user, make_item(user))
+    send_due_reminders()
+
+    reminder.send_at = timezone.now() - timedelta(seconds=1)
+    reminder.status = ItemReminder.Status.PENDING
+    reminder.save()
+    send_due_reminders()
+
+    assert Notification.objects.filter(user=user).count() == 2
+
+
+@pytest.mark.django_db
+@override_settings(KVN_NOTIFY=KVN)
+def test_the_private_vapid_key_is_never_served():
+    body = APIClient().get("/api/v1/notify/vapid-key/").json()
 
     assert body["public_key"] == "test-public"
-    assert body["configured"] is True
     assert "test-private" not in str(body)
+
+
+@pytest.mark.django_db
+def test_settings_list_your_devices_and_remove_one():
+    user = User.objects.create_user(username="lister", password="Password123!")
+    other = User.objects.create_user(username="someone-else", password="Password123!")
+    phone = Device.objects.create(
+        user=user,
+        endpoint="https://push.example/phone",
+        p256dh="k",
+        auth="a",
+        user_agent="Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36",
+    )
+    theirs = subscribe(other, "https://push.example/theirs")
+    client = auth_client(user)
+
+    body = client.get("/api/v1/notifications/settings/").json()
+    assert body["reminders_enabled"] is True
+    assert body["push_configured"] is False  # no keys in the test settings
+    assert [device["name"] for device in body["devices"]] == ["Chrome on Android"]
+    assert body["devices"][0]["endpoint"] == phone.endpoint
+    assert "p256dh" not in body["devices"][0]
+
+    assert client.delete(f"/api/v1/notifications/devices/{theirs.id}/").status_code == 404
+    assert client.delete(f"/api/v1/notifications/devices/{phone.id}/").status_code == 204
+    assert not Device.objects.filter(user=user).exists()
+    assert Device.objects.filter(user=other).exists()
+
+
+@pytest.mark.django_db
+def test_the_migration_copies_devices_and_the_switch_into_kvn_notify():
+    import importlib
+
+    migration = importlib.import_module(
+        "apps.notifications.migrations.0002_copy_devices_to_kvn_notify"
+    )
+    user = User.objects.create_user(username="existing", password="Password123!")
+    old = PushSubscription.objects.create(
+        user=user,
+        endpoint="https://fcm.googleapis.com/fcm/send/abc",
+        p256dh="their-key",
+        auth="their-auth",
+        user_agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 Version/17.0 Safari/605.1.15",
+        last_seen_at=timezone.now(),
+    )
+    NotificationSetting.objects.create(user=user, reminders_enabled=False)
+
+    migration.copy_forward(django_apps, None)
+    migration.copy_forward(django_apps, None)  # running it again changes nothing
+
+    device = Device.objects.get(user=user)
+    assert (device.endpoint, device.p256dh, device.auth) == (old.endpoint, "their-key", "their-auth")
+    assert device.active and device.device_name == "Safari on macOS"
+    assert device.created_at == old.created_at
+    assert Preference.objects.get(user=user, type=ITEM_REMINDER, channel="push").enabled is False

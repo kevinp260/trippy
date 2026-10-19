@@ -245,12 +245,29 @@ def user_for_password_reset_key(key):
     return user
 
 
-def reset_user_password(user, new_password):
-    """Sets the password and ends every other session.
+def sign_out_everywhere(user, *, keep_device: str = ""):
+    """End every session and stop reminders reaching the devices behind them.
 
-    Mirrors PasswordChangeView: a reset is a credential change, so refresh
-    tokens issued before it must stop working.
+    Every refresh token is revoked, including the caller's: the password route
+    signs this browser straight back in. Push devices go too, except
+    `keep_device`, the endpoint of the browser asking, which stays signed in.
     """
-    password_reset.reset_password(user, new_password)
+    from kvn_notify.models import PushSubscription, endpoint_hash
+
     for outstanding in OutstandingToken.objects.filter(user=user):
         BlacklistedToken.objects.get_or_create(token=outstanding)
+    devices = PushSubscription.objects.filter(user=user)
+    if keep_device:
+        devices = devices.exclude(endpoint_hash=endpoint_hash(keep_device))
+    devices.delete()
+
+
+def reset_user_password(user, new_password):
+    """Sets the password and signs out everywhere.
+
+    A reset is how someone gets back into an account they lost, possibly to
+    someone else, so unlike a change it never leaves other sessions or devices
+    behind.
+    """
+    password_reset.reset_password(user, new_password)
+    sign_out_everywhere(user)

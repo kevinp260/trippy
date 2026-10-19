@@ -143,6 +143,31 @@ services:
     networks:
       - trippy_prod
 
+  notify_worker:
+    image: ${TRIPPY_BACKEND_IMAGE:-trippy-backend:prod}
+    container_name: trippy_prod_notify_worker
+    restart: unless-stopped
+    env_file:
+      - ./.env.prod
+    environment:
+      SKIP_DJANGO_STARTUP_TASKS: "true"
+    # Sends what the reminder worker queued (kvn-notify), with retries.
+    command: python manage.py notify_worker
+    depends_on:
+      backend:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        # A disk-space guard, not the retention rule: it stops a runaway loop
+        # filling the host between nightly rotations. Age is enforced by
+        # config/logrotate/trippy-docker, which is what the Privacy Policy's
+        # 30 days refers to.
+        max-size: "20m"
+        max-file: "1"
+    networks:
+      - trippy_prod
+
   account_worker:
     image: ${TRIPPY_BACKEND_IMAGE:-trippy-backend:prod}
     container_name: trippy_prod_account_worker

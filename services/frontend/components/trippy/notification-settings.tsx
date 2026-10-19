@@ -6,27 +6,26 @@ import { useCallback, useEffect, useState } from "react";
 import { formatDateTime } from "../../lib/formatters";
 import {
   currentEndpoint,
-  ensureSubscription,
   pushPermission,
-  requestPushPermission,
-  subscriptionPayload,
-  unsubscribeHere,
+  registerThisBrowser,
+  unregisterThisBrowser,
   type PushPermission,
 } from "../../lib/push";
 import { useAuth } from "../layout/auth-provider";
 import { FormMessage } from "../ui/form-message";
-import type { NotificationSettings, VapidKeyResponse } from "../../types";
+import type { NotificationSettings } from "../../types";
 import { formatRequestError } from "./common";
 import { ResourceList, ResourceRow } from "./detail-components";
 import { Button, IconButton } from "./ui";
 import styles from "./styles.module.css";
 
 /**
- * A device's name, from the only thing it tells us about itself.
+ * This browser's name, before the server has heard of it.
  *
+ * Registered devices come with a name worked out on the server; this one is
+ * for the row about the browser you are in when it is not registered yet.
  * User agents are long and mostly lies, but the browser and platform are
- * enough to recognise "the phone" from "the laptop", which is all this list
- * has to do.
+ * enough to recognise "the phone" from "the laptop".
  */
 function deviceName(userAgent: string) {
   if (!userAgent) return "Unknown device";
@@ -46,12 +45,11 @@ function deviceName(userAgent: string) {
 }
 
 /** What this browser can currently do, which the list has to say out loud. */
-type DeviceState = "ready" | "not-set-up" | "blocked" | "unsupported";
+type DeviceState = "ready" | "not-set-up" | "blocked" | "needs-install" | "unsupported";
 
 export function NotificationSettingsSection() {
   const { authorizedRequest } = useAuth();
   const [settings, setSettings] = useState<NotificationSettings | null>(null);
-  const [vapidKey, setVapidKey] = useState<VapidKeyResponse | null>(null);
   const [permission, setPermission] = useState<PushPermission>("unsupported");
   const [thisEndpoint, setThisEndpoint] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -59,12 +57,7 @@ export function NotificationSettingsSection() {
 
   const load = useCallback(async () => {
     try {
-      const [current, key] = await Promise.all([
-        authorizedRequest<NotificationSettings>("/notifications/settings/"),
-        authorizedRequest<VapidKeyResponse>("/notifications/vapid-key/"),
-      ]);
-      setSettings(current);
-      setVapidKey(key);
+      setSettings(await authorizedRequest<NotificationSettings>("/notifications/settings/"));
     } catch (loadError) {
       setError(formatRequestError(loadError, "Unable to load your notification settings."));
     }
@@ -87,20 +80,12 @@ export function NotificationSettingsSection() {
    * Returns the endpoint so callers know whether anything actually happened.
    */
   const registerThisDevice = useCallback(async () => {
-    const granted = await requestPushPermission();
-    setPermission(granted);
-    if (granted !== "granted" || !vapidKey?.public_key) return null;
-
-    const subscription = await ensureSubscription(vapidKey.public_key);
-    if (!subscription) return null;
     // Keyed on endpoint server-side, so re-registering this browser is free.
-    await authorizedRequest("/notifications/subscriptions/", {
-      method: "POST",
-      body: JSON.stringify(subscriptionPayload(subscription)),
-    });
-    setThisEndpoint(subscription.endpoint);
-    return subscription.endpoint;
-  }, [authorizedRequest, vapidKey]);
+    const endpoint = await registerThisBrowser();
+    setPermission(pushPermission());
+    if (endpoint) setThisEndpoint(endpoint);
+    return endpoint;
+  }, []);
 
   async function toggle(enabled: boolean) {
     setBusy(true);
@@ -147,16 +132,17 @@ export function NotificationSettingsSection() {
     }
   }
 
-  async function removeDevice(id: string, endpoint: string) {
+  async function removeDevice(id: number, endpoint: string) {
     setBusy(true);
     setError(null);
     try {
-      await authorizedRequest(`/notifications/subscriptions/${id}/`, { method: "DELETE" });
-      // Removing the row is only half of it: this browser would otherwise keep
-      // its own subscription and quietly re-register on the next reminder.
       if (endpoint === thisEndpoint) {
-        await unsubscribeHere();
+        // Both halves at once: the server forgets it and the browser drops its
+        // subscription, so it cannot quietly re-register on the next reminder.
+        await unregisterThisBrowser();
         setThisEndpoint(null);
+      } else {
+        await authorizedRequest(`/notifications/devices/${id}/`, { method: "DELETE" });
       }
       await load();
     } catch (removeError) {
@@ -179,6 +165,8 @@ export function NotificationSettingsSection() {
 
   const deviceState: DeviceState = permission === "unsupported"
     ? "unsupported"
+    : permission === "needs-install"
+      ? "needs-install"
     : permission === "denied"
       ? "blocked"
       // Granted but unsubscribed looks identical to never-asked from here, and
@@ -188,12 +176,14 @@ export function NotificationSettingsSection() {
         ? "ready"
         : "not-set-up";
 
-  const hereName = typeof navigator === "undefined" ? "This device" : deviceName(navigator.userAgent);
+  const hereName = here?.name
+    ?? (typeof navigator === "undefined" ? "This device" : deviceName(navigator.userAgent));
   // Short by necessity: .resourceCopy small truncates rather than wraps.
   const hereMeta = {
     ready: "This device · reminders arrive here",
     "not-set-up": "This device · not set up yet",
     blocked: "This device · blocked in your browser",
+    "needs-install": "This device · add Trippy to the Home Screen",
     unsupported: "This device · cannot receive reminders",
   }[deviceState];
 
@@ -202,6 +192,7 @@ export function NotificationSettingsSection() {
     ready: null,
     "not-set-up": "Allow reminders here to receive them on this device. Your browser will ask for permission once.",
     blocked: "Reminders are blocked for Trippy in this browser, and it will not ask again. This has to be turned back on in the browser's own site settings.",
+    "needs-install": "iPhone and iPad only deliver reminders to apps on the Home Screen. In Safari, tap Share, then Add to Home Screen, and open Trippy from there.",
     unsupported: "This browser cannot receive reminders. Any that you set still reach your other devices.",
   }[deviceState];
 
@@ -226,7 +217,7 @@ export function NotificationSettingsSection() {
         </label>
       </div>
 
-      {vapidKey && !vapidKey.configured ? (
+      {!settings.push_configured ? (
         <FormMessage>Push is not configured on this server, so nothing will be delivered.</FormMessage>
       ) : null}
 
@@ -259,13 +250,15 @@ export function NotificationSettingsSection() {
           <ResourceRow
             icon={Monitor}
             key={device.id}
-            meta={device.last_seen_at
-              ? `Last reached ${formatDateTime(device.last_seen_at)}`
-              : `Added ${formatDateTime(device.created_at)}`}
-            title={deviceName(device.user_agent)}
+            meta={!device.active
+              ? "No longer reachable"
+              : device.last_success_at
+                ? `Last reached ${formatDateTime(device.last_success_at)}`
+                : `Added ${formatDateTime(device.created_at)}`}
+            title={device.name}
             trailing={(
               <IconButton
-                label={`Remove ${deviceName(device.user_agent)}`}
+                label={`Remove ${device.name}`}
                 icon={Trash2}
                 onClick={() => void removeDevice(device.id, device.endpoint)}
               />
