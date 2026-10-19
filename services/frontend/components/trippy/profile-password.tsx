@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 
+import { currentEndpoint } from "../../lib/push";
 import { Field, TextInput } from "../forms/field-controls";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
@@ -16,20 +17,28 @@ export function ProfilePassword() {
   const { changePassword } = useAuth();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [signOutEverywhere, setSignOutEverywhere] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<null | "kept" | "signed-out">(null);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
     setError(null);
-    setSaved(false);
+    setSaved(null);
     try {
-      await changePassword({ current_password: currentPassword, new_password: newPassword });
-      setSaved(true);
+      await changePassword({
+        current_password: currentPassword,
+        new_password: newPassword,
+        sign_out_everywhere: signOutEverywhere,
+        // So this browser keeps its reminders while the others lose theirs.
+        keep_device: signOutEverywhere ? await currentEndpoint().catch(() => null) : null,
+      });
+      setSaved(signOutEverywhere ? "signed-out" : "kept");
       setCurrentPassword("");
       setNewPassword("");
+      setSignOutEverywhere(false);
     } catch (saveError) {
       setError(formatRequestError(saveError, "Unable to change your password."));
     } finally {
@@ -40,7 +49,11 @@ export function ProfilePassword() {
   return (
     <AuthGuard>
       <Shell>
-        <PageHeading copy="Signs out your other devices." eyebrow="Account" title="Password" />
+        <PageHeading
+          copy="Choose whether your other devices stay signed in."
+          eyebrow="Account"
+          title="Password"
+        />
         <div className={styles.accountColumn}>
         <DetailSection>
           <div className={styles.trippyFormBridge}>
@@ -61,9 +74,28 @@ export function ProfilePassword() {
                   value={newPassword}
                 />
               </Field>
-              {saved ? (
+              <label className={styles.checkboxOption}>
+                <input
+                  checked={signOutEverywhere}
+                  onChange={(event) => setSignOutEverywhere(event.target.checked)}
+                  type="checkbox"
+                />
+                <span>
+                  Sign out of all other devices
+                  <small>
+                    They will need the new password, and stop receiving reminders until they are
+                    turned on there again. This device stays signed in.
+                  </small>
+                </span>
+              </label>
+              {saved === "kept" ? (
                 <FormMessage tone="success">
-                  Password changed. Any other devices signed in to this account have been signed out.
+                  Password changed. Your other devices stay signed in.
+                </FormMessage>
+              ) : null}
+              {saved === "signed-out" ? (
+                <FormMessage tone="success">
+                  Password changed. Your other devices have been signed out.
                 </FormMessage>
               ) : null}
               {error ? <FormMessage>{error}</FormMessage> : null}

@@ -102,7 +102,7 @@ If you enable browser push notifications, we may process:
 - reminder times and delivery status;
 - a copy of each notification sent to you — its title, text and the page it opens — with the delivery status for each of your devices.
 
-Push notifications are optional. You can revoke browser notification permission through your browser/device settings, remove a device or switch reminders off in your Trippy profile. Changing your password removes all your devices; turn reminders on again on the ones you still use.
+Push notifications are optional. You can revoke browser notification permission through your browser/device settings, remove a device or switch reminders off in your Trippy profile. When you change your password you can choose to sign out of all other devices, which also removes them; resetting a forgotten password always does. Turn reminders on again on the devices you still use.
 
 ### 3.7 Maps, places and weather
 
@@ -221,7 +221,7 @@ We keep personal data only for as long as reasonably necessary for the purposes 
 - Account/profile data: while your account remains active, then deleted or anonymised through the account-deletion process except where retention is legally required.
 - Trips, timelines, places, links, checklists and attachments: until you or an authorised editor deletes them, the owning trip is deleted, or the owning account is deleted, subject to the shared-trip rules below.
 - Photos/videos: until deleted from the trip or the account, subject to the shared-trip rules below and to storage cleanup. Media on a trip that more than one person can edit is kept with the trip when a contributor's account is deleted.
-- Push subscriptions and reminders: until removed/disabled, invalidated, your password is changed (devices only), or your account is deleted.
+- Push subscriptions and reminders: until removed/disabled, invalidated, you sign out of other devices or reset your password (devices only), or your account is deleted.
 - Copies of notifications sent to you and their delivery status: **90 days** after sending, then deleted automatically.
 - Authentication cookies: approximately 15 minutes for the access cookie and 30 days for the refresh cookie, subject to rotation, revocation and manual clearing.
 - Share links: a newly created link is normally valid for 24 hours; membership created by joining is separate and can persist beyond the link expiry.

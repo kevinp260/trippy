@@ -74,6 +74,10 @@ type ProfileUpdatePayload = {
 type PasswordChangePayload = {
   current_password: string;
   new_password: string;
+  // Sign out every other session and remove the push devices behind them.
+  sign_out_everywhere: boolean;
+  // This browser's push endpoint, kept when signing out elsewhere.
+  keep_device?: string | null;
 };
 
 type PasswordResetConfirmPayload = {
