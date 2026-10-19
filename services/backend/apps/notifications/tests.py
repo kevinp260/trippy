@@ -404,6 +404,7 @@ def test_settings_list_your_devices_and_remove_one():
 
     body = client.get("/api/v1/notifications/settings/").json()
     assert body["reminders_enabled"] is True
+    assert body["push_configured"] is False  # no keys in the test settings
     assert [device["name"] for device in body["devices"]] == ["Chrome on Android"]
     assert body["devices"][0]["endpoint"] == phone.endpoint
     assert "p256dh" not in body["devices"][0]

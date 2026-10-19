@@ -14,7 +14,7 @@ from .serializers import (
     ItemReminderSerializer,
     NotificationSettingSerializer,
 )
-from .services.reminders import reminders_enabled_for, set_reminders_enabled
+from .services.reminders import push_configured, reminders_enabled_for, set_reminders_enabled
 
 
 class NotificationSettingView(APIView):
@@ -29,6 +29,8 @@ class NotificationSettingView(APIView):
     def payload(self, user):
         return {
             "reminders_enabled": reminders_enabled_for(user),
+            # False when the server has no push keys: the UI says nothing will arrive.
+            "push_configured": push_configured(),
             "devices": DeviceSerializer(list_devices(user), many=True).data,
         }
 
