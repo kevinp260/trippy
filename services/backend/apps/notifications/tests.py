@@ -19,7 +19,7 @@ from apps.sharing.models import TripMembership
 from apps.timeline.models import TimelineItem
 from apps.trips.models import Trip
 
-from .models import ItemReminder, NotificationSetting, PushSubscription
+from .models import ItemReminder
 from .notification_types import ITEM_REMINDER
 from .services.reminders import send_due_reminders
 
@@ -415,29 +415,42 @@ def test_settings_list_your_devices_and_remove_one():
     assert Device.objects.filter(user=other).exists()
 
 
-@pytest.mark.django_db
-def test_the_migration_copies_devices_and_the_switch_into_kvn_notify():
-    import importlib
+@pytest.mark.django_db(transaction=True)
+def test_the_migrations_move_devices_and_the_switch_into_kvn_notify():
+    """0002 copied the old devices and switch into kvn-notify; 0003 dropped the old
+    tables. Run against the real migrations, from before the copy to after the drop."""
+    from django.db import connection
+    from django.db.migrations.executor import MigrationExecutor
 
-    migration = importlib.import_module(
-        "apps.notifications.migrations.0002_copy_devices_to_kvn_notify"
-    )
-    user = User.objects.create_user(username="existing", password="Password123!")
-    old = PushSubscription.objects.create(
-        user=user,
-        endpoint="https://fcm.googleapis.com/fcm/send/abc",
-        p256dh="their-key",
-        auth="their-auth",
-        user_agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 Version/17.0 Safari/605.1.15",
-        last_seen_at=timezone.now(),
-    )
-    NotificationSetting.objects.create(user=user, reminders_enabled=False)
+    def migrate(target):
+        executor = MigrationExecutor(connection)
+        executor.loader.build_graph()
+        executor.migrate([target])
+        return executor.loader.project_state([target]).apps
 
-    migration.copy_forward(django_apps, None)
-    migration.copy_forward(django_apps, None)  # running it again changes nothing
+    old_apps = migrate(("notifications", "0001_initial"))
+    OldUser = old_apps.get_model(*settings.AUTH_USER_MODEL.split("."))
+    OldDevice = old_apps.get_model("notifications", "PushSubscription")
+    OldSetting = old_apps.get_model("notifications", "NotificationSetting")
+    try:
+        person = OldUser.objects.create(username="existing", password="!")
+        old = OldDevice.objects.create(
+            user=person,
+            endpoint="https://fcm.googleapis.com/fcm/send/abc",
+            p256dh="their-key",
+            auth="their-auth",
+            user_agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 Version/17.0 Safari/605.1.15",
+            last_seen_at=timezone.now(),
+        )
+        OldSetting.objects.create(user=person, reminders_enabled=False)
+    finally:
+        migrate(("notifications", "0003_remove_legacy_device_tables"))
 
-    device = Device.objects.get(user=user)
+    device = Device.objects.get(user_id=person.pk)
     assert (device.endpoint, device.p256dh, device.auth) == (old.endpoint, "their-key", "their-auth")
     assert device.active and device.device_name == "Safari on macOS"
     assert device.created_at == old.created_at
-    assert Preference.objects.get(user=user, type=ITEM_REMINDER, channel="push").enabled is False
+    assert Preference.objects.get(user_id=person.pk, type=ITEM_REMINDER, channel="push").enabled is False
+    tables = connection.introspection.table_names()
+    assert "notifications_pushsubscription" not in tables
+    assert "notifications_notificationsetting" not in tables

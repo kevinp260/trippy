@@ -334,13 +334,12 @@ def test_deleting_an_account_revokes_its_sessions_and_devices():
     from kvn_notify import notify
     from kvn_notify.models import Notification
     from kvn_notify.models import PushSubscription as Device
-    from apps.notifications.models import ItemReminder, PushSubscription
+    from apps.notifications.models import ItemReminder
     from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken
 
     user = make_user("gone")
     trip = Trip.objects.create(owner=user, title="Last")
     item = TimelineItem.objects.create(trip=trip, type="custom", title="Item")
-    PushSubscription.objects.create(user=user, endpoint="https://push.example/x", p256dh="k", auth="a")
     Device.objects.create(user=user, endpoint="https://push.example/y", p256dh="k", auth="a")
     notify(user, "trip.item_reminder", {"title": "T", "body": "B", "url": "/", "tag": "t"})
     ItemReminder.objects.create(user=user, item=item, send_at=timezone.now() + timedelta(days=1))
@@ -348,7 +347,6 @@ def test_deleting_an_account_revokes_its_sessions_and_devices():
 
     delete_account(user)
 
-    assert not PushSubscription.objects.filter(endpoint="https://push.example/x").exists()
     assert not Device.objects.filter(endpoint="https://push.example/y").exists()
     assert not Notification.objects.exists()
     assert not ItemReminder.objects.exists()
