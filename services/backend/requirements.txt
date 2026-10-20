@@ -15,10 +15,9 @@ django-storages[s3]>=1.14.6,<2.0
 # ends can be read in their own local time without an API key or a per-place
 # network call.
 timezonefinder>=6.5,<7.0
-# Push notifications (subscriptions, delivery, retries). Pinned to a commit
-# until its 1.0 release is on PyPI; it brings pywebpush for the signing and
-# encryption.
-kvn-notify @ https://github.com/kevinp260/kvn-notify/archive/2fb686b6d3811cb7614224d69ac7dd0c216c9d87.tar.gz
+# Push notifications (subscriptions, delivery, retries); brings pywebpush for
+# the signing and encryption.
+kvn-notify>=1.0,<2.0
 pytest>=8.3,<9.0
 pytest-django>=4.9,<5.0
 ruff>=0.8,<0.13
