@@ -28,13 +28,15 @@ server with Docker Compose behind host nginx.
 
 Working: email/password and Google sign-in, email verification, trips and
 the trip library, timeline plans with travel legs and generated
-occurrences, gaps and missing-detail hints, saved places and
-destinations, Google trip maps, the MapLibre globe home (`/globe`), Today with
-weather, print, calendar export, sharing by invite link, item reminders as Web
-Push through kvn-notify 1.0, and Memories with background upload, server-side
-compression and per-plan storage quotas. Also working: Terms acceptance,
-account data export, account deletion with shared-trip transfer, and
-opt-in sign-out of other devices on password change.
+occurrences, gaps and missing-detail hints, gap actions that open the plan
+form filled in from the gap, saved places and destinations, Google trip maps,
+the MapLibre globe home (`/globe`), Today (weather, the stay covering tonight,
+alerts for today and tomorrow, a countdown before a trip starts), dates and
+times in the browser's locale, print, calendar export, sharing by invite link,
+item reminders as Web Push through kvn-notify 1.0, and Memories with
+background upload, server-side compression and per-plan storage quotas. Also
+working: Terms acceptance, account data export, account deletion with
+shared-trip transfer, and opt-in sign-out of other devices on password change.
 
 Known gaps:
 
@@ -42,6 +44,10 @@ Known gaps:
   and timeline filters (`q`, `type`, `status`, `has_*`), but the frontend uses
   neither. Manual order is a number field in the plan form.
 - No "duplicate trip". No parsing of booking emails or PDFs.
+- No in-app list of reminders, so the top bar has no notifications button
+  until there is one (UX 11).
+- Today's heading names the weather location, which is the trip's first located
+  place (often the departure airport), not where you are today.
 - Storage plans have prices in settings, but no billing exists.
 - No Redis is deployed, so the weather cache is per-process memory.
 - Frontend has no lint or test script; `npm run build` is the only check.

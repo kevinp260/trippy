@@ -280,6 +280,22 @@ GET /trips/{trip_id}/storage/
 
 These are derived reads over existing data; nothing they return is stored.
 
+`dashboard` takes `?date=YYYY-MM-DD&timezone=<IANA zone>` (both optional; the
+date defaults to today in that zone, the zone to the trip's) and returns:
+
+- `today_items`: the timeline items on that date.
+- `current_lodging`: the check-in item of the stay whose check-in and check-out
+  dates cover the date, on any night of it, or `null`. A stay without a
+  check-out time counts on its check-in day only; on a changeover day the stay
+  being checked into wins.
+- `current_lodging_check_out_at`: that stay's check-out time, or `null`.
+- `alerts`: `{start_date, end_date, missing_information, tight_gap_warnings}`
+  for items on the date and the day after. Each missing detail is
+  `{item_id, text}`; tight gaps have the same shape as in `summary`.
+- `summary`: the whole trip's summary, as `/summary/` returns it.
+
+See `docs/decisions/0016-today-shows-the-stay-and-near-alerts.md`.
+
 ## Memories
 
 ```txt
