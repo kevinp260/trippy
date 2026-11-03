@@ -1,11 +1,11 @@
-# 14 — Mobile app (Android first)
+# Mobile app spike: Capacitor (superseded)
 
 > **Deferred, and not on this branch.** The mobile app is on hold until there
 > are enough users to justify maintaining a second application. Every path this
 > document mentions under `services/mobile/`, along with the `make mobile-*`
 > targets, lives on the `spike/capacitor-mobile` branch — check it out to run
 > any of this. The findings below are why the approach was abandoned in favour
-> of `docs/15`, and they stand regardless of which branch the code sits on.
+> of `docs/mobile/react-native-scope.md`, and they stand regardless of which branch the code sits on.
 
 Status: **Phase 0 spike complete.** The build path is proven end to end and an
 installable debug APK exists. The two questions that need real hardware are

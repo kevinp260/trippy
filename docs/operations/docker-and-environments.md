@@ -1,15 +1,21 @@
-# 07 — Docker and Environments
+# Docker and environments
 
 ## Requirement
 
-All application runtime services must run as Docker containers:
+All application runtime services run as Docker containers:
 
-- Backend
-- Frontend
-- Database
-- Future Redis
-- Media worker
-- Future object storage or supporting services
+- `db`: PostgreSQL
+- `backend`: Django API under Gunicorn
+- `frontend`: Next.js
+- `media_worker`: `process_media_queue`, which processes uploaded photos and video
+- `reminder_worker`: `send_due_reminders`, which turns due item reminders into notifications
+- `notify_worker`: kvn-notify's delivery worker, which sends Web Push
+- `account_worker`: `process_account_jobs`, which handles exports and scheduled deletions
+- `db_backup`: nightly dumps (staging and prod)
+- `mailpit`: catches outgoing mail (dev only)
+
+There is no Redis service. When `REDIS_URL` is empty, Django's cache is
+per-process memory.
 
 Only host-level Nginx runs directly on the server for staging and production.
 
@@ -137,22 +143,8 @@ unaffected.
 
 ## Service naming
 
-Use simple service names:
-
-```txt
-db
-backend
-frontend
-media_worker
-```
-
-Future services:
-
-```txt
-redis
-scheduler
-object-storage
-```
+Use the simple service names listed under Requirement. Workers run management
+commands from the backend image rather than having images of their own.
 
 ## Volumes
 
@@ -171,7 +163,7 @@ default Django file storage; the mounted media volume is then retained but unuse
 
 S3 variables are passed through the existing backend `env_file` configuration,
 so no separate object-storage container or Compose service is required. See
-`docs/10-security-and-storage.md` for the full configuration and cutover process.
+`docs/operations/security-and-storage.md` for the full configuration and cutover process.
 
 The `media_worker` runs `python manage.py process_media_queue` from the backend
 image. It uses PostgreSQL-backed media states as a durable queue, shares the

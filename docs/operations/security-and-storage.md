@@ -1,4 +1,4 @@
-# 10 — Security and Storage
+# Security and storage
 
 ## Data sensitivity
 

@@ -1,4 +1,4 @@
-# 15 — Mobile app in React Native + Expo: scope
+# Mobile app in React Native + Expo: scope
 
 > **Deferred.** Scoped, costed, and deliberately not started: a second
 > application is not worth its maintenance until there are users to serve.
@@ -9,7 +9,7 @@ A second, genuinely separate application that talks to the same Django API.
 Not a wrapper around the web frontend. The web app at `services/frontend`
 continues unchanged and keeps serving desktop and mobile web.
 
-This supersedes the Capacitor direction in `docs/14-mobile-app.md`. That
+This supersedes the Capacitor direction in `docs/mobile/capacitor-spike.md`. That
 spike's findings are still worth reading: every defect it surfaced was a
 consequence of a web app pretending to be a native one, which is the argument
 for this document.
@@ -61,7 +61,7 @@ DOM coupling is shallow: `document.` in 10 files, `window.` in 13, and no
 
 The Capacitor scaffold that occupied `services/mobile` was removed from `main`
 when this work was deferred. It survives on the `spike/capacitor-mobile`
-branch, with `docs/14-mobile-app.md` as the record of what it proved.
+branch, with `docs/mobile/capacitor-spike.md` as the record of what it proved.
 
 ### Shared package
 
@@ -108,7 +108,7 @@ The single most underestimated item. The web app's visual language lives in
 cards, badges, rows and panels are CSS classes, not components. In RN they must
 become real components before screens can be built on them.
 
-`docs/09-ui-brandbook.md` already records the tokens — colour, spacing, radius,
+`docs/DESIGN.md` already records the tokens — colour, spacing, radius,
 and the motion set (`--trippy-ease`, 140/220/320ms) — so the theme is a
 transcription rather than a redesign. The components are new work.
 

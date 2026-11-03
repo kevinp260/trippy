@@ -1,4 +1,4 @@
-# 09 — Trippy UI Brandbook
+# Trippy design
 
 Product display name: **Trippy**.
 
@@ -26,28 +26,8 @@ The Trippy mark is a route shaped like a **T**, ending at an orange destination 
 
 ## Product Navigation
 
-The authenticated home is **Globe** at `/globe`. The old `/dashboard` path redirects to `/globe` and is not a product destination. Do not add versioned product route trees.
-
-Primary routes:
-
-- `/globe` — globe-first travel overview.
-- `/today` — current/upcoming trip day view.
-- `/trips` — searchable trip library.
-- `/trips/new` — create trip.
-- `/trips/[tripId]` — trip guide, timeline, places, and map.
-- `/trips/[tripId]/edit` — trip settings.
-- `/trips/[tripId]/timeline/new` — create timeline item/booking plan.
-- `/trips/[tripId]/timeline/[itemId]` — timeline item details and edit mode.
-- `/trips/[tripId]/memories` — private trip media.
-- `/memories` — resolves the current trip and opens its memories.
-- `/trips/[tripId]/print` — print-friendly itinerary.
-- `/trips/[tripId]/sharing` — owner-managed sharing.
-- `/profile` — account details, username, and password.
-- `/auth/forgot-password` — request a password reset link.
-- `/auth/reset-password/[key]` — choose a new password.
-- `/auth/verify-email/[key]` — confirm an emailed address.
-- `/verify-email-required` — unverified-account gate.
-- `/design-system` — development-only component catalog.
+The authenticated home is **Globe** at `/globe`. The route list lives in
+`docs/ARCHITECTURE.md`.
 
 ## Visual Principles
 
