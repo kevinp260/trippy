@@ -1,4 +1,4 @@
-# 04 — API Contract
+# API
 
 Base path:
 
@@ -31,9 +31,12 @@ POST /auth/account/export/
 GET  /auth/account/export/{id}/download/
 ```
 
-`POST /auth/google/` takes `{"credential": "<google id token>"}` from Google
-Identity Services and returns the same `{access, refresh}` pair as
-`/auth/login/`. The token is verified server-side against Google's certificates,
+`POST /auth/google/` takes either `{"code", "code_verifier"}` or
+`{"credential": "<google id token>"}`, and returns the same `{access, refresh}`
+pair as `/auth/login/`. The web app uses the first form: the Next.js routes
+`/api/auth/google/start` and `/api/auth/google/callback` run the authorization
+code flow with PKCE and hand the code to Django to redeem. The ID-token form is
+for clients that get a token straight from Google. The token is verified server-side against Google's certificates,
 including its audience, and the sign-in is refused unless Google reports the
 address as verified. A Google identity for an address that already has an
 account is linked to it.
@@ -62,8 +65,12 @@ price of leaving. Deletion is checked first and wins. `/auth/me/` carries
 `POST /auth/password/reset/` takes `{"email": ...}` and always answers `200`
 with the same body, whether or not an account exists. `POST
 /auth/password/reset/confirm/` takes `{"key", "new_password"}`, where the key is
-the opaque value from the emailed link, and returns `204`. Both a password
-change and a password reset revoke every refresh token the account holds.
+the opaque value from the emailed link, and returns `204`. A reset revokes every
+refresh token the account holds and removes its push devices. `POST /auth/password/`
+keeps other sessions unless the request sets `sign_out_everywhere: true`. In that
+case every refresh token is revoked, and every push device except `keep_device`
+(the endpoint of the browser asking) is removed. See
+`docs/decisions/0010-password-change-keeps-sessions.md`.
 
 `GET /auth/account/deletion/` returns whether a deletion is pending, when it is
 due, and an impact summary naming each owned trip that would be **transferred**
@@ -222,6 +229,78 @@ DELETE /links/{link_id}/
 POST   /timeline-items/{item_id}/checklist/
 PATCH  /checklist/{checklist_id}/
 DELETE /checklist/{checklist_id}/
+```
+
+## Timeline plans
+
+A plan is the booking; the timeline items are the moments it produces
+(departure, arrival, check-in, check-out and so on).
+
+```txt
+GET    /trips/{trip_id}/plans/
+POST   /trips/{trip_id}/plans/
+GET    /timeline-plans/{plan_id}/
+PATCH  /timeline-plans/{plan_id}/
+DELETE /timeline-plans/{plan_id}/
+POST   /timeline-plans/{plan_id}/attachments/
+POST   /timeline-plans/{plan_id}/links/
+```
+
+## Places and destinations
+
+```txt
+GET    /trips/{trip_id}/places/
+POST   /trips/{trip_id}/places/
+POST   /trips/{trip_id}/places/verify-url/
+GET    /trips/{trip_id}/places/{trip_place_id}/
+PATCH  /trips/{trip_id}/places/{trip_place_id}/
+DELETE /trips/{trip_id}/places/{trip_place_id}/
+GET    /trips/{trip_id}/destinations/
+POST   /trips/{trip_id}/destinations/
+GET    /trips/{trip_id}/destinations/{destination_id}/
+PATCH  /trips/{trip_id}/destinations/{destination_id}/
+DELETE /trips/{trip_id}/destinations/{destination_id}/
+GET    /trips/{trip_id}/destination-candidates/
+```
+
+`verify-url` reads coordinates and names out of a pasted Google, Apple or
+OpenStreetMap link without making a network request. Short links come back as
+unresolved.
+
+## Trip views
+
+```txt
+GET /trips/globe/
+GET /trips/{trip_id}/overview/
+GET /trips/{trip_id}/dashboard/
+GET /trips/{trip_id}/map-data/
+GET /trips/{trip_id}/weather/
+GET /trips/{trip_id}/storage/
+```
+
+These are derived reads over existing data; nothing they return is stored.
+
+## Memories
+
+```txt
+GET    /trips/{trip_id}/media/
+POST   /trips/{trip_id}/media/
+GET    /media/{media_id}/
+PATCH  /media/{media_id}/
+DELETE /media/{media_id}/
+GET    /media/{media_id}/download/
+```
+
+## Reminders and push
+
+```txt
+GET    /notifications/settings/
+PATCH  /notifications/settings/
+DELETE /notifications/devices/{device_id}/
+GET    /timeline-items/{item_id}/reminder/
+PUT    /timeline-items/{item_id}/reminder/
+DELETE /timeline-items/{item_id}/reminder/
+/notify/...   kvn-notify's own routes: VAPID key, subscriptions, test push, preferences
 ```
 
 ## Summary endpoint

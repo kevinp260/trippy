@@ -1,4 +1,4 @@
-# 08 — Nginx Deployment
+# Nginx
 
 ## Rule
 

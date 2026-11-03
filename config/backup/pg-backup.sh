@@ -5,7 +5,7 @@
 # RETENTION_DAYS is stated publicly in the Privacy Policy, section 12 ("Backups:
 # ... each backup is deleted 14 days after it is made"). Changing it here without
 # changing the policy makes the policy untrue, so the two move together — see
-# AGENTS.md.
+# docs/legal/README.md.
 set -eu
 
 RETENTION_DAYS=14
@@ -14,7 +14,7 @@ BACKUP_DIR=/backups
 
 # The bucket holding media, unless a separate one is configured. Backups sharing
 # the media bucket is a deliberate choice by the operator; see
-# docs/10-security-and-storage.md for what it costs and how to fence it off.
+# docs/operations/security-and-storage.md for what it costs and how to fence it off.
 S3_BUCKET="${BACKUP_S3_BUCKET:-${AWS_STORAGE_BUCKET_NAME:-}}"
 S3_PREFIX="${BACKUP_S3_PREFIX:-backups}"
 # Encryption at rest, because a dump holds every account's data and sits beside
@@ -124,7 +124,7 @@ prune_local() {
     # retention promise that bends whenever something breaks is not a promise.
     # The cost is that dumps failing for RETENTION_DAYS leaves nothing to
     # restore from, which is why the failures above are logged at ERROR and why
-    # docs/10-security-and-storage.md asks for a restore test.
+    # docs/operations/security-and-storage.md asks for a restore test.
     removed=$(find "${BACKUP_DIR}" -maxdepth 1 -name 'trippy-*.sql.gz' -mtime "+${RETENTION_DAYS}" -print -delete | wc -l)
     if [ "${removed}" -gt 0 ]; then
         log "pruned ${removed} local backup(s) older than ${RETENTION_DAYS} days"

@@ -24,7 +24,7 @@ The `media/` prefix must match `AWS_LOCATION`. If that is set to something else,
 change it in both places or the rule silently governs nothing.
 
 Fourteen days is stated in Privacy Policy section 12. It moves only when the
-policy does — see `AGENTS.md`.
+policy does — see `docs/legal/README.md`.
 
 ## Applying it
 
