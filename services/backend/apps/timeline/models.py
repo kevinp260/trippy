@@ -170,6 +170,43 @@ class TimelinePlan(UUIDTimeStampedModel):
             return None
         return place.effective_locality_name or place.name
 
+    def _leg_route_labels(self, origin_label, destination_label):
+        """The route as the legs tell it: first leg's start to last leg's end.
+
+        A travel plan keeps its endpoints on its legs, so without this a booked
+        Tirana to Valencia flight was titled just "Flight" on its own page while
+        its departure on the timeline read "Tirana to Valencia flight".
+        Sorted here rather than in the query so a prefetched `legs` is used.
+        """
+        if not self.pk:
+            return origin_label, destination_label
+        legs = sorted(self.legs.all(), key=lambda leg: leg.sequence)
+        if not legs:
+            return origin_label, destination_label
+        first, last = legs[0], legs[-1]
+        return (
+            origin_label
+            or first.origin_name
+            or self._place_route_label(first.origin_place),
+            destination_label
+            or last.destination_name
+            or self._place_route_label(last.destination_place),
+        )
+
+    def _leg_turnaround_label(self, origin_label, destination_label):
+        """Where a plan that ends where it began turns round, if it does.
+
+        Booked as one plan, Tirana to Madrid and back would otherwise read
+        "Tirana to Tirana flight". The turnaround is the first leg's far end.
+        """
+        if not origin_label or origin_label != destination_label or not self.pk:
+            return None
+        legs = sorted(self.legs.all(), key=lambda leg: leg.sequence)
+        if len(legs) < 2:
+            return None
+        first = legs[0]
+        return first.destination_name or self._place_route_label(first.destination_place)
+
     @property
     def generated_title(self) -> str:
         origin_label = self.origin_name or self._place_route_label(self.origin_place)
@@ -179,6 +216,13 @@ class TimelinePlan(UUIDTimeStampedModel):
         if self.type == self.ItemType.TRANSPORT:
             return transfer_title_for(self)
         if self.type in {self.ItemType.FLIGHT, self.ItemType.TRAIN, self.ItemType.BUS}:
+            if not (origin_label and destination_label):
+                origin_label, destination_label = self._leg_route_labels(
+                    origin_label, destination_label
+                )
+                turnaround = self._leg_turnaround_label(origin_label, destination_label)
+                if turnaround:
+                    return f"{origin_label} to {turnaround} return {self.type}"
             if origin_label and destination_label:
                 return f"{origin_label} to {destination_label} {self.type}"
         location_label = self.location_name or (self.place.name if self.place else None)

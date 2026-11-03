@@ -1,4 +1,5 @@
 import os
+from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
@@ -11,14 +12,20 @@ from apps.common.fields import CoordinateDecimalField
 from apps.timeline.models import TimelineItem
 from apps.timeline.serializers import TimelineItemReadSerializer
 from apps.timeline.services.gap_calculator import add_gap_metadata
-from apps.timeline.services.today import build_today_queryset, resolve_display_timezone
+from apps.timeline.services.today import (
+    find_current_lodging,
+    item_occurs_on_local_date,
+    items_in_window,
+    resolve_display_timezone,
+)
 from apps.timeline.services.timeline_ordering import get_timeline_items
 from apps.timeline.services.transfer_labels import (
     ENDPOINT_PREFETCH,
     ENDPOINT_RELATIONS,
+    PLAN_LEG_LOADING,
     endpoint_loading,
 )
-from apps.timeline.services.warnings import build_trip_summary
+from apps.timeline.services.warnings import build_trip_summary, collect_item_warnings
 from apps.timeline.services.maps import resolve_maps_url
 from apps.sharing.services import trip_role_for_user
 
@@ -471,6 +478,7 @@ def _build_timeline_base_queryset(trip: Trip):
             "plan__placements__anchor_item",
             *ENDPOINT_PREFETCH,
             *endpoint_loading("plan__"),
+            *(f"plan__{name}" for name in PLAN_LEG_LOADING),
         )
     )
 
@@ -660,19 +668,27 @@ def build_destination_candidates(trip: Trip) -> list[dict]:
     return candidates
 
 
+# Today's alerts cover the day shown and the one after, not the whole trip: a
+# missing detail on the last evening is not something to act on this morning.
+TODAY_ALERT_WINDOW_DAYS = 2
+
+
 def build_dashboard_response(trip: Trip, target_date, timezone_name, request=None):
     display_timezone = resolve_display_timezone(timezone_name or trip.timezone)
     target_date = target_date or timezone.localdate(timezone=display_timezone)
-    all_items = _build_timeline_base_queryset(trip)
-    today_items = build_today_queryset(
-        all_items,
-        target_date=target_date,
-        display_timezone=display_timezone,
+    all_items = list(get_timeline_items(_build_timeline_base_queryset(trip)))
+    today_items = [
+        item
+        for item in all_items
+        if item_occurs_on_local_date(item, target_date, display_timezone)
+    ]
+    current_lodging, check_out_at = find_current_lodging(
+        all_items, target_date, display_timezone
     )
-    current_lodging = next(
-        (item for item in today_items if item.type == TimelineItem.ItemType.HOTEL),
-        None,
+    window_ids = items_in_window(
+        all_items, target_date, TODAY_ALERT_WINDOW_DAYS, display_timezone
     )
+    missing_information, tight_gap_warnings = collect_item_warnings(all_items)
     item_context = {"request": request} if request else {}
     return {
         "date": target_date,
@@ -689,4 +705,20 @@ def build_dashboard_response(trip: Trip, target_date, timezone_name, request=Non
             if current_lodging
             else None
         ),
+        "current_lodging_check_out_at": check_out_at,
+        "alerts": {
+            "start_date": target_date,
+            "end_date": target_date + timedelta(days=TODAY_ALERT_WINDOW_DAYS - 1),
+            "missing_information": [
+                warning
+                for warning in missing_information
+                if warning["item_id"] in window_ids
+            ],
+            "tight_gap_warnings": [
+                warning
+                for warning in tight_gap_warnings
+                if warning["item_id"] in window_ids
+                or warning["next_item_id"] in window_ids
+            ],
+        },
     }

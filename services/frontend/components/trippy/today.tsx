@@ -8,8 +8,9 @@ import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import { GoogleTripMap } from "./maps/google-trip-map";
 import styles from "./styles.module.css";
-import { chooseCurrentTrip, timelineLocation, timelineTime, tripMapDataToPlaces } from "./data";
-import { formatRequestError, MapAction, PageHeading, RequestSurface } from "./common";
+import { chooseCurrentTrip, daysUntil, formatDayHeading, localDateKey, timelineLocation, timelineTime, tripMapDataToPlaces, tripStatus } from "./data";
+import { DISPLAY_LOCALE } from "../../lib/formatters";
+import { formatRequestError, MapAction, PageHeading, RequestSurface, resolveMapSource } from "./common";
 import { Badge, LinkButton, Shell } from "./ui";
 
 function weatherLabel(code: number | null | undefined) {
@@ -21,9 +22,43 @@ function weatherLabel(code: number | null | undefined) {
   return "Conditions available";
 }
 
-function nextImportantItem(items: TimelineItem[], lodging: TimelineItem | null) {
-  return items.find((item) => item.id !== lodging?.id && ["flight", "train", "bus", "event"].includes(item.type))
-    ?? items.find((item) => item.id !== lodging?.id)
+function plural(count: number, one: string, many = `${one}s`) {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/** "in 12 days", "tomorrow": how far off a trip's first day is. */
+function countdownLabel(days: number) {
+  if (days <= 0) return "today";
+  if (days === 1) return "tomorrow";
+  return `in ${days} days`;
+}
+
+/** The browser's zone, to tell whether the trip's needs naming beside a time. */
+function browserTimeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone;
+  } catch {
+    return null;
+  }
+}
+
+/** "Madrid" out of "Europe/Madrid", for "Madrid time". */
+function zoneCity(timeZone: string) {
+  return timeZone.split("/").pop()?.replaceAll("_", " ") ?? timeZone;
+}
+
+function checkOutLabel(value: string) {
+  return new Intl.DateTimeFormat(DISPLAY_LOCALE, {
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(value));
+}
+
+function nextImportantItem(items: TimelineItem[], skip: Array<TimelineItem | null | undefined>) {
+  const skipped = new Set(skip.filter(Boolean).map((item) => item!.id));
+  return items.find((item) => !skipped.has(item.id) && ["flight", "train", "bus", "event"].includes(item.type))
+    ?? items.find((item) => !skipped.has(item.id))
     ?? null;
 }
 
@@ -50,8 +85,13 @@ export function Today() {
         setWeather(null);
         return;
       }
+      // Before a trip starts, today has nothing on it; show its first day.
+      const dashboardQuery = new URLSearchParams({ timezone: selectedTrip.timezone });
+      if (tripStatus(selectedTrip) === "Upcoming" && selectedTrip.start_date) {
+        dashboardQuery.set("date", selectedTrip.start_date);
+      }
       const [dashboardResponse, weatherResponse, mapResponse] = await Promise.all([
-        authorizedRequest<TripDashboardResponse>(`/trips/${selectedTrip.id}/dashboard/?timezone=${encodeURIComponent(selectedTrip.timezone)}`),
+        authorizedRequest<TripDashboardResponse>(`/trips/${selectedTrip.id}/dashboard/?${dashboardQuery.toString()}`),
         authorizedRequest<TripWeatherResponse>(`/trips/${selectedTrip.id}/weather/`),
         authorizedRequest<TripMapDataResponse>(`/trips/${selectedTrip.id}/map-data/`),
       ]);
@@ -74,8 +114,32 @@ export function Today() {
   const nextItem = dashboard?.summary.next_upcoming_item
     ? dashboard.today_items.find((item) => item.id === dashboard.summary.next_upcoming_item?.id) ?? null
     : null;
-  const importantItem = dashboard ? nextImportantItem(dashboard.today_items, dashboard.current_lodging) : null;
   const contextLabel = weather?.location?.source.label || trip?.main_location || "your trip";
+  const upcoming = Boolean(trip && trip.start_date && tripStatus(trip) === "Upcoming");
+  const daysAway = upcoming && trip?.start_date ? daysUntil(trip.start_date, localDateKey()) : 0;
+  const destination = trip?.main_location || trip?.title || "Your trip";
+  const lodging = dashboard?.current_lodging ?? null;
+  const lodgingMap = resolveMapSource(lodging);
+  // Before the trip the lead panel already shows the first item; don't repeat it.
+  const importantItem = dashboard
+    ? nextImportantItem(dashboard.today_items, [lodging, upcoming ? dashboard.today_items[0] : null])
+    : null;
+  // Before a trip, "what's still missing" is the trip's whole list: nothing is
+  // today yet. During it, only what touches today and tomorrow.
+  const tightGaps = dashboard
+    ? (upcoming ? dashboard.summary.tight_gap_warnings : dashboard.alerts.tight_gap_warnings)
+    : [];
+  const missingDetails = dashboard
+    ? (upcoming ? dashboard.summary.missing_information : dashboard.alerts.missing_information.map((warning) => warning.text))
+    : [];
+  const shownMissing = missingDetails.slice(0, upcoming ? 5 : 3);
+  const headingCopy = (() => {
+    if (!dashboard) return "";
+    if (upcoming) return `Starts ${formatDayHeading(dashboard.date)}`;
+    const zone = browserTimeZone();
+    const day = formatDayHeading(dashboard.date);
+    return zone && zone !== dashboard.timezone ? `${day} · ${zoneCity(dashboard.timezone)} time` : day;
+  })();
 
   return (
     <AuthGuard>
@@ -87,9 +151,9 @@ export function Today() {
                 {Math.round(weather.current.temperature)}{weather.current.units.temperature} · {weatherLabel(weather.current.weather_code)}
               </Badge>
             ) : <Badge tone="neutral">Weather unavailable</Badge>}
-            copy={`${dashboard.date} · ${dashboard.timezone}`}
+            copy={headingCopy}
             eyebrow={trip.title}
-            title={`Today in ${contextLabel}`}
+            title={upcoming ? `${destination} ${countdownLabel(daysAway)}` : `Today in ${contextLabel}`}
           />
         ) : null}
 
@@ -102,8 +166,18 @@ export function Today() {
           <>
             <section className={styles.todayLead}>
               <article className={styles.nextActionPanel}>
-                <span className={styles.eyebrow}>Next up</span>
-                {nextItem ? (
+                <span className={styles.eyebrow}>{upcoming ? "First up" : "Next up"}</span>
+                {upcoming && dashboard.today_items[0] ? (
+                  <>
+                    <h2>{dashboard.today_items[0].display_title}</h2>
+                    <p>{timelineTime(dashboard.today_items[0])} · {timelineLocation(dashboard.today_items[0])}</p>
+                    <div className={styles.headingActions}>
+                      <MapAction source={resolveMapSource(dashboard.today_items[0])} />
+                    </div>
+                  </>
+                ) : upcoming ? (
+                  <><h2>Nothing planned for the first day</h2><p>Add the journey there or the first night&apos;s stay from the trip.</p></>
+                ) : nextItem ? (
                   <>
                     <h2>{nextItem.be_there_at ? `Be there by ${timelineTime(nextItem)}` : nextItem.display_title}</h2>
                     <p>{nextItem.display_title} · {timelineLocation(nextItem)}</p>
@@ -126,10 +200,16 @@ export function Today() {
             <section className={styles.currentCards}>
               <article>
                 <span className={styles.currentIcon}><MapPin aria-hidden="true" size={19} /></span>
-                <span className={styles.eyebrow}>Current lodging</span>
-                <h2>{dashboard.current_lodging?.display_title || "Not scheduled"}</h2>
-                <p>{dashboard.current_lodging ? timelineLocation(dashboard.current_lodging) : "No lodging appears on today's timeline."}</p>
-                <LinkButton href={`/trips/${trip.id}`} variant="tertiary">View trip <ArrowRight aria-hidden="true" size={15} /></LinkButton>
+                <span className={styles.eyebrow}>{upcoming ? "First night" : "Current lodging"}</span>
+                <h2>{lodging ? lodging.location_name || lodging.plan_title || lodging.display_title : "No stay booked"}</h2>
+                <p>
+                  {lodging ? lodging.address || timelineLocation(lodging) : upcoming ? "No stay starts on the first day." : "No stay covers tonight."}
+                  {lodging && dashboard.current_lodging_check_out_at ? <><br />Check-out {checkOutLabel(dashboard.current_lodging_check_out_at)}</> : null}
+                </p>
+                <div className={styles.currentCardActions}>
+                  {lodging ? <MapAction compact source={lodgingMap} /> : null}
+                  <LinkButton href={lodging ? `/trips/${trip.id}/timeline/${lodging.id}` : `/trips/${trip.id}`} variant="tertiary">{lodging ? "Stay details" : "View trip"} <ArrowRight aria-hidden="true" size={15} /></LinkButton>
+                </div>
               </article>
               <article>
                 <span className={styles.currentIcon}><TrainFront aria-hidden="true" size={19} /></span>
@@ -141,15 +221,15 @@ export function Today() {
               <article>
                 <span className={styles.currentIcon}><Clock3 aria-hidden="true" size={19} /></span>
                 <span className={styles.eyebrow}>Schedule</span>
-                <h2>{dashboard.today_items.length} items today</h2>
-                <p>{dashboard.summary.tight_gap_warnings.length ? `${dashboard.summary.tight_gap_warnings.length} tight gap warning.` : "No tight gaps detected."}</p>
+                <h2>{plural(dashboard.today_items.length, "item")} {upcoming ? "on day one" : "today"}</h2>
+                <p>{tightGaps.length ? `${plural(tightGaps.length, "tight gap")}${upcoming ? " on the trip" : " today or tomorrow"}.` : "No tight gaps."}</p>
                 <LinkButton href={`/trips/${trip.id}`} variant="tertiary">Full timeline <ArrowRight aria-hidden="true" size={15} /></LinkButton>
               </article>
             </section>
 
             <section className={styles.todayGrid}>
               <div className={styles.dayTimeline}>
-                <div className={styles.sectionHeading}><div><span className={styles.eyebrow}>Local time</span><h2>Day timeline</h2></div><Badge tone="info">{contextLabel}</Badge></div>
+                <div className={styles.sectionHeading}><div><span className={styles.eyebrow}>{upcoming ? formatDayHeading(dashboard.date) : "Local time"}</span><h2>{upcoming ? "First day" : "Day timeline"}</h2></div><Badge tone="info">{upcoming ? destination : contextLabel}</Badge></div>
                 {dashboard.today_items.length ? dashboard.today_items.map((item) => {
                   const isNext = item.id === dashboard.summary.next_upcoming_item?.id;
                   return (
@@ -164,23 +244,26 @@ export function Today() {
               </div>
 
               <aside className={styles.reminders}>
-                <div className={styles.sectionHeading}><div><span className={styles.eyebrow}>Keep in view</span><h2>Alerts</h2></div></div>
-                {dashboard.summary.tight_gap_warnings.map((warning) => (
+                <div className={styles.sectionHeading}><div><span className={styles.eyebrow}>{upcoming ? "Before you go" : "Today and tomorrow"}</span><h2>{upcoming ? "Still missing" : "Alerts"}</h2></div></div>
+                {tightGaps.map((warning) => (
                   <article key={`${warning.item_id}-${warning.next_item_id}`}>
                     <span className={styles.reminderIcon}><Clock3 aria-hidden="true" size={19} /></span>
                     <div><strong>Tight gap</strong><p>{warning.text}</p></div>
                     <Badge tone="warning">{warning.minutes} min</Badge>
                   </article>
                 ))}
-                {dashboard.summary.missing_information.slice(0, 3).map((warning) => (
+                {shownMissing.map((warning) => (
                   <article key={warning}>
                     <span className={styles.reminderIcon}><CircleAlert aria-hidden="true" size={19} /></span>
                     <div><strong>Missing detail</strong><p>{warning}</p></div>
                     <Badge>Plan</Badge>
                   </article>
                 ))}
-                {!dashboard.summary.tight_gap_warnings.length && !dashboard.summary.missing_information.length ? (
-                  <article><span className={styles.reminderIcon}><CheckCircle2 aria-hidden="true" size={19} /></span><div><strong>No active alerts</strong><p>The saved schedule has no current warnings.</p></div><Badge tone="success">Ready</Badge></article>
+                {missingDetails.length > shownMissing.length ? (
+                  <LinkButton href={`/trips/${trip.id}`} variant="tertiary">{plural(missingDetails.length - shownMissing.length, "more detail")} on the trip <ArrowRight aria-hidden="true" size={15} /></LinkButton>
+                ) : null}
+                {!tightGaps.length && !missingDetails.length ? (
+                  <article><span className={styles.reminderIcon}><CheckCircle2 aria-hidden="true" size={19} /></span><div><strong>{upcoming ? "Nothing missing" : "No alerts"}</strong><p>{upcoming ? "Every plan has a time and a place." : "Nothing today or tomorrow needs attention."}</p></div><Badge tone="success">Ready</Badge></article>
                 ) : null}
                 {weather?.status === "ready" ? (
                   <p className={styles.weatherAttribution}>Updated {weather.fetched_at ? new Date(weather.fetched_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "recently"} · {weather.attribution.url ? <a href={weather.attribution.url} rel="noreferrer" target="_blank">{weather.attribution.name}</a> : weather.attribution.name}</p>

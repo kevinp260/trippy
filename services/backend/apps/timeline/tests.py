@@ -208,7 +208,8 @@ def test_user_can_create_multi_leg_travel_plan_with_timeline_occurrences():
 
     assert response.status_code == 201
     body = response.json()
-    assert body["display_title"] == "Flight"
+    # The legs name the route; one that comes back is titled as a return.
+    assert body["display_title"] == "Tirana to Madrid return flight"
     assert len(body["legs"]) == 2
     assert [item["occurrence_kind"] for item in body["timeline_items"]] == [
         "departure",
@@ -2026,3 +2027,27 @@ def test_reading_transfer_endpoints_does_not_scale_with_the_timeline():
         ]
 
     assert len(place_queries(large)) == len(place_queries(small))
+
+
+@pytest.mark.django_db
+def test_travel_plan_title_reads_its_route_from_its_legs():
+    user = get_user_model().objects.create_user(username="leg-title", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Spain", timezone="Europe/Madrid")
+    client = APIClient()
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {RefreshToken.for_user(user).access_token}")
+
+    response = client.post(f"/api/v1/trips/{trip.id}/plans/", {
+        "type": "flight",
+        "legs": [
+            {"sequence": 0, "origin_name": "Tirana", "destination_name": "Rome",
+             "depart_at": "2026-10-31T08:00:00Z", "arrive_at": "2026-10-31T09:30:00Z"},
+            {"sequence": 1, "origin_name": "Rome", "destination_name": "Valencia",
+             "depart_at": "2026-10-31T11:00:00Z", "arrive_at": "2026-10-31T13:00:00Z"},
+        ],
+    }, format="json")
+
+    assert response.status_code == 201, response.content
+    assert response.json()["display_title"] == "Tirana to Valencia flight"
+    departure_id = response.json()["timeline_items"][0]["id"]
+    item = client.get(f"/api/v1/timeline-items/{departure_id}/").json()
+    assert item["plan_title"] == "Tirana to Valencia flight"

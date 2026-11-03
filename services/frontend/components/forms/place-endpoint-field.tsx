@@ -85,7 +85,7 @@ export function endpointReference(
   return { place_input: placeInput, category };
 }
 
-function draftFromTripPlace(tripPlace: TripPlace): EndpointPlaceDraft {
+export function draftFromTripPlace(tripPlace: TripPlace): EndpointPlaceDraft {
   return emptyEndpointDraft({
     placeId: tripPlace.place.id,
     saveAsPlace: true,

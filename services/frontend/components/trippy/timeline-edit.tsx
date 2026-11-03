@@ -47,7 +47,7 @@ import {
   ResourceRow,
 } from "./detail-components";
 import styles from "./styles.module.css";
-import { formatRequestError, MapAction, PageHeading, RequestSurface } from "./common";
+import { formatRequestError, MapAction, PageHeading, RequestSurface, resolveMapSource } from "./common";
 import { ConfirmDialog } from "./confirm-dialog";
 import { Badge, Button, IconButton, LinkButton, Shell } from "./ui";
 
@@ -142,6 +142,9 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
   );
   const canEdit = plan ? plan.trip_access_role !== "reader" : item?.trip_access_role !== "reader";
   const source = plan ?? item;
+  // The plan's own link first, then the moment this page was opened from
+  // (a flight's legs carry its places), then a pin on either's coordinates.
+  const mapSource = resolveMapSource(plan, item);
   const links = plan?.links ?? item?.links ?? [];
   const attachments = plan?.attachments ?? item?.attachments ?? [];
 
@@ -393,8 +396,8 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
                       <div className={styles.itemActionButtons}>
                         {primaryTicketLink ? <LinkButton href={primaryTicketLink} icon={Ticket} rel="noreferrer" target="_blank" variant="secondary">Open ticket</LinkButton> : null}
                         {item.primary_ticket_attachment ? <LinkButton href={`/api/proxy/attachments/${item.primary_ticket_attachment.id}/download/?inline=true`} icon={Download} target="_blank" variant="secondary">Open attachment</LinkButton> : null}
-                        <MapAction source={source} />
-                        {!primaryTicketLink && !item.primary_ticket_attachment && !source.maps_url && !source.directions_url ? <InlineEmpty>Ticket and map actions appear when details are available.</InlineEmpty> : null}
+                        <MapAction source={mapSource} />
+                        {!primaryTicketLink && !item.primary_ticket_attachment && !mapSource ? <InlineEmpty>Add a ticket link or a located place to open them from here.</InlineEmpty> : null}
                       </div>
                     </div>
                   </DetailSection>
@@ -515,8 +518,8 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
                   <DetailSection eyebrow="Actions" title="Open quickly">
                     <div className={styles.detailActionList}>
                       {primaryTicketLink ? <LinkButton href={primaryTicketLink} icon={Ticket} rel="noreferrer" target="_blank" variant="secondary">Open ticket</LinkButton> : null}
-                      <MapAction source={source} />
-                      {!primaryTicketLink && !source.maps_url && !source.directions_url ? <InlineEmpty>Ticket and map actions appear when their details are available.</InlineEmpty> : null}
+                      <MapAction source={mapSource} />
+                      {!primaryTicketLink && !mapSource ? <InlineEmpty>Add a ticket link or a located place to open them from here.</InlineEmpty> : null}
                     </div>
                   </DetailSection>
 

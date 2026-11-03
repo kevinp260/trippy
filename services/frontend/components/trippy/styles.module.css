@@ -2756,6 +2756,17 @@ button.textLink {
   justify-self: start;
 }
 
+/* A card with more than one action (Today's stay: Map and its details) keeps
+   them on one line at the foot, where the single link sits on the others. */
+.currentCardActions {
+  display: flex;
+  grid-column: 1 / 3;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: end;
+  gap: 8px;
+}
+
 .weatherAttribution {
   margin: 14px 0 0;
   padding-top: 12px;

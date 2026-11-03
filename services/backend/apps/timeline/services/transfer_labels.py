@@ -29,6 +29,11 @@ ENDPOINT_PREFETCH = (
 )
 
 
+# A travel plan's title reads its route off its legs when the plan itself has
+# no endpoints, so anything serialising a plan title loads them too.
+PLAN_LEG_LOADING = ("legs__origin_place", "legs__destination_place")
+
+
 def endpoint_loading(prefix: str) -> tuple[str, ...]:
     """The same relations, reached through a related name.
 

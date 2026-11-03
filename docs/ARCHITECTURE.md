@@ -52,6 +52,9 @@ Validation errors come back as `{"detail": "Validation failed.", "errors": {...}
   event, activity, restaurant, transport, reminder or custom. The type guides
   labels and suggested fields; it never blocks input. Almost every field is
   optional.
+- A plan's title is generated from its endpoints; a travel plan without its
+  own reads them from its legs, first origin to last destination, and one that
+  comes back is a return (`docs/decisions/0018-travel-plans-are-titled-by-their-legs.md`).
 - `services/plan_sync.py` turns each plan into the **timeline items** it
   implies:
   - departure and arrival for each travel leg
@@ -65,9 +68,13 @@ Validation errors come back as `{"detail": "Validation failed.", "errors": {...}
     order a stay with no exact time but never count as committed moments.
   - `gap_calculator.py` labels each gap as `tight` (under 1 h), `manageable`
     (1 to 3 h), `free_time` (over 3 h) or `overnight`.
-  - `warnings.py` produces missing-detail suggestions. These are hints, never
-    validation errors.
-  - `today.py` builds the Today view.
+  - `warnings.py` produces missing-detail suggestions and tight-gap warnings,
+    each tied to its item so a reader can narrow them to a window. These are
+    hints, never validation errors.
+  - `today.py` builds the Today view: the items on a day, the stay whose
+    check-in and check-out cover it (`find_current_lodging`), and which items
+    fall in a window of days (`items_in_window`, used for Today's alerts on
+    the day and the next). See `docs/decisions/0016-today-shows-the-stay-and-near-alerts.md`.
   - `transfer_labels.py` names a transfer's two ends.
 
 ### Places
@@ -151,7 +158,7 @@ plain React state; there is no form library.
 | `components/trippy/maps/` | MapLibre globe and Google trip map adapters, each loaded on demand |
 | `components/forms/` | Trip form, plan form, place dialog, place endpoint field, timezone field |
 | `components/upload/` | Background upload queue for Memories |
-| `lib/` | API client (`api/client.ts`), server-side proxy and cookies (`server/`), formatters, timezones, push (`push.ts` via kvn-notify-web) |
+| `lib/` | API client (`api/client.ts`), server-side proxy and cookies (`server/`), formatters (on-screen dates use `DISPLAY_LOCALE`, the browser's locale), timezones, push (`push.ts` via kvn-notify-web) |
 | `content/legal/` | Privacy Policy and Terms, rendered at `/privacy` and `/terms` |
 | `public/sw.js` | Service worker: caching and push display |
 
@@ -163,7 +170,9 @@ plain React state; there is no form library.
 - `/globe`: authenticated home. A globe of all trips, with trip, destination
   and memory counts.
 - `/dashboard`: redirects to `/globe`.
-- `/today`: the current or next trip day, with weather.
+- `/today`: the current trip's day, with weather, the stay covering tonight
+  and alerts for today and tomorrow. Before a trip starts: a countdown, the
+  first day's plan and what is still missing.
 - `/trips`: searchable trip library (current, upcoming, completed).
 - `/trips/new`, `/trips/[tripId]/edit`: trip settings.
 - `/trips/[tripId]`: the trip guide. It shows:
@@ -171,7 +180,9 @@ plain React state; there is no form library.
   - the saved-place library
   - destinations
   - the map
-- `/trips/[tripId]/timeline/new`: create a plan.
+- `/trips/[tripId]/timeline/new`: create a plan. `?template=` picks the type;
+  a gap row on the trip page adds `after` and `before` (the items either side),
+  and the form starts at the gap's time with a transfer's two ends filled in.
 - `/trips/[tripId]/timeline/[itemId]`: item details, read-first, with an edit
   mode.
 - `/trips/[tripId]/memories`, `/memories`: trip media. `/memories` opens the
