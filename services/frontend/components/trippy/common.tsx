@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import type { PageAction } from "./ui";
 
 import type { TimelineItem, TimelinePlan } from "../../types";
+import { buildExternalMapUrl } from "./maps/map-data";
 import styles from "./styles.module.css";
 import { Button, LinkButton, PageActionButtons, useBackTarget, usePageChrome } from "./ui";
 
@@ -21,13 +22,47 @@ import { Button, LinkButton, PageActionButtons, useBackTarget, usePageChrome } f
  * against other timeline items — which, since a form change in July, is all of
  * them.
  */
+type MapLinkSource = Pick<TimelineItem | TimelinePlan, "maps_url" | "directions_url">;
+type LocatedSource = MapLinkSource & Partial<Pick<TimelineItem, "latitude" | "longitude" | "location_name" | "address">>;
+
+/**
+ * The first map link any of `sources` has, else a pin on their coordinates.
+ *
+ * An item page opens the plan, and a flight plan keeps its places on its legs,
+ * so the plan had no map link while its departure did: the page said map
+ * actions "appear when details are available" with both airports located.
+ * Pass the most specific source first.
+ */
+export function resolveMapSource(...sources: Array<LocatedSource | null | undefined>): MapLinkSource | null {
+  const present = sources.filter((source): source is LocatedSource => Boolean(source));
+  const linked = present.find((source) => source.maps_url || source.directions_url);
+  if (linked) return { maps_url: linked.maps_url, directions_url: linked.directions_url };
+  for (const source of present) {
+    const latitude = Number(source.latitude);
+    const longitude = Number(source.longitude);
+    if (source.latitude == null || source.longitude == null || !Number.isFinite(latitude) || !Number.isFinite(longitude)) continue;
+    const href = buildExternalMapUrl(process.env.NEXT_PUBLIC_GOOGLE_MAPS_EXTERNAL_URL, {
+      id: "",
+      tripId: "",
+      name: source.location_name ?? "",
+      country: "",
+      address: source.address ?? "",
+      kind: "other",
+      coordinates: [longitude, latitude],
+    });
+    if (href) return { maps_url: href, directions_url: null };
+  }
+  return null;
+}
+
 export function MapAction({
   compact = false,
   source,
 }: {
   compact?: boolean;
-  source: Pick<TimelineItem | TimelinePlan, "maps_url" | "directions_url">;
+  source: MapLinkSource | null;
 }) {
+  if (!source) return null;
   const href = source.maps_url || source.directions_url;
   if (!href) return null;
   const isRoute = Boolean(source.directions_url);

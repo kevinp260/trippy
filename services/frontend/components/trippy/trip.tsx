@@ -36,7 +36,7 @@ import { useAuth } from "../layout/auth-provider";
 import { buildTimelineActionRows } from "../../lib/timeline-action-language";
 import type { TimelineActionRow } from "../../lib/timeline-action-language";
 import { normalizeCoordinate, normalizeCoordinatePair } from "../../lib/coordinates";
-import { zoneAbbreviation } from "../../lib/formatters";
+import { DISPLAY_LOCALE, zoneAbbreviation } from "../../lib/formatters";
 import { SelectInput, type SelectOption } from "../forms/field-controls";
 import { GoogleTripMap } from "./maps/google-trip-map";
 import { GooglePlaceAutocomplete, type GooglePlaceSelection } from "./maps/google-place-autocomplete";
@@ -81,7 +81,7 @@ function EntryModeSwitch<T extends string>({
   );
 }
 
-const dayHeadingFormatter = new Intl.DateTimeFormat("en", {
+const dayHeadingFormatter = new Intl.DateTimeFormat(DISPLAY_LOCALE, {
   weekday: "long",
   month: "short",
   day: "numeric",
@@ -93,7 +93,7 @@ const dateKeyFormatter = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
 });
 
-const guideTimeFormatter = new Intl.DateTimeFormat("en", {
+const guideTimeFormatter = new Intl.DateTimeFormat(DISPLAY_LOCALE, {
   hour: "2-digit",
   minute: "2-digit",
 });
@@ -363,7 +363,7 @@ function travelDuration(departure: TimelineItem, arrival: TimelineItem | undefin
  * this falls back to the viewer's zone, which is the previous behaviour.
  */
 function zonedTimeFormatter(item: TimelineItem) {
-  const formatter = new Intl.DateTimeFormat("en", {
+  const formatter = new Intl.DateTimeFormat(DISPLAY_LOCALE, {
     hour: "numeric",
     minute: "2-digit",
     timeZone: item.timezone || undefined,
@@ -399,9 +399,20 @@ function googleMapsPlaceHref(place: TripPlace) {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }
 
-function gapActionHref(tripId: string, item: TimelineItem) {
+/**
+ * Opens the plan form for a gap, carrying the two items either side of it.
+ *
+ * The form reads the gap's start time and both items' places from them (see
+ * `buildQuickAddPreset`); with only a template it opened blank. `items` is the
+ * list the backend measured the gap over, so the next one is the gap's end.
+ */
+function gapActionHref(tripId: string, item: TimelineItem, items: readonly TimelineItem[]) {
   const template = item.gap_after?.label === "free_time" ? "activity" : "transport";
-  return `/trips/${tripId}/timeline/new?template=${template}`;
+  const params = new URLSearchParams({ template, after: item.id });
+  const index = items.findIndex((candidate) => candidate.id === item.id);
+  const next = index >= 0 ? items[index + 1] : undefined;
+  if (next) params.set("before", next.id);
+  return `/trips/${tripId}/timeline/new?${params.toString()}`;
 }
 
 /**
@@ -1333,7 +1344,7 @@ export function TripPage({ tripId }: { tripId: string }) {
                                     {canEdit ? (
                                       <LinkButton
                                         compact
-                                        href={gapActionHref(tripId, entry.gapSource)}
+                                        href={gapActionHref(tripId, entry.gapSource, overview.items)}
                                         icon={gap.label === "free_time" ? Plus : Route}
                                         title={gap.label === "free_time" ? "Add activity" : "Plan transfer"}
                                         variant="tertiary"
