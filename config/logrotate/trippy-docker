@@ -2,7 +2,7 @@
 # stdout, which Docker's json-file driver keeps in these files.
 #
 # 30 days is stated publicly in the Privacy Policy, section 12. Change the two
-# together or the policy stops being true — see AGENTS.md.
+# together or the policy stops being true — see docs/legal/README.md.
 #
 # Install as /etc/logrotate.d/trippy-docker.
 #

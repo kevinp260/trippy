@@ -137,7 +137,7 @@ if ACCOUNT_JOB_MAX_ATTEMPTS <= 0:
 # identifies one exact wording; a deployment that could set it independently of
 # the text would be recording that somebody agreed to something nobody can
 # produce. It is bumped by hand in the same commit that edits the Markdown in
-# services/frontend/content/legal/, which is what `AGENTS.md` requires.
+# services/frontend/content/legal/, which is what `docs/legal/README.md` requires.
 #
 # `blocking` is the difference between a contract and a notice. Using Trippy is
 # conditional on the Terms, so an unaccepted version stops the app until it is
