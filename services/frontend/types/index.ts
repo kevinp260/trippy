@@ -475,7 +475,18 @@ export interface TripDashboardResponse {
   trip: Trip;
   summary: TripSummary;
   today_items: TimelineItem[];
+  /** The check-in moment of the stay covering `date`, on any night of it. */
   current_lodging: TimelineItem | null;
+  current_lodging_check_out_at: string | null;
+  /** Warnings about items on `date` and the day after only. */
+  alerts: TodayAlerts;
+}
+
+export interface TodayAlerts {
+  start_date: string;
+  end_date: string;
+  missing_information: Array<{ item_id: string; text: string }>;
+  tight_gap_warnings: TripSummary["tight_gap_warnings"];
 }
 
 export interface TripWeatherResponse {

@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { TimelinePlanForm } from "../forms/timeline-plan-form";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
-import { buildQuickAddPreset, QUICK_ADD_TEMPLATES, type QuickAddTemplate } from "../../lib/quick-add-templates";
+import { buildQuickAddPreset, QUICK_ADD_TEMPLATES, type QuickAddGap, type QuickAddTemplate } from "../../lib/quick-add-templates";
 import { buildCanonicalKnownPlaces } from "../../lib/known-places";
 import type { TimelinePlan, TripOverviewResponse, TripPlace } from "../../types";
 import {
@@ -27,12 +27,17 @@ export function TimelineNew({ tripId }: { tripId: string }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedTemplate, setSelectedTemplate] = useState<QuickAddTemplate>("scratch");
+  const [gap, setGap] = useState<QuickAddGap | null>(null);
   const [resetKey, setResetKey] = useState(0);
 
   useEffect(() => {
-    const requestedTemplate = new URLSearchParams(window.location.search).get("template") as QuickAddTemplate | null;
+    const params = new URLSearchParams(window.location.search);
+    const requestedTemplate = params.get("template") as QuickAddTemplate | null;
     if (!QUICK_ADD_TEMPLATES.some((template) => template.value === requestedTemplate)) return;
     setSelectedTemplate(requestedTemplate as QuickAddTemplate);
+    // Set by a gap row on the trip page: the items either side of the gap.
+    const after = params.get("after");
+    if (after) setGap({ afterId: after, beforeId: params.get("before") });
     setResetKey((value) => value + 1);
   }, []);
 
@@ -58,7 +63,20 @@ export function TimelineNew({ tripId }: { tripId: string }) {
     return () => { cancelled = true; };
   }, [authorizedRequest, tripId]);
 
-  const preset = useMemo(() => buildQuickAddPreset(selectedTemplate, overview), [overview, selectedTemplate]);
+  const preset = useMemo(() => buildQuickAddPreset(selectedTemplate, overview, gap), [gap, overview, selectedTemplate]);
+  const gapCopy = useMemo(() => {
+    if (!gap || !overview) return null;
+    const title = (id: string | null) => {
+      const item = id ? overview.items.find((entry) => entry.id === id) : undefined;
+      return item ? item.display_title || item.title : null;
+    };
+    const after = title(gap.afterId);
+    const before = title(gap.beforeId);
+    if (!after) return null;
+    return before
+      ? `Fills the gap after ${after}, before ${before}. Change anything that doesn't fit.`
+      : `Fills the time after ${after}. Change anything that doesn't fit.`;
+  }, [gap, overview]);
   const knownPlaces = useMemo(() => buildCanonicalKnownPlaces(overview?.items ?? []), [overview?.items]);
 
   async function createPlan(payload: Record<string, unknown>) {
@@ -88,6 +106,7 @@ export function TimelineNew({ tripId }: { tripId: string }) {
                     embedded
                     contextHints={preset.contextHints}
                     initialPlacements={preset.initialPlacements}
+                    initialPlaces={preset.initialPlaces}
                     initialValues={preset.initialValues}
                     knownPlaces={knownPlaces}
                     onSubmit={createPlan}
@@ -110,7 +129,7 @@ export function TimelineNew({ tripId }: { tripId: string }) {
               </DetailSection>
               {selectedTemplate !== "scratch" ? (
                 <DetailSection actions={<Badge>{selectedTemplate}</Badge>} eyebrow="Preset" title="Quick add">
-                  <p className={styles.mutedCopy}>The incoming quick-add preset has preselected the item type and any nearby placement hints.</p>
+                  <p className={styles.mutedCopy}>{gapCopy ?? "The incoming quick-add preset has preselected the item type and any nearby placement hints."}</p>
                 </DetailSection>
               ) : null}
             </aside>

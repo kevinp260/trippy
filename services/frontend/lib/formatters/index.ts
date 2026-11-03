@@ -1,11 +1,22 @@
-const dateTimeFormatter = new Intl.DateTimeFormat("en", {
+/**
+ * The locale every date and time on screen is written in: the browser's.
+ *
+ * Formatters used to say "en", which Intl reads as American English, so a
+ * traveller in Madrid saw "09:10 PM" and "Nov 3". Leaving the locale to the
+ * browser gives the clock and date order its owner is used to. Helpers that
+ * parse Intl's output (`zonedInputToUtc`, `utcToZonedInput`) or need a fixed
+ * shape (`YYYY-MM-DD` keys) keep their explicit locale on purpose.
+ */
+export const DISPLAY_LOCALE: string | undefined = undefined;
+
+const dateTimeFormatter = new Intl.DateTimeFormat(DISPLAY_LOCALE, {
   month: "short",
   day: "numeric",
   hour: "numeric",
   minute: "2-digit",
 });
 
-const dateFormatter = new Intl.DateTimeFormat("en", {
+const dateFormatter = new Intl.DateTimeFormat(DISPLAY_LOCALE, {
   month: "short",
   day: "numeric",
   year: "numeric",
