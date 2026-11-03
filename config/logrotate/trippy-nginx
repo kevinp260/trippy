@@ -1,7 +1,7 @@
 # Trippy's nginx access and error logs, which carry IP addresses.
 #
 # 30 days is stated publicly in the Privacy Policy, section 12. Change the two
-# together or the policy stops being true — see AGENTS.md.
+# together or the policy stops being true — see docs/legal/README.md.
 #
 # Scoped to Trippy's own directory, not /var/log/nginx/*.log. That matters on a
 # server hosting more than Trippy. The distribution ships its own config over

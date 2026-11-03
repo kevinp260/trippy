@@ -1,0 +1,204 @@
+# Architecture
+
+How Trippy is built, area by area. Open the section for the area you are
+changing. The reasons behind these choices are in `docs/decisions/`, and
+endpoint details are in `docs/API.md`.
+
+## Request flow
+
+```txt
+Browser ──> host nginx ──> Next.js (frontend) ──> Django API (backend) ──> PostgreSQL
+                                                         │
+                                       workers ──────────┘ (same image, same DB)
+```
+
+- The browser only talks to Next.js.
+  - Sign-in, sign-out, refresh and account routes are Next.js route handlers
+    under `app/api/auth/`.
+  - Every other API call goes through `app/api/proxy/[...path]`
+    (`lib/server/backend-proxy.ts`).
+- Django issues JWTs (15-minute access, 30-day rotating refresh). Next.js keeps
+  them in HttpOnly cookies, so page JavaScript never sees a token. The proxy
+  shares concurrent refreshes so parallel requests don't sign each other out.
+- `middleware.ts` refuses cross-site writes to `/api/*`, using
+  `Sec-Fetch-Site`.
+- Bearer tokens still work directly against Django, for a future native
+  client.
+- Production and staging serve frontend and backend on localhost-bound ports
+  behind host nginx (`config/nginx/`).
+- Dev exposes `localhost:3000`, `localhost:8000` and `localhost:5432`.
+
+## Backend (`services/backend`)
+
+Settings are in `config/settings/{base,dev,staging,prod}.py`. Every value comes
+from env vars; `.env.example` lists them.
+
+| App | Owns |
+|---|---|
+| `accounts` | Registration, login, Google sign-in (django-allauth + simplejwt), email verification, password change/reset, `SessionCutoff`, `LegalAcceptance`, storage plans (`UserPlan`), data export, account deletion and shared-trip transfer |
+| `trips` | `Trip`, owner-scoped `Place`, `TripPlace` (a place's label, category and order within a trip), `TripDestination` (route/globe stops); globe, overview, dashboard, map-data, weather, storage and calendar endpoints |
+| `timeline` | `TimelinePlan` (the booking), `TravelLeg`, `TimelineItem` (the moments shown on the timeline), `TimelineOccurrencePlacement`, `TimelineItemLink`, `ChecklistItem`; ordering, gaps, warnings, Today |
+| `attachments` | `TimelineItemAttachment` (tickets and documents on a plan or item), `MediaAsset` (Memories) and the media processing queue |
+| `sharing` | `TripMembership` (reader/editor), `TripShareLink` (invite links, 24-hour expiry) |
+| `notifications` | `ItemReminder` and the reminder worker; delivery is kvn-notify |
+| `common` | UUID/timestamp base model, error format, permissions, health check, URL root |
+
+Public models use UUID primary keys with `created_at` and `updated_at`.
+Validation errors come back as `{"detail": "Validation failed.", "errors": {...}}`.
+
+### Plans, items and the timeline
+
+- A **plan** is what was booked. Its type is one of flight, train, bus, hotel,
+  event, activity, restaurant, transport, reminder or custom. The type guides
+  labels and suggested fields; it never blocks input. Almost every field is
+  optional.
+- `services/plan_sync.py` turns each plan into the **timeline items** it
+  implies:
+  - departure and arrival for each travel leg
+  - check-in and check-out for a hotel
+  - a single event for everything else
+- `TimelineOccurrencePlacement` lets a user pin a generated moment before or
+  after another item when there are no times to order by.
+- The services in `apps/timeline/services/` each own one job:
+  - `timeline_ordering.py` orders items: be-there-by, then start, then end,
+    then manual order, then creation time. Hotel windows (`hotel_windows.py`)
+    order a stay with no exact time but never count as committed moments.
+  - `gap_calculator.py` labels each gap as `tight` (under 1 h), `manageable`
+    (1 to 3 h), `free_time` (over 3 h) or `overnight`.
+  - `warnings.py` produces missing-detail suggestions. These are hints, never
+    validation errors.
+  - `today.py` builds the Today view.
+  - `transfer_labels.py` names a transfer's two ends.
+
+### Places
+
+- A `Place` belongs to the trip owner, and `TripPlace` attaches it to a trip.
+  `apps/trips/services/places.py`:
+  - reuses a place by provider ID
+  - reuses a custom place only on a high-confidence name/coordinate match
+- Users create places mostly inline while editing a plan, from four sources:
+  - an existing place
+  - Google Places autocomplete
+  - a pasted map link (parsed without a network call by
+    `apps/timeline/services/maps.py`)
+  - manual entry
+
+  Text-only locations stay valid.
+- Destinations are suggested from located endpoints
+  (`destination-candidates`) and are only created when the user confirms.
+- A place's timezone is resolved from its coordinates
+  (`services/timezones.py`).
+
+### Memories and attachments
+
+- Files are private.
+  - They are served only through authenticated download endpoints, with
+    permission checks against the trip.
+  - They are stored on the local media volume, or in a private S3-compatible
+    bucket when `USE_S3_STORAGE=true`. See
+    `docs/operations/security-and-storage.md`.
+- A `MediaAsset` belongs to a trip.
+  - It can be tagged with one of the trip's places.
+  - It records who uploaded it.
+- Photos are queued, then processed by `media_worker`. The worker:
+  - fixes EXIF orientation
+  - resizes to `MEDIA_IMAGE_MAX_DIMENSION`
+  - encodes to WebP
+- Processing states are pending, processing, ready and failed.
+- Storage is limited per trip and per account by the plan in
+  `settings.STORAGE_PLANS`, with optional per-user and per-trip overrides.
+
+### Sharing and permissions
+
+- The owner manages everything.
+- Editors can change trip content. Readers can only read.
+- Joining is by an invite link that sets the role and expires after 24 hours.
+- Attachments and media need the same access as their trip.
+
+### Reminders
+
+- A user sets an `ItemReminder` on a timeline item.
+- `reminder_worker` (`send_due_reminders`) hands due reminders to kvn-notify as
+  the `trip.item_reminder` type, push only.
+- `notify_worker` delivers them.
+- Device subscription, the VAPID key and test pushes are kvn-notify's own
+  routes under `/api/v1/notify/`.
+
+### Accounts and legal
+
+- Terms acceptance is a blocking gate and the Privacy Policy is a notice. Both
+  are versioned in `settings.LEGAL_DOCUMENTS`.
+- Account deletion is scheduled, runs in `account_worker`, and can be
+  cancelled until it runs. Exports run in the same worker.
+- The full rules are in `docs/legal/README.md`.
+
+### Weather
+
+- `apps/trips/services/weather.py` calls Open-Meteo from the backend.
+- Results are cached for `WEATHER_CACHE_SECONDS` and never stored.
+- No location or a provider error returns an explicit state, never made-up
+  conditions.
+
+## Frontend (`services/frontend`)
+
+Next.js 15 App Router, TypeScript, react-aria-components and Lucide. Forms use
+plain React state; there is no form library.
+
+| Path | Holds |
+|---|---|
+| `app/` | Routes (below), `api/auth/*` and `api/proxy/*` route handlers, `globals.css` |
+| `components/trippy/` | Page components (`trip.tsx`, `memories.tsx`, `today.tsx`, `trips.tsx`, `profile-*.tsx`, …) and the shared UI kit (`ui.tsx` with `ui.module.css`; page styles in `styles.module.css`) |
+| `components/trippy/maps/` | MapLibre globe and Google trip map adapters, each loaded on demand |
+| `components/forms/` | Trip form, plan form, place dialog, place endpoint field, timezone field |
+| `components/upload/` | Background upload queue for Memories |
+| `lib/` | API client (`api/client.ts`), server-side proxy and cookies (`server/`), formatters, timezones, push (`push.ts` via kvn-notify-web) |
+| `content/legal/` | Privacy Policy and Terms, rendered at `/privacy` and `/terms` |
+| `public/sw.js` | Service worker: caching and push display |
+
+### Routes
+
+- `/`: sign-in/register landing. Signed-in users go to `/globe`.
+- `/login`, `/register`, `/auth/forgot-password`, `/auth/reset-password/[key]`,
+  `/auth/verify-email/[key]`, `/verify-email-required`: account entry.
+- `/globe`: authenticated home. A globe of all trips, with trip, destination
+  and memory counts.
+- `/dashboard`: redirects to `/globe`.
+- `/today`: the current or next trip day, with weather.
+- `/trips`: searchable trip library (current, upcoming, completed).
+- `/trips/new`, `/trips/[tripId]/edit`: trip settings.
+- `/trips/[tripId]`: the trip guide. It shows:
+  - the timeline grouped by day, with gaps and a "now" marker
+  - the saved-place library
+  - destinations
+  - the map
+- `/trips/[tripId]/timeline/new`: create a plan.
+- `/trips/[tripId]/timeline/[itemId]`: item details, read-first, with an edit
+  mode.
+- `/trips/[tripId]/memories`, `/memories`: trip media. `/memories` opens the
+  current trip.
+- `/trips/[tripId]/print`: printable itinerary.
+- `/trips/[tripId]/sharing`: invite links and members (owner).
+- `/share/[token]`: accept an invite.
+- `/profile` and `/profile/{details,password,notifications,data}`: account,
+  reminders, export and deletion.
+- `/privacy`, `/terms`: public, no sign-in.
+- `/design-system`: component catalog, development only.
+
+### Navigation and layout
+
+- Desktop and tablet use a sidebar, which becomes a drawer below 860px.
+- Phones (≤640px) use a floating bottom tab bar.
+- The details are in `docs/DESIGN.md`.
+
+## Deployment
+
+- One Compose file per environment (`compose.{dev,staging,prod}.yml`).
+- Services:
+  - `db`, `backend`, `frontend`
+  - workers: `media_worker`, `reminder_worker`, `notify_worker`,
+    `account_worker`
+  - `db_backup` (staging and prod)
+  - `mailpit` (dev)
+- `make help` lists the commands.
+- Details, including networks, ports, nginx, backups and retention, are in
+  `docs/operations/`.
