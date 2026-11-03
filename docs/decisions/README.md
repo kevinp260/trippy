@@ -1,0 +1,45 @@
+# Decisions
+
+One file per decision, numbered. A record that changes an earlier one
+supersedes it: add a new record and mark the old one `Superseded by NNNN`. Do
+not rewrite the old record. Under **Alternatives**, write "Not recorded"
+rather than inventing options nobody weighed.
+
+Records 0002–0014 were backfilled on 2026-11-03 from the archived
+implementation log, the docs and the commits. Their dates are when the
+decision was made.
+
+| # | Decision | Date |
+|---|---|---|
+| 0001 | [Decisions live in the repo](0001-decisions-live-in-the-repo.md) | 2026-11-03 |
+| 0002 | [Next.js holds the tokens; Django serves only the API](0002-nextjs-holds-the-tokens.md) | 2026-07-16 |
+| 0003 | [Globe is home; one route tree](0003-globe-home-no-versioned-routes.md) | 2026-07-21 |
+| 0004 | [Places belong to the trip owner; the timeline is where they are made](0004-places-belong-to-the-owner-timeline-first.md) | 2026-07-20 |
+| 0005 | [Merge custom places only when certain](0005-merge-custom-places-only-when-certain.md) | 2026-07-17 |
+| 0006 | [Map providers stay separate and optional](0006-map-providers-stay-separate.md) | 2026-07-16 |
+| 0007 | [Weather comes through the backend and is never stored](0007-weather-through-the-backend.md) | 2026-07-16 |
+| 0008 | [Media is private and belongs to the trip](0008-media-is-private-and-belongs-to-the-trip.md) | 2026-07-16 |
+| 0009 | [Reminders are delivered through kvn-notify](0009-reminders-through-kvn-notify.md) | 2026-10-19 |
+| 0010 | [A password change keeps other sessions unless asked](0010-password-change-keeps-sessions.md) | 2026-10-19 |
+| 0011 | [Account deletion hands shared trips to an editor](0011-account-deletion-hands-on-shared-trips.md) | 2026-09-07 |
+| 0012 | [The Terms block; the Privacy Policy informs](0012-terms-block-privacy-informs.md) | 2026-09-07 |
+| 0013 | [Retention periods are enforced by config in this repo](0013-retention-is-enforced-by-config.md) | 2026-09-08 |
+| 0014 | [A native mobile app is deferred](0014-native-mobile-app-deferred.md) | 2026-08-31 |
+| 0015 | [Pull requests go into main](0015-prs-go-into-main.md) | 2026-11-03 |
+
+## Template
+
+```md
+# NNNN — Title
+
+- **Status:** Accepted | Superseded by NNNN
+- **Date:** YYYY-MM-DD
+
+## Context
+
+## Decision
+
+## Alternatives
+
+## Consequences
+```
