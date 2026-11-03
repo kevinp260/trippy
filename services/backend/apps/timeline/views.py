@@ -23,6 +23,7 @@ from .services.today import build_today_queryset, resolve_display_timezone
 from .services.transfer_labels import (
     ENDPOINT_PREFETCH,
     ENDPOINT_RELATIONS,
+    PLAN_LEG_LOADING,
     endpoint_loading,
 )
 
@@ -54,6 +55,7 @@ class TimelineItemViewSet(viewsets.GenericViewSet):
                 "plan__placements__anchor_item",
                 *ENDPOINT_PREFETCH,
                 *endpoint_loading("plan__"),
+                *(f"plan__{name}" for name in PLAN_LEG_LOADING),
             )
         )
 
@@ -118,7 +120,7 @@ class TimelinePlanViewSet(viewsets.ModelViewSet):
             )
             .select_related("trip", *ENDPOINT_RELATIONS)
             .prefetch_related(
-                "legs",
+                *PLAN_LEG_LOADING,
                 "placements__anchor_item",
                 "links",
                 "attachments",
@@ -126,6 +128,7 @@ class TimelinePlanViewSet(viewsets.ModelViewSet):
                 "timeline_items__attachments",
                 "timeline_items__checklist_items",
                 "timeline_items__plan__placements__anchor_item",
+                *(f"timeline_items__plan__{name}" for name in PLAN_LEG_LOADING),
                 *ENDPOINT_PREFETCH,
                 *endpoint_loading("timeline_items__"),
             )
@@ -160,7 +163,7 @@ class TripTimelinePlanListCreateView(generics.ListCreateAPIView):
             )
             .select_related("trip", *ENDPOINT_RELATIONS)
             .prefetch_related(
-                "legs",
+                *PLAN_LEG_LOADING,
                 "placements__anchor_item",
                 "links",
                 "attachments",
@@ -168,6 +171,7 @@ class TripTimelinePlanListCreateView(generics.ListCreateAPIView):
                 "timeline_items__attachments",
                 "timeline_items__checklist_items",
                 "timeline_items__plan__placements__anchor_item",
+                *(f"timeline_items__plan__{name}" for name in PLAN_LEG_LOADING),
                 *ENDPOINT_PREFETCH,
                 *endpoint_loading("timeline_items__"),
             )

@@ -1,7 +1,7 @@
-import { formatDateTime } from "./formatters";
+import { DISPLAY_LOCALE, formatDateTime } from "./formatters";
 import type { TimelineItem } from "../types";
 
-const timelineTimeFormatter = new Intl.DateTimeFormat("en", {
+const timelineTimeFormatter = new Intl.DateTimeFormat(DISPLAY_LOCALE, {
   hour: "numeric",
   minute: "2-digit",
 });

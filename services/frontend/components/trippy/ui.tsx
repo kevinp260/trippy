@@ -3,7 +3,6 @@
 import {
   ArrowLeft,
   ArrowRight,
-  Bell,
   CalendarDays,
   Camera,
   Check,
@@ -960,7 +959,8 @@ export function Shell({
           <header className={styles.topbar}>
             <PrivateSearch />
             <div className={styles.topActions}>
-              <IconButton label="Notifications" icon={Bell} />
+              {/* No notifications bell until there is a reminders list for it to
+                  open (UX 11). A button that does nothing reads as broken. */}
               <ProfileMenu initials={initials} name={displayName} />
             </div>
           </header>

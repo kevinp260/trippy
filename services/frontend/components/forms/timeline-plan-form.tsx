@@ -7,6 +7,7 @@ import { formatDateTime, formatDateTimeInput, parseDateTimeInput, utcToZonedInpu
 import type {
   TimelinePlanFormContextHints,
   TimelinePlanFormInitialPlacements,
+  TimelinePlanFormInitialPlaces,
   TimelinePlanFormInitialValues,
 } from "../../lib/quick-add-templates";
 import { buildPrimaryTimelineAction } from "../../lib/timeline-action-language";
@@ -43,6 +44,7 @@ import {
 } from "./field-controls";
 import { TimezoneField } from "./timezone-field";
 import {
+  draftFromTripPlace,
   emptyEndpointDraft,
   endpointReference,
   PlaceEndpointField,
@@ -190,7 +192,10 @@ function planToValues(
     manual_order: plan ? String(plan.manual_order) : "",
     origin_item_id: plan?.origin_item ?? "",
     destination_item_id: plan?.destination_item ?? "",
-    ...initialValues,
+    // Only the presets actually given: an undefined would blank a default.
+    ...Object.fromEntries(
+      Object.entries(initialValues ?? {}).filter(([, value]) => value !== undefined),
+    ),
   };
 }
 
@@ -833,6 +838,38 @@ function BeThereDateTimeField({
   );
 }
 
+/**
+ * A transfer end as the form starts it.
+ *
+ * An existing plan keeps what it saved. A new one can be handed a saved place
+ * (filling a gap between two items passes the places at both ends) or, failing
+ * that, a typed name, so the From/To fields show what will be submitted rather
+ * than sitting empty while a hidden name goes along with the save.
+ */
+function initialEndpointDraft(
+  plan: TimelinePlan | null | undefined,
+  side: "origin" | "destination",
+  initialPlaces: TimelinePlanFormInitialPlaces | undefined,
+  initialValues: TimelinePlanFormInitialValues | undefined,
+  tripPlaces: TripPlace[],
+) {
+  if (plan) {
+    const placeId = side === "origin" ? plan.origin_place : plan.destination_place;
+    return emptyEndpointDraft({
+      placeId: placeId ?? "",
+      saveAsPlace: Boolean(placeId),
+      name: (side === "origin" ? plan.origin_name : plan.destination_name) ?? "",
+      mapsUrl: plan.maps_url ?? "",
+    });
+  }
+  const presetId = initialPlaces?.[side];
+  const match = presetId ? tripPlaces.find((entry) => entry.place.id === presetId) : undefined;
+  if (match) return draftFromTripPlace(match);
+  return emptyEndpointDraft({
+    name: (side === "origin" ? initialValues?.origin_name : initialValues?.destination_name) ?? "",
+  });
+}
+
 export function TimelinePlanForm({
   plan,
   tripId,
@@ -841,6 +878,7 @@ export function TimelinePlanForm({
   footerAction,
   initialValues,
   initialPlacements,
+  initialPlaces,
   contextHints,
   resetKey,
   tripPlaces = [],
@@ -856,6 +894,7 @@ export function TimelinePlanForm({
   footerAction?: React.ReactNode;
   initialValues?: TimelinePlanFormInitialValues;
   initialPlacements?: TimelinePlanFormInitialPlacements;
+  initialPlaces?: TimelinePlanFormInitialPlaces;
   contextHints?: TimelinePlanFormContextHints;
   resetKey?: string | number;
   knownPlaces?: unknown;
@@ -895,20 +934,10 @@ export function TimelinePlanForm({
     }),
   );
   const [originPlace, setOriginPlace] = useState<EndpointPlaceDraft>(() =>
-    emptyEndpointDraft({
-      placeId: plan?.origin_place ?? "",
-      saveAsPlace: Boolean(plan?.origin_place),
-      name: plan?.origin_name ?? "",
-      mapsUrl: plan?.maps_url ?? "",
-    }),
+    initialEndpointDraft(plan, "origin", initialPlaces, initialValues, tripPlaces),
   );
   const [destinationPlace, setDestinationPlace] = useState<EndpointPlaceDraft>(() =>
-    emptyEndpointDraft({
-      placeId: plan?.destination_place ?? "",
-      saveAsPlace: Boolean(plan?.destination_place),
-      name: plan?.destination_name ?? "",
-      mapsUrl: plan?.maps_url ?? "",
-    }),
+    initialEndpointDraft(plan, "destination", initialPlaces, initialValues, tripPlaces),
   );
   const [placementValues, setPlacementValues] = useState<Record<string, PlacementValues>>(() =>
     initialPlacementValues(plan, initialPlacements),
@@ -979,22 +1008,14 @@ export function TimelinePlanForm({
       address: plan?.address ?? "",
       mapsUrl: plan?.maps_url ?? "",
     }));
-    setOriginPlace(emptyEndpointDraft({
-      placeId: plan?.origin_place ?? "",
-      saveAsPlace: Boolean(plan?.origin_place),
-      name: plan?.origin_name ?? "",
-      mapsUrl: plan?.maps_url ?? "",
-    }));
-    setDestinationPlace(emptyEndpointDraft({
-      placeId: plan?.destination_place ?? "",
-      saveAsPlace: Boolean(plan?.destination_place),
-      name: plan?.destination_name ?? "",
-      mapsUrl: plan?.maps_url ?? "",
-    }));
+    setOriginPlace(initialEndpointDraft(plan, "origin", initialPlaces, initialValues, tripPlaces));
+    setDestinationPlace(initialEndpointDraft(plan, "destination", initialPlaces, initialValues, tripPlaces));
     setPlacementValues(initialPlacementValues(plan, initialPlacements));
     setTimezoneInherited(Boolean(!plan?.timezone && tripTimezone));
     setDirty(false);
-  }, [initialPlacements, initialValues, plan, resetKey, tripTimezone]);
+    // tripPlaces is left out on purpose: it defaults to a fresh [] each render,
+    // and a refetched place list must not wipe what someone is typing.
+  }, [initialPlacements, initialPlaces, initialValues, plan, resetKey, tripTimezone]);
 
   useEffect(() => {
     onDirtyChange?.(dirty);

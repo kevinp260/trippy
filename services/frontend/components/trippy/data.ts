@@ -7,20 +7,21 @@ import type {
   TripPlace,
   TripPlaceCategory,
 } from "../../types";
+import { DISPLAY_LOCALE } from "../../lib/formatters";
 import type { MapDestination, MapTrip } from "./maps/map-data";
 
-const dateFormatter = new Intl.DateTimeFormat("en", {
+const dateFormatter = new Intl.DateTimeFormat(DISPLAY_LOCALE, {
   day: "numeric",
   month: "short",
   year: "numeric",
 });
 
-const timeFormatter = new Intl.DateTimeFormat("en", {
+const timeFormatter = new Intl.DateTimeFormat(DISPLAY_LOCALE, {
   hour: "2-digit",
   minute: "2-digit",
 });
 
-const shortDateFormatter = new Intl.DateTimeFormat("en", {
+const shortDateFormatter = new Intl.DateTimeFormat(DISPLAY_LOCALE, {
   day: "numeric",
   month: "short",
 });
@@ -33,12 +34,46 @@ function coordinate(longitude: string | null, latitude: string | null) {
   return parsed;
 }
 
-export function tripStatus(trip: Trip) {
-  const today = new Date().toISOString().slice(0, 10);
+/**
+ * Today's calendar date where the reader is, as `YYYY-MM-DD`.
+ *
+ * Not `toISOString()`, which answers in UTC: in Tirana between midnight and
+ * 01:00 that is still yesterday, so a trip starting today read as Upcoming.
+ */
+export function localDateKey(date: Date = new Date()) {
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("-");
+}
+
+/** Whole days from today (local) to a `YYYY-MM-DD` date; negative if past. */
+export function daysUntil(dateKey: string, today: string = localDateKey()) {
+  // Noon on both sides keeps a daylight-saving change from rounding a day away.
+  const target = new Date(`${dateKey}T12:00:00`).getTime();
+  const start = new Date(`${today}T12:00:00`).getTime();
+  return Math.round((target - start) / 86_400_000);
+}
+
+export function tripStatus(trip: Trip, today: string = localDateKey()) {
   if (!trip.start_date && !trip.end_date) return "Draft";
   if (trip.start_date && trip.start_date > today) return "Upcoming";
   if (trip.end_date && trip.end_date < today) return "Completed";
+  // A trip with only a start date is a day, not an open-ended stay: without
+  // this it stayed Current forever after it started.
+  if (!trip.end_date && trip.start_date && trip.start_date < today) return "Completed";
   return "Current";
+}
+
+/** A `YYYY-MM-DD` date as a readable day, e.g. "Tuesday 3 November". */
+export function formatDayHeading(dateKey: string, options: { year?: boolean } = {}) {
+  return new Intl.DateTimeFormat(DISPLAY_LOCALE, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    ...(options.year ? { year: "numeric" } : {}),
+  }).format(new Date(`${dateKey}T12:00:00`));
 }
 
 /**
