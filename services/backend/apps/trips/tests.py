@@ -900,3 +900,124 @@ def test_trip_weather_without_coordinates_is_explicitly_unavailable():
     assert response.status_code == 200
     assert response.json()["status"] == "unavailable"
     assert response.json()["reason"] == "no_location"
+
+
+def _create_plan(client, trip, payload):
+    response = client.post(f"/api/v1/trips/{trip.id}/plans/", payload, format="json")
+    assert response.status_code == 201, response.content
+    return response.json()
+
+
+def _dashboard(client, trip, day):
+    response = client.get(
+        f"/api/v1/trips/{trip.id}/dashboard/?date={day}&timezone=Europe/Madrid"
+    )
+    assert response.status_code == 200, response.content
+    return response.json()
+
+
+@pytest.mark.django_db
+def test_dashboard_lodging_covers_every_night_of_a_stay():
+    user = User.objects.create_user(username="mid-stay", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Valencia", timezone="Europe/Madrid")
+    client = auth_client(user)
+    _create_plan(client, trip, {
+        "type": "hotel",
+        "location_name": "Hotel Caro",
+        "address": "Carrer de l'Almirall 14",
+        "start_at": "2026-10-31T15:00:00+01:00",
+        "end_at": "2026-11-04T11:00:00+01:00",
+    })
+
+    for day in ("2026-10-31", "2026-11-02", "2026-11-04"):
+        lodging = _dashboard(client, trip, day)
+        assert lodging["current_lodging"]["location_name"] == "Hotel Caro", day
+        assert lodging["current_lodging"]["occurrence_kind"] == "check_in"
+        assert lodging["current_lodging_check_out_at"] == "2026-11-04T10:00:00Z"
+
+    after = _dashboard(client, trip, "2026-11-05")
+    assert after["current_lodging"] is None
+    assert after["current_lodging_check_out_at"] is None
+
+
+@pytest.mark.django_db
+def test_dashboard_lodging_prefers_the_stay_checked_into_on_a_changeover_day():
+    user = User.objects.create_user(username="changeover", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Spain", timezone="Europe/Madrid")
+    client = auth_client(user)
+    _create_plan(client, trip, {
+        "type": "hotel",
+        "location_name": "Valencia hotel",
+        "start_at": "2026-10-31T15:00:00+01:00",
+        "end_at": "2026-11-04T11:00:00+01:00",
+    })
+    _create_plan(client, trip, {
+        "type": "hotel",
+        "location_name": "Madrid hotel",
+        "start_at": "2026-11-04T15:00:00+01:00",
+        "end_at": "2026-11-06T11:00:00+01:00",
+    })
+
+    assert _dashboard(client, trip, "2026-11-04")["current_lodging"]["location_name"] == "Madrid hotel"
+    assert _dashboard(client, trip, "2026-11-03")["current_lodging"]["location_name"] == "Valencia hotel"
+
+
+@pytest.mark.django_db
+def test_dashboard_lodging_without_check_out_counts_on_check_in_day_only():
+    user = User.objects.create_user(username="open-stay", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Open", timezone="Europe/Madrid")
+    client = auth_client(user)
+    _create_plan(client, trip, {
+        "type": "hotel",
+        "location_name": "Somewhere",
+        "start_at": "2026-11-01T15:00:00+01:00",
+    })
+
+    assert _dashboard(client, trip, "2026-11-01")["current_lodging"]["location_name"] == "Somewhere"
+    assert _dashboard(client, trip, "2026-11-02")["current_lodging"] is None
+
+
+@pytest.mark.django_db
+def test_dashboard_alerts_cover_today_and_tomorrow_only():
+    user = User.objects.create_user(username="alerts", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Alerts", timezone="Europe/Madrid")
+    client = auth_client(user)
+    # Today: a 30-minute gap between two located items, and one without a place.
+    _create_plan(client, trip, {
+        "type": "activity", "location_name": "Museum",
+        "start_at": "2026-11-03T10:00:00+01:00", "end_at": "2026-11-03T13:00:00+01:00",
+    })
+    _create_plan(client, trip, {
+        "type": "restaurant", "location_name": "Lunch spot",
+        "start_at": "2026-11-03T13:30:00+01:00", "end_at": "2026-11-03T15:00:00+01:00",
+    })
+    _create_plan(client, trip, {
+        "type": "event", "title_override": "Show tonight",
+        "start_at": "2026-11-03T21:00:00+01:00",
+    })
+    # Tomorrow: missing a place. The day after: missing a place too.
+    _create_plan(client, trip, {
+        "type": "event", "title_override": "Tomorrow tour",
+        "start_at": "2026-11-04T10:00:00+01:00",
+    })
+    _create_plan(client, trip, {
+        "type": "restaurant", "title_override": "Last dinner",
+        "start_at": "2026-11-05T20:30:00+01:00",
+    })
+    # Undated, so it belongs to no day at all.
+    _create_plan(client, trip, {"type": "activity", "title_override": "Some day"})
+
+    data = _dashboard(client, trip, "2026-11-03")
+    alerts = data["alerts"]
+
+    assert alerts["start_date"] == "2026-11-03"
+    assert alerts["end_date"] == "2026-11-04"
+    assert [warning["text"] for warning in alerts["missing_information"]] == [
+        "Show tonight is missing a location.",
+        "Tomorrow tour is missing a location.",
+    ]
+    assert all(warning["item_id"] for warning in alerts["missing_information"])
+    assert [warning["minutes"] for warning in alerts["tight_gap_warnings"]] == [30]
+    # The trip-wide summary is unchanged and still lists everything.
+    assert any("Last dinner" in text for text in data["summary"]["missing_information"])
+    assert any("Some day" in text for text in data["summary"]["missing_information"])

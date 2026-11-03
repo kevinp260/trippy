@@ -18,23 +18,16 @@ def item_has_location_context(item) -> bool:
     return bool(item.place_id or item.location_name or item.address)
 
 
-def build_trip_summary(trip, items):
-    now = timezone.now()
-    next_item = None
+def collect_item_warnings(ordered_items):
+    """Missing details and tight gaps, each tied to the items it is about.
+
+    Kept per item so a reader can narrow them to a window, as Today does; the
+    trip summary flattens the missing details back into plain sentences.
+    """
     tight_gap_warnings = []
     missing_information = []
-    counts_by_type = Counter()
-    status_counts = Counter()
 
-    ordered_items = list(items)
     for index, item in enumerate(ordered_items):
-        counts_by_type[item.type] += 1
-        status_counts[item.status] += 1
-
-        anchor = item.be_there_at or item.start_at or item.end_at
-        if next_item is None and anchor and anchor >= now:
-            next_item = item
-
         if (
             not item.start_at
             and not item.be_there_at
@@ -42,10 +35,12 @@ def build_trip_summary(trip, items):
             and not hotel_fallback_anchor(item)
         ):
             missing_information.append(
-                f"{item.title} has no date or time yet."
+                {"item_id": str(item.id), "text": f"{item.title} has no date or time yet."}
             )
         if not item_has_location_context(item):
-            missing_information.append(f"{item.title} is missing a location.")
+            missing_information.append(
+                {"item_id": str(item.id), "text": f"{item.title} is missing a location."}
+            )
 
         if index < len(ordered_items) - 1:
             current_end = item_current_anchor(item)
@@ -73,6 +68,27 @@ def build_trip_summary(trip, items):
                             "text": f"{minutes}m gap between {item.title} and {ordered_items[index + 1].title}.",
                         }
                     )
+
+    return missing_information, tight_gap_warnings
+
+
+def build_trip_summary(trip, items):
+    now = timezone.now()
+    next_item = None
+    counts_by_type = Counter()
+    status_counts = Counter()
+
+    ordered_items = list(items)
+    for item in ordered_items:
+        counts_by_type[item.type] += 1
+        status_counts[item.status] += 1
+
+        anchor = item.be_there_at or item.start_at or item.end_at
+        if next_item is None and anchor and anchor >= now:
+            next_item = item
+
+    missing, tight_gap_warnings = collect_item_warnings(ordered_items)
+    missing_information = [warning["text"] for warning in missing]
 
     summary = {
         "trip": {
