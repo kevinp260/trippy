@@ -51,24 +51,141 @@ The authenticated home is **Globe** at `/globe`. The route list lives in
 
 ## Core Tokens
 
-Use semantic roles rather than page-local raw colors.
+Use semantic roles rather than page-local raw colors. The tokens are defined on
+`.root` in `components/trippy/ui.module.css` and mirrored on `:root` in
+`app/globals.css`; keep the two lists in step.
 
 ```txt
-Background:        #f7f9fc
-Surface:           #ffffff
-Surface Subtle:    #f1f5f9
-Surface Strong:    #e6eef5
-Text:              #15294b
-Muted Text:        #66758e
-Border:            #dbe3ed
-Primary:           #0788b7
-Primary Active:    #086f9c
-Primary Soft:      #e6f5fa
-Info:              #1678d2
-Success:           #1b907b
-Warning:           #d97820
-Danger:            #b94747
+                   Light      Dark
+Background:        #f7f9fc    #0d1626
+Surface:           #ffffff    #142035
+Surface Subtle:    #f1f5f9    #1a2840
+Surface Strong:    #e6eef5    #22324d
+Text:              #15294b    #e5ecf6
+Muted Text:        #66758e    #94a3b8
+Muted Strong:      #626f87    #a7b4c8
+Border:            #dbe3ed    #2a3a54
+Primary:           #0788b7    #3db4e2
+Primary Active:    #086f9c    #74cdef
+Primary Soft:      #e6f5fa    #0f3348
+On Primary:        #ffffff    #062130
+Info:              #1678d2    #6aaff3
+Success:           #1b907b    #45c7a8
+Warning:           #d97820    #f0a24f
+Danger:            #b94747    #f08585
 ```
+
+Each status colour has a `-soft` fill and, for small text on that fill, a
+`-text` value (`--trippy-info-text`, `--trippy-success-text`,
+`--trippy-warning-text`, `--trippy-danger-text`). The base colours measure
+2.9–4.4:1 on their soft fill, under the 4.5:1 small text needs, so badges and
+cue chips use the `-text` value. Icons and fills keep the base colour.
+
+Text on a primary fill uses `--trippy-on-primary`, not `white`.
+
+### Dark palette
+
+Every token above has a dark value, defined on `.themeDark` in
+`ui.module.css`. Nothing in the app turns it on yet: it exists so the cues are
+designed for both grounds, and `/design-system` previews it on a panel.
+Before the app can switch to dark, the rules that still hard-code `white` or an
+`rgba(...)` over the light ground need tokens (the next-action card's
+secondary buttons, map markers, the timeline rail and dots, among others).
+
+## Cues
+
+Trippy guides with visual cues: colour, small icons and short words that say
+what kind of thing an item is, where it sits in time, and whether anything
+needs doing. The vocabulary is fixed here and built once in
+`components/trippy/cues.tsx`; pages use those components rather than
+colouring things themselves. `/design-system` shows every cue in light and
+dark. See `docs/decisions/0019-visual-cues-fixed-vocabulary.md`.
+
+### Item type
+
+One tint per kind of thing, used on the icon tile only (`TravelIcon`,
+`PlaceIcon`). The tints are `--trippy-tint-*` tokens, each clearing 3:1 on its
+tile.
+
+```txt
+Flight, airport          blue
+Train, station           orange
+Bus                      green
+Transfer, city           teal
+Stay, hotel              violet
+Meal, restaurant         coral
+Event, activity, venue   pink
+Reminder                 orange
+Custom, other            slate
+```
+
+A tint never colours text, a border or a background outside the tile, so it
+cannot be read as a status. Train and reminder share orange, a known overlap
+to settle when the add form is reworked (UX 4).
+
+### Time
+
+- **Past** (`timeCueClass("past")`): text in muted, the icon tile
+  desaturated. Never faded with opacity on the whole row, which takes text
+  under AA. Screen readers get "Earlier".
+- **Now**: a 3px primary bar on the leading edge and a filled "Now" tag.
+- **Next**: the same bar on a primary-soft row, and an outlined "Next" tag.
+  Only one row in a list is now or next.
+- **Later**: plain.
+- **Countdown** (`CountdownChip`): "in 25 min", "in 3h 20m", "tomorrow",
+  "in 12 days". Neutral; primary inside the last hour. It never turns warning,
+  because the app does not know if you are late. Once the moment passes the
+  chip disappears rather than counting up.
+
+### Gaps
+
+`GapCue`, between two items:
+
+- **Free time**: a quiet dashed line, "Free time 3h 20m".
+- **Overnight**: a quiet solid line and a moon, "Overnight". No duration.
+- **Tight** (under 1 h): a solid warning line, a warning icon, "Tight 30m".
+- **Overlap**: a solid danger line, "Overlaps by 15m".
+
+Only tight and overlap are coloured: they are the gaps to act on.
+
+### Booking state
+
+`BookingStatus` and `PaymentStatus`, each an icon and a word:
+
+```txt
+Planned     dashed circle   neutral
+Booked      check circle    success
+Done        double check    neutral
+Cancelled   ban             danger
+
+Unpaid      wallet          warning
+Part paid   wallet          warning
+Paid        wallet          success
+Unknown     (nothing shown)
+```
+
+Payment "unknown" shows nothing: most plans never say, and a chip for it is
+noise.
+
+### Missing details
+
+`MissingHint` names what is missing, one hint each: "No time", "No date",
+"No place", "No address", "No ticket", "No reference", "No check-out". A hint
+is not an error: it is outlined with a dashed border and has no fill. Never
+show a bare count ("3 missing") where the details can be named; a summary
+that has to count links to where they are named.
+
+### Restraint
+
+- Semantic tokens only. No raw hex or rgba colour in a component; a new
+  colour is a new token, added here first.
+- Colour is never the only signal. Every cue has a word or an icon too.
+- At most one accent per card. When a card has several states, the most urgent
+  keeps its colour and the others render `quiet` (icon and word, neutral).
+  Order: danger, warning, now/next (primary), success, info.
+- Type tints are not accents: they stay on the icon tile.
+- No new colours outside the token set, and no cue invented on a page. A
+  state this section does not cover is added here, then to `cues.tsx`.
 
 ## Typography
 

@@ -154,7 +154,7 @@ plain React state; there is no form library.
 | Path | Holds |
 |---|---|
 | `app/` | Routes (below), `api/auth/*` and `api/proxy/*` route handlers, `globals.css` |
-| `components/trippy/` | Page components (`trip.tsx`, `memories.tsx`, `today.tsx`, `trips.tsx`, `profile-*.tsx`, …) and the shared UI kit (`ui.tsx` with `ui.module.css`; page styles in `styles.module.css`) |
+| `components/trippy/` | Page components (`trip.tsx`, `memories.tsx`, `today.tsx`, `trips.tsx`, `profile-*.tsx`, …), the shared UI kit (`ui.tsx` with `ui.module.css`, which holds the colour tokens and the `.themeDark` palette; page styles in `styles.module.css`) and the visual cues (`cues.tsx`, see `docs/DESIGN.md` "Cues") |
 | `components/trippy/maps/` | MapLibre globe and Google trip map adapters, each loaded on demand |
 | `components/forms/` | Trip form, plan form, place dialog, place endpoint field, timezone field |
 | `components/upload/` | Background upload queue for Memories |
@@ -193,7 +193,8 @@ plain React state; there is no form library.
 - `/profile` and `/profile/{details,password,notifications,data}`: account,
   reminders, export and deletion.
 - `/privacy`, `/terms`: public, no sign-in.
-- `/design-system`: component catalog, development only.
+- `/design-system`: component catalog, development only. Its Cues section
+  shows every cue on the light and the dark palette.
 
 ### Navigation and layout
 
