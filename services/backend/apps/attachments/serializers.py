@@ -7,6 +7,7 @@ from apps.accounts.storage import quota_state
 from apps.trips.models import Place, TripPlace
 
 from .images import verify_uploaded_image
+from .location import strip_location
 from .models import MediaAsset, TimelineItemAttachment
 
 
@@ -296,6 +297,10 @@ class MediaAssetSerializer(serializers.ModelSerializer):
         upload = validated_data.pop("file")
         source_filename = validated_data.pop("source_filename", "")
         metadata = getattr(self, "_media_metadata", {})
+        # Before anything is stored: a phone writes where a photo was taken
+        # into the file, and an Original is stored as picked. Blanked in place,
+        # so the size the quota checked is still the size stored.
+        strip_location(upload.file)
         original_filename = safe_upload_basename(source_filename or upload.name)
         media_type = metadata.get("media_type")
         user = getattr(self.context.get("request"), "user", None)

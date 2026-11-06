@@ -40,6 +40,8 @@ export type QueuedUpload = {
   compression: CompressionId;
   title: string;
   place: string;
+  /** When the file says it was taken, as an ISO instant, or null. */
+  capturedAt: string | null;
   bytes: number;
   status: "waiting" | "uploading" | "failed";
   error: string | null;
@@ -84,6 +86,7 @@ export function UploadQueueProvider({ children }: { children: React.ReactNode })
     payload.set("compression", item.compression);
     if (item.title.trim()) payload.set("title", item.title.trim());
     if (item.place) payload.set("place", item.place);
+    if (item.capturedAt) payload.set("captured_at", item.capturedAt);
     return authorizedRequest<MediaAsset>(`/trips/${item.tripId}/media/`, {
       method: "POST",
       body: payload,

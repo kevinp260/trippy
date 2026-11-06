@@ -153,7 +153,7 @@ LEGAL_DOCUMENTS = {
     },
     "privacy": {
         "label": "Privacy Policy",
-        "version": "2026-11-06",
+        "version": "2026-11-07",
         "path": "/privacy",
         "blocking": False,
     },
