@@ -1247,9 +1247,11 @@
   gap: 24px;
 }
 
+/* Fills the row rather than fixing five columns, which at 96px each pushed a
+   390px phone 144px sideways. */
 .travelIconCatalog {
   display: grid;
-  grid-template-columns: repeat(5, minmax(96px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
   gap: 10px;
 }
 
