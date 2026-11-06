@@ -46,6 +46,7 @@ import { usePathname, useRouter } from "next/navigation";
 import type { GlobeResponse, LegalDocumentState } from "../../types";
 import { useAuth } from "../layout/auth-provider";
 import { useUploadQueue } from "../upload/upload-queue-provider";
+import { CueCatalog } from "./cues";
 import { ChecklistRow, DetailSection, Fact, FactGrid, ResourceList, ResourceRow } from "./detail-components";
 import { PlaceIcon, TravelIcon } from "./travel-components";
 import styles from "./ui.module.css";
@@ -1242,6 +1243,10 @@ export function DesignSystemView() {
   const [traffic, setTraffic] = useState(false);
   const [mediaView, setMediaView] = useState<"grid" | "list">("grid");
   const [checklistDone, setChecklistDone] = useState(false);
+  // Set after mount so the countdowns are computed once, in the browser,
+  // rather than differing between the server render and hydration.
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => setNow(Date.now()), []);
 
   return (
     <Shell>
@@ -1264,6 +1269,22 @@ export function DesignSystemView() {
           <div className={`${styles.swatch} ${styles.swatchSurface}`}>Surface</div>
           <div className={`${styles.swatch} ${styles.swatchSuccess}`}>Success</div>
           <div className={`${styles.swatch} ${styles.swatchWarning}`}>Warning</div>
+        </div>
+      </section>
+
+      <section className={styles.section} id="cues">
+        <div className={styles.sectionHeader}><h2>Cues</h2><span>docs/DESIGN.md · light and dark</span></div>
+        <div className={styles.cuePanels}>
+          <div className={styles.cuePanel}>
+            <span className={styles.cuePanelLabel}>Light</span>
+            {now !== null ? <CueCatalog now={now} /> : null}
+          </div>
+          {/* The dark palette is defined but not switched on in the app yet;
+              this panel is where it is reviewed. */}
+          <div className={`${styles.cuePanel} ${styles.themeDark}`}>
+            <span className={styles.cuePanelLabel}>Dark</span>
+            {now !== null ? <CueCatalog now={now} /> : null}
+          </div>
         </div>
       </section>
 

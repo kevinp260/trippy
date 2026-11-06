@@ -17,14 +17,15 @@
   border-radius: 7px;
 }
 
-.toneBlue { background: #e8f5fb; color: #0788bd; }
-.toneTeal { background: #e6f7f5; color: #149786; }
-.toneOrange { background: #fff1e7; color: #ee7b2b; }
-.toneViolet { background: #f2ebff; color: #8657d7; }
-.tonePink { background: #ffedf4; color: #ec5c93; }
-.toneCoral { background: #fff0eb; color: #e96a4a; }
-.toneGreen { background: #e9f7ef; color: #338d63; }
-.toneSlate { background: #edf2f6; color: #59718a; }
+/* Tints come from the token set (--trippy-tint-*, docs/DESIGN.md "Cues"). */
+.toneBlue { background: var(--trippy-tint-blue-soft); color: var(--trippy-tint-blue); }
+.toneTeal { background: var(--trippy-tint-teal-soft); color: var(--trippy-tint-teal); }
+.toneOrange { background: var(--trippy-tint-orange-soft); color: var(--trippy-tint-orange); }
+.toneViolet { background: var(--trippy-tint-violet-soft); color: var(--trippy-tint-violet); }
+.tonePink { background: var(--trippy-tint-pink-soft); color: var(--trippy-tint-pink); }
+.toneCoral { background: var(--trippy-tint-coral-soft); color: var(--trippy-tint-coral); }
+.toneGreen { background: var(--trippy-tint-green-soft); color: var(--trippy-tint-green); }
+.toneSlate { background: var(--trippy-tint-slate-soft); color: var(--trippy-tint-slate); }
 
 .metricCard {
   display: grid;
