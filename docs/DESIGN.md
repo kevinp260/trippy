@@ -295,6 +295,11 @@ Secondary:
 
 Technical map/provider data belongs in collapsed advanced details.
 
+On an item's own page the primary facts sit together in one "At a glance"
+card, each once: a time is not repeated in a second card, and a flight's
+arrival sits beside its departure. Housekeeping (last updated, generated
+moments, map data) goes in a collapsed "Details" at the bottom.
+
 ## Accessibility
 
 - Every interactive component supports keyboard use and visible focus.
