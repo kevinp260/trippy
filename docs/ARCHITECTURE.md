@@ -158,7 +158,7 @@ plain React state; there is no form library.
 | `app/` | Routes (below), `api/auth/*` and `api/proxy/*` route handlers, `globals.css` |
 | `components/trippy/` | Page components (`trip.tsx`, `memories.tsx`, `today.tsx`, `trips.tsx`, `profile-*.tsx`, …), the shared UI kit (`ui.tsx` with `ui.module.css`, which holds the colour tokens and the `.themeDark` palette; page styles in `styles.module.css`), the visual cues (`cues.tsx`, see `docs/DESIGN.md` "Cues") and trip mode (`next-up.tsx` and `trip-mode.module.css`, shared by Today, the trip page and the globe) |
 | `components/trippy/maps/` | MapLibre globe and Google trip map adapters, each loaded on demand |
-| `components/forms/` | Trip form, plan form, place dialog, place endpoint field, timezone field |
+| `components/forms/` | Trip form, plan form (type, booking with ticket, "More details"), place dialog, place endpoint field, timezone field, field controls (`DateTimeInput` is a date part and a time part), `attach-ticket.ts` (saves a form's ticket to a plan) |
 | `components/upload/` | Background upload queue for Memories |
 | `lib/` | API client (`api/client.ts`), server-side proxy and cookies (`server/`), formatters (on-screen dates use `DISPLAY_LOCALE`, the browser's locale), timezones, push (`push.ts` via kvn-notify-web) |
 | `content/legal/` | Privacy Policy and Terms, rendered at `/privacy` and `/terms` |
@@ -187,9 +187,11 @@ plain React state; there is no form library.
 
   On a phone during the trip it opens with the Next up card, folds the map to
   a strip and folds the days before today.
-- `/trips/[tripId]/timeline/new`: create a plan. `?template=` picks the type;
-  a gap row on the trip page adds `after` and `before` (the items either side),
-  and the form starts at the gap's time with a transfer's two ends filled in.
+- `/trips/[tripId]/timeline/new`: create a plan. It opens on type tiles
+  unless `?template=` names the type. `?date=` (from a day heading's "+")
+  sets the day the time fields start on. A gap row adds `after` and `before`
+  (the items either side), and the form starts at the gap's day and time with
+  its two ends filled in. See `docs/decisions/0021-add-form-type-first-date-without-time.md`.
 - `/trips/[tripId]/timeline/[itemId]`: item details, read-first, with an edit
   mode.
 - `/trips/[tripId]/memories`, `/memories`: trip media. `/memories` opens the

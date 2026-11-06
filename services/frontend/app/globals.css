@@ -417,6 +417,125 @@ textarea {
   padding: 0 14px 14px;
 }
 
+/* "More details": cost, payment, status, notes and the advanced fields, one
+   tap away (UX 4). Opens by itself when an edited plan has any of them. */
+.plan-more-details {
+  border: 1px solid var(--trippy-border);
+  border-radius: 8px;
+  background: var(--trippy-surface);
+}
+
+.plan-more-details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.plan-more-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.plan-more-details > summary span {
+  display: grid;
+  gap: 2px;
+}
+
+.plan-more-details > summary strong {
+  color: var(--trippy-text);
+  font-size: 1rem;
+}
+
+.plan-more-details > summary small {
+  color: var(--trippy-muted);
+  font-size: 0.82rem;
+}
+
+.plan-more-details > summary svg {
+  flex: 0 0 auto;
+  color: var(--trippy-muted);
+  transition: transform var(--trippy-motion-fast) var(--trippy-ease);
+}
+
+.plan-more-details[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.plan-more-details > summary:focus-visible {
+  outline: 2px solid var(--trippy-primary);
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+
+.plan-more-details > .form-grid {
+  padding: 0 16px 16px;
+}
+
+/* A placement picker held back until it is wanted. */
+.plan-reveal-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px dashed var(--trippy-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--trippy-muted-strong);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.plan-reveal-button:focus-visible {
+  outline: 2px solid var(--trippy-primary);
+  outline-offset: 2px;
+}
+
+/* A file input that looks like the text fields beside it. */
+.plan-file-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--trippy-border);
+  border-radius: 8px;
+  background: var(--trippy-surface);
+  color: var(--trippy-muted-strong);
+  cursor: pointer;
+}
+
+.plan-file-input span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plan-file-input input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.plan-file-input:focus-within {
+  outline: 2px solid var(--trippy-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plan-more-details > summary svg {
+    transition: none;
+  }
+}
+
 .plan-advanced-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2680,6 +2799,20 @@ textarea {
 
 .tripline-aria-picker {
   display: block;
+}
+
+/* A date and a time side by side (DateTimeInput). The date takes the room it
+   needs for dd/mm/yyyy and its calendar button; the time is a fixed hh:mm. */
+.tripline-datetime {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(76px, 92px);
+  gap: 6px;
+  min-width: 0;
+}
+
+/* Scoped so it outranks .tripline-aria-date-input, which zeroes the padding. */
+.tripline-datetime .tripline-time-input {
+  padding-inline: 12px;
 }
 
 .tripline-aria-picker-group {

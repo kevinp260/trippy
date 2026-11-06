@@ -1,15 +1,19 @@
 "use client";
 
-import { CalendarClock, MapPin, PlaneTakeoff } from "lucide-react";
+import { ArrowLeft, CalendarClock, MapPin, PlaneTakeoff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
-import { TimelinePlanForm } from "../forms/timeline-plan-form";
+import { attachTicket } from "../forms/attach-ticket";
+import { TimelinePlanForm, type TicketDraft } from "../forms/timeline-plan-form";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import { buildQuickAddPreset, QUICK_ADD_TEMPLATES, type QuickAddGap, type QuickAddTemplate } from "../../lib/quick-add-templates";
 import { buildCanonicalKnownPlaces } from "../../lib/known-places";
-import type { TimelinePlan, TripOverviewResponse, TripPlace } from "../../types";
+import type { TimelineItemType, TimelinePlan, TripOverviewResponse, TripPlace } from "../../types";
+import addStyles from "./add-item.module.css";
+import { formatDayHeading, localDateKey, timelineAnchor, tripStatus } from "./data";
+import { TravelIcon } from "./travel-components";
 import {
   DetailSection,
   ResourceList,
@@ -17,7 +21,30 @@ import {
 } from "./detail-components";
 import styles from "./styles.module.css";
 import { formatRequestError, PageHeading, RequestSurface } from "./common";
-import { Badge, Shell } from "./ui";
+import { Button, Shell } from "./ui";
+
+/** What each kind of item asks for, so the tile says what comes next. */
+const TILE_HINTS: Record<QuickAddTemplate, string> = {
+  flight: "Departure, arrival, reference",
+  train: "Stations, times, seat or reference",
+  bus: "Stops, times, reference",
+  hotel: "Place, check-in, check-out",
+  transport: "From, to, pickup time",
+  activity: "Place and time",
+  restaurant: "Place and table time",
+  event: "Name, venue, time",
+  reminder: "What and when",
+  scratch: "Anything else",
+};
+
+function templateType(template: QuickAddTemplate): TimelineItemType {
+  return template === "scratch" ? "custom" : template;
+}
+
+/** A `YYYY-MM-DD` key from the address bar, or null if it is not one. */
+function dateParam(value: string | null) {
+  return value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+}
 
 export function TimelineNew({ tripId }: { tripId: string }) {
   const router = useRouter();
@@ -26,19 +53,27 @@ export function TimelineNew({ tripId }: { tripId: string }) {
   const [tripPlaces, setTripPlaces] = useState<TripPlace[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedTemplate, setSelectedTemplate] = useState<QuickAddTemplate>("scratch");
+  // Null until a type is chosen: a new item starts on the type tiles unless
+  // the link that opened it already named one (a gap, a quick-add preset).
+  const [selectedTemplate, setSelectedTemplate] = useState<QuickAddTemplate | null>(null);
   const [gap, setGap] = useState<QuickAddGap | null>(null);
+  const [dayFromLink, setDayFromLink] = useState<string | null>(null);
+  const [paramsRead, setParamsRead] = useState(false);
   const [resetKey, setResetKey] = useState(0);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const requestedTemplate = params.get("template") as QuickAddTemplate | null;
-    if (!QUICK_ADD_TEMPLATES.some((template) => template.value === requestedTemplate)) return;
-    setSelectedTemplate(requestedTemplate as QuickAddTemplate);
+    // Set by a day heading on the trip page.
+    setDayFromLink(dateParam(params.get("date")));
     // Set by a gap row on the trip page: the items either side of the gap.
     const after = params.get("after");
     if (after) setGap({ afterId: after, beforeId: params.get("before") });
-    setResetKey((value) => value + 1);
+    const requestedTemplate = params.get("template") as QuickAddTemplate | null;
+    if (QUICK_ADD_TEMPLATES.some((template) => template.value === requestedTemplate)) {
+      setSelectedTemplate(requestedTemplate as QuickAddTemplate);
+      setResetKey((value) => value + 1);
+    }
+    setParamsRead(true);
   }, []);
 
   useEffect(() => {
@@ -63,7 +98,25 @@ export function TimelineNew({ tripId }: { tripId: string }) {
     return () => { cancelled = true; };
   }, [authorizedRequest, tripId]);
 
-  const preset = useMemo(() => buildQuickAddPreset(selectedTemplate, overview, gap), [gap, overview, selectedTemplate]);
+  const preset = useMemo(
+    () => buildQuickAddPreset(selectedTemplate ?? "scratch", overview, gap),
+    [gap, overview, selectedTemplate],
+  );
+
+  // The day the new item most likely falls on: the day or gap it was started
+  // from, else today during the trip, else the trip's first day.
+  const defaultDate = useMemo(() => {
+    if (dayFromLink) return dayFromLink;
+    if (gap && overview) {
+      const after = overview.items.find((item) => item.id === gap.afterId);
+      const anchor = after ? after.end_at || timelineAnchor(after) : null;
+      if (anchor) return localDateKey(new Date(anchor));
+    }
+    const trip = overview?.trip;
+    if (!trip) return null;
+    if (tripStatus(trip) === "Current") return localDateKey();
+    return trip.start_date ?? null;
+  }, [dayFromLink, gap, overview]);
   const gapCopy = useMemo(() => {
     if (!gap || !overview) return null;
     const title = (id: string | null) => {
@@ -79,13 +132,22 @@ export function TimelineNew({ tripId }: { tripId: string }) {
   }, [gap, overview]);
   const knownPlaces = useMemo(() => buildCanonicalKnownPlaces(overview?.items ?? []), [overview?.items]);
 
-  async function createPlan(payload: Record<string, unknown>) {
+  async function createPlan(payload: Record<string, unknown>, extras: { ticket: TicketDraft }) {
     const plan = await authorizedRequest<TimelinePlan>(`/trips/${tripId}/plans/`, {
       method: "POST",
       body: JSON.stringify(payload),
     });
+    // The plan exists from here on; a ticket that fails to attach is reported
+    // on the item page, never by keeping this form up to be saved twice.
+    const ticketOk = await attachTicket(authorizedRequest, plan.id, extras.ticket);
     const itemId = plan.timeline_items[0]?.id;
-    router.push(itemId ? `/trips/${tripId}/timeline/${itemId}` : `/trips/${tripId}`);
+    const notice = ticketOk ? "" : "?notice=ticket-failed";
+    router.push(itemId ? `/trips/${tripId}/timeline/${itemId}${notice}` : `/trips/${tripId}`);
+  }
+
+  function chooseTemplate(template: QuickAddTemplate) {
+    setSelectedTemplate(template);
+    setResetKey((value) => value + 1);
   }
 
   return (
@@ -97,14 +159,44 @@ export function TimelineNew({ tripId }: { tripId: string }) {
           title="Add an item"
         />
         {!loading && error ? <RequestSurface error={error} noun="trip defaults" state="error" /> : null}
-        {!loading && !error && overview ? (
+        {!loading && !error && overview && paramsRead && selectedTemplate === null ? (
+          <section aria-labelledby="type-heading" className={addStyles.typeStep}>
+            <div className={addStyles.typeStepHeading}>
+              <h2 id="type-heading">What are you adding?</h2>
+              {defaultDate ? <span>For {formatDayHeading(defaultDate)}</span> : null}
+            </div>
+            <div className={addStyles.typeTiles}>
+              {QUICK_ADD_TEMPLATES.map((template) => (
+                <button
+                  className={addStyles.typeTile}
+                  key={template.value}
+                  onClick={() => chooseTemplate(template.value)}
+                  type="button"
+                >
+                  <TravelIcon type={templateType(template.value)} />
+                  <strong>{template.label}</strong>
+                  <span>{TILE_HINTS[template.value]}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : null}
+        {!loading && !error && overview && selectedTemplate !== null ? (
           <div className={styles.editorWorkspace}>
             <main>
-              <DetailSection eyebrow="Timeline editor" title="New booking plan">
+              <DetailSection
+                actions={gap ? null : (
+                  <Button icon={ArrowLeft} onClick={() => setSelectedTemplate(null)} variant="tertiary">All types</Button>
+                )}
+                eyebrow="Timeline editor"
+                title="New booking plan"
+              >
                 <div className={`${styles.trippyFormBridge} ${styles.createFormBridge}`}>
                   <TimelinePlanForm
                     embedded
                     contextHints={preset.contextHints}
+                    defaultCurrency={overview.trip.currency}
+                    defaultDate={defaultDate}
                     initialPlacements={preset.initialPlacements}
                     initialPlaces={preset.initialPlaces}
                     initialValues={preset.initialValues}
@@ -127,9 +219,11 @@ export function TimelineNew({ tripId }: { tripId: string }) {
                   <ResourceRow icon={CalendarClock} meta={overview.trip.timezone} title="Default timezone" />
                 </ResourceList>
               </DetailSection>
-              {selectedTemplate !== "scratch" ? (
-                <DetailSection actions={<Badge>{selectedTemplate}</Badge>} eyebrow="Preset" title="Quick add">
-                  <p className={styles.mutedCopy}>{gapCopy ?? "The incoming quick-add preset has preselected the item type and any nearby placement hints."}</p>
+              {gapCopy || defaultDate ? (
+                <DetailSection eyebrow="Starting from" title={gap ? "A gap" : "A day"}>
+                  <p className={styles.mutedCopy}>
+                    {gapCopy ?? `Dates start on ${formatDayHeading(defaultDate as string)}. Type the times; change the day if it is wrong.`}
+                  </p>
                 </DetailSection>
               ) : null}
             </aside>
