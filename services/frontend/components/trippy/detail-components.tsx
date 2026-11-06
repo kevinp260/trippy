@@ -1,8 +1,9 @@
-import { Check, ChevronRight, ExternalLink } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, ExternalLink } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import disclosureStyles from "./item-page.module.css";
 import styles from "./ui.module.css";
 
 export function DetailSection({
@@ -142,5 +143,33 @@ export function ChecklistRow({
       </label>
       {trailing ? <div>{trailing}</div> : null}
     </div>
+  );
+}
+
+/**
+ * A section folded shut by default, for what a page keeps but rarely needs:
+ * on the item page, the record's housekeeping (last updated, generated
+ * moments, map data). The summary says what is inside so it can be found.
+ */
+export function DetailDisclosure({
+  title,
+  summary,
+  children,
+}: {
+  title: string;
+  summary?: string;
+  children: ReactNode;
+}) {
+  return (
+    <details className={disclosureStyles.details}>
+      <summary>
+        <span>
+          <strong>{title}</strong>
+          {summary ? <small>{summary}</small> : null}
+        </span>
+        <ChevronDown aria-hidden="true" size={18} />
+      </summary>
+      <div className={disclosureStyles.detailsBody}>{children}</div>
+    </details>
   );
 }
