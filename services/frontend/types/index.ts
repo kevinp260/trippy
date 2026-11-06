@@ -475,6 +475,12 @@ export interface TripDashboardResponse {
   trip: Trip;
   summary: TripSummary;
   today_items: TimelineItem[];
+  /** The items on the day after `date`. */
+  tomorrow_items: TimelineItem[];
+  /** The next moment from now, today or later: what Next up shows. */
+  next_item: TimelineItem | null;
+  /** The town you are in now ("Valencia"); null when `date` is not today. */
+  current_city: string | null;
   /** The check-in moment of the stay covering `date`, on any night of it. */
   current_lodging: TimelineItem | null;
   current_lodging_check_out_at: string | null;
