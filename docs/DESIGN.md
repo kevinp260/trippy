@@ -268,6 +268,11 @@ mirrored on `:root` in `app/globals.css`:
 - Keep cards to individual repeated items, modals, and genuinely framed tools.
 - Do not put cards inside cards.
 - Keep form sections to a maximum of two visual levels: major section and field group.
+- A form starts from what kind of thing is being added (type tiles), then asks
+  only for that type's fields. What identifies a booking (times, places,
+  reference, ticket) stays in view; the rest waits under one "More details".
+- A date and time is two parts, date then time. A date can be filled in ahead
+  of the time from where the form was opened; it is never saved without one.
 - Generated timeline item types should not show title override controls; custom/reminder items can have direct titles.
 
 ## Timeline Hierarchy
