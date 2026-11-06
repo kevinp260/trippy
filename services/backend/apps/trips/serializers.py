@@ -13,6 +13,7 @@ from apps.timeline.models import TimelineItem
 from apps.timeline.serializers import TimelineItemReadSerializer
 from apps.timeline.services.gap_calculator import add_gap_metadata
 from apps.timeline.services.today import (
+    find_current_city,
     find_current_lodging,
     item_occurs_on_local_date,
     items_in_window,
@@ -689,12 +690,43 @@ def build_dashboard_response(trip: Trip, target_date, timezone_name, request=Non
         all_items, target_date, TODAY_ALERT_WINDOW_DAYS, display_timezone
     )
     missing_information, tight_gap_warnings = collect_item_warnings(all_items)
+    tomorrow = target_date + timedelta(days=1)
+    tomorrow_items = [
+        item
+        for item in all_items
+        if item_occurs_on_local_date(item, tomorrow, display_timezone)
+    ]
+    summary = build_summary_response(trip)
+    next_summary = summary.get("next_upcoming_item")
+    next_item = (
+        next((item for item in all_items if str(item.id) == next_summary["id"]), None)
+        if next_summary
+        else None
+    )
+    # "Where you are" only means something on the day it is asked about.
+    is_today = target_date == timezone.localdate(timezone=display_timezone)
+    current_city = (
+        find_current_city(all_items, timezone.now(), current_lodging)
+        if is_today
+        else None
+    )
     item_context = {"request": request} if request else {}
     return {
         "date": target_date,
         "timezone": str(display_timezone),
         "trip": TripSerializer(trip, context=item_context).data,
-        "summary": build_summary_response(trip),
+        "summary": summary,
+        "current_city": current_city,
+        "next_item": (
+            TimelineItemReadSerializer(next_item, context=item_context).data
+            if next_item
+            else None
+        ),
+        "tomorrow_items": TimelineItemReadSerializer(
+            tomorrow_items,
+            many=True,
+            context=item_context,
+        ).data,
         "today_items": TimelineItemReadSerializer(
             today_items,
             many=True,
