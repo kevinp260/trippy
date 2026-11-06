@@ -39,7 +39,9 @@ details; `docs/DESIGN.md` "Cues") shown on `/design-system` in light and dark,
 an add form that starts from the type and fills the date, currency and gap
 ends in (with the ticket file and link attached on save), an item page that
 opens on one "At a glance" card (times in their own zones, the reference with
-copy, Ticket / Map / Directions / Remind me), print, calendar export, sharing
+copy, Ticket / Map / Directions / Remind me), search across trips and the
+bookings inside them (references, providers, places) from the top bar or the
+phone header, print, calendar export, sharing
 by invite link, item reminders as Web Push through kvn-notify 1.0, and
 Memories with background upload, server-side compression and per-plan storage
 quotas.
@@ -57,7 +59,7 @@ Known gaps:
   until there is one (UX 11).
 - The cue components (`components/trippy/cues.tsx`) are used by Today, the
   trip page's Next up card and the item page's At a glance card only; the
-  other pages adopt them in their UX issues (#16 to #21). The trip page's
+  other pages adopt them in their UX issues (#17 to #21). The trip page's
   guide strip still shows a bare count of missing details.
 - A dark palette is defined for every token but the app does not switch to it.
   Rules that hard-code `white` or `rgba(...)` need tokens first.

@@ -650,3 +650,26 @@ export interface AccountExportState {
   expires_at?: string;
   created_at?: string;
 }
+
+/** One booking found by `GET /trips/search/`. */
+export interface TripSearchResult {
+  plan_id: string | null;
+  /** The booking's first moment, which its page opens on. */
+  item_id: string | null;
+  type: TimelineItemType;
+  title: string;
+  matched_field: "reference" | "provider" | "title" | "place";
+  matched_value: string;
+  at: string | null;
+}
+
+export interface TripSearchResponse {
+  query: string;
+  groups: Array<{
+    trip: { id: string; title: string; main_location: string | null; start_date: string | null; end_date: string | null };
+    /** The trip itself matched (title, main location or a destination). */
+    trip_matched: boolean;
+    results: TripSearchResult[];
+  }>;
+  truncated: boolean;
+}

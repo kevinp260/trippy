@@ -43,10 +43,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
-import type { GlobeResponse, LegalDocumentState } from "../../types";
+import type { LegalDocumentState } from "../../types";
 import { useAuth } from "../layout/auth-provider";
 import { useUploadQueue } from "../upload/upload-queue-provider";
 import { CueCatalog } from "./cues";
+import { BookingSearch } from "./search";
 import { ChecklistRow, DetailSection, Fact, FactGrid, ResourceList, ResourceRow } from "./detail-components";
 import { PlaceIcon, TravelIcon } from "./travel-components";
 import styles from "./ui.module.css";
@@ -323,126 +324,6 @@ function Brand() {
         <Image alt="" className={styles.brandMarkDark} height={36} src="/pwa/trippy-mark-dark.svg" width={36} />
       </span>
       Trippy
-    </div>
-  );
-}
-
-type PrivateSearchResult = {
-  id: string;
-  tripId: string;
-  title: string;
-  detail: string;
-};
-
-function PrivateSearch() {
-  const router = useRouter();
-  const { authorizedRequest, isAuthenticated } = useAuth();
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<PrivateSearchResult[]>([]);
-  const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    const normalized = query.trim().toLowerCase();
-    if (!isAuthenticated || normalized.length < 2) {
-      setResults([]);
-      setLoading(false);
-      return;
-    }
-
-    let cancelled = false;
-    const timer = window.setTimeout(() => {
-      setLoading(true);
-      void authorizedRequest<GlobeResponse>("/trips/globe/")
-        .then((response) => {
-          if (cancelled) return;
-          const matches: PrivateSearchResult[] = [];
-          response.trips.forEach((trip) => {
-            const tripText = [trip.title, trip.main_location].filter(Boolean).join(" ").toLowerCase();
-            if (tripText.includes(normalized)) {
-              matches.push({
-                id: `trip-${trip.id}`,
-                tripId: trip.id,
-                title: trip.title,
-                detail: trip.main_location || "Trip",
-              });
-            }
-            trip.destinations.forEach((destination) => {
-              const destinationText = [destination.label, destination.country_code]
-                .filter(Boolean)
-                .join(" ")
-                .toLowerCase();
-              if (destinationText.includes(normalized)) {
-                matches.push({
-                  id: `destination-${destination.id}`,
-                  tripId: trip.id,
-                  title: destination.label,
-                  detail: `${trip.title}${destination.country_code ? ` · ${destination.country_code}` : ""}`,
-                });
-              }
-            });
-          });
-          setResults(matches.slice(0, 8));
-        })
-        .catch(() => {
-          if (!cancelled) setResults([]);
-        })
-        .finally(() => {
-          if (!cancelled) setLoading(false);
-        });
-    }, 220);
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [authorizedRequest, isAuthenticated, query]);
-
-  function openResult(result: PrivateSearchResult) {
-    setOpen(false);
-    setQuery("");
-    window.dispatchEvent(new Event("trippy:navigation-start"));
-    router.push(`/trips/${result.tripId}`);
-  }
-
-  return (
-    <div className={styles.topSearch} onBlur={() => window.setTimeout(() => setOpen(false), 120)}>
-      <label>
-        <Search aria-hidden="true" size={18} />
-        <span className={styles.visuallyHidden}>Search trips and places</span>
-        <input
-          aria-autocomplete="list"
-          aria-expanded={open}
-          className={`${styles.input} ${styles.inputWithIcon}`}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setOpen(true);
-          }}
-          onFocus={() => setOpen(true)}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") setOpen(false);
-            if (event.key === "Enter" && results[0]) {
-              event.preventDefault();
-              openResult(results[0]);
-            }
-          }}
-          placeholder="Search trips and places"
-          role="combobox"
-          value={query}
-        />
-      </label>
-      {open && query.trim().length >= 2 ? (
-        <div className={styles.topSearchResults} role="listbox">
-          {loading ? <span className={styles.topSearchState}>Searching</span> : null}
-          {!loading && results.length ? results.map((result) => (
-            <button key={result.id} onMouseDown={(event) => event.preventDefault()} onClick={() => openResult(result)} role="option" type="button">
-              <MapPin aria-hidden="true" size={16} />
-              <span><strong>{result.title}</strong><small>{result.detail}</small></span>
-            </button>
-          )) : null}
-          {!loading && !results.length ? <span className={styles.topSearchState}>No matches in your travel library</span> : null}
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -766,6 +647,9 @@ export function Shell({
   fullBleed?: boolean;
 }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // Below 860px the top bar, and its search, is hidden; the header's search
+  // button opens the same search over the page.
+  const [searchOpen, setSearchOpen] = useState(false);
   const [routePending, setRoutePending] = useState(false);
   const routePendingTimer = useRef<number | null>(null);
   const pathname = usePathname();
@@ -930,6 +814,7 @@ export function Shell({
             </div>
 
             <div className={styles.mobileBarTrailing}>
+              <IconButton label="Search bookings" icon={Search} onClick={() => setSearchOpen(true)} />
               <MobileBarActions actions={chrome.actions} />
               {/* Phones reach the account from the tab bar, so this is hidden
                   at that breakpoint — the same arrangement the drawer trigger
@@ -957,8 +842,10 @@ export function Shell({
             <AppNavigation currentTripId={currentTrip?.id ?? navTripId} onNavigate={() => setDrawerOpen(false)} />
           </aside>
 
+          {searchOpen ? <BookingSearch onClose={() => setSearchOpen(false)} variant="sheet" /> : null}
+
           <header className={styles.topbar}>
-            <PrivateSearch />
+            <BookingSearch />
             <div className={styles.topActions}>
               {/* No notifications bell until there is a reminders list for it to
                   open (UX 11). A button that does nothing reads as broken. */}
