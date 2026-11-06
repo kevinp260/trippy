@@ -36,7 +36,7 @@ from env vars; `.env.example` lists them.
 | App | Owns |
 |---|---|
 | `accounts` | Registration, login, Google sign-in (django-allauth + simplejwt), email verification, password change/reset, `SessionCutoff`, `LegalAcceptance`, storage plans (`UserPlan`), data export, account deletion and shared-trip transfer |
-| `trips` | `Trip`, owner-scoped `Place`, `TripPlace` (a place's label, category and order within a trip), `TripDestination` (route/globe stops); globe, overview, dashboard, map-data, weather, storage and calendar endpoints |
+| `trips` | `Trip`, owner-scoped `Place`, `TripPlace` (a place's label, category and order within a trip), `TripDestination` (route/globe stops); globe, search (across trips and their bookings, `services/search.py`), overview, dashboard, map-data, weather, storage and calendar endpoints |
 | `timeline` | `TimelinePlan` (the booking), `TravelLeg`, `TimelineItem` (the moments shown on the timeline), `TimelineOccurrencePlacement`, `TimelineItemLink`, `ChecklistItem`; ordering, gaps, warnings, Today |
 | `attachments` | `TimelineItemAttachment` (tickets and documents on a plan or item), `MediaAsset` (Memories) and the media processing queue |
 | `sharing` | `TripMembership` (reader/editor), `TripShareLink` (invite links, 24-hour expiry) |
@@ -212,6 +212,9 @@ plain React state; there is no form library.
 
 - Desktop and tablet use a sidebar, which becomes a drawer below 860px.
 - Phones (≤640px) use a floating bottom tab bar.
+- Search across trips and bookings is in the top bar; below 860px, where the
+  top bar is hidden, the header's search button opens it over the page
+  (`components/trippy/search.tsx`).
 - The details are in `docs/DESIGN.md`.
 
 ## Deployment

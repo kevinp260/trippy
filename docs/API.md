@@ -271,6 +271,7 @@ unresolved.
 
 ```txt
 GET /trips/globe/
+GET /trips/search/?q=
 GET /trips/{trip_id}/overview/
 GET /trips/{trip_id}/dashboard/
 GET /trips/{trip_id}/map-data/
@@ -279,6 +280,18 @@ GET /trips/{trip_id}/storage/
 ```
 
 These are derived reads over existing data; nothing they return is stored.
+
+`search` looks across every trip the user can open (owner, editor or reader)
+and the bookings inside them: titles (including generated ones), booking
+references (plan and legs, spaces and case ignored), providers, and place
+names, towns and addresses; plus trip titles, main locations and destinations.
+It returns `{query, groups, truncated}`. Each group is
+`{trip: {id, title, main_location, start_date, end_date}, trip_matched,
+results}`, and each result is `{plan_id, item_id, type, title, matched_field,
+matched_value, at}`. `matched_field` is one of `reference`, `provider`, `title`
+or `place`, best first. `item_id` is the booking's first moment, the page to
+open. At least 2 characters; at most 8 results per trip and 30 in all. See
+`docs/decisions/0023-search-inside-bookings.md`.
 
 `dashboard` takes `?date=YYYY-MM-DD&timezone=<IANA zone>` (both optional; the
 date defaults to today in that zone, the zone to the trip's) and returns:
