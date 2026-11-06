@@ -200,6 +200,10 @@ were never loaded, so every user saw whatever their OS supplied.
 - **Fraunces** for the editorial heading treatment, applied only where the
   component system already calls for it: the dashboard hero, the globe selection
   and trip titles, the timeline section heading, and the metric card figures.
+- **Fraunces weights:** page titles of 30px and up (landing headline, sign-in
+  title, legal page title, page heading, globe hero, trip title) are 700;
+  section headings, the wordmark and metric figures are 600. See
+  `docs/decisions/0025-page-titles-at-700.md`.
 
 ```txt
 Caption:       12px
