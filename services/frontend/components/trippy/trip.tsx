@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   ArrowRight,
   CalendarDays,
+  ChevronDown,
   Download,
   ExternalLink,
   ListChecks,
@@ -42,7 +43,9 @@ import { GoogleTripMap } from "./maps/google-trip-map";
 import { GooglePlaceAutocomplete, type GooglePlaceSelection } from "./maps/google-place-autocomplete";
 import styles from "./styles.module.css";
 import { useDismissOnOutside } from "./use-dismiss-on-outside";
-import { timelineDate, timelineLocation, timelineTime, tripDateRange, tripMapDataToPlaces, tripStatus } from "./data";
+import { localDateKey, missingDetailKeys, timelineDate, timelineLocation, timelineTime, tripDateRange, tripMapDataToPlaces, tripStatus } from "./data";
+import { NextUpCard } from "./next-up";
+import tripMode from "./trip-mode.module.css";
 import { formatRequestError, MapAction, RequestSurface } from "./common";
 import { ConfirmDialog } from "./confirm-dialog";
 import { PlaceIcon, TravelIcon } from "./travel-components";
@@ -324,16 +327,9 @@ function timelinePrimaryPlace(
   return single ? { kind: "place", text: single } : null;
 }
 
+/** The trip page's wording for the shared rule in `missingDetailKeys`. */
 function missingDetails(item: TimelineItem) {
-  const missing: string[] = [];
-  const stayWindowMoment = item.type === "hotel" && ["check_in", "check_out"].includes(item.occurrence_kind);
-  const exactTimeRequired = ["flight", "train", "bus", "event", "activity", "restaurant", "transport"].includes(item.type);
-  if (!timelineAnchor(item) && !stayWindowMoment && exactTimeRequired) missing.push("time");
-  if (item.location_category !== "non_location" && timelineLocation(item) === "Location not set") missing.push("place");
-  if (["flight", "train", "bus", "hotel"].includes(item.type) && !item.primary_ticket_url && !item.primary_ticket_attachment && !item.reference_code) {
-    missing.push("ticket/reference");
-  }
-  return missing;
+  return missingDetailKeys(item).map((key) => (key === "ticket" ? "ticket/reference" : key));
 }
 
 function missingDetailsForEntry(entry: TimelineDisplayEntry) {
@@ -658,6 +654,10 @@ export function TripPage({ tripId }: { tripId: string }) {
   const { authorizedRequest, isAuthenticated, ready } = useAuth();
   const [overview, setOverview] = useState<TripOverviewResponse | null>(null);
   const [mapData, setMapData] = useState<TripMapDataResponse | null>(null);
+  // Phone trip mode: the map folded to a strip and earlier days folded away,
+  // each one tap from coming back (see trip-mode.module.css).
+  const [mapExpanded, setMapExpanded] = useState(false);
+  const [showEarlierDays, setShowEarlierDays] = useState(false);
   const [destinationCandidates, setDestinationCandidates] = useState<DestinationCandidate[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -819,6 +819,14 @@ export function TripPage({ tripId }: { tripId: string }) {
   );
   const tightGapCount = overview?.summary.tight_gap_warnings.length ?? 0;
   const nextItem = overview?.summary.next_upcoming_item ?? null;
+  const isCurrent = Boolean(trip && tripStatus(trip) === "Current");
+  const nextFullItem = nextItem ? overview?.items.find((item) => item.id === nextItem.id) ?? null : null;
+  // During the trip the timeline opens at today on a phone; days before it
+  // fold behind one button. Dated groups only: "Flexible timing" always shows.
+  const todayKey = localDateKey(new Date(now));
+  const earlierDayCount = isCurrent
+    ? timelineGroups.filter((group) => group.key !== "flexible" && group.key < todayKey).length
+    : 0;
 
   useEffect(() => {
     // Only the destination dialog now: PlaceDialog brings its own trap, and
@@ -1157,6 +1165,11 @@ export function TripPage({ tripId }: { tripId: string }) {
     <AuthGuard>
       <Shell busy={loading} currentTrip={trip}>
         <PageChrome actions={tripActions} subtitle={trip ? tripDateRange(trip) : undefined} title={trip?.title} />
+        {trip && isCurrent && nextFullItem ? (
+          <div className={tripMode.tripLead}>
+            <NextUpCard item={nextFullItem} now={now} tripId={trip.id} />
+          </div>
+        ) : null}
         {trip ? (
           <section className={styles.tripReferenceHeader}>
             <div className={styles.tripReferenceCopy}>
@@ -1185,7 +1198,15 @@ export function TripPage({ tripId }: { tripId: string }) {
                 </>
               ) : null}
             </div>
-            <div className={styles.tripReferenceMap} id="trip-map">
+            <div
+              className={`${styles.tripReferenceMap} ${isCurrent ? (mapExpanded ? tripMode.mapExpanded : tripMode.mapCollapsed) : ""}`}
+              id="trip-map"
+            >
+              {isCurrent ? (
+                <button aria-controls="trip-map" aria-expanded={mapExpanded} className={tripMode.mapToggle} onClick={() => setMapExpanded((value) => !value)} type="button">
+                  <Map aria-hidden="true" size={16} />{mapExpanded ? "Hide map" : "Show map"}
+                </button>
+              ) : null}
               {loading ? <div className={styles.tripMapState}>Loading trip map</div> : mapPlaces.length ? (
                 <GoogleTripMap compact onBack={() => router.push("/globe")} places={mapPlaces} tripId={tripId} />
               ) : (
@@ -1204,7 +1225,8 @@ export function TripPage({ tripId }: { tripId: string }) {
             <section className={styles.tripWorkspace}>
               <div className={styles.tripMain}>
                 <section className={styles.tripGuideStrip} aria-label="Trip guide status">
-                  <article>
+                  {/* On a phone during the trip, the Next up card at the top says this. */}
+                  <article className={isCurrent && nextFullItem ? tripMode.wideOnly : ""}>
                     <span><CalendarDays aria-hidden="true" size={17} />Next</span>
                     <strong>{nextItem?.title || "No upcoming item"}</strong>
                     <small>{nextItem ? guideSummaryTime(nextItem) : "Add dated items to build the guide."}</small>
@@ -1229,8 +1251,22 @@ export function TripPage({ tripId }: { tripId: string }) {
                   {overview.items.length ? (
                     <div className={styles.realTimelineItems}>
                       {nowPlacement?.kind === "before" ? <NowMarker label={nowLabel} /> : null}
+                      {earlierDayCount ? (
+                        <button
+                          aria-expanded={showEarlierDays}
+                          className={`${tripMode.earlierToggle} ${tripMode.phoneOnly}`}
+                          onClick={() => setShowEarlierDays((value) => !value)}
+                          type="button"
+                        >
+                          <ChevronDown aria-hidden="true" size={16} style={showEarlierDays ? { transform: "rotate(180deg)" } : undefined} />
+                          {showEarlierDays ? "Hide earlier days" : `Show ${earlierDayCount} earlier day${earlierDayCount === 1 ? "" : "s"}`}
+                        </button>
+                      ) : null}
                       {timelineGroups.map((group) => (
-                        <section className={styles.timelineDayGroup} key={group.key}>
+                        <section
+                          className={`${styles.timelineDayGroup} ${isCurrent && !showEarlierDays && group.key !== "flexible" && group.key < todayKey ? tripMode.earlierDay : ""}`}
+                          key={group.key}
+                        >
                           <div className={styles.timelineDayHeading}>
                             <CalendarDays aria-hidden="true" size={15} />
                             <strong>{group.label}</strong>

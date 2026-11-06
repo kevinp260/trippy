@@ -72,6 +72,19 @@ export function getMapDestination(destinationId: string, trips: readonly MapTrip
   return trips.flatMap((trip) => trip.destinations).find((destination) => destination.id === destinationId);
 }
 
+/** Directions from wherever the reader is to a coordinate, in the same maps app. */
+export function buildExternalDirectionsUrl(baseUrl: string | undefined, coordinates: MapCoordinate) {
+  if (!baseUrl) return null;
+  try {
+    const url = new URL(`${baseUrl.replace(/\/$/, "")}/dir/`);
+    url.searchParams.set("api", "1");
+    url.searchParams.set("destination", `${coordinates[1]},${coordinates[0]}`);
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
 export function buildExternalMapUrl(baseUrl: string | undefined, destination: MapDestination) {
   if (!baseUrl) return null;
 

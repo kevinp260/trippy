@@ -8,6 +8,7 @@ import type {
   TripPlaceCategory,
 } from "../../types";
 import { DISPLAY_LOCALE } from "../../lib/formatters";
+import type { MissingDetail, TimeState } from "./cues";
 import type { MapDestination, MapTrip } from "./maps/map-data";
 
 const dateFormatter = new Intl.DateTimeFormat(DISPLAY_LOCALE, {
@@ -104,6 +105,44 @@ export function timelineTime(item: TimelineItem) {
 export function timelineDate(item: TimelineItem) {
   const value = item.be_there_at || item.start_at || item.end_at;
   return value ? shortDateFormatter.format(new Date(value)) : "Flexible";
+}
+
+/** The moment an item is anchored to: be there by, else start, else end. */
+export function timelineAnchor(item: Pick<TimelineItem, "be_there_at" | "start_at" | "end_at">) {
+  return item.be_there_at || item.start_at || item.end_at || null;
+}
+
+/**
+ * What an item still lacks, by name, for the cue hints ("No time", "No place",
+ * "No ticket"). The rules the trip page has always used: a stay's two moments
+ * can sit in a window without a time, and a ticket or a reference both count.
+ */
+export function missingDetailKeys(item: TimelineItem): MissingDetail[] {
+  const missing: MissingDetail[] = [];
+  const stayWindowMoment = item.type === "hotel" && ["check_in", "check_out"].includes(item.occurrence_kind);
+  const exactTimeRequired = ["flight", "train", "bus", "event", "activity", "restaurant", "transport"].includes(item.type);
+  if (!timelineAnchor(item) && !stayWindowMoment && exactTimeRequired) missing.push("time");
+  if (item.location_category !== "non_location" && timelineLocation(item) === "Location not set") missing.push("place");
+  if (["flight", "train", "bus", "hotel"].includes(item.type) && !item.primary_ticket_url && !item.primary_ticket_attachment && !item.reference_code) {
+    missing.push("ticket");
+  }
+  return missing;
+}
+
+/**
+ * Where an item sits relative to `now`, for the time cue. `now` while it runs,
+ * `next` for the one Next up shows, `past` once it has ended, else `later`.
+ * An item without a time is always `later`: there is nothing to compare.
+ */
+export function timeStateFor(item: TimelineItem, now: number, nextId: string | null | undefined): TimeState {
+  const start = item.start_at || item.be_there_at;
+  const end = item.end_at || item.start_at || item.be_there_at;
+  const startMs = start ? new Date(start).getTime() : null;
+  const endMs = end ? new Date(end).getTime() : null;
+  if (startMs !== null && endMs !== null && endMs > startMs && now >= startMs && now < endMs) return "now";
+  if (item.id === nextId) return "next";
+  if (endMs !== null && endMs < now) return "past";
+  return "later";
 }
 
 export function timelineLocation(item: TimelineItem) {
