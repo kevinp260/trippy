@@ -16,9 +16,10 @@ import {
   Group as AriaGroup,
   CalendarStateContext,
   Popover,
+  TimeField as AriaTimeField,
   useLocale,
 } from "react-aria-components";
-import { parseDate, parseDateTime } from "@internationalized/date";
+import { CalendarDate, parseDate, parseDateTime, Time } from "@internationalized/date";
 import type {
   InputHTMLAttributes,
   KeyboardEvent,
@@ -278,68 +279,136 @@ export function DateInput({
 }
 
 /**
- * Reads a `datetime-local`-shaped string, but does not use a native input.
+ * A date and a time, as two parts of one field.
  *
- * `<input type="datetime-local">` takes its field order from the operating
- * system, ignoring the `I18nProvider` the rest of the app is wrapped in, so it
- * rendered MM/dd/yyyy beside a `DateInput` showing dd/MM/yyyy on the same page,
- * with the browser's own popup instead of ours. Built on the same picker as
- * `DateInput`, it inherits the app locale and calendar.
+ * The value contract is `"YYYY-MM-DDTHH:mm"` in and out, so
+ * `formatDateTimeInput` and `parseDateTimeInput` still apply. Built on
+ * react-aria rather than `<input type="datetime-local">`, which takes its field
+ * order from the operating system and ignored the app's locale.
  *
- * The value contract is unchanged — `"YYYY-MM-DDTHH:mm"` in and out — so
- * `formatDateTimeInput` and `parseDateTimeInput` still apply.
+ * Two parts so the date can be known before the time is: `defaultDate`
+ * (`YYYY-MM-DD`) fills the date when the field is empty, and only the time is
+ * left to type. A date without a time is not a value: the field reports `""`
+ * until both are there, so a pre-filled date never saves as a made-up time.
  */
+function safeParseDate(value: string | null | undefined) {
+  if (!value) return null;
+  try {
+    return parseDate(value.slice(0, 10));
+  } catch {
+    return null;
+  }
+}
+
+function splitDateTime(value: string) {
+  if (!value) return null;
+  try {
+    const parsed = parseDateTime(value);
+    return {
+      date: new CalendarDate(parsed.year, parsed.month, parsed.day),
+      time: new Time(parsed.hour, parsed.minute),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function joinDateTime(date: CalendarDate | null, time: Time | null) {
+  if (!date || !time) return "";
+  const pad = (part: number) => String(part).padStart(2, "0");
+  return `${date.toString()}T${pad(time.hour)}:${pad(time.minute)}`;
+}
+
 export function DateTimeInput({
   value,
   onChange,
   disabled,
   name,
   id,
-}: DatePickerProps) {
-  // `parseDateTime` throws on anything malformed, and a half-typed value is a
-  // normal state for a controlled field, so an unparseable string reads as
-  // empty rather than breaking the render.
-  const parsed = useMemo(() => {
-    if (!value) {
-      return null;
+  defaultDate,
+}: DatePickerProps & {
+  /** The day to start on when there is no value yet, as `YYYY-MM-DD`. */
+  defaultDate?: string | null;
+}) {
+  const split = useMemo(() => splitDateTime(value), [value]);
+  const [date, setDate] = useState<CalendarDate | null>(() => split?.date ?? safeParseDate(defaultDate));
+  const [time, setTime] = useState<Time | null>(() => split?.time ?? null);
+  // What this field last reported, so a value coming back from the parent is
+  // told apart from one the parent set (a preset, a reset, a shifted time).
+  const lastEmitted = useRef(value);
+  // Once someone picks a date it is theirs; a changing default no longer moves it.
+  const dateTouched = useRef(false);
+
+  useEffect(() => {
+    if (value === lastEmitted.current) return;
+    lastEmitted.current = value;
+    if (split) {
+      setDate(split.date);
+      setTime(split.time);
+    } else {
+      dateTouched.current = false;
+      setDate(safeParseDate(defaultDate));
+      setTime(null);
     }
-    try {
-      return parseDateTime(value);
-    } catch {
-      return null;
-    }
-  }, [value]);
+  }, [defaultDate, split, value]);
+
+  useEffect(() => {
+    if (value || dateTouched.current) return;
+    setDate(safeParseDate(defaultDate));
+  }, [defaultDate, value]);
+
+  function report(nextDate: CalendarDate | null, nextTime: Time | null) {
+    const next = joinDateTime(nextDate, nextTime);
+    if (next === lastEmitted.current) return;
+    lastEmitted.current = next;
+    onChange(next);
+  }
 
   return (
-    <AriaDatePicker
-      className="tripline-aria-picker"
-      granularity="minute"
-      hideTimeZone
-      id={id}
-      isDisabled={disabled}
-      name={name}
-      shouldForceLeadingZeros
-      value={parsed}
-      onChange={(nextValue) => {
-        if (!nextValue) {
-          onChange("");
-          return;
-        }
-        // A minute-granularity value still stringifies with seconds, which the
-        // formatters do not expect; keep it to "YYYY-MM-DDTHH:mm".
-        onChange(nextValue.toString().slice(0, 16));
-      }}
-    >
-      <AriaGroup className="field-control has-icon tripline-aria-picker-group">
-        <AriaDateInput className="tripline-aria-date-input">
+    <div className="tripline-datetime">
+      <AriaDatePicker
+        aria-label="Date"
+        className="tripline-aria-picker"
+        granularity="day"
+        id={id}
+        isDisabled={disabled}
+        name={name}
+        value={date}
+        onChange={(nextValue) => {
+          dateTouched.current = true;
+          const nextDate = nextValue ? new CalendarDate(nextValue.year, nextValue.month, nextValue.day) : null;
+          setDate(nextDate);
+          report(nextDate, time);
+        }}
+      >
+        <AriaGroup className="field-control has-icon tripline-aria-picker-group">
+          <AriaDateInput className="tripline-aria-date-input">
+            {(segment) => <DateSegment className="tripline-aria-date-segment" segment={segment} />}
+          </AriaDateInput>
+          <AriaButton className="tripline-aria-picker-button">
+            <CalendarDays size={18} strokeWidth={1.75} />
+          </AriaButton>
+        </AriaGroup>
+        <CalendarPopover />
+      </AriaDatePicker>
+      <AriaTimeField
+        aria-label="Time"
+        className="tripline-aria-picker"
+        hourCycle={24}
+        isDisabled={disabled}
+        shouldForceLeadingZeros
+        value={time}
+        onChange={(nextValue) => {
+          const nextTime = nextValue ? new Time(nextValue.hour, nextValue.minute) : null;
+          setTime(nextTime);
+          report(date, nextTime);
+        }}
+      >
+        <AriaDateInput className="field-control tripline-aria-picker-group tripline-aria-date-input tripline-time-input">
           {(segment) => <DateSegment className="tripline-aria-date-segment" segment={segment} />}
         </AriaDateInput>
-        <AriaButton className="tripline-aria-picker-button">
-          <CalendarDays size={18} strokeWidth={1.75} />
-        </AriaButton>
-      </AriaGroup>
-      <CalendarPopover />
-    </AriaDatePicker>
+      </AriaTimeField>
+    </div>
   );
 }
 

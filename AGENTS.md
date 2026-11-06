@@ -36,8 +36,11 @@ the trip page opening on Next up and a "now" bar on the globe), a countdown
 on Today before a trip starts, dates and times in the browser's locale, a
 fixed vocabulary of visual cues (item type, time, gaps, booking state, missing
 details; `docs/DESIGN.md` "Cues") shown on `/design-system` in light and dark,
-print, calendar export, sharing by invite link, item reminders as Web Push through kvn-notify 1.0, and Memories
-with background upload, server-side compression and per-plan storage quotas.
+an add form that starts from the type and fills the date, currency and gap
+ends in (with the ticket file and link attached on save), print, calendar
+export, sharing by invite link, item reminders as Web Push through kvn-notify
+1.0, and Memories with background upload, server-side compression and
+per-plan storage quotas.
 Also working: Terms acceptance, account data export, account deletion with
 shared-trip transfer, and opt-in sign-out of other devices on password change.
 
@@ -45,13 +48,14 @@ Known gaps:
 
 - The API supports manual timeline reorder (`POST /trips/{id}/timeline/reorder/`)
   and timeline filters (`q`, `type`, `status`, `has_*`), but the frontend uses
-  neither. Manual order is a number field in the plan form.
+  neither. Manual order is a number field under the plan form's "More
+  details".
 - No "duplicate trip". No parsing of booking emails or PDFs.
 - No in-app list of reminders, so the top bar has no notifications button
   until there is one (UX 11).
 - The cue components (`components/trippy/cues.tsx`) are used by Today and the
   trip page's Next up card only; the other pages adopt them in their UX issues
-  (#14 to #21). The trip page's guide strip still shows a bare count of
+  (#15 to #21). The trip page's guide strip still shows a bare count of
   missing details.
 - A dark palette is defined for every token but the app does not switch to it.
   Rules that hard-code `white` or `rgba(...)` need tokens first.

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Check, Plus, Search, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronDown, Paperclip, Plus, Search, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { formatDateTime, formatDateTimeInput, parseDateTimeInput, utcToZonedInput, zonedInputToUtc } from "../../lib/formatters";
@@ -315,6 +315,23 @@ function earlierLegValues(
 function resequenceLegs(legs: LegValues[]) {
   return legs.map((leg, index) => ({ ...leg, sequence: index }));
 }
+
+/** The `YYYY-MM-DD` part of a `YYYY-MM-DDTHH:mm` value, or null. */
+function datePart(value: string | null | undefined) {
+  return value && value.length >= 10 ? value.slice(0, 10) : null;
+}
+
+/** A `YYYY-MM-DD` date moved by whole days, without crossing a time zone. */
+function addDays(dateKey: string | null | undefined, days: number) {
+  if (!dateKey) return null;
+  const [year, month, day] = dateKey.split("-").map(Number);
+  if (!year || !month || !day) return null;
+  const moved = new Date(Date.UTC(year, month - 1, day + days));
+  return moved.toISOString().slice(0, 10);
+}
+
+/** A ticket to attach once the plan is saved: a file, a link, or both. */
+export type TicketDraft = { file: File | null; url: string };
 
 function nullable(value: string) {
   return value.trim() ? value : null;
@@ -805,18 +822,20 @@ function BeThereDateTimeField({
   anchorLabel = "before",
   value,
   anchorValue,
+  defaultDate,
   onChange,
 }: {
   label?: string;
   anchorLabel?: string;
   value: string;
   anchorValue: string;
+  defaultDate?: string | null;
   onChange: (value: string) => void;
 }) {
   return (
     <div className="be-there-field">
       <Field label={label}>
-        <DateTimeInput value={value} onChange={onChange} />
+        <DateTimeInput defaultDate={datePart(anchorValue) ?? defaultDate} value={value} onChange={onChange} />
       </Field>
       <div className="be-there-offset-row" aria-label={`${label} presets`}>
         <span>{anchorLabel}</span>
@@ -881,6 +900,8 @@ export function TimelinePlanForm({
   initialPlaces,
   contextHints,
   resetKey,
+  defaultDate,
+  defaultCurrency,
   tripPlaces = [],
   onOccurrenceStatusChange,
   onDirtyChange,
@@ -897,12 +918,21 @@ export function TimelinePlanForm({
   initialPlaces?: TimelinePlanFormInitialPlaces;
   contextHints?: TimelinePlanFormContextHints;
   resetKey?: string | number;
+  /**
+   * The day a new item most likely falls on (`YYYY-MM-DD`): the day or gap it
+   * was started from, else the trip's current or first day. It fills the date
+   * half of each time field; nothing is saved until a time is typed.
+   */
+  defaultDate?: string | null;
+  /** The trip's currency, for a new plan's cost. */
+  defaultCurrency?: string | null;
   knownPlaces?: unknown;
   tripPlaces?: TripPlace[];
   onOccurrenceStatusChange?: (itemId: string, status: TimelineStatus) => Promise<void>;
   onDirtyChange?: (dirty: boolean) => void;
   embedded?: boolean;
-  onSubmit: (payload: Record<string, unknown>) => Promise<void>;
+  /** `ticket` is attached to the plan by the caller once the plan is saved. */
+  onSubmit: (payload: Record<string, unknown>, extras: { ticket: TicketDraft }) => Promise<void>;
 }) {
   const { authorizedRequest } = useAuth();
 
@@ -920,9 +950,19 @@ export function TimelinePlanForm({
     return tripPlaces.find((entry) => entry.place.id === placeId)?.place.timezone || null;
   }, [tripPlaces]);
 
-  const [values, setValues] = useState<PlanFormValues>(() => planToValues(plan, tripTimezone, initialValues));
+  const initialWithDefaults = useMemo(
+    () => (plan || !defaultCurrency ? initialValues : { cost_currency: defaultCurrency, ...initialValues }),
+    [defaultCurrency, initialValues, plan],
+  );
+  const [values, setValues] = useState<PlanFormValues>(() => planToValues(plan, tripTimezone, initialWithDefaults));
+  // A new travel plan started from a gap begins its first leg at the gap's two
+  // ends, so switching "Plan transfer" to a flight keeps the places.
+  const firstLegFromContext = useCallback(() => blankLeg(0, plan ? undefined : {
+    origin_place: initialEndpointDraft(null, "origin", initialPlaces, undefined, tripPlaces),
+    destination_place: initialEndpointDraft(null, "destination", initialPlaces, undefined, tripPlaces),
+  }), [initialPlaces, plan, tripPlaces]);
   const [legs, setLegs] = useState<LegValues[]>(() =>
-    plan?.legs.length ? resequenceLegs(plan.legs.map((leg, index) => legToValues(leg, index, zoneForPlaceId))) : [blankLeg(0)],
+    plan?.legs.length ? resequenceLegs(plan.legs.map((leg, index) => legToValues(leg, index, zoneForPlaceId))) : [firstLegFromContext()],
   );
   const [locationPlace, setLocationPlace] = useState<EndpointPlaceDraft>(() =>
     emptyEndpointDraft({
@@ -970,6 +1010,9 @@ export function TimelinePlanForm({
     ));
   }, []);
 
+  const [ticket, setTicket] = useState<TicketDraft>({ file: null, url: "" });
+  // Placements a person asked to see while the moment still has no time.
+  const [revealedPlacements, setRevealedPlacements] = useState<Record<string, boolean>>({});
   const [dirty, setDirty] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [statusSavingId, setStatusSavingId] = useState<string | null>(null);
@@ -984,6 +1027,27 @@ export function TimelinePlanForm({
   const showCostDetails = !isReminder;
   const showBookingReference = !isReminder && !isTravel;
   const showTimelineStatus = !isStay;
+  // Date halves for each time field: the context's day, then whatever the
+  // nearest earlier time on the form already says.
+  const startDay = datePart(values.start_at) ?? defaultDate ?? null;
+  const stayCheckOutDay = datePart(values.end_at) ?? addDays(startDay, 1);
+  const legDay = (index: number): string | null => {
+    if (index === 0) return datePart(legs[0]?.depart_at) ?? defaultDate ?? null;
+    return datePart(legs[index]?.depart_at) ?? datePart(legs[index - 1]?.arrive_at) ?? legDay(index - 1);
+  };
+  // Open when editing a plan that already has any of these, so nothing saved
+  // is hidden behind a closed section.
+  const moreDetailsHaveValues = Boolean(
+    plan && (
+      plan.cost_amount
+      || plan.description
+      || (plan.payment_status && plan.payment_status !== "unknown")
+      // Only where the status field lives here: a stay's is on its two moments.
+      || (showTimelineStatus && plan.status && plan.status !== "planned")
+      || plan.timezone
+      || plan.manual_order
+    ),
+  );
   const checkInOccurrence =
     plan?.timeline_items.find((item) => item.occurrence_kind === "check_in") ?? null;
   const checkOutOccurrence =
@@ -999,8 +1063,8 @@ export function TimelinePlanForm({
     (target) => target.occurrence_kind === "check_out",
   );
   useEffect(() => {
-    setValues(planToValues(plan, tripTimezone, initialValues));
-    setLegs(plan?.legs.length ? resequenceLegs(plan.legs.map((leg, index) => legToValues(leg, index, zoneForPlaceId))) : [blankLeg(0)]);
+    setValues(planToValues(plan, tripTimezone, initialWithDefaults));
+    setLegs(plan?.legs.length ? resequenceLegs(plan.legs.map((leg, index) => legToValues(leg, index, zoneForPlaceId))) : [firstLegFromContext()]);
     setLocationPlace(emptyEndpointDraft({
       placeId: plan?.place ?? "",
       saveAsPlace: Boolean(plan?.place),
@@ -1015,7 +1079,7 @@ export function TimelinePlanForm({
     setDirty(false);
     // tripPlaces is left out on purpose: it defaults to a fresh [] each render,
     // and a refetched place list must not wipe what someone is typing.
-  }, [initialPlacements, initialPlaces, initialValues, plan, resetKey, tripTimezone]);
+  }, [initialPlacements, initialPlaces, initialWithDefaults, plan, resetKey, tripTimezone]);
 
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -1135,8 +1199,26 @@ export function TimelinePlanForm({
   }
 
   function renderPlacementTarget(target: PlacementTarget, helperText?: string) {
+    // A moment with a time is ordered by it; placement only matters without one.
     if (target.exactAt) {
       return null;
+    }
+    const placement = placementForTarget(target);
+    // Nothing placed yet: one small button rather than a whole picker on every
+    // new item. A saved placement always shows, so it can be changed.
+    if (placement.mode === "auto" && !revealedPlacements[target.key]) {
+      return (
+        <div className="field-full" key={target.key}>
+          <button
+            className="plan-reveal-button"
+            onClick={() => setRevealedPlacements((current) => ({ ...current, [target.key]: true }))}
+            type="button"
+          >
+            <Plus aria-hidden="true" size={14} />
+            No time yet? Place it near another item
+          </button>
+        </div>
+      );
     }
     return (
       <div className="field-full" key={target.key}>
@@ -1203,7 +1285,8 @@ export function TimelinePlanForm({
         payload.legs = legs.map((leg, index) => buildLegPayload(leg, index, values.type, zoneForEndpoint));
       }
 
-      await onSubmit(payload);
+      await onSubmit(payload, { ticket });
+      setTicket({ file: null, url: "" });
       setDirty(false);
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "Unable to save this plan.");
@@ -1287,17 +1370,20 @@ export function TimelinePlanForm({
                   <BeThereDateTimeField
                     anchorLabel="before departure"
                     anchorValue={leg.depart_at}
+                    defaultDate={legDay(index)}
                     value={leg.be_there_at}
                     onChange={(value) => updateLeg(index, "be_there_at", value)}
                   />
                   <Field label="Departs at">
                     <DateTimeInput
+                      defaultDate={legDay(index)}
                       value={leg.depart_at}
                       onChange={(value) => updateLeg(index, "depart_at", value)}
                     />
                   </Field>
                   <Field label="Arrives at">
                     <DateTimeInput
+                      defaultDate={legDay(index)}
                       value={leg.arrive_at}
                       onChange={(value) => updateLeg(index, "arrive_at", value)}
                     />
@@ -1416,22 +1502,25 @@ export function TimelinePlanForm({
                     : "Use placement to keep this stay in the right spot."
                 }
               >
-                <DateTimeInput value={values.start_at} onChange={(value) => updateField("start_at", value)} />
+                <DateTimeInput defaultDate={startDay} value={values.start_at} onChange={(value) => updateField("start_at", value)} />
               </Field>
               <BeThereDateTimeField
                 anchorLabel="before check-in"
                 anchorValue={values.start_at}
+                defaultDate={startDay}
                 value={values.be_there_at}
                 onChange={(value) => updateField("be_there_at", value)}
               />
               <Field label="Check-in opens at">
                 <DateTimeInput
+                  defaultDate={startDay}
                   value={values.check_in_opens_at}
                   onChange={(value) => updateField("check_in_opens_at", value)}
                 />
               </Field>
               <Field label="Check-in until">
                 <DateTimeInput
+                  defaultDate={startDay}
                   value={values.check_in_until_at}
                   onChange={(value) => updateField("check_in_until_at", value)}
                 />
@@ -1462,10 +1551,11 @@ export function TimelinePlanForm({
                     : "Use placement to keep this stay in the right spot."
                 }
               >
-                <DateTimeInput value={values.end_at} onChange={(value) => updateField("end_at", value)} />
+                <DateTimeInput defaultDate={stayCheckOutDay} value={values.end_at} onChange={(value) => updateField("end_at", value)} />
               </Field>
               <Field label="Check-out by">
                 <DateTimeInput
+                  defaultDate={stayCheckOutDay}
                   value={values.check_out_by_at}
                   onChange={(value) => updateField("check_out_by_at", value)}
                 />
@@ -1514,17 +1604,18 @@ export function TimelinePlanForm({
               </>
             ) : null}
             <Field label={isReminder ? "Due at" : "Start at"}>
-              <DateTimeInput value={values.start_at} onChange={(value) => updateField("start_at", value)} />
+              <DateTimeInput defaultDate={startDay} value={values.start_at} onChange={(value) => updateField("start_at", value)} />
             </Field>
             {!isReminder ? (
               <Field label="End at">
-                <DateTimeInput value={values.end_at} onChange={(value) => updateField("end_at", value)} />
+                <DateTimeInput defaultDate={startDay} value={values.end_at} onChange={(value) => updateField("end_at", value)} />
               </Field>
             ) : null}
             {!isReminder ? (
               <BeThereDateTimeField
                 anchorLabel={isTransport ? "before pickup" : "before start"}
                 anchorValue={values.start_at}
+                defaultDate={startDay}
                 value={values.be_there_at}
                 onChange={(value) => updateField("be_there_at", value)}
               />
@@ -1547,8 +1638,10 @@ export function TimelinePlanForm({
           </PlanSectionCard>
         ) : null}
 
-        {showCostDetails || showBookingReference || showTimelineStatus ? (
-          <PlanSectionCard title="Booking and status">
+        {/* What identifies the booking, kept in view: provider, reference and
+            the ticket itself. Everything else waits under More details. */}
+        {!isReminder ? (
+          <PlanSectionCard title="Booking">
             {showBookingReference ? (
               <div className="field-pair-row field-full">
                 <Field label="Provider">
@@ -1565,10 +1658,54 @@ export function TimelinePlanForm({
                 </Field>
               </div>
             ) : null}
+            <div className="field-pair-row field-full plan-ticket-row">
+              <Field
+                helpText={ticket.file ? `${ticket.file.name} will be attached when you save.` : "PDF or image. Attached when you save."}
+                label="Ticket file"
+              >
+                <label className="plan-file-input">
+                  <Paperclip aria-hidden="true" size={16} />
+                  <span>{ticket.file ? ticket.file.name : "Choose a file"}</span>
+                  <input
+                    accept=".pdf,.png,.jpg,.jpeg,.webp"
+                    onChange={(event) => {
+                      setDirty(true);
+                      setTicket((current) => ({ ...current, file: event.target.files?.[0] ?? null }));
+                    }}
+                    type="file"
+                  />
+                </label>
+              </Field>
+              <Field label="Ticket link">
+                <TextInput
+                  inputMode="url"
+                  placeholder="https://"
+                  type="url"
+                  value={ticket.url}
+                  onChange={(event) => {
+                    setDirty(true);
+                    setTicket((current) => ({ ...current, url: event.target.value }));
+                  }}
+                />
+              </Field>
+            </div>
+          </PlanSectionCard>
+        ) : null}
+
+        <details className="plan-more-details" open={moreDetailsHaveValues || undefined}>
+          <summary>
+            <span>
+              <strong>More details</strong>
+              <small>{[showCostDetails ? "Cost" : null, showCostDetails ? "payment" : null, showTimelineStatus ? "status" : null, "notes", "time zone"].filter(Boolean).join(", ")}</small>
+            </span>
+            <ChevronDown aria-hidden="true" size={18} />
+          </summary>
+          <div className="form-grid compact-grid">
             {showCostDetails ? (
               <div className="field-pair-row field-full">
                 <Field label="Cost amount">
                   <TextInput
+                    inputMode="decimal"
                     value={values.cost_amount}
                     onChange={(event) => updateField("cost_amount", event.target.value)}
                   />
@@ -1608,44 +1745,35 @@ export function TimelinePlanForm({
                 />
               </Field>
             ) : null}
-          </PlanSectionCard>
-        ) : null}
-        <PlanSectionCard title="Advanced">
-          <details className="field-full plan-advanced-details">
-            <summary>Advanced timing and details</summary>
-            <div className="plan-advanced-grid">
-              <TimezoneField
-                value={values.timezone}
-                onChange={(value) => {
-                  updateField("timezone", value || tripTimezone || "");
-                  setTimezoneInherited(!value && Boolean(tripTimezone));
-                }}
-                helpText={
-                  timezoneInherited && tripTimezone
-                    ? "Inheriting the trip timezone."
-                    : "Use the local timezone shown on the ticket."
-                }
+            <Field fullWidth label="Notes">
+              <TextareaInput
+                rows={4}
+                value={values.description}
+                onChange={(event) => updateField("description", event.target.value)}
               />
-              <Field label="Manual order">
-                <TextInput
-                  type="number"
-                  value={values.manual_order}
-                  onChange={(event) => updateField("manual_order", event.target.value)}
-                  placeholder="Auto"
-                />
-              </Field>
-            </div>
-          </details>
-        </PlanSectionCard>
-        <PlanSectionCard title="Notes">
-          <Field fullWidth label="Notes">
-            <TextareaInput
-              rows={4}
-              value={values.description}
-              onChange={(event) => updateField("description", event.target.value)}
+            </Field>
+            <TimezoneField
+              value={values.timezone}
+              onChange={(value) => {
+                updateField("timezone", value || tripTimezone || "");
+                setTimezoneInherited(!value && Boolean(tripTimezone));
+              }}
+              helpText={
+                timezoneInherited && tripTimezone
+                  ? "Inheriting the trip timezone."
+                  : "Use the local timezone shown on the ticket."
+              }
             />
-          </Field>
-        </PlanSectionCard>
+            <Field label="Manual order">
+              <TextInput
+                type="number"
+                value={values.manual_order}
+                onChange={(event) => updateField("manual_order", event.target.value)}
+                placeholder="Auto"
+              />
+            </Field>
+          </div>
+        </details>
       </div>
       {error ? <FormMessage>{error}</FormMessage> : null}
       <div className={`form-actions plan-form-actions ${footerAction ? "with-secondary-action" : ""}`}>

@@ -25,6 +25,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { CSSProperties, FormEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -46,6 +47,7 @@ import { useDismissOnOutside } from "./use-dismiss-on-outside";
 import { localDateKey, missingDetailKeys, timelineDate, timelineLocation, timelineTime, tripDateRange, tripMapDataToPlaces, tripStatus } from "./data";
 import { NextUpCard } from "./next-up";
 import tripMode from "./trip-mode.module.css";
+import addStyles from "./add-item.module.css";
 import { formatRequestError, MapAction, RequestSurface } from "./common";
 import { ConfirmDialog } from "./confirm-dialog";
 import { PlaceIcon, TravelIcon } from "./travel-components";
@@ -1270,6 +1272,17 @@ export function TripPage({ tripId }: { tripId: string }) {
                           <div className={styles.timelineDayHeading}>
                             <CalendarDays aria-hidden="true" size={15} />
                             <strong>{group.label}</strong>
+                            {/* Adds straight to this day: the form starts on its date. */}
+                            {canEdit && group.key !== "flexible" ? (
+                              <Link
+                                aria-label={`Add an item on ${group.label}`}
+                                className={addStyles.dayAdd}
+                                href={`/trips/${tripId}/timeline/new?date=${group.key}`}
+                                title="Add on this day"
+                              >
+                                <Plus aria-hidden="true" size={14} />
+                              </Link>
+                            ) : null}
                           </div>
                           {group.entries.map((entry) => {
                             const item = entry.kind === "travel_leg" && entry.primary.status === "completed" && entry.secondary?.status !== "completed"
