@@ -1021,3 +1021,90 @@ def test_dashboard_alerts_cover_today_and_tomorrow_only():
     # The trip-wide summary is unchanged and still lists everything.
     assert any("Last dinner" in text for text in data["summary"]["missing_information"])
     assert any("Some day" in text for text in data["summary"]["missing_information"])
+
+
+def _place_ref(name, locality, category, lat, lng):
+    return {
+        "place_input": {
+            "name": name, "locality_name": locality, "country_code": "ES",
+            "latitude": f"{lat:.6f}", "longitude": f"{lng:.6f}", "provider": "custom",
+        },
+        "category": category,
+    }
+
+
+def _seed_valencia_to_madrid(client, trip):
+    _create_plan(client, trip, {
+        "type": "hotel",
+        "location_ref": _place_ref("Hotel Caro", "Valencia", "hotel", 39.4765, -0.3747),
+        "start_at": "2026-10-31T15:00:00+01:00",
+        "end_at": "2026-11-04T11:00:00+01:00",
+    })
+    _create_plan(client, trip, {
+        "type": "train",
+        "reference_code": "AVE 5121",
+        "legs": [{
+            "sequence": 0,
+            "depart_at": "2026-11-04T12:10:00+01:00",
+            "arrive_at": "2026-11-04T13:57:00+01:00",
+            "origin_ref": _place_ref("València Joaquín Sorolla", "Valencia", "station", 39.46, -0.3839),
+            "destination_ref": _place_ref("Madrid Atocha", "Madrid", "station", 40.4065, -3.6895),
+        }],
+    })
+
+
+@pytest.mark.django_db
+def test_dashboard_current_city_follows_arrivals_not_departures():
+    from unittest import mock
+
+    user = User.objects.create_user(username="where-am-i", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Spain", timezone="Europe/Madrid")
+    client = auth_client(user)
+    _seed_valencia_to_madrid(client, trip)
+
+    def city_at(moment):
+        with mock.patch("django.utils.timezone.now", return_value=moment):
+            day = moment.astimezone(dt_timezone(timedelta(hours=1))).date().isoformat()
+            return _dashboard(client, trip, day)["current_city"]
+
+    # Staying in Valencia.
+    assert city_at(datetime(2026, 11, 2, 10, 0, tzinfo=dt_timezone.utc)) == "Valencia"
+    # On the train: the departure says where you left, so still Valencia.
+    assert city_at(datetime(2026, 11, 4, 12, 0, tzinfo=dt_timezone.utc)) == "Valencia"
+    # Arrived.
+    assert city_at(datetime(2026, 11, 4, 14, 0, tzinfo=dt_timezone.utc)) == "Madrid"
+
+
+@pytest.mark.django_db
+def test_dashboard_current_city_is_only_given_for_today():
+    from unittest import mock
+
+    user = User.objects.create_user(username="not-today", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Spain", timezone="Europe/Madrid")
+    client = auth_client(user)
+    _seed_valencia_to_madrid(client, trip)
+
+    with mock.patch("django.utils.timezone.now", return_value=datetime(2026, 11, 2, 10, 0, tzinfo=dt_timezone.utc)):
+        assert _dashboard(client, trip, "2026-11-05")["current_city"] is None
+
+
+@pytest.mark.django_db
+def test_dashboard_next_item_and_tomorrow_items():
+    from unittest import mock
+
+    user = User.objects.create_user(username="next-up", password="Password123!")
+    trip = Trip.objects.create(owner=user, title="Spain", timezone="Europe/Madrid")
+    client = auth_client(user)
+    _seed_valencia_to_madrid(client, trip)
+
+    # Evening of 3 Nov: nothing left today, so Next up is tomorrow's train.
+    with mock.patch("django.utils.timezone.now", return_value=datetime(2026, 11, 3, 21, 0, tzinfo=dt_timezone.utc)):
+        data = _dashboard(client, trip, "2026-11-03")
+
+    assert data["next_item"]["occurrence_kind"] == "check_out"
+    assert data["next_item"]["reference_code"] is None
+    tomorrow = [(item["type"], item["occurrence_kind"]) for item in data["tomorrow_items"]]
+    assert tomorrow == [("hotel", "check_out"), ("train", "departure"), ("train", "arrival")]
+    train = next(item for item in data["tomorrow_items"] if item["type"] == "train")
+    assert train["reference_code"] == "AVE 5121"
+    assert data["today_items"] == []

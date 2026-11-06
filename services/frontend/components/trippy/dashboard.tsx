@@ -4,7 +4,7 @@ import { ArrowRight, CalendarDays, ImageIcon, Map, MapPinned, Plane, Plus } from
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import type { GlobeResponse, GlobeTrip, TripMapDataResponse } from "../../types";
+import type { GlobeResponse, GlobeTrip, TripDashboardResponse, TripMapDataResponse } from "../../types";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import { GoogleTripMap } from "./maps/google-trip-map";
@@ -13,7 +13,9 @@ import type { MapDestination } from "./maps/map-data";
 import styles from "./styles.module.css";
 import { globeTripFallback, globeTripsToMapTrips, tripDateRange, tripMapDataToPlaces, tripStatus } from "./data";
 import { formatRequestError, RequestSurface } from "./common";
+import { NowBarText } from "./next-up";
 import { MetricCard } from "./travel-components";
+import tripMode from "./trip-mode.module.css";
 import { Badge, LinkButton, Shell } from "./ui";
 
 function statusTone(status: string): "neutral" | "info" | "success" {
@@ -33,6 +35,9 @@ export function Dashboard() {
   const [mapMode, setMapMode] = useState<"globe" | "trip">("globe");
   const [mapData, setMapData] = useState<TripMapDataResponse | null>(null);
   const [mapLoading, setMapLoading] = useState(false);
+  // During a trip, a slim bar over the globe on phones: where you are and
+  // what is next, opening Today. The globe itself is unchanged.
+  const [nowBar, setNowBar] = useState<Pick<TripDashboardResponse, "current_city" | "next_item"> | null>(null);
 
   const mapTrips = useMemo(() => globeTripsToMapTrips(trips), [trips]);
   const selectedTrip = trips.find((trip) => trip.id === selectedTripId) ?? trips[0] ?? null;
@@ -76,6 +81,25 @@ export function Dashboard() {
     if (!ready || !isAuthenticated) return;
     void loadTrips();
   }, [isAuthenticated, loadTrips, ready, reloadKey]);
+
+  const currentTrip = useMemo(() => trips.find((trip) => tripStatus(trip) === "Current") ?? null, [trips]);
+
+  useEffect(() => {
+    if (!currentTrip) {
+      setNowBar(null);
+      return;
+    }
+    let cancelled = false;
+    void authorizedRequest<TripDashboardResponse>(`/trips/${currentTrip.id}/dashboard/?timezone=${encodeURIComponent(currentTrip.timezone)}`)
+      .then((response) => {
+        if (!cancelled) setNowBar({ current_city: response.current_city, next_item: response.next_item });
+      })
+      // The bar is a shortcut; without it the globe works as before.
+      .catch(() => {
+        if (!cancelled) setNowBar(null);
+      });
+    return () => { cancelled = true; };
+  }, [authorizedRequest, currentTrip]);
 
   useEffect(() => {
     if (mapMode !== "trip" || !selectedTripId) return;
@@ -128,7 +152,7 @@ export function Dashboard() {
                   )}
                 </header>
 
-                <div className={styles.dashboardMapViewport}>
+                <div className={`${styles.dashboardMapViewport} ${mapMode === "globe" && currentTrip && nowBar ? tripMode.nowBarHost : ""}`}>
                   {mapMode === "globe" ? (
                     <MapLibreGlobe
                       dashboardMode
@@ -147,6 +171,12 @@ export function Dashboard() {
                   ) : (
                     <RequestSurface backHref={`/trips/${selectedTripId}`} noun="located trip places" state="empty" />
                   )}
+                  {mapMode === "globe" && currentTrip && nowBar ? (
+                    <Link aria-label={`Open Today for ${currentTrip.title}`} className={tripMode.nowBar} href="/today">
+                      <NowBarText city={nowBar.current_city || currentTrip.main_location} item={nowBar.next_item} />
+                      <ArrowRight aria-hidden="true" size={16} />
+                    </Link>
+                  ) : null}
                 </div>
 
                 <section aria-label="Travel summary" className={styles.dashboardGlobeStats}>
