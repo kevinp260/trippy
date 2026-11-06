@@ -44,8 +44,14 @@
   --trippy-primary: #0788b7;
   --trippy-primary-active: #086f9c;
   --trippy-primary-soft: #e6f5fa;
+  --trippy-on-primary: #ffffff;
+  --trippy-info: #1678d2;
+  --trippy-info-soft: #eaf3ff;
+  --trippy-info-text: #146dc0;
   --trippy-success: #1b907b;
   --trippy-success-soft: #e4f5f0;
+  --trippy-success-text: #177867;
+  --trippy-danger-text: #b24444;
   --trippy-warning: #d97820;
   --trippy-warning-text: #a85a10;
   --trippy-warning-soft: #fff1e3;
@@ -57,6 +63,22 @@
      is already in, not a section you have to choose to act on. */
   --trippy-danger-border: #eec9c9;
   --trippy-danger-surface: #fdf8f8;
+  --trippy-tint-blue: #0788bd;
+  --trippy-tint-blue-soft: #e8f5fb;
+  --trippy-tint-teal: #149786;
+  --trippy-tint-teal-soft: #e6f7f5;
+  --trippy-tint-orange: #de6612;
+  --trippy-tint-orange-soft: #fff1e7;
+  --trippy-tint-violet: #8657d7;
+  --trippy-tint-violet-soft: #f2ebff;
+  --trippy-tint-pink: #ea4c88;
+  --trippy-tint-pink-soft: #ffedf4;
+  --trippy-tint-coral: #e75b38;
+  --trippy-tint-coral-soft: #fff0eb;
+  --trippy-tint-green: #338d63;
+  --trippy-tint-green-soft: #e9f7ef;
+  --trippy-tint-slate: #59718a;
+  --trippy-tint-slate-soft: #edf2f6;
   /* Defined inside the Shell only, so a card rendered anywhere else silently
      lost its shadow. */
   --trippy-shadow: 0 8px 24px rgba(29, 55, 88, 0.08);

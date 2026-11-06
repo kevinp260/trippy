@@ -1,0 +1,275 @@
+/* The cue vocabulary (docs/DESIGN.md, "Cues"). Semantic tokens only: every
+   colour here resolves through --trippy-*, so the same rules hold on the
+   light and the dark palette. */
+
+/* ------------------------------------------------------------------ chips */
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  min-height: 24px;
+  padding: 0 9px 0 7px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.chip svg {
+  flex: 0 0 auto;
+}
+
+.toneNeutral {
+  background: var(--trippy-surface-subtle);
+  color: var(--trippy-muted-strong);
+}
+
+.tonePrimary {
+  background: var(--trippy-primary-soft);
+  color: var(--trippy-primary-active);
+}
+
+.toneSuccess {
+  background: var(--trippy-success-soft);
+  color: var(--trippy-success-text);
+}
+
+.toneWarning {
+  background: var(--trippy-warning-soft);
+  color: var(--trippy-warning-text);
+}
+
+.toneDanger {
+  background: var(--trippy-danger-soft);
+  color: var(--trippy-danger-text);
+}
+
+/* A hint, not a state: outlined, no fill, so it never competes with the one
+   accent a card is allowed. */
+.chipDashed {
+  border-color: var(--trippy-border);
+  border-style: dashed;
+  background: transparent;
+}
+
+.chipRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ------------------------------------------------------------------- time */
+
+/* Reaches into the row's own text so a page's row styles cannot undo it. */
+.timePast,
+.timePast :is(strong, span, time, p, a) {
+  color: var(--trippy-muted);
+}
+
+/* The icon tile is desaturated rather than the row faded: opacity would take
+   the text under AA. Decorative icons are the aria-hidden ones. */
+.timePast [aria-hidden="true"] {
+  filter: grayscale(1);
+  opacity: 0.75;
+}
+
+.timeNow,
+.timeNext {
+  box-shadow: inset 3px 0 0 var(--trippy-primary);
+}
+
+.timeNext {
+  background: var(--trippy-primary-soft);
+}
+
+.timeTag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.timeTagNow {
+  background: var(--trippy-primary);
+  color: var(--trippy-on-primary);
+}
+
+.timeTagNext {
+  background: var(--trippy-surface);
+  color: var(--trippy-primary-active);
+  box-shadow: inset 0 0 0 1px var(--trippy-primary);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------- gaps */
+
+.gap {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+}
+
+.gapLine {
+  justify-self: center;
+  width: 0;
+  height: 100%;
+  min-height: 40px;
+  border-left: 2px dashed var(--trippy-border);
+}
+
+.gapLabel {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  color: var(--trippy-muted);
+  font-size: 12px;
+}
+
+.gapLabel strong {
+  font-weight: 750;
+}
+
+.gapOvernight .gapLine {
+  border-left-style: solid;
+}
+
+.gapTight .gapLine {
+  border-left: 2px solid var(--trippy-warning);
+}
+
+.gapTight .gapLabel {
+  color: var(--trippy-warning-text);
+}
+
+.gapOverlap .gapLine {
+  border-left: 2px solid var(--trippy-danger);
+}
+
+.gapOverlap .gapLabel {
+  color: var(--trippy-danger-text);
+}
+
+/* ---------------------------------------------------------------- catalog */
+
+.catalog {
+  display: grid;
+  gap: 22px;
+}
+
+.catalogGroup {
+  display: grid;
+  gap: 10px;
+}
+
+.catalogGroup h3 {
+  margin: 0;
+  color: var(--trippy-text);
+  font-size: 14px;
+}
+
+.catalogGroup p {
+  margin: -6px 0 0;
+  color: var(--trippy-muted);
+  font-size: 12px;
+}
+
+.typeGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 8px;
+}
+
+.typeCell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--trippy-text);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.timeList {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--trippy-border);
+  border-radius: 8px;
+  background: var(--trippy-surface);
+  list-style: none;
+}
+
+.timeRow {
+  display: grid;
+  grid-template-columns: 44px 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 12px;
+  color: var(--trippy-text);
+  font-size: 13px;
+}
+
+.timeRow + .timeRow {
+  border-top: 1px solid var(--trippy-border);
+}
+
+.timeRow time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+}
+
+.timeTitle {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.exampleCard {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--trippy-border);
+  border-radius: 8px;
+  background: var(--trippy-surface);
+}
+
+.exampleBody {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.exampleBody strong {
+  color: var(--trippy-text);
+  font-size: 15px;
+}
+
+.exampleBody > span {
+  color: var(--trippy-muted);
+  font-size: 12px;
+}

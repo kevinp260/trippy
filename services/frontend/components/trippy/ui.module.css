@@ -9,10 +9,20 @@
   --trippy-primary: #0788b7;
   --trippy-primary-active: #086f9c;
   --trippy-primary-soft: #e6f5fa;
+  /* Text on a primary fill. White here; dark ink in the dark palette, where
+     the primary is light enough that white would not read. */
+  --trippy-on-primary: #ffffff;
   --trippy-info: #1678d2;
   --trippy-info-soft: #eaf3ff;
   --trippy-success: #1b907b;
   --trippy-success-soft: #e4f5f0;
+  /* Small text on the matching -soft fill (badges, cue chips). The base
+     colours measure 3.5–4.4:1 there, short of the 4.5:1 small text needs;
+     these are the same hues darkened just enough. Icons and fills keep the
+     base colour. */
+  --trippy-info-text: #146dc0;
+  --trippy-success-text: #177867;
+  --trippy-danger-text: #b24444;
   --trippy-warning: #d97820;
   /* #d97820 is 3.15:1 on white: fine for an icon or a fill, but short of
      the 4.5:1 small text needs. Use this for warning text on a light
@@ -27,6 +37,28 @@
      is already in, not a section you have to choose to act on. */
   --trippy-danger-border: #eec9c9;
   --trippy-danger-surface: #fdf8f8;
+
+  /* Item and place type tints: one per kind of thing, on the icon tile only
+     (see "Cues" in docs/DESIGN.md). Each colour clears 3:1 on its tile. They
+     never colour text, borders or backgrounds outside the tile, so they cannot
+     be mistaken for a status. */
+  --trippy-tint-blue: #0788bd;
+  --trippy-tint-blue-soft: #e8f5fb;
+  --trippy-tint-teal: #149786;
+  --trippy-tint-teal-soft: #e6f7f5;
+  --trippy-tint-orange: #de6612;
+  --trippy-tint-orange-soft: #fff1e7;
+  --trippy-tint-violet: #8657d7;
+  --trippy-tint-violet-soft: #f2ebff;
+  --trippy-tint-pink: #ea4c88;
+  --trippy-tint-pink-soft: #ffedf4;
+  --trippy-tint-coral: #e75b38;
+  --trippy-tint-coral-soft: #fff0eb;
+  --trippy-tint-green: #338d63;
+  --trippy-tint-green-soft: #e9f7ef;
+  --trippy-tint-slate: #59718a;
+  --trippy-tint-slate-soft: #edf2f6;
+
   --trippy-shadow: 0 8px 24px rgba(29, 55, 88, 0.08);
   --trippy-glass-surface: rgba(248, 252, 255, 0.7);
   --trippy-glass-surface-strong: rgba(252, 254, 255, 0.8);
@@ -52,6 +84,65 @@
   color: var(--trippy-text);
   font-family: var(--font-inter), Inter, system-ui, sans-serif;
   letter-spacing: 0;
+}
+
+/* The dark palette: every colour token, redefined. Nothing in the app turns
+   it on yet. It exists so the cue vocabulary is designed for both grounds at
+   once, and /design-system previews it on a panel. Switching the app to dark
+   is its own piece of work: some rules still hard-code white or an rgba over
+   the light ground (see docs/DESIGN.md, "Dark palette"). */
+.themeDark {
+  --trippy-bg: #0d1626;
+  --trippy-surface: #142035;
+  --trippy-surface-subtle: #1a2840;
+  --trippy-surface-strong: #22324d;
+  --trippy-text: #e5ecf6;
+  --trippy-muted: #94a3b8;
+  --trippy-muted-strong: #a7b4c8;
+  --trippy-border: #2a3a54;
+  --trippy-primary: #3db4e2;
+  --trippy-primary-active: #74cdef;
+  --trippy-primary-soft: #0f3348;
+  --trippy-on-primary: #062130;
+  --trippy-info: #6aaff3;
+  --trippy-info-soft: #132d4a;
+  --trippy-info-text: #6aaff3;
+  --trippy-success: #45c7a8;
+  --trippy-success-soft: #0f332c;
+  --trippy-success-text: #45c7a8;
+  --trippy-warning: #f0a24f;
+  --trippy-warning-text: #f4b672;
+  --trippy-warning-soft: #362716;
+  --trippy-danger: #f08585;
+  --trippy-danger-soft: #3a1d22;
+  --trippy-danger-text: #f08585;
+  --trippy-danger-border: #5b2c33;
+  --trippy-danger-surface: #1d1519;
+  --trippy-tint-blue: #5cbde6;
+  --trippy-tint-blue-soft: #10303f;
+  --trippy-tint-teal: #3fc2b0;
+  --trippy-tint-teal-soft: #0f3230;
+  --trippy-tint-orange: #f3a061;
+  --trippy-tint-orange-soft: #3a2716;
+  --trippy-tint-violet: #b294f0;
+  --trippy-tint-violet-soft: #2a2142;
+  --trippy-tint-pink: #f28ab2;
+  --trippy-tint-pink-soft: #3b1d2b;
+  --trippy-tint-coral: #f39a80;
+  --trippy-tint-coral-soft: #3a221b;
+  --trippy-tint-green: #5fc290;
+  --trippy-tint-green-soft: #12301f;
+  --trippy-tint-slate: #9fb2c6;
+  --trippy-tint-slate-soft: #1f2b3a;
+  --trippy-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --trippy-glass-surface: rgba(20, 32, 53, 0.72);
+  --trippy-glass-surface-strong: rgba(20, 32, 53, 0.86);
+  --trippy-glass-border: rgba(255, 255, 255, 0.08);
+  --trippy-glass-shadow: 0 14px 34px rgba(0, 0, 0, 0.4);
+
+  background: var(--trippy-bg);
+  color: var(--trippy-text);
+  color-scheme: dark;
 }
 
 .root * {
@@ -692,7 +783,7 @@
 
 .buttonPrimary {
   background: var(--trippy-primary);
-  color: white;
+  color: var(--trippy-on-primary);
 }
 
 .buttonPrimary:hover,
@@ -758,22 +849,22 @@
 
 .badgeInfo {
   background: var(--trippy-info-soft);
-  color: var(--trippy-info);
+  color: var(--trippy-info-text);
 }
 
 .badgeSuccess {
   background: var(--trippy-success-soft);
-  color: var(--trippy-success);
+  color: var(--trippy-success-text);
 }
 
 .badgeWarning {
   background: var(--trippy-warning-soft);
-  color: var(--trippy-warning);
+  color: var(--trippy-warning-text);
 }
 
 .badgeDanger {
   background: var(--trippy-danger-soft);
-  color: var(--trippy-danger);
+  color: var(--trippy-danger-text);
 }
 
 .detailSection {
@@ -1097,12 +1188,12 @@
 
 .swatchPrimary {
   background: var(--trippy-primary);
-  color: white;
+  color: var(--trippy-on-primary);
 }
 
 .swatchInk {
   background: var(--trippy-text);
-  color: white;
+  color: var(--trippy-surface);
 }
 
 .swatchSurface {
@@ -1111,12 +1202,43 @@
 
 .swatchSuccess {
   background: var(--trippy-success-soft);
-  color: var(--trippy-success);
+  color: var(--trippy-success-text);
 }
 
 .swatchWarning {
   background: var(--trippy-warning-soft);
-  color: var(--trippy-warning);
+  color: var(--trippy-warning-text);
+}
+
+/* The cue catalog, once per palette. Stacked on a phone, side by side once
+   there is room for two readable columns. */
+.cuePanels {
+  display: grid;
+  gap: 16px;
+}
+
+@media (min-width: 1100px) {
+  .cuePanels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.cuePanel {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--trippy-border);
+  border-radius: 8px;
+  background: var(--trippy-bg);
+  color: var(--trippy-text);
+}
+
+.cuePanelLabel {
+  color: var(--trippy-muted);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
 }
 
 .controlGrid {
@@ -1125,9 +1247,11 @@
   gap: 24px;
 }
 
+/* Fills the row rather than fixing five columns, which at 96px each pushed a
+   390px phone 144px sideways. */
 .travelIconCatalog {
   display: grid;
-  grid-template-columns: repeat(5, minmax(96px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
   gap: 10px;
 }
 

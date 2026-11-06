@@ -29,6 +29,7 @@ decision was made.
 | 0016 | [Today shows the stay you are in and only near alerts](0016-today-shows-the-stay-and-near-alerts.md) | 2026-11-03 |
 | 0017 | [Dates and times follow the browser's locale; trip status is local](0017-dates-follow-the-browser-locale.md) | 2026-11-03 |
 | 0018 | [A travel plan is titled by its legs](0018-travel-plans-are-titled-by-their-legs.md) | 2026-11-03 |
+| 0019 | [More visual cues, within a fixed vocabulary](0019-visual-cues-fixed-vocabulary.md) | 2026-11-06 |
 
 ## Template
 
