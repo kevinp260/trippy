@@ -284,6 +284,13 @@ These are derived reads over existing data; nothing they return is stored.
 date defaults to today in that zone, the zone to the trip's) and returns:
 
 - `today_items`: the timeline items on that date.
+- `tomorrow_items`: the timeline items on the day after.
+- `next_item`: the next moment from now, as a full timeline item, wherever it
+  falls (today, tomorrow or later), or `null`.
+- `current_city`: the town you are in now ("Valencia"), from the latest
+  arrival, transfer or placed moment up to now, skipping departures, with
+  tonight's stay as the fallback. `null` when the date asked for is not today
+  or nothing places you. See `docs/decisions/0020-trip-mode-next-thing-first.md`.
 - `current_lodging`: the check-in item of the stay whose check-in and check-out
   dates cover the date, on any night of it, or `null`. A stay without a
   check-out time counts on its check-in day only; on a changeover day the stay
