@@ -126,3 +126,38 @@ def items_in_window(items, start_date: date, days: int, display_timezone):
         for item in items
         if any(item_occurs_on_local_date(item, day, display_timezone) for day in dates)
     }
+
+
+def _locality(place):
+    if place is None:
+        return None
+    return place.effective_locality_name or None
+
+
+def find_current_city(items, now, lodging=None):
+    """The town you are in at `now`, from what has already happened.
+
+    Today's heading used the weather location, which is the trip's first
+    located place: mid-trip it said "Today in Tirana International Airport".
+    This walks the moments up to now and keeps the latest one that says where
+    you are: an arrival or a transfer by where it ends, anything else (a
+    check-in, a meal, an event) by its own place. A departure says only where
+    you are leaving, so it is skipped. The stay covering today is the fallback.
+
+    Returns a locality name ("Valencia"), or None when nothing places you.
+    """
+    city = None
+    for item in items:
+        anchor = item_next_anchor(item)
+        if anchor is None or anchor > now:
+            continue
+        if item.occurrence_kind == "departure":
+            continue
+        if item.occurrence_kind in {"arrival", "transfer"}:
+            place = item.destination_place or item.place
+        else:
+            place = item.place
+        city = _locality(place) or city
+    if city is None and lodging is not None:
+        city = _locality(lodging.place)
+    return city
