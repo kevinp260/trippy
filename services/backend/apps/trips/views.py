@@ -49,6 +49,7 @@ from .services.calendar_export import (
     build_trip_calendar,
     build_trip_calendar_filename,
 )
+from .services.search import search_trips
 from .services.weather import build_trip_weather
 
 
@@ -122,6 +123,11 @@ class TripViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(owner=self.request.user)
+
+    @action(detail=False, methods=["get"], url_path="search")
+    def search(self, request):
+        """Bookings and trips matching `q` across every trip the user can open."""
+        return Response(search_trips(request.user, request.query_params.get("q", "")))
 
     @action(detail=False, methods=["get"], url_path="globe")
     def globe(self, request):

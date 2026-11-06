@@ -1108,3 +1108,133 @@ def test_dashboard_next_item_and_tomorrow_items():
     train = next(item for item in data["tomorrow_items"] if item["type"] == "train")
     assert train["reference_code"] == "AVE 5121"
     assert data["today_items"] == []
+
+
+def _search(client, query):
+    response = client.get("/api/v1/trips/search/", {"q": query})
+    assert response.status_code == 200, response.content
+    return response.json()
+
+
+def _found_titles(data):
+    return {result["title"] for group in data["groups"] for result in group["results"]}
+
+
+@pytest.fixture
+def search_world():
+    """Two people, each with a trip; Ana's is shared with Ben as a reader."""
+    ana = User.objects.create_user(username="ana-search", password="Password123!")
+    ben = User.objects.create_user(username="ben-search", password="Password123!")
+    eve = User.objects.create_user(username="eve-search", password="Password123!")
+    ana_trip = Trip.objects.create(owner=ana, title="Spain", main_location="Valencia", start_date=date(2026, 11, 3))
+    ben_trip = Trip.objects.create(owner=ben, title="Rome", main_location="Rome", start_date=date(2026, 11, 15))
+    TripMembership.objects.create(trip=ana_trip, user=ben, role=TripMembership.Role.READER)
+    ana_client = auth_client(ana)
+    _create_plan(ana_client, ana_trip, {
+        "type": "flight",
+        "provider_name": "Wizz Air",
+        "reference_code": "W6 4421",
+        "legs": [{
+            "sequence": 0,
+            "depart_at": "2026-11-03T09:10:00+01:00",
+            "arrive_at": "2026-11-03T11:40:00+01:00",
+            "origin_ref": _place_ref("Tirana International Airport", "Tirana", "airport", 41.4147, 19.7206),
+            "destination_ref": _place_ref("Valencia Airport", "Valencia", "airport", 39.4893, -0.4816),
+        }],
+    })
+    _create_plan(ana_client, ana_trip, {
+        "type": "train",
+        "legs": [{
+            "sequence": 0,
+            "provider_name": "Renfe",
+            "reference_code": "AVE5121",
+            "depart_at": "2026-11-04T12:10:00+01:00",
+            "origin_ref": _place_ref("València Joaquín Sorolla", "Valencia", "station", 39.46, -0.3839),
+            "destination_ref": _place_ref("Madrid Atocha", "Madrid", "station", 40.4065, -3.6895),
+        }],
+    })
+    _create_plan(ana_client, ana_trip, {
+        "type": "activity",
+        "start_at": "2026-11-05T10:00:00+01:00",
+        "location_ref": _place_ref("Museo del Prado", "Madrid", "activity", 40.4138, -3.6921),
+    })
+    _create_plan(auth_client(ben), ben_trip, {
+        "type": "event",
+        "title_override": "Vatican Museums",
+        "reference_code": "VAT-9921",
+        "start_at": "2026-11-16T09:00:00+01:00",
+    })
+    return {"ana": ana, "ben": ben, "eve": eve, "ana_trip": ana_trip, "ben_trip": ben_trip}
+
+
+@pytest.mark.django_db
+def test_search_finds_a_booking_by_reference_and_opens_its_first_moment(search_world):
+    data = _search(auth_client(search_world["ana"]), "w64421")
+
+    assert len(data["groups"]) == 1
+    result = data["groups"][0]["results"][0]
+    assert result["title"] == "Tirana to Valencia flight"
+    assert result["matched_field"] == "reference"
+    assert result["matched_value"] == "W6 4421"
+    item = TimelineItem.objects.get(id=result["item_id"])
+    assert item.occurrence_kind == "departure"
+    assert str(item.trip_id) == data["groups"][0]["trip"]["id"]
+
+
+@pytest.mark.django_db
+def test_search_matches_leg_references_providers_and_places(search_world):
+    client = auth_client(search_world["ana"])
+
+    leg_reference = _search(client, "AVE 5121")["groups"][0]["results"][0]
+    assert (leg_reference["type"], leg_reference["matched_field"]) == ("train", "reference")
+
+    provider = _search(client, "renfe")["groups"][0]["results"][0]
+    assert (provider["matched_field"], provider["matched_value"]) == ("provider", "Renfe")
+
+    # The generated title already names the place, so it matches as a title.
+    place = _search(client, "Prado")["groups"][0]["results"][0]
+    assert place["type"] == "activity"
+    assert "Prado" in place["matched_value"]
+
+    # A place that is in no title: the station's town is matched on the place.
+    station = _search(client, "Sorolla")["groups"][0]["results"][0]
+    assert (station["type"], station["matched_field"]) == ("train", "place")
+
+
+@pytest.mark.django_db
+def test_search_still_finds_trips_by_title_and_location(search_world):
+    data = _search(auth_client(search_world["ana"]), "Valencia")
+
+    group = data["groups"][0]
+    assert group["trip"]["title"] == "Spain"
+    assert group["trip_matched"] is True
+    assert "Tirana to Valencia flight" in _found_titles(data)
+
+
+@pytest.mark.django_db
+def test_search_reader_sees_shared_trips_and_their_own_only(search_world):
+    ben = auth_client(search_world["ben"])
+
+    # Ana's trip is shared with Ben as a reader: its bookings are found.
+    assert "Tirana to Valencia flight" in _found_titles(_search(ben, "W6 4421"))
+    # Ben's own trip too.
+    assert "Vatican Museums" in _found_titles(_search(ben, "VAT"))
+
+
+@pytest.mark.django_db
+def test_search_never_shows_another_users_bookings(search_world):
+    ana = auth_client(search_world["ana"])
+    eve = auth_client(search_world["eve"])
+
+    # Ana is not on Ben's trip.
+    assert _search(ana, "VAT-9921")["groups"] == []
+    assert _search(ana, "Rome")["groups"] == []
+    # Eve is on nobody's trip.
+    for query in ("W6 4421", "Renfe", "Prado", "Valencia", "Vatican"):
+        assert _search(eve, query)["groups"] == [], query
+
+
+@pytest.mark.django_db
+def test_search_needs_two_characters_and_a_login(search_world):
+    assert _search(auth_client(search_world["ana"]), " W ")["groups"] == []
+    assert APIClient().get("/api/v1/trips/search/", {"q": "W6"}).status_code == 401
