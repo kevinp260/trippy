@@ -101,10 +101,12 @@ export function Trips() {
               <div className={styles.librarySearchRow}>
                 <label className={styles.librarySearch}>
                   <Search aria-hidden="true" size={17} />
-                  <span className={styles.visuallyHidden}>Search trip library</span>
+                  {/* Filters this list only. Searching inside bookings is the
+                      top bar's job (the header's search button on a phone). */}
+                  <span className={styles.visuallyHidden}>Filter trips</span>
                   <input
                     onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Search trips or destinations"
+                    placeholder="Filter trips by name or destination"
                     value={query}
                   />
                 </label>
