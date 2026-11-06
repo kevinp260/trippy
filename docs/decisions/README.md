@@ -32,6 +32,7 @@ decision was made.
 | 0019 | [More visual cues, within a fixed vocabulary](0019-visual-cues-fixed-vocabulary.md) | 2026-11-06 |
 | 0020 | [Trip mode: the next thing you need, first](0020-trip-mode-next-thing-first.md) | 2026-11-06 |
 | 0021 | [The add form starts from the type, and a date can come without a time](0021-add-form-type-first-date-without-time.md) | 2026-11-06 |
+| 0022 | [The item page leads with one "At a glance" card](0022-item-page-at-a-glance.md) | 2026-11-06 |
 
 ## Template
 
