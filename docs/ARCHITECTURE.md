@@ -109,11 +109,22 @@ Validation errors come back as `{"detail": "Validation failed.", "errors": {...}
 - A `MediaAsset` belongs to a trip.
   - It can be tagged with one of the trip's places.
   - It records who uploaded it.
-- Photos are queued, then processed by `media_worker`. The worker:
-  - fixes EXIF orientation
-  - resizes to `MEDIA_IMAGE_MAX_DIMENSION`
-  - encodes to WebP
-- Processing states are pending, processing, ready and failed.
+- The browser decides what is stored (`lib/media-images.ts`): the original,
+  or a Balanced or Space saver WebP encoded through a canvas. The server stores
+  those bytes and marks photos ready on arrival. `media_worker` only finishes
+  rows queued before that change (records dimensions, marks them ready); it
+  no longer re-encodes. Processing states are pending, processing, ready and
+  failed.
+- The browser reads when each file was taken (`lib/media-metadata.ts`: EXIF
+  date and offset, or the MP4/MOV creation time) and sends it as
+  `captured_at`. Location is never read.
+- Before storing, the server blanks any location in the file
+  (`apps/attachments/location.py`), in place, so the length does not change.
+- The Memories page (`components/trippy/memories.tsx`, helpers in
+  `memory-days.ts`) groups by trip day in the trip's time zone, suggests each
+  photo's place from the timeline item running when it was taken, and asks for
+  one confirm per day, in the upload tray or on the grid.
+- See `docs/decisions/0026-memories-dates-places-no-location.md`.
 - Storage is limited per trip and per account by the plan in
   `settings.STORAGE_PLANS`, with optional per-user and per-trip overrides.
 
@@ -198,8 +209,8 @@ plain React state; there is no form library.
   place, reference with copy, Ticket / Map / Directions / Remind me), then the
   booking, reminder, checklist, links and attachments, with housekeeping in a
   collapsed "Details" (`docs/decisions/0022-item-page-at-a-glance.md`).
-- `/trips/[tripId]/memories`, `/memories`: trip media. `/memories` opens the
-  current trip.
+- `/trips/[tripId]/memories`, `/memories`: trip media, by day, with a rail of
+  the places that have memories. `/memories` opens the current trip.
 - `/trips/[tripId]/print`: printable itinerary.
 - `/trips/[tripId]/sharing`: invite links and members (owner).
 - `/share/[token]`: accept an invite.

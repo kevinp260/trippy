@@ -327,6 +327,14 @@ DELETE /media/{media_id}/
 GET    /media/{media_id}/download/
 ```
 
+`POST /trips/{trip_id}/media/` is multipart: `file`, `compression`, and
+optionally `source_filename`, `title`, `place` (a place saved to the trip) and
+`captured_at`. The browser reads `captured_at` from the file before it is
+compressed, since a compressed copy has lost its metadata. Before the file is
+stored, the server blanks any location in it (`apps/attachments/location.py`):
+EXIF and XMP GPS in JPEG, PNG and WebP, `©xyz`, `loci` and location metadata
+keys in MP4 and MOV. Nothing else in the file changes, its length included.
+
 ## Reminders and push
 
 ```txt

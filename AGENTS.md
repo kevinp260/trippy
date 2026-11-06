@@ -45,8 +45,10 @@ phone header, print, calendar export, sharing
 by invite link, item reminders as Web Push through kvn-notify 1.0, the trip
 in progress and the next one offline (timeline, items, Today and ticket files
 kept on the device, with a notice saying when the copy was saved, cleared on
-sign-out), and Memories with background upload, server-side compression and
-per-plan storage quotas.
+sign-out), and Memories with background upload, compression chosen in the
+browser, per-plan storage quotas, capture dates read from the files, places
+suggested from the timeline and confirmed once per day, a grid by trip day, and
+location removed from photos and videos as they are uploaded.
 Also working: Terms acceptance, account data export, account deletion with
 shared-trip transfer, and opt-in sign-out of other devices on password change.
 
@@ -61,7 +63,7 @@ Known gaps:
   until there is one (UX 11).
 - The cue components (`components/trippy/cues.tsx`) are used by Today, the
   trip page's Next up card and the item page's At a glance card only; the
-  other pages adopt them in their UX issues (#18 to #21). The trip page's
+  other pages adopt them in their UX issues (#19 to #21). The trip page's
   guide strip still shows a bare count of missing details.
 - A dark palette is defined for every token but the app does not switch to it.
   Rules that hard-code `white` or `rgba(...)` need tokens first.
@@ -72,6 +74,10 @@ Known gaps:
 - Offline: edits are not queued, Memories are not kept, and Today read offline
   on a later day is the day it was synced. Offline pages cannot be tried on
   localhost (`docs/decisions/0024-offline-current-and-next-trip.md`).
+- Memories uploaded before location stripping still carry any location in
+  their stored files, and have no capture date. Ticket and document
+  attachments are not stripped
+  (`docs/decisions/0026-memories-dates-places-no-location.md`).
 - Unused frontend components are still in the tree:
   `components/trips/sharing-panel.tsx`, `components/backend-status.tsx`,
   `components/ui/info-row.tsx`, `components/ui/empty-state.tsx`,

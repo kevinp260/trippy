@@ -4924,6 +4924,110 @@ button.textLink {
   padding-right: 4px;
 }
 
+/* The tray by day. The list as a whole scrolls; each day's files sit inside
+   it without a scroll area of their own. */
+.uploadDays {
+  display: grid;
+  gap: 18px;
+  margin: 0;
+  padding: 0 4px 0 0;
+  list-style: none;
+  max-height: min(56vh, 520px);
+  overflow-y: auto;
+}
+
+.uploadDays .uploadTray {
+  max-height: none;
+  overflow: visible;
+  padding-right: 0;
+}
+
+.uploadDay {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.uploadDayHeading,
+.memoryDayHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.uploadDayHeading strong {
+  color: var(--trippy-text);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.uploadDayHeading span,
+.memoryDayHeading span {
+  color: var(--trippy-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A suggestion to confirm, not an error or a warning: the quiet primary tint
+   the app uses for "this is here to help". */
+.uploadDaySuggestion,
+.memoryDaySuggestion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--trippy-border);
+  border-radius: 8px;
+  background: var(--trippy-primary-soft);
+  color: var(--trippy-text);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.uploadDaySuggestion > svg,
+.memoryDaySuggestion > svg {
+  flex: none;
+  color: var(--trippy-primary);
+}
+
+.uploadDaySuggestion > span,
+.memoryDaySuggestion > span {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.uploadDaySuggestion strong,
+.memoryDaySuggestion strong {
+  font-weight: 650;
+}
+
+.memoryDays {
+  display: grid;
+  gap: 28px;
+}
+
+.memoryDay {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.memoryDayHeading h3 {
+  margin: 0;
+  color: var(--trippy-text);
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.memoryDayNote {
+  margin: 0;
+  color: var(--trippy-muted);
+  font-size: 13px;
+}
+
 .uploadRow {
   position: relative;
   display: grid;

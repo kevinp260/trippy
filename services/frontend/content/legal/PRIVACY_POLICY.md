@@ -1,7 +1,7 @@
 # Trippy Privacy Policy
 
 **Effective date:** 8 September 2026  
-**Last updated:** 6 November 2026
+**Last updated:** 7 November 2026
 
 ## 1. Who we are
 
@@ -69,10 +69,14 @@ If you upload trip memories, we may process:
 - filename and file type;
 - file size and dimensions;
 - video duration;
-- capture date/time when supplied;
+- capture date/time: read from the file itself when you choose it (the date and time the camera recorded, with its time zone if it recorded one), or set by you;
 - title;
 - the trip and saved place to which the media is assigned;
 - media-processing status and compression choice.
+
+**Location in photos and videos.** Phones and cameras usually write the place a photo or video was taken into the file. Trippy does not read it, and removes it before storing JPEG, PNG and WebP photos and MP4 and MOV videos (the formats phones save in), including files you keep as "Original", so nobody who can open the trip can read it from the file. Files added before this version of the policy took effect are stored as they were uploaded and may still contain it; delete and re-add one, or write to us, to have it removed. Other details the camera wrote, such as the camera model and the date taken, stay in a file kept as "Original". "Balanced" and "Space saver" copies are re-encoded in your browser and keep none of them.
+
+**Suggested places.** When you add photos, Trippy compares the time each one was taken with your trip's timeline and suggests the saved place of what was happening then. This is worked out in your browser from the trip you are already viewing; nothing is assigned until you confirm it, once per day, and you can change any of it.
 
 Media can contain personal data about you or other people. You are responsible for ensuring that you have an appropriate basis to upload and share media containing other people.
 
@@ -135,6 +139,7 @@ We receive personal data:
 - from Google when you choose Google Sign-In;
 - from Google Maps/Places or other configured map/location providers when you request a place or map feature;
 - from the weather provider when you request weather information;
+- from the photos and videos you upload: the date and time they were taken, as recorded in the file;
 - automatically from your browser/device and service infrastructure as needed to authenticate, secure and deliver the service.
 
 If you add personal data about another person to a trip, you are responsible for having a lawful reason to do so and for sharing it only with appropriate collaborators.
