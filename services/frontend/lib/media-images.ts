@@ -107,7 +107,7 @@ async function encode(image: HTMLImageElement, file: File, preset: Preset) {
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = "high";
   // Drawing through a canvas bakes in EXIF orientation, which the browser has
-  // already applied to the loaded image. An untouched original keeps its EXIF
+  // already applied to the loaded image. An original keeps its EXIF orientation
   // tag instead, and browsers honour it, so both paths display upright.
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
 
@@ -123,7 +123,9 @@ function originalVariant(file: File): UploadVariant {
   return {
     id: "original",
     label: "Original",
-    detail: "Exactly the file you picked, untouched.",
+    // The server blanks the location a phone writes into a photo, and nothing
+    // else (docs/decisions/0026-memories-dates-places-no-location.md).
+    detail: "The file you picked, full quality, without its location.",
     file,
     bytes: file.size,
   };
