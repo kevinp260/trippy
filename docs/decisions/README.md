@@ -30,6 +30,7 @@ decision was made.
 | 0017 | [Dates and times follow the browser's locale; trip status is local](0017-dates-follow-the-browser-locale.md) | 2026-11-03 |
 | 0018 | [A travel plan is titled by its legs](0018-travel-plans-are-titled-by-their-legs.md) | 2026-11-03 |
 | 0019 | [More visual cues, within a fixed vocabulary](0019-visual-cues-fixed-vocabulary.md) | 2026-11-06 |
+| 0020 | [Trip mode: the next thing you need, first](0020-trip-mode-next-thing-first.md) | 2026-11-06 |
 
 ## Template
 

@@ -75,6 +75,8 @@ Validation errors come back as `{"detail": "Validation failed.", "errors": {...}
     check-in and check-out cover it (`find_current_lodging`), and which items
     fall in a window of days (`items_in_window`, used for Today's alerts on
     the day and the next). See `docs/decisions/0016-today-shows-the-stay-and-near-alerts.md`.
+    `find_current_city` names the town you are in from the latest arrival or
+    placed moment up to now (`docs/decisions/0020-trip-mode-next-thing-first.md`).
   - `transfer_labels.py` names a transfer's two ends.
 
 ### Places
@@ -154,7 +156,7 @@ plain React state; there is no form library.
 | Path | Holds |
 |---|---|
 | `app/` | Routes (below), `api/auth/*` and `api/proxy/*` route handlers, `globals.css` |
-| `components/trippy/` | Page components (`trip.tsx`, `memories.tsx`, `today.tsx`, `trips.tsx`, `profile-*.tsx`, …), the shared UI kit (`ui.tsx` with `ui.module.css`, which holds the colour tokens and the `.themeDark` palette; page styles in `styles.module.css`) and the visual cues (`cues.tsx`, see `docs/DESIGN.md` "Cues") |
+| `components/trippy/` | Page components (`trip.tsx`, `memories.tsx`, `today.tsx`, `trips.tsx`, `profile-*.tsx`, …), the shared UI kit (`ui.tsx` with `ui.module.css`, which holds the colour tokens and the `.themeDark` palette; page styles in `styles.module.css`), the visual cues (`cues.tsx`, see `docs/DESIGN.md` "Cues") and trip mode (`next-up.tsx` and `trip-mode.module.css`, shared by Today, the trip page and the globe) |
 | `components/trippy/maps/` | MapLibre globe and Google trip map adapters, each loaded on demand |
 | `components/forms/` | Trip form, plan form, place dialog, place endpoint field, timezone field |
 | `components/upload/` | Background upload queue for Memories |
@@ -168,11 +170,13 @@ plain React state; there is no form library.
 - `/login`, `/register`, `/auth/forgot-password`, `/auth/reset-password/[key]`,
   `/auth/verify-email/[key]`, `/verify-email-required`: account entry.
 - `/globe`: authenticated home. A globe of all trips, with trip, destination
-  and memory counts.
+  and memory counts. On a phone during a trip, a slim bar over the globe says
+  where you are and what is next, and opens Today.
 - `/dashboard`: redirects to `/globe`.
-- `/today`: the current trip's day, with weather, the stay covering tonight
-  and alerts for today and tomorrow. Before a trip starts: a countdown, the
-  first day's plan and what is still missing.
+- `/today`: trip mode. Next up (time, countdown, place, booking reference,
+  Ticket / Map / Directions), Tonight, Today, Tomorrow, then today's places.
+  Before a trip starts: a countdown, the first day's plan and what is still
+  missing.
 - `/trips`: searchable trip library (current, upcoming, completed).
 - `/trips/new`, `/trips/[tripId]/edit`: trip settings.
 - `/trips/[tripId]`: the trip guide. It shows:
@@ -180,6 +184,9 @@ plain React state; there is no form library.
   - the saved-place library
   - destinations
   - the map
+
+  On a phone during the trip it opens with the Next up card, folds the map to
+  a strip and folds the days before today.
 - `/trips/[tripId]/timeline/new`: create a plan. `?template=` picks the type;
   a gap row on the trip page adds `after` and `before` (the items either side),
   and the form starts at the gap's time with a transfer's two ends filled in.
