@@ -120,9 +120,12 @@ export function PlaceEndpointField({
   const [dialogOpen, setDialogOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
 
+  // The list stays shut until something is typed: open, it pushed every
+  // field below it down the page for each endpoint on the form.
+  const searching = savedQuery.trim().length > 0;
   const filteredTripPlaces = useMemo(() => {
     const query = savedQuery.trim().toLowerCase();
-    if (!query) return tripPlaces.slice(0, 6);
+    if (!query) return [];
     return tripPlaces.filter((tripPlace) => {
       const place = tripPlace.place;
       return [
@@ -230,7 +233,9 @@ export function PlaceEndpointField({
           <div className="place-endpoint-search-row">
             <Field
               fullWidth
-              helpText="Search places already saved on this trip, or add a new one."
+              helpText={tripPlaces.length
+                ? `Type to search ${tripPlaces.length} place${tripPlaces.length === 1 ? "" : "s"} saved on this trip, or add a new one.`
+                : "No places saved on this trip yet. Add one to use it here and on other items."}
               label="Saved trip places"
             >
               <SearchInput
@@ -248,7 +253,7 @@ export function PlaceEndpointField({
               Add a place
             </button>
           </div>
-          <div className="place-endpoint-results">
+          {searching ? <div className="place-endpoint-results">
             {filteredTripPlaces.length === 0 ? (
               <p className="place-endpoint-empty">
                 No saved places match. Add one to use it here and on other items.
@@ -265,7 +270,7 @@ export function PlaceEndpointField({
                 </button>
               ))
             )}
-          </div>
+          </div> : null}
         </div>
       )}
 

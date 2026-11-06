@@ -21,7 +21,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { SelectInput } from "../forms/field-controls";
 import { ItemReminderSection } from "./item-reminder";
 import { TimelineItemForm } from "../forms/timeline-item-form";
-import { TimelinePlanForm } from "../forms/timeline-plan-form";
+import { attachTicket } from "../forms/attach-ticket";
+import { TimelinePlanForm, type TicketDraft } from "../forms/timeline-plan-form";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import { buildCanonicalKnownPlaces } from "../../lib/known-places";
@@ -152,17 +153,34 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
     return placeId ? placeNames.get(placeId) ?? null : null;
   }
 
+  // Set by the add page when the plan saved but its ticket did not attach.
+  useEffect(() => {
+    const notice = new URLSearchParams(window.location.search).get("notice");
+    if (notice === "ticket-failed") {
+      setResourceError("The item was created, but the ticket could not be attached. Add it under Attachments or Links.");
+    }
+  }, []);
+
   async function refreshResources() {
     setResourceError(null);
     await loadItem();
   }
 
-  async function updatePlan(payload: Record<string, unknown>) {
+  async function updatePlan(payload: Record<string, unknown>, extras?: { ticket: TicketDraft }) {
     if (!plan) return;
-    const updated = await authorizedRequest<TimelinePlan>(`/timeline-plans/${plan.id}/`, {
+    let updated = await authorizedRequest<TimelinePlan>(`/timeline-plans/${plan.id}/`, {
       method: "PATCH",
       body: JSON.stringify(payload),
     });
+    if (extras && (extras.ticket.file || extras.ticket.url.trim())) {
+      // Saved either way; a ticket that did not attach is said here, not by
+      // failing the save.
+      if (!(await attachTicket(authorizedRequest, plan.id, extras.ticket))) {
+        setResourceError("Saved, but the ticket could not be attached. Add it under Attachments or Links.");
+      }
+      updated = await authorizedRequest<TimelinePlan>(`/timeline-plans/${plan.id}/`);
+      await loadItem();
+    }
     setPlan(updated);
     setItem(updated.timeline_items.find((entry) => entry.id === itemId) ?? updated.timeline_items[0] ?? null);
     setTripPlaces(await authorizedRequest<TripPlace[]>(`/trips/${tripId}/places/`));
