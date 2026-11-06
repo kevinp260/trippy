@@ -20,6 +20,7 @@ import {
   timelineTime,
   timeStateFor,
   tripMapDataToPlaces,
+  todayDashboardPath,
   tripStatus,
 } from "./data";
 import { DISPLAY_LOCALE } from "../../lib/formatters";
@@ -164,13 +165,8 @@ export function Today() {
         setWeather(null);
         return;
       }
-      // Before a trip starts, today has nothing on it; show its first day.
-      const dashboardQuery = new URLSearchParams({ timezone: selectedTrip.timezone });
-      if (tripStatus(selectedTrip) === "Upcoming" && selectedTrip.start_date) {
-        dashboardQuery.set("date", selectedTrip.start_date);
-      }
       const [dashboardResponse, weatherResponse, mapResponse] = await Promise.all([
-        authorizedRequest<TripDashboardResponse>(`/trips/${selectedTrip.id}/dashboard/?${dashboardQuery.toString()}`),
+        authorizedRequest<TripDashboardResponse>(todayDashboardPath(selectedTrip)),
         authorizedRequest<TripWeatherResponse>(`/trips/${selectedTrip.id}/weather/`),
         authorizedRequest<TripMapDataResponse>(`/trips/${selectedTrip.id}/map-data/`),
       ]);

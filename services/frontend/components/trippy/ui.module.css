@@ -2542,6 +2542,37 @@
   }
 }
 
+/* The page came from the copy kept on this device. Neutral, like the legal
+   notice: being offline is not an error, and nothing here needs fixing. The
+   bold first word carries the state, so colour is not the only signal. */
+.offlineNotice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--trippy-border);
+  border-radius: 8px;
+  background: var(--trippy-surface);
+  color: var(--trippy-muted);
+}
+
+.offlineNotice svg {
+  flex: none;
+}
+
+.offlineNotice p {
+  flex: 1;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.offlineNotice strong {
+  color: var(--trippy-text);
+  font-weight: 650;
+}
+
 /* Uploads are backgrounded, so this is the only trace of them once you leave
    the page that started them. Quiet, in the flow, and gone the moment the queue
    empties — it reports work, it does not ask for anything. */

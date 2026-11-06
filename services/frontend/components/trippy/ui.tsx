@@ -23,6 +23,7 @@ import {
   Navigation,
   Plane,
   Plus,
+  RotateCw,
   Scale,
   Search,
   UserRound,
@@ -38,11 +39,13 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, CSSProperties, MouseEvent, ReactNode } from "react";
-import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
+import { DISPLAY_LOCALE } from "../../lib/formatters";
+import { getFromDevice, resetFromDevice, subscribeFromDevice } from "../../lib/offline";
 import type { LegalDocumentState } from "../../types";
 import { useAuth } from "../layout/auth-provider";
 import { useUploadQueue } from "../upload/upload-queue-provider";
@@ -609,6 +612,66 @@ function LegalNotice({ documents }: { documents: LegalDocumentState[] }) {
   );
 }
 
+const syncedFormatter = new Intl.DateTimeFormat(DISPLAY_LOCALE, {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
+function useOnline() {
+  return useSyncExternalStore(
+    (listener) => {
+      window.addEventListener("online", listener);
+      window.addEventListener("offline", listener);
+      return () => {
+        window.removeEventListener("online", listener);
+        window.removeEventListener("offline", listener);
+      };
+    },
+    () => navigator.onLine,
+    () => true,
+  );
+}
+
+/**
+ * The page is showing the copy kept on this device, not the server's answer
+ * (docs/decisions/0024-offline-current-and-next-trip.md). Says when that copy
+ * was saved, so a changed gate or a moved booking is not taken as current.
+ * Once the connection is back it offers a refresh instead; it never refreshes
+ * on its own, which would throw away whatever the reader was looking at.
+ */
+function OfflineNotice() {
+  const syncedAt = useSyncExternalStore(subscribeFromDevice, getFromDevice, () => null);
+  const online = useOnline();
+  const pathname = usePathname();
+
+  // Each page reports its own answers; the last page's do not carry over.
+  useEffect(() => {
+    resetFromDevice();
+  }, [pathname]);
+
+  if (!syncedAt) return null;
+  const saved = syncedFormatter.format(new Date(syncedAt));
+
+  return (
+    <aside aria-live="polite" className={styles.offlineNotice} role="status">
+      <CloudOff aria-hidden="true" size={18} />
+      {online ? (
+        <p><strong>Back online.</strong> This page is the copy saved on this device on {saved}.</p>
+      ) : (
+        <p><strong>Offline.</strong> Showing the copy saved on this device on {saved}. Changes need a connection.</p>
+      )}
+      {online ? (
+        <Button compact icon={RotateCw} onClick={() => window.location.reload()} variant="secondary">
+          Refresh
+        </Button>
+      ) : null}
+    </aside>
+  );
+}
+
 /** A count of uploads still running, wherever you have wandered off to. */
 function UploadActivity() {
   const { activeCount } = useUploadQueue();
@@ -856,6 +919,9 @@ export function Shell({
           <main className={`${styles.content} ${fullBleed ? styles.contentFullBleed : ""}`} ref={contentRef}>
             {/* Uploads outlive the page that started them, so once you have
                 navigated off memories this is the only sign they are running. */}
+            {/* First in the content: whatever follows is only as current as
+                this says. */}
+            <OfflineNotice />
             <UploadActivity />
             {/* Documents that changed but are told rather than agreed to.
                 Suppressed entirely while something blocking is outstanding:

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { I18nProvider } from "react-aria-components";
 
 import { AuthProvider } from "../components/layout/auth-provider";
+import { OfflineSync } from "../components/pwa/offline-sync";
 import { ServiceWorkerRegistration } from "../components/pwa/service-worker-registration";
 import { UploadQueueProvider } from "../components/upload/upload-queue-provider";
 
@@ -15,6 +16,7 @@ export function Providers({ children }: { children: ReactNode }) {
             navigating away from it. */}
         <UploadQueueProvider>
           <ServiceWorkerRegistration />
+          <OfflineSync />
           {children}
         </UploadQueueProvider>
       </AuthProvider>

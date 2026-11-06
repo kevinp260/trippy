@@ -1,4 +1,5 @@
 import type { ApiErrorShape } from "../../types";
+import { noteResponseSource } from "../offline";
 
 const apiBaseUrl =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1";
@@ -140,6 +141,11 @@ export async function appRequest<T>(path: string, options: RequestInit = {}): Pr
     ...options,
     headers: buildHeaders(options),
   });
+
+  if (path.startsWith("/api/proxy/") && (options.method ?? "GET") === "GET") {
+    // The service worker may have answered from the device; the shell says so.
+    noteResponseSource(response);
+  }
 
   if (!response.ok) {
     let data: ApiErrorShape | undefined;
