@@ -160,9 +160,10 @@ plain React state; there is no form library.
 | `components/trippy/maps/` | MapLibre globe and Google trip map adapters, each loaded on demand |
 | `components/forms/` | Trip form, plan form (type, booking with ticket, "More details"), place dialog, place endpoint field, timezone field, field controls (`DateTimeInput` is a date part and a time part), `attach-ticket.ts` (saves a form's ticket to a plan) |
 | `components/upload/` | Background upload queue for Memories |
-| `lib/` | API client (`api/client.ts`), server-side proxy and cookies (`server/`), formatters (on-screen dates use `DISPLAY_LOCALE`, the browser's locale), timezones, push (`push.ts` via kvn-notify-web) |
+| `lib/` | API client (`api/client.ts`), server-side proxy and cookies (`server/`), formatters (on-screen dates use `DISPLAY_LOCALE`, the browser's locale), timezones, push (`push.ts` via kvn-notify-web), offline copies (`offline.ts`: cache names, clearing, "shown from the device") |
+| `components/pwa/` | Service worker registration and the offline sync (`offline-sync.tsx`) |
 | `content/legal/` | Privacy Policy and Terms, rendered at `/privacy` and `/terms` |
-| `public/sw.js` | Service worker: caching and push display |
+| `public/sw.js` | Service worker: shell and static caching, offline copies of the current and next trip, push display |
 
 ### Routes
 
@@ -207,6 +208,33 @@ plain React state; there is no form library.
 - `/privacy`, `/terms`: public, no sign-in.
 - `/design-system`: component catalog, development only. Its Cues section
   shows every cue on the light and the dark palette.
+
+### Offline
+
+The trip in progress and the next one open without a connection
+(`docs/decisions/0024-offline-current-and-next-trip.md`).
+
+- `components/pwa/offline-sync.tsx` copies them into Cache Storage: one
+  `trippy-offline-trip-<id>` cache per trip (trip page data, Today's
+  dashboard, every item, plan and reminder, ticket and booking files, the trip
+  and item pages) and `trippy-offline-account` (trip list, notification
+  settings, `/globe`, `/today`, `/trips`). Each copy carries
+  `X-Trippy-Synced-At`. It runs after start-up, on reconnect and when the app
+  comes to the front, at most every 30 minutes, and fetches the pages' static
+  files so the worker caches them.
+- `public/sw.js` is network-first for that fixed list of reads
+  (`OFFLINE_API`). Online, it refreshes a copy the device already holds; on a
+  network failure it answers from the device. A 401 clears every copy; a 403
+  or 404 drops the trip (or the one file); copies older than 30 days are never
+  served. Navigations fall back to the device copy of that page, then the trip
+  library. Other `/api/` requests are not touched.
+- `lib/api/client.ts` reports each proxied GET to `lib/offline.ts`; a response
+  with the stamp came from the device, and the shell's notice says when it was
+  saved.
+- Sign-out, a fresh sign-in, a 401 (`auth-provider.tsx`) and a scheduled
+  deletion (`offline-sync.tsx`) clear the copies.
+- On localhost the worker skips page and static caching, so offline pages can
+  only be tried under another host name.
 
 ### Navigation and layout
 

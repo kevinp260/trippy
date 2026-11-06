@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { ApiError, appRequest } from "../../lib/api/client";
+import { clearOfflineData } from "../../lib/offline";
 import { unregisterThisBrowser } from "../../lib/push";
 import type { LegalState, User } from "../../types";
 
@@ -149,6 +150,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       if (error instanceof ApiError && error.status === 401) {
+        // No session, so no trip copies from one either.
+        void clearOfflineData();
         applySignedOutState();
       } else {
         // A provider or network failure is not proof that the refresh session
@@ -170,6 +173,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       method: "POST",
       body: JSON.stringify(payload),
     });
+    // Whatever an earlier session left on this device is not this one's.
+    await clearOfflineData();
     applySignedInState(response.user);
   }, [applySignedInState]);
 
@@ -216,6 +221,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         method: "POST",
       });
     } finally {
+      // Signing out takes the trips kept for offline use with it, even when
+      // the request above failed: the reader asked to leave this device.
+      await clearOfflineData();
       applySignedOutState();
     }
   }, [applySignedOutState]);
@@ -271,6 +279,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       if (error instanceof ApiError && error.status === 401) {
         // Mid-session, so this is an expiry rather than never having signed in.
+        void clearOfflineData();
         applySignedOutState(true);
       }
       throw error;

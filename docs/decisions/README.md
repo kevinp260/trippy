@@ -34,6 +34,7 @@ decision was made.
 | 0021 | [The add form starts from the type, and a date can come without a time](0021-add-form-type-first-date-without-time.md) | 2026-11-06 |
 | 0022 | [The item page leads with one "At a glance" card](0022-item-page-at-a-glance.md) | 2026-11-06 |
 | 0023 | [One search across trips and the bookings inside them](0023-search-inside-bookings.md) | 2026-11-06 |
+| 0024 | [The trip in progress and the next one work offline](0024-offline-current-and-next-trip.md) | 2026-11-06 |
 
 ## Template
 
