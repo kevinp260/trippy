@@ -193,7 +193,10 @@ plain React state; there is no form library.
   (the items either side), and the form starts at the gap's day and time with
   its two ends filled in. See `docs/decisions/0021-add-form-type-first-date-without-time.md`.
 - `/trips/[tripId]/timeline/[itemId]`: item details, read-first, with an edit
-  mode.
+  mode. It opens on one "At a glance" card (state, times in their own zones,
+  place, reference with copy, Ticket / Map / Directions / Remind me), then the
+  booking, reminder, checklist, links and attachments, with housekeeping in a
+  collapsed "Details" (`docs/decisions/0022-item-page-at-a-glance.md`).
 - `/trips/[tripId]/memories`, `/memories`: trip media. `/memories` opens the
   current trip.
 - `/trips/[tripId]/print`: printable itinerary.

@@ -9,11 +9,9 @@ import {
   MapPin,
   Pencil,
   Plus,
-  Route,
   Ticket,
   Trash2,
   Upload,
-  WalletCards,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -27,7 +25,6 @@ import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import { buildCanonicalKnownPlaces } from "../../lib/known-places";
 import { formatDateTime, formatMoney } from "../../lib/formatters";
-import { buildTimelineActionRows, buildTimelineWindowNote } from "../../lib/timeline-action-language";
 import type {
   ChecklistItem,
   LinkType,
@@ -40,6 +37,7 @@ import type {
 } from "../../types";
 import {
   ChecklistRow,
+  DetailDisclosure,
   DetailSection,
   Fact,
   FactGrid,
@@ -48,18 +46,10 @@ import {
   ResourceRow,
 } from "./detail-components";
 import styles from "./styles.module.css";
-import { formatRequestError, MapAction, PageHeading, RequestSurface, resolveMapSource } from "./common";
+import { formatRequestError, PageHeading, RequestSurface } from "./common";
+import { AtAGlance } from "./at-a-glance";
 import { ConfirmDialog } from "./confirm-dialog";
 import { Badge, Button, IconButton, LinkButton, Shell } from "./ui";
-
-function detailSectionTitle(type: TimelineItem["type"]) {
-  if (["flight", "train", "bus"].includes(type)) return "Route timing";
-  if (type === "hotel") return "Stay timing";
-  if (type === "transport") return "Transfer timing";
-  if (type === "restaurant") return "Meal timing";
-  if (type === "reminder") return "Reminder";
-  return "Timing and place";
-}
 
 function bookingSectionTitle(type: TimelineItem["type"]) {
   if (["flight", "train", "bus"].includes(type)) return "Ticket and booking";
@@ -143,9 +133,6 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
   );
   const canEdit = plan ? plan.trip_access_role !== "reader" : item?.trip_access_role !== "reader";
   const source = plan ?? item;
-  // The plan's own link first, then the moment this page was opened from
-  // (a flight's legs carry its places), then a pin on either's coordinates.
-  const mapSource = resolveMapSource(plan, item);
   const links = plan?.links ?? item?.links ?? [];
   const attachments = plan?.attachments ?? item?.attachments ?? [];
 
@@ -324,8 +311,6 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
     ? placeName(source.destination_place) || source.destination_name
     : null;
   const money = source ? formatMoney(source.cost_amount, source.cost_currency) : null;
-  const actionRows = item ? buildTimelineActionRows(item, formatDateTime) : [];
-  const windowNote = item ? buildTimelineWindowNote(item, formatDateTime) : null;
   const primaryTicketLink = item?.primary_ticket_url || links.find((link) => link.link_type === "ticket")?.url || null;
   const coordinateValue = source?.latitude && source.longitude
     ? `${source.latitude}, ${source.longitude}`
@@ -343,7 +328,6 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
             variant: editing ? "secondary" : "primary",
             primary: true,
           }] : undefined}
-          copy={plan ? "One booking plan can generate several useful timeline moments." : "Details, actions, and files for this timeline moment."}
           eyebrow="Timeline item"
           title={plan?.display_title ?? item?.display_title ?? "Item details"}
         />
@@ -398,81 +382,54 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
               {resourceError ? <p className={styles.formError}>{resourceError}</p> : null}
               <div className={styles.itemDetailLayout}>
                 <main className={styles.itemDetailMain}>
-                  <DetailSection
-                    actions={<div className={styles.detailBadges}><Badge>{readable(source.type)}</Badge><Badge tone="info">{readable(item.status)}</Badge></div>}
-                    eyebrow="Guide"
-                    title="Quick access"
-                  >
-                    <div className={styles.itemActionSummary}>
-                      <div>
-                        {actionRows.length ? actionRows.map((row) => (
-                          <span className={styles[`timelineAction${row.tone === "warning" ? "Warning" : row.tone === "accent" ? "Accent" : "Neutral"}`]} key={`${row.label}-${row.timestamp}`}>
-                            {row.label}: <strong>{row.value}</strong>
-                          </span>
-                        )) : <InlineEmpty>No time has been set for this item.</InlineEmpty>}
-                      </div>
-                      <div className={styles.itemActionButtons}>
-                        {primaryTicketLink ? <LinkButton href={primaryTicketLink} icon={Ticket} rel="noreferrer" target="_blank" variant="secondary">Open ticket</LinkButton> : null}
-                        {item.primary_ticket_attachment ? <LinkButton href={`/api/proxy/attachments/${item.primary_ticket_attachment.id}/download/?inline=true`} icon={Download} target="_blank" variant="secondary">Open attachment</LinkButton> : null}
-                        <MapAction source={mapSource} />
-                        {!primaryTicketLink && !item.primary_ticket_attachment && !mapSource ? <InlineEmpty>Add a ticket link or a located place to open them from here.</InlineEmpty> : null}
-                      </div>
-                    </div>
-                  </DetailSection>
+                  <AtAGlance
+                    canRemind
+                    item={item}
+                    placeName={placeName}
+                    plan={plan}
+                    ticketUrl={primaryTicketLink}
+                  />
 
-                  <DetailSection
-                    eyebrow="Plan"
-                    title={detailSectionTitle(item.type)}
-                  >
-                    <FactGrid>
-                      {item.be_there_at ? <Fact label="Be there" value={formatDateTime(item.be_there_at)} /> : null}
-                      {item.start_at ? <Fact label={item.type === "hotel" ? "Check in" : "Starts / departs"} value={formatDateTime(item.start_at)} /> : null}
-                      {item.end_at ? <Fact label={item.type === "hotel" ? "Check out" : "Ends / arrives"} value={formatDateTime(item.end_at)} /> : null}
-                      {windowNote ? <Fact label="Window" value={windowNote} wide /> : null}
-                      {locationName ? <Fact label="Place" value={locationName} /> : null}
-                      {originName ? <Fact label="From" value={originName} /> : null}
-                      {destinationName ? <Fact label="To" value={destinationName} /> : null}
-                      {source.address ? <Fact label="Address" value={source.address} wide /> : null}
-                    </FactGrid>
-                  </DetailSection>
-
-                  <DetailSection
-                    eyebrow="Access"
-                    title={bookingSectionTitle(item.type)}
-                  >
-                    <FactGrid>
-                      {source.provider_name ? <Fact label="Provider" value={source.provider_name} /> : null}
-                      {source.reference_code ? <Fact label="Reference" value={source.reference_code} /> : null}
-                      {money ? <Fact label="Cost" value={money} /> : null}
-                      <Fact label="Payment" value={readable(source.payment_status)} />
-                      {source.description ? <Fact label="Notes" value={source.description} wide /> : null}
-                    </FactGrid>
-                  </DetailSection>
-
-                  {plan?.legs.length ? (
-                    <DetailSection eyebrow="Route" title="Travel legs">
-                      <div className={styles.routeLegList}>
-                        {plan.legs.map((leg, index) => (
-                          <article className={styles.routeLeg} key={leg.id ?? `${leg.sequence}-${index}`}>
-                            <span className={styles.routeLegIndex}>{index + 1}</span>
-                            <div>
-                              <strong>{placeName(leg.origin_place) || leg.origin_name || leg.depart_location_name || "Origin not set"}</strong>
-                              <small>{leg.depart_at ? formatDateTime(leg.depart_at) : "Departure time open"}</small>
-                            </div>
-                            <Route aria-hidden="true" size={18} />
-                            <div>
-                              <strong>{placeName(leg.destination_place) || leg.destination_name || leg.arrive_location_name || "Destination not set"}</strong>
-                              <small>{leg.arrive_at ? formatDateTime(leg.arrive_at) : "Arrival time open"}</small>
-                            </div>
-                            {leg.maps_url ? <a href={leg.maps_url} rel="noreferrer" target="_blank"><MapPin aria-hidden="true" size={16} />Map</a> : null}
-                          </article>
-                        ))}
-                      </div>
+                  {/* What the booking costs and who it is with. Times, places and
+                      the reference are on the card above and not repeated here. */}
+                  {source.provider_name || money || source.payment_status !== "unknown" || source.description ? (
+                    <DetailSection eyebrow="Access" title={bookingSectionTitle(item.type)}>
+                      <FactGrid>
+                        {source.provider_name ? <Fact label="Provider" value={source.provider_name} /> : null}
+                        {money ? <Fact label="Cost" value={money} /> : null}
+                        {source.payment_status !== "unknown" ? <Fact label="Payment" value={readable(source.payment_status)} /> : null}
+                        {source.description ? <Fact label="Notes" value={source.description} wide /> : null}
+                      </FactGrid>
                     </DetailSection>
                   ) : null}
 
-                  <ItemReminderSection item={item} />
+                  <div id="reminder">
+                    <ItemReminderSection item={item} />
+                  </div>
 
+                  <DetailSection
+                    actions={<Badge tone={item.checklist_open_count ? "warning" : "neutral"}>{item.checklist_open_count} open</Badge>}
+                    eyebrow="Preparation"
+                    title="Checklist"
+                  >
+                    {item.checklist_items.length ? item.checklist_items.map((entry) => (
+                      <ChecklistRow
+                        checked={entry.is_done}
+                        disabled={!canEdit}
+                        key={entry.id}
+                        onChange={() => void toggleChecklistItem(entry)}
+                        trailing={canEdit ? <IconButton label={`Delete ${entry.text}`} icon={Trash2} onClick={() => void deleteChecklistItem(entry.id)} /> : null}
+                      >
+                        {entry.text}
+                      </ChecklistRow>
+                    )) : <InlineEmpty>No checklist tasks yet.</InlineEmpty>}
+                    {canEdit ? (
+                      <form className={`${styles.detailComposer} ${styles.detailComposerCompact}`} onSubmit={createChecklistItem}>
+                        <input aria-label="Checklist task" onChange={(event) => setChecklistDraft(event.target.value)} placeholder="Add a task" required value={checklistDraft} />
+                        <Button icon={Plus} type="submit" variant="secondary">Add task</Button>
+                      </form>
+                    ) : null}
+                  </DetailSection>
                   <DetailSection
                     actions={<Badge>{links.length}</Badge>}
                     eyebrow="Access"
@@ -507,60 +464,9 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
                     ) : null}
                   </DetailSection>
 
-                  <DetailSection
-                    actions={<Badge tone={item.checklist_open_count ? "warning" : "neutral"}>{item.checklist_open_count} open</Badge>}
-                    eyebrow="Preparation"
-                    title="Checklist"
-                  >
-                    {item.checklist_items.length ? item.checklist_items.map((entry) => (
-                      <ChecklistRow
-                        checked={entry.is_done}
-                        disabled={!canEdit}
-                        key={entry.id}
-                        onChange={() => void toggleChecklistItem(entry)}
-                        trailing={canEdit ? <IconButton label={`Delete ${entry.text}`} icon={Trash2} onClick={() => void deleteChecklistItem(entry.id)} /> : null}
-                      >
-                        {entry.text}
-                      </ChecklistRow>
-                    )) : <InlineEmpty>No checklist tasks yet.</InlineEmpty>}
-                    {canEdit ? (
-                      <form className={`${styles.detailComposer} ${styles.detailComposerCompact}`} onSubmit={createChecklistItem}>
-                        <input aria-label="Checklist task" onChange={(event) => setChecklistDraft(event.target.value)} placeholder="Add a task" required value={checklistDraft} />
-                        <Button icon={Plus} type="submit" variant="secondary">Add task</Button>
-                      </form>
-                    ) : null}
-                  </DetailSection>
                 </main>
 
                 <aside className={styles.itemDetailAside}>
-                  <DetailSection eyebrow="Actions" title="Open quickly">
-                    <div className={styles.detailActionList}>
-                      {primaryTicketLink ? <LinkButton href={primaryTicketLink} icon={Ticket} rel="noreferrer" target="_blank" variant="secondary">Open ticket</LinkButton> : null}
-                      <MapAction source={mapSource} />
-                      {!primaryTicketLink && !mapSource ? <InlineEmpty>Add a ticket link or a located place to open them from here.</InlineEmpty> : null}
-                    </div>
-                  </DetailSection>
-
-                  {plan?.timeline_items.length ? (
-                    <DetailSection actions={<Badge>{plan.timeline_items.length}</Badge>} eyebrow="Timeline" title="Generated moments">
-                      <div className={styles.occurrenceList}>
-                        {plan.timeline_items.map((occurrence) => (
-                          <div className={`${styles.occurrenceRow} ${occurrence.id === item.id ? styles.occurrenceCurrent : ""}`} key={occurrence.id}>
-                            <span><strong>{occurrence.display_title}</strong><small>{formatDateTime(occurrence.be_there_at || occurrence.start_at || occurrence.end_at)}</small></span>
-                            {canEdit ? (
-                              <button
-                                onClick={() => void updateOccurrenceStatus(occurrence.id, occurrence.status === "completed" ? "planned" : "completed")}
-                                type="button"
-                              >
-                                {occurrence.status === "completed" ? "Completed" : "Mark done"}
-                              </button>
-                            ) : <Badge>{readable(occurrence.status)}</Badge>}
-                          </div>
-                        ))}
-                      </div>
-                    </DetailSection>
-                  ) : null}
-
                   <DetailSection actions={<Badge>{attachments.length}</Badge>} eyebrow="Documents" title="Attachments">
                     {attachments.length ? (
                       <ResourceList>
@@ -585,16 +491,38 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
                     ) : null}
                   </DetailSection>
 
-                  <DetailSection eyebrow="Record" title="Item metadata">
+                  <DetailDisclosure
+                    summary={[
+                      "Last updated",
+                      plan?.timeline_items.length ? "generated moments" : null,
+                      "time zone and map data",
+                    ].filter(Boolean).join(", ")}
+                    title="Details"
+                  >
                     <ResourceList>
                       <ResourceRow icon={CalendarClock} meta={formatDateTime(source.updated_at)} title="Last updated" />
-                      <ResourceRow icon={WalletCards} meta={readable(source.payment_status)} title={money || "No cost recorded"} />
-                      <ResourceRow icon={CheckSquare} meta={readable(item.status)} title="Timeline status" />
                     </ResourceList>
-                  </DetailSection>
-
-                  <details className={styles.advancedDataDetails}>
-                    <summary>Advanced map/data details</summary>
+                    {plan?.timeline_items.length ? (
+                      <>
+                        <h3>Generated moments</h3>
+                        <div className={styles.occurrenceList}>
+                          {plan.timeline_items.map((occurrence) => (
+                            <div className={`${styles.occurrenceRow} ${occurrence.id === item.id ? styles.occurrenceCurrent : ""}`} key={occurrence.id}>
+                              <span><strong>{occurrence.display_title}</strong><small>{formatDateTime(occurrence.be_there_at || occurrence.start_at || occurrence.end_at)}</small></span>
+                              {canEdit ? (
+                                <button
+                                  onClick={() => void updateOccurrenceStatus(occurrence.id, occurrence.status === "completed" ? "planned" : "completed")}
+                                  type="button"
+                                >
+                                  {occurrence.status === "completed" ? "Completed" : "Mark done"}
+                                </button>
+                              ) : <Badge>{readable(occurrence.status)}</Badge>}
+                            </div>
+                          ))}
+                        </div>
+                      </>
+                    ) : null}
+                    <h3>Map and time data</h3>
                     <FactGrid>
                       <Fact label="Timezone" value={source.timezone || item.trip_timezone} />
                       <Fact label="Manual order" value={String(source.manual_order)} />
@@ -602,7 +530,7 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
                       {coordinateValue ? <Fact label="Coordinates" value={coordinateValue} /> : null}
                       {source.maps_url ? <Fact label="Map URL" value={source.maps_url} wide /> : null}
                     </FactGrid>
-                  </details>
+                  </DetailDisclosure>
 
                   {canEdit ? (
                     <Button icon={Trash2} onClick={() => setDeleteOpen(true)} variant="danger">Delete item</Button>
