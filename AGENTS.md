@@ -37,10 +37,12 @@ on Today before a trip starts, dates and times in the browser's locale, a
 fixed vocabulary of visual cues (item type, time, gaps, booking state, missing
 details; `docs/DESIGN.md` "Cues") shown on `/design-system` in light and dark,
 an add form that starts from the type and fills the date, currency and gap
-ends in (with the ticket file and link attached on save), print, calendar
-export, sharing by invite link, item reminders as Web Push through kvn-notify
-1.0, and Memories with background upload, server-side compression and
-per-plan storage quotas.
+ends in (with the ticket file and link attached on save), an item page that
+opens on one "At a glance" card (times in their own zones, the reference with
+copy, Ticket / Map / Directions / Remind me), print, calendar export, sharing
+by invite link, item reminders as Web Push through kvn-notify 1.0, and
+Memories with background upload, server-side compression and per-plan storage
+quotas.
 Also working: Terms acceptance, account data export, account deletion with
 shared-trip transfer, and opt-in sign-out of other devices on password change.
 
@@ -53,10 +55,10 @@ Known gaps:
 - No "duplicate trip". No parsing of booking emails or PDFs.
 - No in-app list of reminders, so the top bar has no notifications button
   until there is one (UX 11).
-- The cue components (`components/trippy/cues.tsx`) are used by Today and the
-  trip page's Next up card only; the other pages adopt them in their UX issues
-  (#15 to #21). The trip page's guide strip still shows a bare count of
-  missing details.
+- The cue components (`components/trippy/cues.tsx`) are used by Today, the
+  trip page's Next up card and the item page's At a glance card only; the
+  other pages adopt them in their UX issues (#16 to #21). The trip page's
+  guide strip still shows a bare count of missing details.
 - A dark palette is defined for every token but the app does not switch to it.
   Rules that hard-code `white` or `rgba(...)` need tokens first.
 - White text on the primary fill measures 4.0:1, under AA for small text.
