@@ -160,7 +160,7 @@ is `postgres:17-alpine` plus `aws-cli`). Every 24 hours it dumps the database to
 a local volume, copies it to object storage, and prunes **both** copies at **14
 days**.
 
-Fourteen days is stated publicly in Privacy Policy section 12, so the number in
+Fourteen days is stated publicly in Privacy Policy section 9, so the number in
 the script and the number in the document move together. `AGENTS.md` has the
 rule.
 
@@ -267,7 +267,7 @@ key, a mass delete nobody asked for, a failure at the provider.
 That rules out the obvious answer. Plain bucket versioning retains every deleted
 object indefinitely, which means the tickets, passport copies and photos people
 asked us to remove would sit in the bucket instead. It would also make two
-sentences of the Privacy Policy untrue: section 12 keeps photos and videos "until
+sentences of the Privacy Policy untrue: section 9 keeps photos and videos "until
 deleted from the trip or the account", and section 10.4 says account deletion
 includes the files in object storage. Retained versions are retained personal
 data, whatever the console calls them.
@@ -293,7 +293,7 @@ Two things follow from it:
 - `storage.delete()` writes a delete marker rather than removing the object. The
   sweeper in `apps/accounts/storage_cleanup.py` still reports success and needs
   no change, but the bytes go when the expiration fires.
-- Privacy Policy section 12 says so, in the "Deleted files" line, and 10.4 points
+- Privacy Policy section 9 says so, in the "Deleted files" line, and 10.4 points
   at it. Change the window and both change with it.
 
 The backup job is already safe either way: it deletes its own objects by version
@@ -310,7 +310,7 @@ one, so it is deliberately not built.
 
 Container logs go to Docker's `json-file` driver; nginx writes to
 `/var/log/nginx/trippy/`. Both are kept **30 days**, which is what Privacy
-Policy section 12 states.
+Policy section 9 states.
 
 Age is enforced by logrotate, using the files in `config/logrotate/`. Without
 this nothing enforces the period and the policy's 30 days is not true, because
