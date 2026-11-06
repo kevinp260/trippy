@@ -1,7 +1,7 @@
 # Trippy Privacy Policy
 
 **Effective date:** 8 September 2026  
-**Last updated:** 19 October 2026
+**Last updated:** 6 November 2026
 
 ## 1. Who we are
 
@@ -58,6 +58,8 @@ This information can reveal where you intend to travel, where you have travelled
 You may upload files associated with timeline entries or plans, including tickets, booking confirmations, maps, and, if you choose, passport copies or other files.
 
 Travel documents can contain sensitive identifying information. Only upload documents that are necessary for your use of Trippy, and do not share a trip containing such documents with people who should not have access to them.
+
+Files marked as a ticket or a booking on your current and next trip are also kept on your device so that they open without a connection (section 13). Passport copies, maps and other files are not.
 
 ### 3.4 Photos, videos and memories
 
@@ -163,6 +165,8 @@ When you share a trip, people who become collaborators can access data contained
 
 Do not share a trip that contains tickets, passport copies, booking references, precise travel timing, addresses, photos or other private information unless you intend the collaborator to receive that information.
 
+If a shared trip is a collaborator's current or next trip, their own device may keep an offline copy of it (section 13). When their access ends, that copy is deleted the next time their device reaches Trippy; until then it stays on their device.
+
 ### 6.2 Service providers
 
 Trippy runs on infrastructure operated by other companies. We do not name them individually, but this section says what each kind of provider actually receives, so that you can judge it.
@@ -170,7 +174,7 @@ Trippy runs on infrastructure operated by other companies. We do not name them i
 **Providers that hold your data on our behalf.** These process it under our instructions and for no purpose of their own:
 
 - **Hosting and database.** Everything you store in Trippy: your account, trips, timeline, places and the text you write.
-- **Private object storage.** Your photos and videos, and the documents you attach to timeline items — tickets, bookings, and passport copies if you upload them. Files are stored privately and served through links that expire. Our encrypted database backups are kept here too, which means this provider also holds a copy of everything under "Hosting and database" above, for the 14 days described in section 12.
+- **Private object storage.** Your photos and videos, and the documents you attach to timeline items — tickets, bookings, and passport copies if you upload them. Files are stored privately and served through links that expire. Our encrypted database backups are kept here too, which means this provider also holds a copy of everything under "Hosting and database" above, for the 14 days described in section 9.
 - **Email delivery.** Your email address and the contents of the messages we send you: verification, password resets, and similar.
 
 **Providers that receive data because your browser contacts them directly.** These are the ones worth knowing about, because your device speaks to them rather than us relaying on your behalf:
@@ -224,6 +228,7 @@ We keep personal data only for as long as reasonably necessary for the purposes 
 - Push subscriptions and reminders: until removed/disabled, invalidated, you sign out of other devices or reset your password (devices only), or your account is deleted.
 - Copies of notifications sent to you and their delivery status: **90 days** after sending, then deleted automatically.
 - Authentication cookies: approximately 15 minutes for the access cookie and 30 days for the refresh cookie, subject to rotation, revocation and manual clearing.
+- Offline copies on your device: until you sign out, the trip is no longer your current or next trip, or your access to it ends, and in any case no more than **30 days** after the last time your device synced it. See section 13.
 - Share links: a newly created link is normally valid for 24 hours; membership created by joining is separate and can persist beyond the link expiry.
 - Security, application and reverse-proxy logs: **30 days**, after which they are rotated away automatically. These logs can contain IP addresses and request paths. We keep a specific log longer only where it is necessary to investigate a particular security incident or legal claim.
 - Backups: the database is backed up daily and each backup is deleted **14 days** after it is made. Data removed from active systems can therefore remain in a backup for up to 14 days after removal. In the case of a deleted account, that is at most 14 days after the 30-day deletion window closes. Backups are never used to serve the product; if one is ever restored, deletions are reapplied.
@@ -261,11 +266,11 @@ Memories added before we started recording this carry no uploader at all, and we
 
 ### 10.4 Files, providers and backups
 
-Account deletion includes deleting the applicable files from local and object storage, not only the database records. As described in section 12, the storage service then holds a recoverable copy of each deleted file for 14 days before erasing it.
+Account deletion includes deleting the applicable files from local and object storage, not only the database records. As described in section 9, the storage service then holds a recoverable copy of each deleted file for 14 days before erasing it.
 
 Some provider-side technical records are controlled by the relevant provider and are retained under that provider's policies.
 
-Deleted data can remain in a database backup for up to 14 days after it leaves active systems, which is how long each backup is kept (section 12). We do not restore deleted data to ordinary use because it happens to still be in a backup, and if a backup is ever restored, the deletions are reapplied.
+Deleted data can remain in a database backup for up to 14 days after it leaves active systems, which is how long each backup is kept (section 9). We do not restore deleted data to ordinary use because it happens to still be in a backup, and if a backup is ever restored, the deletions are reapplied.
 
 ### 10.5 Legal exceptions
 
@@ -295,13 +300,33 @@ If you are in Albania, you may also contact the [Commissioner for the Right to I
 
 Trippy uses technical and organisational measures intended to protect personal data, including authenticated access controls, role-based trip permissions, password hashing, short-lived access tokens, refresh-token revocation/blacklisting, private authenticated file access, private S3-style signed access when S3 storage is enabled, and encrypted browser push payloads.
 
-No internet service can guarantee absolute security. You are responsible for keeping your credentials secure, protecting your devices, and sharing trips only with people you trust.
+No internet service can guarantee absolute security. You are responsible for keeping your credentials secure, protecting your devices (which may hold an offline copy of your current and next trip, section 13), and sharing trips only with people you trust.
 
 ## 13. Cookies, PWA storage and local device data
 
 Trippy uses strictly necessary authentication cookies to maintain your signed-in session.
 
-The Progressive Web App service worker caches application shell/static assets to improve availability. It is configured not to cache API requests as application data.
+The Progressive Web App service worker caches the application's pages, scripts, styles and icons so that the app starts without a connection. These contain no personal data.
+
+**Offline copies of your trips.** So that your trip opens without a connection — at an airport, on a train, abroad without data — Trippy keeps a copy of some of your trip data in your browser's storage on the device you use it on (Cache Storage, which only Trippy's pages on that browser can read). This copy is made by your own browser from your own account; it is not sent anywhere else. It covers:
+
+- the trip in progress, if there is one, and the next trip to start — including trips shared with you;
+- for those trips: the timeline, every item and booking on it with its details (times, places, references, providers, costs, links, checklists and notes), your reminders on those items, the trip's saved places, destinations, map data and weather, and the "Today" summary;
+- files on those trips marked as a ticket or a booking (not passport copies, maps or other files);
+- the list of all your trips (titles, dates, locations and counts) and your notification settings.
+
+It does not include photos or videos, other trips, or your account and profile details. Changes still need a connection.
+
+The copy is refreshed in the background while you use the app online, at most every 30 minutes, and each page you open online refreshes its own part. When a page is shown from the copy, the app says so and when it was saved.
+
+The copy is deleted:
+
+- when you sign out on that device, when someone signs in, or when the app finds your session has ended;
+- when your account is scheduled for deletion;
+- for a trip, when it is no longer your current or next trip, when it is deleted, or when your access to it ends — in each case the next time your device reaches Trippy;
+- in any case, 30 days after the last time it was refreshed.
+
+Because the copy is on your device, Trippy cannot delete it while the device is offline or not in use; the rules above apply the next time the app runs on it. You can also remove it at any time by signing out, or by clearing this site's data in your browser settings. Your browser may remove it by itself when the device is short of storage.
 
 Google and other externally loaded providers may use their own storage or process device/network information under their own policies. If non-essential analytics, advertising or similar technologies are added later, this policy and any legally required consent mechanism must be updated before those technologies are enabled.
 

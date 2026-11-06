@@ -89,6 +89,29 @@ export function chooseCurrentTrip(trips: readonly GlobeTrip[]) {
     ?? null;
 }
 
+/**
+ * The trips kept on the device for offline use: the one in progress, if any,
+ * and the next to start. Empty when neither exists.
+ */
+export function offlineTrips(trips: readonly GlobeTrip[]) {
+  const current = trips.find((trip) => tripStatus(trip) === "Current");
+  const next = trips.find((trip) => tripStatus(trip) === "Upcoming");
+  return [current, next].filter((trip): trip is GlobeTrip => Boolean(trip));
+}
+
+/**
+ * The dashboard request Today makes for a trip. Shared with the offline sync,
+ * which has to store the response under exactly this URL for Today to find it.
+ * Before a trip starts, today has nothing on it, so it asks for the first day.
+ */
+export function todayDashboardPath(trip: GlobeTrip) {
+  const query = new URLSearchParams({ timezone: trip.timezone });
+  if (tripStatus(trip) === "Upcoming" && trip.start_date) {
+    query.set("date", trip.start_date);
+  }
+  return `/trips/${trip.id}/dashboard/?${query.toString()}`;
+}
+
 export function tripDateRange(trip: Trip) {
   if (!trip.start_date && !trip.end_date) return "Open dates";
   if (trip.start_date && trip.end_date) {

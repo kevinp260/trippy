@@ -99,7 +99,7 @@ export function Profile() {
             /* What somebody hesitating at this button is actually unsure of is
                whether it costs them anything. It does not, and saying so is
                more use than asking "are you sure?". */
-            body="Your trips, memories and reminders stay exactly as they are. You will need your password to get back in."
+            body="Your trips, memories and reminders stay exactly as they are. The copy kept on this device for offline use is removed. You will need your password to get back in."
             cancelLabel="Stay signed in"
             confirmIcon={LogOut}
             confirmLabel="Log out"

@@ -308,6 +308,10 @@ moments, map data) goes in a collapsed "Details" at the bottom.
 - Text must fit within controls across mobile and desktop widths.
 - Empty, error, permission, offline, and provider-unavailable states use the
   shared system surface: a panel with an icon, a heading, and one action.
+- A page shown from the offline copy is not an error: it keeps its content and
+  gets a neutral strip above it ("**Offline.** Showing the copy saved on this
+  device on …"), which becomes "**Back online.**" with a Refresh button. The
+  bold word carries the state, not colour.
 - Waiting is not one of them. A wait is shown on the top edge of the workspace
   as a 2px progress line, never as a panel. Loading used to borrow the error
   panel, which made every fetch look like a status report and left a 480px box
