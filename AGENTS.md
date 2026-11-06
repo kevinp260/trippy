@@ -32,10 +32,12 @@ occurrences, gaps and missing-detail hints, gap actions that open the plan
 form filled in from the gap, saved places and destinations, Google trip maps,
 the MapLibre globe home (`/globe`), Today (weather, the stay covering tonight,
 alerts for today and tomorrow, a countdown before a trip starts), dates and
-times in the browser's locale, print, calendar export, sharing by invite link,
-item reminders as Web Push through kvn-notify 1.0, and Memories with
-background upload, server-side compression and per-plan storage quotas. Also
-working: Terms acceptance, account data export, account deletion with
+times in the browser's locale, a fixed vocabulary of visual cues (item type,
+time, gaps, booking state, missing details; `docs/DESIGN.md` "Cues") shown on
+`/design-system` in light and dark, print, calendar export, sharing by
+invite link, item reminders as Web Push through kvn-notify 1.0, and Memories
+with background upload, server-side compression and per-plan storage quotas.
+Also working: Terms acceptance, account data export, account deletion with
 shared-trip transfer, and opt-in sign-out of other devices on password change.
 
 Known gaps:
@@ -46,6 +48,11 @@ Known gaps:
 - No "duplicate trip". No parsing of booking emails or PDFs.
 - No in-app list of reminders, so the top bar has no notifications button
   until there is one (UX 11).
+- The cue components (`components/trippy/cues.tsx`) are not used by any page
+  yet; each page adopts them in its UX issue (#13 to #21).
+- A dark palette is defined for every token but the app does not switch to it.
+  Rules that hard-code `white` or `rgba(...)` need tokens first.
+- White text on the primary fill measures 4.0:1, under AA for small text.
 - Today's heading names the weather location, which is the trip's first located
   place (often the departure airport), not where you are today.
 - Storage plans have prices in settings, but no billing exists.
