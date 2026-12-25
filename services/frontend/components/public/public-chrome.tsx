@@ -44,7 +44,7 @@ export function PublicFooter({ current }: { current?: "privacy" | "terms" }) {
     <footer className={styles.footer}>
       <div className={styles.footerBrand}>
         <span className={styles.footerName}>Trippy</span>
-        <span>Personal trip timelines. Open beta.</span>
+        <span>Your trips, day by day. Open beta.</span>
       </div>
 
       <nav aria-label="Site" className={styles.footerLinks}>

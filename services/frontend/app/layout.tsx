@@ -13,7 +13,7 @@ const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces", dis
 
 export const metadata: Metadata = {
   title: "Trippy",
-  description: "Timeline-first travel planning for your personal trips.",
+  description: "Your trips, their plans and their photos.",
   applicationName: "Trippy",
   manifest: "/manifest.webmanifest",
   appleWebApp: {

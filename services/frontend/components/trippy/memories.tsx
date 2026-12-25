@@ -306,7 +306,7 @@ export function Memories({ tripId }: { tripId: string }) {
       setMedia((current) => current.map((item) => item.id === updated.id ? updated : item));
       setEditingMedia(null);
     } catch (saveError) {
-      setUploadError(formatRequestError(saveError, "Unable to update media details."));
+      setUploadError(formatRequestError(saveError, "Unable to save these details."));
     } finally {
       setSavingEdit(false);
     }
@@ -342,7 +342,7 @@ export function Memories({ tripId }: { tripId: string }) {
       // Deleting is how someone gets under their limit, so the bar has to move.
       void refreshStorage();
     } catch (deleteError) {
-      setUploadError(formatRequestError(deleteError, "Unable to delete media."));
+      setUploadError(formatRequestError(deleteError, "Unable to delete this one."));
     } finally {
       setDeleting(false);
     }

@@ -68,7 +68,10 @@ Known gaps:
   (`0031`), adding from one sheet (`0032`), Find with the coming tickets
   (`0033`), a trip's own look before and after it (`0034`), Memories as photos
   by day (`0035`), settings, people and the account as sheets (`0036`) and a
-  dark theme that follows the device (`0037`).
+  dark theme that follows the device (`0037`). What still differs from the
+  mock-up: the globe is a satellite picture, not a drawing, and an item from
+  before plans existed is edited in its own long form
+  (`forms/timeline-item-form.tsx`).
 - Storage plans have prices in settings, but no billing exists.
 - No Redis is deployed, so the weather cache is per-process memory.
 - Frontend has no lint script and no component tests. `npm test` covers the

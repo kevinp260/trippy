@@ -1,107 +1,71 @@
-.layout {
-  display: grid;
-  gap: 24px;
-  max-width: 860px;
-}
-
-.next {
-  padding: 16px 18px;
-  border-radius: 20px;
-  background: var(--trippy-way-soft);
-}
-
-.next span {
-  color: var(--trippy-way-text);
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.next h2,
-.title h2 {
-  margin: 2px 0;
-  font-size: 18px;
-  font-weight: 700;
-}
-
-.next p {
-  margin: 0;
+/* The plan on paper. Rows, not cards, so a day stays together on a sheet. */
+.paper {
+  max-width: 760px;
 }
 
 .item {
   display: grid;
-  gap: 10px;
-  padding: 18px 0;
+  grid-template-columns: 92px auto minmax(0, 1fr);
+  gap: 4px 14px;
+  align-items: start;
+  padding: 12px 0;
   border-top: 1px solid var(--trippy-line);
   break-inside: avoid;
 }
 
-.head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+.times,
+.what {
+  display: grid;
+  gap: 2px;
 }
 
-.title {
-  display: flex;
-  gap: 14px;
-  min-width: 0;
-}
-
-.times {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 18px;
-}
-
-.time {
-  display: flex;
-  gap: 6px;
+.times p,
+.what p,
+.what h3 {
   margin: 0;
-  font-size: 14px;
 }
 
-.time span,
-.quiet,
-.notes {
-  color: var(--trippy-muted);
+.times p {
+  display: grid;
 }
 
-.time strong {
-  font-weight: 600;
+.times strong {
+  font-size: 16px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-.quiet,
-.notes {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-.facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 18px;
-  padding-left: 48px;
-  font-size: 14px;
-}
-
-.facts span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.facts strong {
-  font-weight: 500;
-}
-
-.facts svg {
-  flex: none;
+.times span,
+.what p {
   color: var(--trippy-muted);
+  font-size: 14px;
 }
 
-.notes {
-  padding-left: 48px;
+.what h3 {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.what p strong {
+  color: var(--trippy-text);
+  font-weight: 600;
+}
+
+@media print {
+  .paper {
+    max-width: none;
+  }
+
+  .paper section {
+    break-inside: auto;
+  }
+
+  .paper section > header {
+    break-after: avoid;
+  }
+
+  .times span,
+  .what p {
+    color: #333;
+  }
 }

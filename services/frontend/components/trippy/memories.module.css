@@ -3,6 +3,11 @@
   gap: 22px;
 }
 
+/* The gap is the grid's. */
+.page > section + section {
+  margin-top: 6px;
+}
+
 /* The strip runs under the page's edge, so it reads as one that scrolls. */
 .trips {
   margin: 0 -16px 20px;

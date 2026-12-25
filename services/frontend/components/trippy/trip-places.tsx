@@ -631,7 +631,7 @@ export function TripPlaces({ tripId, canEdit, mapData, setMapData, destinationCa
 
       {pendingDestinationDelete ? (
         <ConfirmDialog
-          body={`${pendingDestinationDelete.label} will no longer appear in this trip's globe route. Saved places and timeline items are not removed.`}
+          body={`${pendingDestinationDelete.label} comes off this trip's globe. Saved places and what is on the plan stay.`}
           busy={Boolean(deletingDestinationId)}
           busyLabel="Removing"
           confirmIcon={Trash2}
@@ -645,7 +645,7 @@ export function TripPlaces({ tripId, canEdit, mapData, setMapData, destinationCa
 
       {pendingPlaceDelete ? (
         <ConfirmDialog
-          body={`This removes ${pendingPlaceDelete.label || pendingPlaceDelete.place.name} from this trip's place library. Existing timeline items, destinations and media using the location are unchanged.`}
+          body={`${pendingPlaceDelete.label || pendingPlaceDelete.place.name} comes off this trip's saved places. Plans and photos that use it stay as they are.`}
           busy={deletingPlace}
           busyLabel="Deleting"
           confirmIcon={Trash2}

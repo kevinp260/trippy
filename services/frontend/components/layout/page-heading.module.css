@@ -35,7 +35,6 @@
 
 .about {
   flex-basis: 100%;
-  max-width: 62ch;
   margin: 0;
   color: var(--trippy-muted);
 }
@@ -60,6 +59,10 @@
 }
 
 @media print {
+  .heading {
+    display: block;
+  }
+
   .heading > a,
   .actions {
     display: none;

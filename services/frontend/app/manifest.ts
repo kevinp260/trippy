@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Trippy",
     short_name: "Trippy",
-    description: "Timeline-first travel planning for your personal trips.",
+    description: "Your trips, their plans and their photos.",
     // An app installed before this opened on the globe; the id keeps it the same app.
     id: "/globe",
     start_url: "/today",
