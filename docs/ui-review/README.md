@@ -13,7 +13,7 @@ it is.
 | [add.md](add.md) | Create a trip, add a plan |
 | [memories.md](memories.md) | Memories |
 | [entry-and-account.md](entry-and-account.md) | Landing, sign-up, invites, sharing, account |
-| [direction.md](direction.md) | The new direction, two versions, choices and build batches |
+| [direction.md](direction.md) | The new direction, Now first, with its choices and build batches |
 
 ## How it was checked
 
@@ -80,6 +80,6 @@ those answers are spread over Globe, Today, Trips, a trip page and Memories, and
 ## Issues this touches
 
 `#19` (trip page), `#20` (globe) and `#21` (smaller features) were planned as repairs to the
-current layout. If a direction in [direction.md](direction.md) is accepted, the UI parts of `#19`
-and `#20` are done by its batches. From `#21`, reminders list, cost summary, trip checklist,
+current layout. The UI parts of `#19` and `#20` are done by the batches in
+[direction.md](direction.md). From `#21`, reminders list, cost summary, trip checklist,
 duplicate and reorder are features and stay in that issue. `#22` (view-only link) is not touched.

@@ -54,3 +54,4 @@ decision was made.
 
 ## Consequences
 ```
+| 0027 | [Now first: Trippy opens on the trip that matters](0027-now-first.md) | 2026-12-25 |

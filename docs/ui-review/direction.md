@@ -1,6 +1,6 @@
 # The new direction
 
-- **Status:** Proposed, waiting for Kevin's choice
+- **Status:** Now first, chosen by Kevin on 2026-12-25 (`docs/decisions/0027-now-first.md`)
 - **Mock-up to press:** [Trippy new direction](https://claude.ai/artifact/Nq8GKRMhmoGkNteNpCcdN6)
   (private to Kevin). It has both directions and pictures of the current app, for before, during and
   after a trip, on phone, tablet and desktop.
@@ -19,7 +19,7 @@ One line runs through the whole app, taken from the Trippy mark: the route, endi
 waypoint. **Orange means "you are here, this is next" and nothing else.** Today it also means free
 time, trains, reminders and warnings.
 
-## Direction A: Now first (recommended)
+## Direction A: Now first (chosen)
 
 Opens on the trip that matters now. On a phone the bar has **Now, Trips, Add, Memories, Find**.
 
@@ -33,7 +33,7 @@ Opens on the trip that matters now. On a phone the bar has **Now, Trips, Add, Me
 - **Tablet:** a rail on the left. **Desktop:** the rail, the plan, and a map beside it, where an
   opened item also shows.
 
-## Direction B: Globe first
+## Direction B: Globe first (not chosen)
 
 The globe fills the screen and never leaves. You move by zooming, from world to trip to day, and the
 plan slides over it. No tab bar.
@@ -48,9 +48,8 @@ plan slides over it. No tab bar.
 | Work | Mostly rearranging what exists | A new map layer that joins MapLibre and Google |
 | The globe | Leads Trips, no longer the first screen | Always there |
 
-A is recommended because its first screen answers the question people open the app with, and it
-works without a connection. `#20` says the globe stays the home page, and ADR 0003 made it so, which
-is why this is Kevin's decision. Accepting A supersedes the home part of 0003 and most of 0020.
+A was recommended because its first screen answers the question people open the app with, and it
+works without a connection.
 
 ## Taps, counted from opening the app on a phone during a trip
 
@@ -68,7 +67,7 @@ is why this is Kevin's decision. Accepting A supersedes the home part of 0003 an
 
 | Choice | Suggestion |
 |---|---|
-| Which direction | Now first |
+| Which direction | **Decided:** Now first |
 | Reading what you type in Add | Yes, in the browser with simple rules, no AI and no cost. Booking emails and PDFs stay a later feature |
 | Dark theme | Yes, following the phone. The palette exists |
 | What an invite link allows | View only unless changed, as today |
@@ -93,5 +92,4 @@ pictures at 390, 820 and 1440 px. The app stays usable after every one.
 | 10 | Trip settings, people, account, the invite page | Small, if the invite names the trip |
 | 11 | Dark theme, then remove the old styles | No |
 
-Batch 1 does not depend on the choice. Batches 3 to 5 are the redesign. If Globe first is chosen,
-1, 2, 4, 6 and 9 stay and the others are planned again.
+Batches 3 to 5 are the redesign. The open choices above are settled before the batch they belong to.
