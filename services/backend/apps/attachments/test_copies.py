@@ -3,15 +3,17 @@ from pathlib import Path
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
+from django.db.models import QuerySet
 from django.test import override_settings
 from PIL import Image
 
 from apps.sharing.models import TripMembership
 from apps.trips.models import Trip
 
-from .copies import make_next_copies
+from .copies import make_next_copies, store_copies
 from .images import make_copies
 from .models import MediaAsset
 from .tests import auth_client, drain_storage_queue, image_upload, video_upload
@@ -160,6 +162,49 @@ def test_a_photo_the_worker_cannot_read_is_tried_once_and_still_shown(tmp_path):
         assert make_next_copies() is True
         listed = auth_client(owner).get(f"/api/v1/media/{media.id}/").json()
         assert listed["copies"] == ["small", "screen"]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("failing", ["storage", "database", "deleted"])
+def test_copies_nothing_points_at_do_not_stay_behind(tmp_path, monkeypatch, failing):
+    """They are pictures of somebody, and no later delete would find them."""
+    owner = User.objects.create_user(username="orphan-owner", password="Password123!")
+    trip = Trip.objects.create(owner=owner, title="Orphan trip")
+
+    with override_settings(MEDIA_ROOT=tmp_path):
+        created = auth_client(owner).post(
+            f"/api/v1/trips/{trip.id}/media/", {"file": photo_upload()}
+        ).json()
+        media = MediaAsset.objects.get(id=created["id"])
+        folder = Path(media.file.path).parent
+        before = set(folder.iterdir())
+
+        with monkeypatch.context() as patch:
+            if failing == "storage":
+                save = default_storage.save
+
+                def fail_on_the_second(name, content, **kwargs):
+                    if "-screen-" in name:
+                        raise OSError("The storage is away")
+                    return save(name, content, **kwargs)
+
+                patch.setattr(media.small_file.storage, "save", fail_on_the_second, raising=False)
+            elif failing == "database":
+                def fail(*args, **kwargs):
+                    raise RuntimeError("The row could not be changed")
+
+                patch.setattr(QuerySet, "update", fail)
+            else:
+                MediaAsset.objects.filter(id=media.id).delete()
+
+            if failing == "deleted":
+                assert store_copies(media, {"small": b"a", "screen": b"b"}) is False
+            else:
+                with pytest.raises((OSError, RuntimeError)):
+                    store_copies(media, {"small": b"a", "screen": b"b"})
+
+        drain_storage_queue()
+        assert set(folder.iterdir()) <= before
 
 
 @pytest.mark.django_db

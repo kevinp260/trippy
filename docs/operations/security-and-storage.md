@@ -92,7 +92,7 @@ somebody chose there. The server blanks its location and changes nothing
 else. Video and document uploads are not transcoded.
 
 The `media_worker` then makes up to two smaller WebP copies beside it,
-`{media_id}-small.webp` and `{media_id}-screen.webp`, for showing
+`{media_id}-small-….webp` and `{media_id}-screen-….webp`, for showing
 (`docs/decisions/0041-small-copies-of-photos.md`). They
 are private like the file, deleted with it, can be made again from it, and do
 not count towards an allowance: plan for about 15% more than the photos

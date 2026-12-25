@@ -11,15 +11,18 @@ again, or run twice, and ends the same.
 
 import logging
 from datetime import timedelta
+from uuid import uuid4
 
 from django.conf import settings
 from django.core.files.base import ContentFile
-from django.db import transaction
+from django.db import DatabaseError, transaction
 from django.db.models import F, Q
 from django.utils import timezone
 
+from apps.accounts.models import PendingStorageObject
+
 from .images import make_copies
-from .models import MediaAsset
+from .models import MediaAsset, media_copy_upload_to
 
 
 logger = logging.getLogger(__name__)
@@ -65,25 +68,40 @@ def _claim() -> MediaAsset | None:
     return media
 
 
+def _discard(storage, names) -> None:
+    """Files no row points at. Nothing else would ever delete them."""
+    for name in names:
+        try:
+            # The queue deletes a stored file after its row and keeps trying.
+            PendingStorageObject.objects.create(storage_key=name)
+        except DatabaseError:
+            storage.delete(name)
+
+
 def store_copies(media: MediaAsset, copies: dict[str, bytes]) -> bool:
     """Write the copies, then point the row at them. False if it has gone."""
-    small = MediaAsset._meta.get_field("small_file")
     storage = media.small_file.storage
-    names = {
-        size: storage.save(small.generate_filename(media, f"{size}.webp"), ContentFile(content))
-        for size, content in copies.items()
-    }
-    # The row may have been deleted while the photo was being read, and its
-    # delete could not know about files that were not on it yet.
-    changed = MediaAsset.objects.filter(id=media.id).update(
-        **{f"{size}_file": name for size, name in names.items()},
-        copies_made_at=timezone.now(),
-        copies_started_at=None,
-        updated_at=timezone.now(),
-    )
+    names: dict[str, str] = {}
+    try:
+        for size, content in copies.items():
+            # A name of its own each time, so that clearing up after an attempt
+            # that failed can never take the files of the next one.
+            name = media_copy_upload_to(media, f"{size}-{uuid4().hex[:8]}.webp")
+            names[f"{size}_file"] = name
+            names[f"{size}_file"] = storage.save(name, ContentFile(content))
+        # The row may have been deleted while the photo was being read, and its
+        # delete could not know about files that were not on it yet.
+        changed = MediaAsset.objects.filter(id=media.id).update(
+            **names,
+            copies_made_at=timezone.now(),
+            copies_started_at=None,
+            updated_at=timezone.now(),
+        )
+    except Exception:
+        _discard(storage, names.values())
+        raise
     if not changed:
-        for name in names.values():
-            storage.delete(name)
+        _discard(storage, names.values())
     return bool(changed)
 
 
