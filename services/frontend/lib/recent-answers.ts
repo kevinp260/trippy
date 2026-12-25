@@ -11,12 +11,22 @@
 const MOST = 40;
 
 const answers = new Map<string, unknown>();
+let forgotten = 0;
 
-export function rememberAnswer(path: string, answer: unknown) {
-  // Last in is newest, so the first is what to drop.
-  answers.delete(path);
-  answers.set(path, answer);
-  if (answers.size > MOST) answers.delete(answers.keys().next().value as string);
+/**
+ * Call it before asking, and what it gives with the answer. An answer that was
+ * still on its way when everything was forgotten is from before the change, or
+ * belongs to somebody who has signed out, so it is not kept.
+ */
+export function expectAnswer(path: string) {
+  const asked = forgotten;
+  return (answer: unknown) => {
+    if (asked !== forgotten) return;
+    // Last in is newest, so the first is what to drop.
+    answers.delete(path);
+    answers.set(path, answer);
+    if (answers.size > MOST) answers.delete(answers.keys().next().value as string);
+  };
 }
 
 export function recentAnswer<T>(path: string): T | null {
@@ -24,5 +34,6 @@ export function recentAnswer<T>(path: string): T | null {
 }
 
 export function forgetAnswers() {
+  forgotten += 1;
   answers.clear();
 }
