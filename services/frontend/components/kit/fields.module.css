@@ -36,7 +36,7 @@
   gap: 10px;
   width: 100%;
   min-width: 0;
-  min-height: 50px;
+  min-height: var(--trippy-control);
   padding: 0 14px;
   border-radius: 14px;
   background: var(--trippy-fill);
@@ -478,7 +478,6 @@
 
 .composer > button {
   flex: 0 0 auto;
-  min-height: 50px;
 }
 
 .stack {

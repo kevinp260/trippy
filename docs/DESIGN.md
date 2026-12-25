@@ -116,6 +116,10 @@ White on primary is 5.8:1 and muted on the page 5.4:1. A soft fill carries its
 own strong colour as text (`way-text` on `way-soft`), all above 4.5:1. Muted
 text on `fill-strong` is right at 4.5:1, so keep it to the lighter fill.
 
+Every button is 48px tall (`--trippy-control`), with words or with an icon
+alone, so any two sit level beside each other and beside a field. `compact` only
+makes one narrower.
+
 Shape: 12px small, 16px controls and rows, 20 to 26px cards and sheets, a full
 pill for chips and badges. Shadows only lift what floats: the Pass, a sheet, a
 menu, a panel over a map.
@@ -204,7 +208,7 @@ One curve, three lengths, no hard-coded ones. Everything that moves stops under
 - **Now, Trips, Add, Memories, Find.** Four places and one action, in that
   order on every screen.
 - **Phones (≤640px)**: a bar along the bottom, over the home indicator, with
-  Add raised in the middle. There is no bar at the top: a page has its own
+  Add as a filled button in the middle, inside the bar like the rest. There is no bar at the top: a page has its own
   heading, and the account is a face in its corner.
 - **Above 640px**: a rail with an icon and a word for each place, Add first,
   the account at its foot.

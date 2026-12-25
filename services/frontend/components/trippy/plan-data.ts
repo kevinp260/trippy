@@ -197,7 +197,8 @@ export function gapDurationLabel(minutes: number) {
     hours ? `${hours}h` : null,
     remaining && !days ? `${remaining}m` : null,
   ].filter(Boolean);
-  return parts.length ? parts.join(" ") : `${remaining}m`;
+  // Kept together: "2h" on one line and "45m" on the next reads as two things.
+  return parts.length ? parts.join("\u00a0") : `${remaining}m`;
 }
 
 export function timelineItemTitle(item: TimelineItem) {

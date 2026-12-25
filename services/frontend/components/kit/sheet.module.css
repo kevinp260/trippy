@@ -59,13 +59,13 @@
 
 .close {
   position: absolute;
-  top: 12px;
-  right: 10px;
+  top: 10px;
+  right: 8px;
   z-index: 2;
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: var(--trippy-control);
+  height: var(--trippy-control);
   border: 0;
   border-radius: 50%;
   background: transparent;
@@ -77,8 +77,8 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: var(--trippy-control);
+  height: var(--trippy-control);
   margin: -8px -4px -8px -12px;
   border: 0;
   border-radius: 50%;
@@ -117,7 +117,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding-right: 44px;
+  padding-right: var(--trippy-control);
 }
 
 .title {
@@ -147,10 +147,6 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
-}
-
-.answers > * {
-  min-height: 52px;
 }
 
 .answers .destroy {

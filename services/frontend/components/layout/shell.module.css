@@ -81,11 +81,11 @@
   place-items: center;
   justify-self: center;
   align-self: center;
-  width: 58px;
-  min-height: 58px;
+  width: var(--trippy-control);
+  min-height: var(--trippy-control);
   margin-bottom: 10px;
   border: 0;
-  border-radius: 20px;
+  border-radius: 14px;
   background: var(--trippy-primary);
   color: var(--trippy-on-primary);
   cursor: pointer;
@@ -195,7 +195,8 @@
   }
 
   .tabs > .add {
-    margin: -16px 0 0;
+    width: 56px;
+    margin: 0;
   }
 
   .tabs > .home,

@@ -99,8 +99,8 @@
 .globeZoomControl button {
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: var(--trippy-control);
+  height: var(--trippy-control);
   padding: 0;
   border: 0;
   background: transparent;
