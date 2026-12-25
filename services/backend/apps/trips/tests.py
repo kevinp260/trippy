@@ -102,6 +102,34 @@ def test_globe_response_counts_memories_independently_from_timeline_items():
     assert response.status_code == 200
     assert response.json()["trips"][0]["items_count"] == 3
     assert response.json()["trips"][0]["media_count"] == 2
+    assert response.json()["trips"][0]["collaborator_count"] == 0
+
+
+@pytest.mark.django_db
+def test_trip_counts_are_the_same_for_everyone_on_it_and_do_not_multiply():
+    owner = User.objects.create_user(username="counting-owner", password="Password123!")
+    guests = [
+        User.objects.create_user(username=f"counting-guest-{index}", password="Password123!")
+        for index in range(2)
+    ]
+    trip = Trip.objects.create(owner=owner, title="Counted")
+    empty = Trip.objects.create(owner=owner, title="Empty")
+    for guest in guests:
+        TripMembership.objects.create(trip=trip, user=guest)
+    for index in range(3):
+        TimelineItem.objects.create(trip=trip, title=f"Item {index}", type="activity")
+
+    trips = auth_client(owner).get("/api/v1/trips/globe/").json()["trips"]
+    assert len(trips) == 2
+    counts = {
+        entry["id"]: (entry["items_count"], entry["media_count"], entry["collaborator_count"])
+        for entry in trips
+    }
+    assert counts == {str(trip.id): (3, 0, 2), str(empty.id): (0, 0, 0)}
+
+    seen_by_guest = auth_client(guests[0]).get(f"/api/v1/trips/{trip.id}/").json()
+    assert seen_by_guest["items_count"] == 3
+    assert seen_by_guest["collaborator_count"] == 2
 
 
 @pytest.mark.django_db

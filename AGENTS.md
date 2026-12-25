@@ -50,7 +50,8 @@ kept on the device, with a notice saying when the copy was saved, cleared on
 sign-out), and Memories with background upload, a photo size asked once
 and kept on the device, per-plan storage quotas, capture dates read from the files, places
 suggested from the timeline and confirmed once per day, a grid by trip day, and
-location removed from photos and videos as they are uploaded.
+location removed from photos and videos as they are uploaded. Downloads run on
+their own threads, take `Range`, and stop when the page is left (`0039`).
 Also working: Terms acceptance, account data export, account deletion with
 shared-trip transfer, and opt-in sign-out of other devices on password change.
 For development, `make dev-seed` creates a demo user with a trip in progress and

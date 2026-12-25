@@ -26,3 +26,4 @@ export { SearchSelect, SelectInput, type SelectOption } from "./select";
 export { ConfirmDialog, Sheet } from "./sheet";
 export { PlaceTile, Thumb, TypeTile, type TileState } from "./tile";
 export { ToastProvider, useToast } from "./toast";
+export { useMediaSource } from "./use-media-source";

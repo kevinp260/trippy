@@ -136,11 +136,33 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   return parseResponse<T>(response);
 }
 
+/** A read that has said nothing for this long is not going to. */
+const READ_TIMEOUT_MS = 30_000;
+const READ_RETRY_MS = 600;
+/** The server is restarting or busy, not refusing: the same question may be answered a moment later. */
+const PASSING = new Set([502, 503, 504]);
+
+/**
+ * A read, which can be asked again without harm: once more after a dropped
+ * connection or a server that is just coming back. It never waits for ever,
+ * because a page that does is blank and cannot say why.
+ */
+async function read(path: string, init: RequestInit) {
+  const attempt = () => fetch(path, { ...init, signal: init.signal ?? AbortSignal.timeout?.(READ_TIMEOUT_MS) });
+  try {
+    const response = await attempt();
+    if (!PASSING.has(response.status)) return response;
+  } catch (error) {
+    // Offline, too slow or left: asking again would end the same way.
+    if (!(error instanceof TypeError) || !navigator.onLine) throw error;
+  }
+  await new Promise((resolve) => { setTimeout(resolve, READ_RETRY_MS); });
+  return attempt();
+}
+
 export async function appRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(path, {
-    ...options,
-    headers: buildHeaders(options),
-  });
+  const init = { ...options, headers: buildHeaders(options) };
+  const response = (options.method ?? "GET") === "GET" ? await read(path, init) : await fetch(path, init);
 
   if (path.startsWith("/api/proxy/") && (options.method ?? "GET") === "GET") {
     // The service worker may have answered from the device; the shell says so.

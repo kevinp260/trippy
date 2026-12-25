@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 
 import type { MediaAsset } from "../../types";
-import { IconButton, Menu, type MenuAction } from "../kit";
+import { IconButton, Menu, useMediaSource, type MenuAction } from "../kit";
 import styles from "./media-viewer.module.css";
 import { tripTime } from "./memory-days";
 
@@ -32,6 +32,16 @@ export function MemoryWhen({ item, timeZone, withDay = false }: { item: MediaAss
 
 /** How far a finger goes sideways before it means the next one. */
 const SWIPE = 48;
+
+function FullVideo({ label, src }: { label: string; src: string }) {
+  const ref = useMediaSource<HTMLVideoElement>(src);
+  return <video aria-label={label} controls playsInline preload="metadata" ref={ref} />;
+}
+
+function FullPhoto({ item, label, src }: { item: MediaAsset; label: string; src: string }) {
+  const ref = useMediaSource<HTMLImageElement>(src);
+  return <img alt={label} height={item.height ?? undefined} ref={ref} width={item.width ?? undefined} />;
+}
 
 /** One memory, filling the screen, with the ones before and after it. */
 export function MediaViewer({
@@ -105,9 +115,9 @@ export function MediaViewer({
             {item.processing_status !== "ready" ? (
               <p>{item.processing_error || "This one could not be prepared. Delete it and add it again."}</p>
             ) : item.media_type === "video" ? (
-              <video aria-label={label} controls key={item.id} playsInline preload="metadata" src={mediaUrl} />
+              <FullVideo key={item.id} label={label} src={mediaUrl} />
             ) : (
-              <img alt={label} height={item.height ?? undefined} key={item.id} src={mediaUrl} width={item.width ?? undefined} />
+              <FullPhoto item={item} key={item.id} label={label} src={mediaUrl} />
             )}
           </div>
 

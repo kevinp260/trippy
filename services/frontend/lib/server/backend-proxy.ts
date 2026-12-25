@@ -130,6 +130,9 @@ async function forwardToBackend(
           ? bodyBuffer
           : undefined,
     cache: "no-store",
+    // Someone who leaves a page stops wanting its photos and videos. A change
+    // is still carried out: it was asked for.
+    signal: request.method === "GET" ? request.signal : undefined,
   });
 }
 
@@ -139,9 +142,13 @@ function buildProxyResponse(response: Response) {
     statusText: response.statusText,
   });
 
+  // fetch has already unpacked a compressed answer, so its length is no longer
+  // true. Any other length is, and a video player and a progress bar need it.
+  const unpacked = response.headers.has("content-encoding");
+
   for (const [key, value] of response.headers.entries()) {
     const lowerKey = key.toLowerCase();
-    if (["content-length", "transfer-encoding", "content-encoding"].includes(lowerKey)) {
+    if (["transfer-encoding", "content-encoding"].includes(lowerKey) || (unpacked && lowerKey === "content-length")) {
       continue;
     }
     nextResponse.headers.set(key, value);
@@ -150,10 +157,25 @@ function buildProxyResponse(response: Response) {
   return nextResponse;
 }
 
+/**
+ * Django did not answer: it is restarting, or it dropped the connection. Said
+ * as what it is, so the browser knows that asking again makes sense.
+ */
 export async function handleAuthenticatedProxy(
   request: NextRequest,
   backendPath: string,
 ) {
+  try {
+    return await proxyToBackend(request, backendPath);
+  } catch (error) {
+    // Nobody is there to read an answer.
+    if (request.signal.aborted) return new NextResponse(null, { status: 499 });
+    console.error("No answer from the backend for", request.method, backendPath, error);
+    return NextResponse.json({ detail: "Trippy did not answer. Try again in a moment." }, { status: 502 });
+  }
+}
+
+async function proxyToBackend(request: NextRequest, backendPath: string) {
   // Here and not in middleware.ts, which would cut a large upload short.
   if (isCrossSiteWrite(request)) return NextResponse.json(CROSS_SITE_REFUSAL, { status: 403 });
 

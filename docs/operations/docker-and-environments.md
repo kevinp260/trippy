@@ -5,7 +5,8 @@
 All application runtime services run as Docker containers:
 
 - `db`: PostgreSQL
-- `backend`: Django API under Gunicorn
+- `backend`: Django API under Gunicorn, 3 processes of 8 threads
+  (`GUNICORN_WORKERS`, `GUNICORN_THREADS`)
 - `frontend`: Next.js
 - `media_worker`: `process_media_queue`, which processes uploaded photos and video
 - `reminder_worker`: `send_due_reminders`, which turns due item reminders into notifications
