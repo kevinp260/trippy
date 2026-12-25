@@ -3,10 +3,23 @@
 import type { LucideIcon } from "lucide-react";
 import { Moon, TriangleAlert } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
 
 import { cx } from "./cx";
 import styles from "./plan.module.css";
+
+/**
+ * A plain tap opens here; a new tab or a copied link still gets the address.
+ * Works without a connection, which following the link would not.
+ */
+function openHere(onOpen?: () => void) {
+  if (!onOpen) return undefined;
+  return (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    onOpen();
+  };
+}
 
 /** Where a moment sits relative to now. One row in a plan is `now` or `next`. */
 export type TimeState = "past" | "now" | "next" | "later";
@@ -69,7 +82,7 @@ export function PlanList({ children }: { children: ReactNode }) {
  * One moment: its time, what kind of thing it is, its name and a line about
  * it. The whole row opens it; at most two quick buttons sit at the end.
  */
-export function PlanRow({ time, timeNote, tile, title, meta, href, state = "later", trailing, children }: {
+export function PlanRow({ time, timeNote, tile, title, meta, href, onOpen, state = "later", trailing, children }: {
   time: ReactNode;
   /** What the time means when it is not simply the start: "Be there". */
   timeNote?: ReactNode;
@@ -77,6 +90,8 @@ export function PlanRow({ time, timeNote, tile, title, meta, href, state = "late
   title: ReactNode;
   meta?: ReactNode;
   href: string;
+  /** Opens it over the plan instead of following the link. */
+  onOpen?: () => void;
   state?: TimeState;
   trailing?: ReactNode;
   /** Under the row's own text: a hint or a badge that asks for something. */
@@ -87,7 +102,7 @@ export function PlanRow({ time, timeNote, tile, title, meta, href, state = "late
       <time>{time}{timeNote ? <small>{timeNote}</small> : null}</time>
       {tile}
       <div className={styles.what}>
-        <Link className={styles.open} href={href}>
+        <Link className={styles.open} href={href} onClick={openHere(onOpen)}>
           <b>{title}</b>
           {meta ? <span>{meta}</span> : null}
         </Link>
@@ -135,14 +150,14 @@ export function PlanNow({ label }: { label: string }) {
 }
 
 /** Where you sleep, at the end of a day. */
-export function PlanNight({ children, href }: { children: ReactNode; href?: string }) {
+export function PlanNight({ children, href, onOpen }: { children: ReactNode; href?: string; onOpen?: () => void }) {
   const content = <><Moon aria-hidden="true" size={18} />{children}</>;
-  return href ? <Link className={styles.night} href={href}>{content}</Link> : <p className={styles.night}>{content}</p>;
+  return href ? <Link className={styles.night} href={href} onClick={openHere(onOpen)}>{content}</Link> : <p className={styles.night}>{content}</p>;
 }
 
 /** An empty stretch that can be filled: the dashed outline means "add here". */
-export function PlanAdd({ icon: Icon, href, children }: { icon: LucideIcon; href: string; children: ReactNode }) {
-  return <Link className={styles.add} href={href}><Icon aria-hidden="true" size={18} />{children}</Link>;
+export function PlanAdd({ icon: Icon, href, onOpen, children }: { icon: LucideIcon; href: string; onOpen?: () => void; children: ReactNode }) {
+  return <Link className={styles.add} href={href} onClick={openHere(onOpen)}><Icon aria-hidden="true" size={18} />{children}</Link>;
 }
 
 /** The days of a trip in a row. The chosen one is filled and kept in view, today has the dot. */

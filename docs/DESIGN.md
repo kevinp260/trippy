@@ -210,7 +210,9 @@ One curve, three lengths, no hard-coded ones. Everything that moves stops under
 - A sheet is for a short job on top of the page. It comes from the bottom on a
   phone and from the side on a wide screen, closes on a drag, a tap outside or
   Escape, and gives focus back. `locked` keeps a stray tap from throwing work
-  away. Only `ConfirmDialog` is centred.
+  away. Only `ConfirmDialog` is centred. A longer job is steps inside one sheet
+  (`onBack`), not a sheet on a sheet. What is open is in the address
+  (`lib/sheet-url.ts`), so back closes it.
 - A confirmation says what will be gone, and its button names the act.
 - A form starts from what kind of thing is being added, then asks only for that
   type's fields. What identifies a booking (times, places, reference, ticket)
@@ -242,9 +244,9 @@ Secondary:
 
 Technical map/provider data belongs in collapsed advanced details.
 
-On an item's own page the primary facts sit together at the top, each once: a time is not repeated in a second card, and a flight's
-arrival sits beside its departure. Housekeeping (last updated, generated
-moments, map data) goes in a collapsed "Details" at the bottom.
+In an item's sheet the primary facts sit together at the top, each once: a time
+is not repeated further down, and a flight's arrival sits beside its departure.
+Everything else is one line that opens as a step in the same sheet.
 
 ## Accessibility
 

@@ -1,14 +1,15 @@
 "use client";
 
-import { BellRing, MapPin, Navigation, Ticket } from "lucide-react";
+import { MapPin, Navigation, Ticket } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { DISPLAY_LOCALE, zoneAbbreviation } from "../../lib/formatters";
 import type { TimelineItem, TimelinePlan } from "../../types";
 import { resolveMapSource } from "./common";
 import { missingDetailKeys } from "./data";
 import { buildExternalDirectionsUrl } from "./maps/map-data";
-import styles from "./item-page.module.css";
-import { ActionGrid, ActionTile, BookingStatus, CopyReference, Legs, MissingHint, Note, PaymentStatus, TypeTile } from "../kit";
+import styles from "./item-sheet.module.css";
+import { ActionGrid, ActionTile, BookingStatus, CopyReference, Legs, MissingHint, Note, PaymentStatus } from "../kit";
 
 /** One time on the card, read in the zone where it happens. */
 type Moment = { label: string; value: string; timeZone: string | null; place?: string | null };
@@ -123,24 +124,22 @@ function legEnd(moment: Moment) {
 }
 
 /**
- * The item page's first card: everything needed to use this booking, once.
- *
- * Replaces Quick access, the timing card, the travel legs card and the
- * "Open quickly" side card, which between them showed the same times up to
- * three times and a flight's arrival only further down the page.
+ * The top of an item's sheet: everything needed to use this booking, once.
+ * Its times, where it is, the reference, and what to do with it.
  */
 export function AtAGlance({
   item,
   plan,
   placeName,
   ticketUrl,
-  canRemind,
+  actions,
 }: {
   item: TimelineItem;
   plan: TimelinePlan | null;
   placeName: (id: string | null | undefined) => string | null;
   ticketUrl: string | null;
-  canRemind: boolean;
+  /** Tiles after the ones this knows itself. */
+  actions?: ReactNode;
 }) {
   const source = plan ?? item;
   const rows = buildRows(item, plan, placeName);
@@ -154,29 +153,21 @@ export function AtAGlance({
   const address = !isTravel && source.address && source.address !== place ? source.address : null;
   const mapSource = resolveMapSource(plan, item);
   const hasCoordinates = item.latitude !== null && item.longitude !== null && Number.isFinite(Number(item.latitude)) && Number.isFinite(Number(item.longitude));
-  const directionsUrl = source.type !== "transport" && hasCoordinates
+  // One way there: directions to the place, else whatever map link is saved.
+  const directionsUrl = mapSource?.directions_url || (source.type !== "transport" && hasCoordinates
     ? buildExternalDirectionsUrl(process.env.NEXT_PUBLIC_GOOGLE_MAPS_EXTERNAL_URL, [Number(item.longitude), Number(item.latitude)])
-    : null;
+    : null);
   const missing = missingDetailKeys(item);
   // One accent per card (docs/DESIGN.md "Cues"): an unsettled payment is the
   // thing to act on, so it keeps its colour and the booking state goes quiet.
   const paymentNeedsAction = source.payment_status === "unpaid" || source.payment_status === "partial";
+  const settled = item.status !== "planned" || source.payment_status !== "unknown";
 
   const ticketHref = ticketUrl
     ?? (item.primary_ticket_attachment ? `/api/proxy/attachments/${item.primary_ticket_attachment.id}/download/?inline=true` : null);
-  const mapHref = mapSource?.maps_url || mapSource?.directions_url || null;
 
   return (
     <section aria-label="At a glance" className={styles.glance}>
-      <header>
-        <TypeTile size="large" type={source.type} />
-        <div className={styles.badges}>
-          <BookingStatus quiet={paymentNeedsAction} status={item.status} />
-          <PaymentStatus status={source.payment_status} />
-          {missing.map((what) => <MissingHint key={what} what={what} />)}
-        </div>
-      </header>
-
       {rows.length ? rows.map((row, index) => (
         <div className={styles.leg} key={`${row.from.label}-${index}`}>
           {/* A length fits on the line between two times; a sentence goes under it. */}
@@ -192,13 +183,21 @@ export function AtAGlance({
         </p>
       ) : null}
 
+      {settled || missing.length ? (
+        <div className={styles.badges}>
+          {item.status !== "planned" ? <BookingStatus quiet={paymentNeedsAction} status={item.status} /> : null}
+          <PaymentStatus status={source.payment_status} />
+          {missing.map((what) => <MissingHint key={what} what={what} />)}
+        </div>
+      ) : null}
+
       {reference ? <CopyReference value={reference} /> : null}
 
       <ActionGrid>
         {ticketHref ? <ActionTile href={ticketHref} icon={Ticket} newTab primary>Ticket</ActionTile> : null}
-        {mapHref ? <ActionTile href={mapHref} icon={mapSource?.directions_url ? Navigation : MapPin}>{mapSource?.directions_url ? "Directions" : "Map"}</ActionTile> : null}
-        {directionsUrl ? <ActionTile href={directionsUrl} icon={Navigation}>Directions</ActionTile> : null}
-        {canRemind ? <ActionTile href="#reminder" icon={BellRing}>Remind me</ActionTile> : null}
+        {directionsUrl ? <ActionTile href={directionsUrl} icon={Navigation}>Directions</ActionTile>
+          : mapSource?.maps_url ? <ActionTile href={mapSource.maps_url} icon={MapPin}>Map</ActionTile> : null}
+        {actions}
       </ActionGrid>
     </section>
   );

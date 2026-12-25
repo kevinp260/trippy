@@ -73,6 +73,21 @@
   cursor: pointer;
 }
 
+.back {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -8px -4px -8px -12px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--trippy-text);
+  cursor: pointer;
+}
+
+.back:hover,
 .close:hover {
   background: var(--trippy-fill);
 }
@@ -98,9 +113,16 @@
   color: var(--trippy-muted);
 }
 
-.title {
-  margin: 0;
+.head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   padding-right: 44px;
+}
+
+.title {
+  min-width: 0;
+  margin: 0;
   color: var(--trippy-text);
   font: 700 25px/1.12 var(--font-fraunces), Georgia, serif;
   text-wrap: balance;
@@ -146,6 +168,13 @@
 
 @keyframes slide {
   from { transform: translateX(40px); opacity: 0; }
+}
+
+/* Beside a map there is nothing behind the sheet worth dimming. */
+@media (min-width: 1081px) {
+  .overlay:not(.overlayCentered) {
+    background: transparent;
+  }
 }
 
 @media (min-width: 641px) {

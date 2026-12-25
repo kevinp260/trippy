@@ -9,7 +9,7 @@ import { localDateKey, missingDetailKeys, timelineAnchor, timelineLocation } fro
 import { buildExternalDirectionsUrl } from "./maps/map-data";
 import { calendarDay } from "./plan-data";
 import styles from "./plan-screens.module.css";
-import { CopyReference, countdownText, LinkButton, MissingHint, Pass } from "../kit";
+import { Button, CopyReference, countdownText, LinkButton, MissingHint, Pass } from "../kit";
 
 /** What the big time on the card means, in the traveller's words. */
 function anchorLabel(item: TimelineItem) {
@@ -45,13 +45,13 @@ export function clock(value: string, timeZone?: string | null) {
  */
 export function NextUpCard({
   item,
-  tripId,
   now,
+  onOpen,
   eyebrow = "Next up",
 }: {
   item: TimelineItem;
-  tripId: string;
   now: number;
+  onOpen: () => void;
   eyebrow?: string;
 }) {
   const anchor = timelineAnchor(item);
@@ -87,7 +87,7 @@ export function NextUpCard({
       {ticketHref ? <LinkButton href={ticketHref} icon={Ticket} rel="noreferrer" target="_blank">Ticket</LinkButton> : null}
       <MapAction source={mapSource} />
       {directionsUrl ? <LinkButton href={directionsUrl} icon={Navigation} rel="noreferrer" target="_blank" variant="secondary">Directions</LinkButton> : null}
-      <LinkButton href={`/trips/${tripId}/timeline/${item.id}`} icon={ArrowRight} variant="secondary">Details</LinkButton>
+      <Button icon={ArrowRight} onClick={onOpen} variant="secondary">Details</Button>
     </Pass>
   );
 }

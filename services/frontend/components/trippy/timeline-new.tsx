@@ -9,6 +9,7 @@ import { TimelinePlanForm, type TicketDraft } from "../forms/timeline-plan-form"
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import { buildQuickAddPreset, QUICK_ADD_TEMPLATES, type QuickAddGap, type QuickAddTemplate } from "../../lib/quick-add-templates";
+import { sheetHref } from "../../lib/sheet-url";
 import { buildCanonicalKnownPlaces } from "../../lib/known-places";
 import type { TimelineItemType, TimelinePlan, TripOverviewResponse, TripPlace } from "../../types";
 import { formatDayHeading, localDateKey, timelineAnchor, tripStatus } from "./data";
@@ -135,8 +136,7 @@ export function TimelineNew({ tripId }: { tripId: string }) {
     // on the item page, never by keeping this form up to be saved twice.
     const ticketOk = await attachTicket(authorizedRequest, plan.id, extras.ticket);
     const itemId = plan.timeline_items[0]?.id;
-    const notice = ticketOk ? "" : "?notice=ticket-failed";
-    router.push(itemId ? `/trips/${tripId}/timeline/${itemId}${notice}` : `/trips/${tripId}`);
+    router.push(itemId ? sheetHref(`/trips/${tripId}`, { item: itemId, notice: ticketOk ? undefined : "ticket-failed" }) : `/trips/${tripId}`);
   }
 
   function chooseTemplate(template: QuickAddTemplate) {

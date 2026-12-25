@@ -134,9 +134,7 @@ async function syncTrip(trip: GlobeTrip, pages: Set<string>) {
   for (const item of items) {
     tasks.push(() => keep(cache, kept, api(`/timeline-items/${item.id}/`)));
     tasks.push(() => keep(cache, kept, api(`/timeline-items/${item.id}/reminder/`)));
-    tasks.push(() => keep(cache, kept, `/trips/${trip.id}/timeline/${item.id}`, "text/html"));
   }
-  if (items[0]) pages.add(`/trips/${trip.id}/timeline/${items[0].id}`);
   for (const planId of planIds) {
     tasks.push(() => keep(cache, kept, api(`/timeline-plans/${planId}/`)));
   }

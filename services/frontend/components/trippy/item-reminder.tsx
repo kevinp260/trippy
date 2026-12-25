@@ -8,7 +8,7 @@ import { pushPermission, registerThisBrowser, type PushPermission } from "../../
 import { useAuth } from "../layout/auth-provider";
 import type { ItemReminder, NotificationSettings, TimelineItem } from "../../types";
 import { formatRequestError } from "./common";
-import { Answers, Badge, Button, DateTimeInput, Field, FormMessage, IconButton, Line, Lines, Note, Section } from "../kit";
+import { Answers, Button, DateTimeInput, Field, FormMessage, IconButton, Line, Lines, Note, Section } from "../kit";
 
 type Preset = { label: string; minutesBefore: number };
 
@@ -160,10 +160,7 @@ export function ItemReminderSection({ item }: { item: TimelineItem }) {
   const zoneLabel = reminder && zone ? zoneAbbreviation(reminder.send_at, zone) : null;
 
   return (
-    <Section
-      actions={reminder ? <Badge tone={reminder.status === "failed" ? "danger" : "info"}>{reminder.status}</Badge> : null}
-      title="Remind me"
-    >
+    <Section>
       {reminder ? (
         <Lines>
           <Line

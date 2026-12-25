@@ -297,6 +297,7 @@ label.lineMain {
 }
 
 .action {
+  position: relative;
   display: grid;
   justify-items: center;
   align-content: center;
@@ -315,6 +316,15 @@ label.lineMain {
 
 .action svg {
   color: var(--trippy-primary);
+}
+
+.action:focus-within {
+  outline: 3px solid var(--trippy-way);
+  outline-offset: 2px;
+}
+
+.action[data-disabled] {
+  opacity: 0.5;
 }
 
 .actionPrimary {

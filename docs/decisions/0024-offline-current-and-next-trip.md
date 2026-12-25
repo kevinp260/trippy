@@ -1,6 +1,6 @@
 # 0024 — The trip in progress and the next one work offline
 
-- **Status:** Accepted
+- **Status:** Accepted; item pages are not copied since 0030, only their data
 - **Date:** 2026-11-06
 
 ## Context

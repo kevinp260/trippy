@@ -46,10 +46,11 @@ export function Lines({ children }: { children: ReactNode }) {
  * One row: what it is, a line about it, and where it goes.
  *
  * `to` goes deeper into Trippy and ends in a chevron; `href` leaves, opens a
- * new tab and says so with an arrow; `onOpen` acts here.
+ * new tab and says so with an arrow; `onOpen` acts here, and with `deeper` it
+ * shows the next step of the sheet it is in.
  */
 export function Line({
-  icon: Icon, leading, title, meta, href, to, onOpen, trailing,
+  icon: Icon, leading, title, meta, href, to, onOpen, deeper = false, trailing,
 }: {
   icon?: LucideIcon;
   /** Something richer than an icon: a type tile, a face. */
@@ -59,6 +60,7 @@ export function Line({
   href?: string;
   to?: string;
   onOpen?: () => void;
+  deeper?: boolean;
   trailing?: ReactNode;
 }) {
   const content = (
@@ -69,7 +71,7 @@ export function Line({
         {meta ? <small>{meta}</small> : null}
       </span>
       {href ? <ExternalLink aria-hidden="true" className={styles.lineGo} size={18} /> : null}
-      {to && !trailing ? <ChevronRight aria-hidden="true" className={styles.lineGo} size={20} /> : null}
+      {(to || deeper) && !trailing ? <ChevronRight aria-hidden="true" className={styles.lineGo} size={20} /> : null}
     </>
   );
   return (
@@ -152,18 +154,39 @@ export function ActionGrid({ children }: { children: ReactNode }) {
   return <div className={styles.actions}>{children}</div>;
 }
 
-export function ActionTile({ icon: Icon, children, href, newTab, onPress, primary = false, disabled }: {
+export function ActionTile({ icon: Icon, children, href, newTab, onPress, onFile, accept, primary = false, disabled }: {
   icon: LucideIcon;
   children: ReactNode;
   /** A link out of Trippy opens a new tab by itself; `newTab` says so for a file of ours. */
   href?: string;
   newTab?: boolean;
   onPress?: () => void;
+  /** Opens the file picker, and gets what was picked. */
+  onFile?: (file: File) => void;
+  accept?: string;
   primary?: boolean;
   disabled?: boolean;
 }) {
   const className = cx(styles.action, primary && styles.actionPrimary);
   const content = <><Icon aria-hidden="true" size={22} /><span>{children}</span></>;
+  if (onFile) {
+    return (
+      <label className={className} data-disabled={disabled || undefined}>
+        {content}
+        <input
+          accept={accept}
+          className={styles.srOnly}
+          disabled={disabled}
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) onFile(file);
+          }}
+          type="file"
+        />
+      </label>
+    );
+  }
   if (href?.startsWith("#")) return <a className={className} href={href}>{content}</a>;
   if (href?.startsWith("/") && !newTab) return <Link className={className} href={href}>{content}</Link>;
   if (href) return <a className={className} href={href} rel="noreferrer" target="_blank">{content}</a>;

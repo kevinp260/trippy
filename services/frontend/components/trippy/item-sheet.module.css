@@ -3,12 +3,6 @@
   gap: 16px;
 }
 
-.glance > header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
 .badges {
   display: flex;
   flex-wrap: wrap;
@@ -46,8 +40,7 @@
   font-size: 15px;
 }
 
-.subheading {
-  margin: 6px 0 -8px;
-  font-size: 15px;
-  font-weight: 700;
+.notes {
+  color: var(--trippy-text);
+  white-space: pre-line;
 }

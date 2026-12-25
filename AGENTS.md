@@ -38,9 +38,9 @@ fixed vocabulary of visual cues (item type, time, gaps, booking state, missing
 details; `docs/DESIGN.md` "Cues"), one component library that every screen is
 built from (`components/kit/`, shown on `/design-system` in light and dark),
 an add form that starts from the type and fills the date, currency and gap
-ends in (with the ticket file and link attached on save), an item page that
-opens on the facts at a glance (times in their own zones, the reference with
-copy, Ticket / Map / Directions / Remind me), search across trips and the
+ends in (with the ticket file and link attached on save), items that
+open over the plan on the facts at a glance (times in their own zones, the
+reference with copy, Ticket / Directions / Remind me), search across trips and the
 bookings inside them (references, providers, places) from the top bar or the
 phone header, print, calendar export, sharing
 by invite link, item reminders as Web Push through kvn-notify 1.0, the trip
@@ -66,7 +66,8 @@ Known gaps:
   (`docs/DESIGN.md` "Dark" lists what to look at first).
 - The UI is being reworked in batches after the December 2026 review. The parts
   and the plan screen are done (`docs/decisions/0028-one-component-library.md`,
-  `0029-one-plan-screen.md`); items as a sheet and the navigation come next.
+  `0029-one-plan-screen.md`), and items open over it (`0030`); the navigation
+  comes next.
 - Storage plans have prices in settings, but no billing exists.
 - No Redis is deployed, so the weather cache is per-process memory.
 - Frontend has no lint or test script; `npm run build` is the only check.

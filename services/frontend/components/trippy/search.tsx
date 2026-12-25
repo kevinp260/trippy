@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { DISPLAY_LOCALE } from "../../lib/formatters";
+import { sheetHref } from "../../lib/sheet-url";
 import type { TripSearchResponse, TripSearchResult } from "../../types";
 import { useAuth } from "../layout/auth-provider";
 import styles from "./search.module.css";
@@ -95,7 +96,7 @@ export function BookingSearch({ variant = "bar", onClose }: { variant?: "bar" | 
       { key: `trip-${group.trip.id}`, href: `/trips/${group.trip.id}`, kind: "trip" as const, group: index },
       ...group.results.map((result) => ({
         key: `booking-${result.plan_id ?? result.item_id}`,
-        href: result.item_id ? `/trips/${group.trip.id}/timeline/${result.item_id}` : `/trips/${group.trip.id}`,
+        href: result.item_id ? sheetHref(`/trips/${group.trip.id}`, { item: result.item_id }) : `/trips/${group.trip.id}`,
         kind: "booking" as const,
         group: index,
       })),

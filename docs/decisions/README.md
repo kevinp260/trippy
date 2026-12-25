@@ -39,6 +39,7 @@ decision was made.
 | 0026 | [Memories are dated from the file, placed from the timeline, and stored without location](0026-memories-dates-places-no-location.md) | 2026-11-07 |
 | 0028 | [One component library, and the old one is gone](0028-one-component-library.md) | 2026-12-25 |
 | 0029 | [Today and the trip are one plan screen](0029-one-plan-screen.md) | 2026-12-25 |
+| 0030 | [A plan item opens over its trip](0030-items-open-over-the-trip.md) | 2026-12-25 |
 
 ## Template
 

@@ -251,13 +251,8 @@ function handleRouteIntent(event: MouseEvent<HTMLDivElement>) {
 
   const url = new URL(anchor.href);
   if (url.origin !== window.location.origin) return;
-  if (
-    url.pathname === window.location.pathname &&
-    url.search === window.location.search &&
-    url.hash === window.location.hash
-  ) {
-    return;
-  }
+  // The same page with another sheet open is not a journey.
+  if (url.pathname === window.location.pathname) return;
 
   window.dispatchEvent(new Event("trippy:navigation-start"));
 }

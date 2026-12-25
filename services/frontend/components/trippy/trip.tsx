@@ -6,11 +6,13 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExt
 
 import type { DestinationCandidate, TripDashboardResponse, TripMapDataResponse, TripOverviewResponse, TripWeatherResponse } from "../../types";
 import { DISPLAY_LOCALE } from "../../lib/formatters";
+import { closeSheet, openSheet, sheetHref } from "../../lib/sheet-url";
 import { buildTimelineActionRows } from "../../lib/timeline-action-language";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import type { PageAction } from "../layout/page-chrome";
 import { PageHeading } from "../layout/page-heading";
+import { SheetParams } from "../layout/sheet-params";
 import { Shell } from "../layout/shell";
 import {
   Button, Columns, DayStrip, FormMessage, IconLink, Line, Lines, LinkButton, MissingHint, missingWords, Note, Notice, PlanAdd, PlanDay, PlanGap, PlanList,
@@ -18,6 +20,7 @@ import {
 } from "../kit";
 import { formatRequestError, MapAction, RequestSurface } from "./common";
 import { daysUntil, timelineLocation, timelineTime, timeStateFor, todayDashboardPath, tripDateRange, tripMapDataToPlaces, tripStatus } from "./data";
+import { ItemSheet } from "./item-sheet";
 import { GoogleTripMap } from "./maps/google-trip-map";
 import { clock, NextUpCard } from "./next-up";
 import {
@@ -132,7 +135,6 @@ export function TripPage({ tripId }: { tripId: string }) {
   const [weather, setWeather] = useState<TripWeatherResponse | null>(null);
   const [city, setCity] = useState<string | null>(null);
   const [showEarlierDays, setShowEarlierDays] = useState(false);
-  const [sheet, setSheet] = useState<"map" | "sort" | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -291,7 +293,7 @@ export function TripPage({ tripId }: { tripId: string }) {
       weight: "primary" as const,
     }] : []),
     // Beside the plan where there is room for it.
-    ...(wide ? [] : [{ id: "map", label: "Map", icon: MapIcon, onClick: () => setSheet("map"), weight: "shown" as const }]),
+    ...(wide ? [] : [{ id: "map", label: "Map", icon: MapIcon, onClick: () => openSheet({ open: "map" }), weight: "shown" as const }]),
     ...(trip.is_owner ? [{
       id: "share",
       label: "Share",
@@ -315,6 +317,9 @@ export function TripPage({ tripId }: { tripId: string }) {
       href: `/trips/${trip.id}/edit`,
     }] : []),
   ] : [];
+
+  const itemHref = (id: string) => sheetHref(`/trips/${tripId}`, { item: id });
+  const openItem = (id: string) => openSheet({ item: id });
 
   /** One row of the plan, the gap after it, and the present moment where it falls. */
   function renderEntry(entry: TimelineDisplayEntry, nowFallsAfter: boolean) {
@@ -351,8 +356,9 @@ export function TripPage({ tripId }: { tripId: string }) {
     return (
       <Fragment key={entry.key}>
         <PlanRow
-          href={`/trips/${tripId}/timeline/${item.id}`}
+          href={itemHref(item.id)}
           meta={meta || undefined}
+          onOpen={() => openItem(item.id)}
           state={state}
           tile={<TypeTile state={state === "past" ? "past" : state === "now" || state === "next" ? "now" : undefined} type={item.type} />}
           time={first?.value || timelineTime(item)}
@@ -391,7 +397,7 @@ export function TripPage({ tripId }: { tripId: string }) {
     if (stay) {
       // On the day you check in, the stay is a row already.
       if (day.entries.some((entry) => entry.primary.id === stay.id)) return null;
-      return <PlanNight href={`/trips/${tripId}/timeline/${stay.id}`}>{stay.location_name || stay.plan_title || timelineLocation(stay)}</PlanNight>;
+      return <PlanNight href={itemHref(stay.id)} onOpen={() => openItem(stay.id)}>{stay.location_name || stay.plan_title || timelineLocation(stay)}</PlanNight>;
     }
     const lastDay = day.key === days[days.length - 1]?.key;
     const travelling = day.entries.some((entry) => {
@@ -520,11 +526,11 @@ export function TripPage({ tripId }: { tripId: string }) {
 
               <div className={styles.plan}>
                 {nextItem && status !== "Completed" ? (
-                  <NextUpCard eyebrow={isCurrent ? "Next up" : "First up"} item={nextItem} now={now} tripId={trip.id} />
+                  <NextUpCard eyebrow={isCurrent ? "Next up" : "First up"} item={nextItem} now={now} onOpen={() => openItem(nextItem.id)} />
                 ) : null}
 
                 {toSort.count && status !== "Completed" ? (
-                  <Notice action={<Button compact onClick={() => setSheet("sort")} variant="quiet">Show</Button>} icon={ListChecks}>{sortSummary}</Notice>
+                  <Notice action={<Button compact onClick={() => openSheet({ open: "sort" })} variant="quiet">Show</Button>} icon={ListChecks}>{sortSummary}</Notice>
                 ) : null}
 
                 {items.length ? (
@@ -572,32 +578,55 @@ export function TripPage({ tripId }: { tripId: string }) {
           </Columns>
         ) : null}
 
-        {sheet === "map" ? <Sheet onClose={() => setSheet(null)} title="Map"><div className={styles.mapSheet}>{map}</div></Sheet> : null}
-
-        {sheet === "sort" ? (
-          <Sheet onClose={() => setSheet(null)} title="Still to sort">
-            <Lines>
-              {toSort.tight.map(({ from, to, minutes }) => (
-                <Line
-                  icon={TriangleAlert}
-                  key={from.id}
-                  meta={minutes < 0 ? `Overlap by ${gapDurationLabel(minutes)}` : `Only ${gapDurationLabel(minutes)} between them`}
-                  title={`${timelineItemTitle(from)}, then ${timelineItemTitle(to)}`}
-                  to={canEdit ? gapActionHref(tripId, from, items) : `/trips/${tripId}/timeline/${to.id}`}
+        <SheetParams>
+          {(params) => {
+            const itemId = params.get("item");
+            const open = params.get("open");
+            if (itemId && overview) {
+              return (
+                <ItemSheet
+                  itemId={itemId}
+                  items={items}
+                  key={itemId}
+                  notice={params.get("notice")}
+                  onChanged={loadTrip}
+                  onClose={closeSheet}
+                  tripId={tripId}
+                  tripPlaces={mapData?.places ?? []}
                 />
-              ))}
-              {toSort.missing.map(({ entry, what }) => (
-                <Line
-                  key={entry.key}
-                  leading={<TypeTile type={entry.primary.type} />}
-                  meta={what.map((key, index) => index ? missingWords(key).toLowerCase() : missingWords(key)).join(", ")}
-                  title={timelineItemTitle(entry.primary)}
-                  to={`/trips/${tripId}/timeline/${entry.primary.id}`}
-                />
-              ))}
-            </Lines>
-          </Sheet>
-        ) : null}
+              );
+            }
+            if (open === "map") return <Sheet onClose={closeSheet} title="Map"><div className={styles.mapSheet}>{map}</div></Sheet>;
+            if (open === "sort" && overview) {
+              return (
+                <Sheet onClose={closeSheet} title="Still to sort">
+                  <Lines>
+                    {toSort.tight.map(({ from, to, minutes }) => (
+                      <Line
+                        icon={TriangleAlert}
+                        key={from.id}
+                        meta={minutes < 0 ? `Overlap by ${gapDurationLabel(minutes)}` : `Only ${gapDurationLabel(minutes)} between them`}
+                        title={`${timelineItemTitle(from)}, then ${timelineItemTitle(to)}`}
+                        to={canEdit ? gapActionHref(tripId, from, items) : itemHref(to.id)}
+                      />
+                    ))}
+                    {toSort.missing.map(({ entry, what }) => (
+                      <Line
+                        deeper
+                        key={entry.key}
+                        leading={<TypeTile type={entry.primary.type} />}
+                        meta={what.map((key, index) => index ? missingWords(key).toLowerCase() : missingWords(key)).join(", ")}
+                        onOpen={() => openItem(entry.primary.id)}
+                        title={timelineItemTitle(entry.primary)}
+                      />
+                    ))}
+                  </Lines>
+                </Sheet>
+              );
+            }
+            return null;
+          }}
+        </SheetParams>
       </Shell>
     </AuthGuard>
   );

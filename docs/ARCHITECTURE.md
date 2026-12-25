@@ -204,11 +204,11 @@ plain React state; there is no form library.
   sets the day the time fields start on. A gap row adds `after` and `before`
   (the items either side), and the form starts at the gap's day and time with
   its two ends filled in. See `docs/decisions/0021-add-form-type-first-date-without-time.md`.
-- `/trips/[tripId]/timeline/[itemId]`: item details, read-first, with an edit
-  mode. It opens on one "At a glance" card (state, times in their own zones,
-  place, reference with copy, Ticket / Map / Directions / Remind me), then the
-  booking, reminder, checklist, links and attachments, with housekeeping in a
-  collapsed "Details" (`docs/decisions/0022-item-page-at-a-glance.md`).
+- `/trips/[tripId]/timeline/[itemId]`: leads to the trip with the item open.
+  An item is a sheet over the plan (`item-sheet.tsx`, `at-a-glance.tsx`),
+  opened by `?item=<id>` on the trip or Today
+  (`docs/decisions/0030-items-open-over-the-trip.md`). `lib/sheet-url.ts`
+  opens and closes sheets through the address, `SheetParams` reads it.
 - `/trips/[tripId]/memories`, `/memories`: trip media, by day, with a rail of
   the places that have memories. `/memories` opens the current trip.
 - `/trips/[tripId]/print`: printable itinerary.
@@ -230,7 +230,7 @@ The trip in progress and the next one open without a connection
 - `components/pwa/offline-sync.tsx` copies them into Cache Storage: one
   `trippy-offline-trip-<id>` cache per trip (trip page data, Today's
   dashboard, every item, plan and reminder, ticket and booking files, the trip
-  and item pages) and `trippy-offline-account` (trip list, notification
+  page) and `trippy-offline-account` (trip list, notification
   settings, `/globe`, `/today`, `/trips`). Each copy carries
   `X-Trippy-Synced-At`. It runs after start-up, on reconnect and when the app
   comes to the front, at most every 30 minutes, and fetches the pages' static

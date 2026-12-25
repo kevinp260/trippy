@@ -1,8 +1,8 @@
 "use client";
 
 import type { LucideIcon } from "lucide-react";
-import { X } from "lucide-react";
-import { useRef, useState } from "react";
+import { ArrowLeft, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, FormEvent, PointerEvent, ReactNode } from "react";
 import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 
@@ -26,11 +26,15 @@ const CLOSE_AFTER = 110;
  * page behind does not scroll: react-aria does all of that.
  */
 export function Sheet({
-  title, children, onClose, footer, onSubmit, centered = false, locked = false, hideTitle = false, role = "dialog",
+  title, leading, children, onClose, onBack, footer, onSubmit, centered = false, locked = false, hideTitle = false, role = "dialog",
 }: {
   title: string;
+  /** What the sheet is about, beside its title: a type tile. */
+  leading?: ReactNode;
   children: ReactNode;
   onClose: () => void;
+  /** Shown when this is a step inside a sheet: an arrow beside the title. */
+  onBack?: () => void;
   /** Stays at the bottom while the rest scrolls: the way on. */
   footer?: ReactNode;
   /** Makes the sheet a form, so Enter in a field sends it. */
@@ -44,6 +48,10 @@ export function Sheet({
 }) {
   const [pulled, setPulled] = useState(0);
   const start = useRef<number | null>(null);
+  const body = useRef<HTMLDivElement>(null);
+
+  // Another step of the same sheet starts at its top.
+  useEffect(() => { body.current?.scrollTo(0, 0); }, [title]);
 
   function pull(event: PointerEvent<HTMLDivElement>) {
     if (start.current === null) return;
@@ -59,8 +67,12 @@ export function Sheet({
 
   const inside = (
     <>
-      <div className={styles.body}>
-        <Heading className={cx(styles.title, hideTitle && styles.srOnly)} slot="title">{title}</Heading>
+      <div className={styles.body} ref={body}>
+        <div className={cx(styles.head, hideTitle && styles.srOnly)}>
+          {onBack ? <button aria-label="Back" className={styles.back} onClick={onBack} type="button"><ArrowLeft aria-hidden="true" size={22} /></button> : null}
+          {leading}
+          <Heading className={styles.title} slot="title">{title}</Heading>
+        </div>
         {children}
       </div>
       {footer ? <div className={styles.footer}>{footer}</div> : null}
