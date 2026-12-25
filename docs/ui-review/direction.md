@@ -81,7 +81,7 @@ pictures at 390, 820 and 1440 px. The app stays usable after every one.
 | # | Batch | Backend? |
 |---|---|---|
 | 1 | Fixes that hold in any direction: the invite link, the password line, dates on phone trips, empty Today, quiet gaps, plain words | No |
-| 2 | Base: text sizes, darker primary, one sheet, one plan row, 44 px targets. Remove the unused components | No |
+| 2 | The mock-up's whole component library on every screen, replacing the old one (Kevin, 2026-12-25: no mix of the two). Remove the unused components and the old styles | No |
 | 3 | One plan screen: day strip, Next up, compact days. Today points to it | No |
 | 4 | The item as a sheet | No |
 | 5 | Navigation: Now, Trips with the globe, Add, Memories, Find. The rail and the desktop map | No |
@@ -90,6 +90,6 @@ pictures at 390, 820 and 1440 px. The app stays usable after every one.
 | 8 | Before and after: what is left to sort, and the trip in photos | No |
 | 9 | Memories: photo grid, viewer, upload without the form | No |
 | 10 | Trip settings, people, account, the invite page | Small, if the invite names the trip |
-| 11 | Dark theme, then remove the old styles | No |
+| 11 | Dark theme | No |
 
 Batches 3 to 5 are the redesign. The open choices above are settled before the batch they belong to.
