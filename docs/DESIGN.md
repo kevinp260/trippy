@@ -69,7 +69,9 @@ ones. A state or a part that is missing goes into the kit first. See
 | `Facts`, `CopyReference`, `Stats`, `Meter`, `Legs` | Values: labels, a booking reference, counts, storage, a journey's two ends |
 | `Band`, `BandDays`, `BandTail` | The deep head of a trip, the days that stay on screen, and the card that overlaps it. Inside it the tokens change meaning, so its parts read light on dark by themselves |
 | `Countdown` | Days to go, on the band |
-| `Mosaic` | A day's pictures edge to edge. `limit` ends it in how many more there are |
+| `Mosaic` | A day's pictures edge to edge. `limit` ends it in how many more there are. Each has a bar until it is in, and "Try again" when it does not come |
+| `SkeletonBand`, `SkeletonChips`, `SkeletonList`, `SkeletonMosaic`, `Skeleton` | The shape of a page before its data is in |
+| `LoadingBar` | How far along a file is. Without a `value` it is a guess that never arrives by itself |
 | `PictureLine` | A trip in a list: picture, name, where, and the one thing to know |
 | `MapThumb` | That picture: the trip's cover, or a small map of the coast it went to |
 | `Pass` | The next thing, as a ticket. One per page |
@@ -290,10 +292,16 @@ Everything else is one line that opens as a step in the same sheet.
   gets a neutral strip above it ("**Offline.** Showing the copy saved on this
   device on …"), which becomes "**Back online.**" with a Refresh button. The
   bold word carries the state, not colour.
-- Waiting is not one of them. A wait is shown on the top edge of the workspace
-  as a 2px progress line, never as a panel. Loading used to borrow the error
-  panel, which made every fetch look like a status report and left a 480px box
-  that jumped when the content arrived.
+- Waiting is not one of them, and never borrows their panel. A page that has
+  nothing to show yet has the shape of what is coming (`Skeleton…`), from the
+  tap on, so nothing jumps when it fills. A page that was open a moment ago
+  shows what it showed then, and refreshes behind it. The 3px line along the
+  top says that something is on its way, in both cases.
+- A photo or a video has its own place, icon and bar until it is in. The bar
+  shows real progress where the size is known, and else a guess that slows down
+  and stops short of the end. One that does not come says so and is pressed to
+  try again.
+- Under reduced motion a skeleton is still and a guessed bar does not move.
 - Do not show a blocking screen for a wait that is normally under a second.
   Render the chrome, which does not depend on the answer, and let the line carry
   the wait.

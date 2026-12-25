@@ -11,6 +11,7 @@ import {
 
 import { ApiError, appRequest } from "../../lib/api/client";
 import { clearOfflineData } from "../../lib/offline";
+import { expectAnswer, forgetAnswers } from "../../lib/recent-answers";
 import { unregisterThisBrowser } from "../../lib/push";
 import type { LegalState, User } from "../../types";
 
@@ -119,6 +120,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const applySignedOutState = useCallback((expired = false) => {
+    forgetAnswers();
     setAuthState({
       user: null,
       verificationRequired: false,
@@ -271,12 +273,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const authorizedRequest = useCallback(async <T,>(path: string, options: RequestInit = {}) => {
+    const reading = (options.method ?? "GET") === "GET";
+    const remember = expectAnswer(path);
     try {
-      // Next answers an address that ends in a slash by sending the browser to
-      // the one without it, and an upload would go up twice. Reads keep the
-      // slash, because the copies on the device are kept under it.
-      const address = (options.method ?? "GET") === "GET" ? path : path.replace(/\/(?=\?|$)/, "");
-      return await appRequest<T>(`/api/proxy${address}`, options);
+      const answer = await appRequest<T>(`/api/proxy${path}`, options);
+      if (reading) remember(answer);
+      return answer;
     } catch (error) {
       if (error instanceof ApiError && error.code === "email_verification_required") {
         applyVerificationRequiredState(error.email);
@@ -287,6 +289,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         applySignedOutState(true);
       }
       throw error;
+    } finally {
+      // Also when it failed: a change can have arrived although its answer did not.
+      if (!reading) forgetAnswers();
     }
   }, [applySignedOutState, applyVerificationRequiredState]);
 

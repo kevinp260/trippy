@@ -1,9 +1,12 @@
-import { Play } from "lucide-react";
-import type { ReactNode } from "react";
+"use client";
+
+import { ImageIcon, Play, RotateCw } from "lucide-react";
+import type { ReactNode, Ref } from "react";
 
 import { cx } from "./cx";
+import { LoadingBar } from "./loading";
 import styles from "./mosaic.module.css";
-import { useMediaSource } from "./use-media-source";
+import { useMedia } from "./use-media";
 
 export type MosaicItem = {
   id: string;
@@ -16,19 +19,46 @@ export type MosaicItem = {
   onOpen?: () => void;
 };
 
-function Picture({ src }: { src: string }) {
-  const ref = useMediaSource<HTMLImageElement>(src);
-  return <img alt="" decoding="async" fetchPriority="low" loading="lazy" ref={ref} />;
-}
-
-function Clip({ src }: { src: string }) {
-  const ref = useMediaSource<HTMLVideoElement>(src);
-  return <video aria-hidden="true" muted playsInline preload="metadata" ref={ref} tabIndex={-1} />;
+function Tile({ item, half, more }: { item: MosaicItem; half: boolean; more?: { count: number; onMore?: () => void } }) {
+  const { ref, state, waiting, retry, settle, fail } = useMedia<HTMLImageElement | HTMLVideoElement>(
+    // Not the very start, or some phones draw nothing until it plays.
+    item.src && item.video ? `${item.src}#t=0.1` : item.src,
+  );
+  const failed = Boolean(item.src) && state === "failed";
+  const Icon = failed ? RotateCw : item.video ? Play : ImageIcon;
+  const inside = (
+    <>
+      {!item.src ? <span className={styles.waiting}>{item.children}</span> : null}
+      {item.src && item.video ? (
+        /* A phone that saves data stops before the first picture. Then the
+           tile with its play sign is what there is. */
+        <video aria-hidden="true" data-ready={state === "ready" || undefined} muted onError={fail} onLoadedData={settle} onSuspend={settle} playsInline preload="metadata" ref={ref as Ref<HTMLVideoElement>} tabIndex={-1} />
+      ) : null}
+      {item.src && !item.video ? (
+        <img alt="" data-ready={state === "ready" || undefined} decoding="async" fetchPriority="low" onError={fail} onLoad={settle} ref={ref as Ref<HTMLImageElement>} />
+      ) : null}
+      {item.src ? (
+        <span aria-hidden={failed ? undefined : true} className={styles.coming} data-done={state === "ready" || undefined}>
+          <Icon aria-hidden="true" size={failed ? 20 : 22} />
+          {failed ? "Try again" : waiting || state === "ready" ? <LoadingBar done={state === "ready"} /> : null}
+        </span>
+      ) : null}
+      {item.video && state === "ready" && !more ? <span className={styles.play}><Play aria-hidden="true" size={16} /></span> : null}
+      {more ? <span className={styles.more}>+{more.count}</span> : null}
+    </>
+  );
+  const classes = cx(styles.tile, half && styles.half);
+  const press = more ? more.onMore : failed ? retry : item.onOpen;
+  const label = more ? `${more.count} more` : failed ? `${item.label} did not load. Try again` : item.label;
+  return press
+    ? <button aria-label={label} className={classes} onClick={press} type="button">{inside}</button>
+    : <div className={classes}>{inside}</div>;
 }
 
 /**
  * A day's pictures edge to edge: two large, then rows of three. With `limit`,
- * the last one shown says how many more there are and leads to them.
+ * the last one shown says how many more there are and leads to them. Each has a
+ * place and a bar until it is in, and says when it does not come.
  */
 export function Mosaic({ items, limit, onMore }: { items: readonly MosaicItem[]; limit?: number; onMore?: () => void }) {
   const shown = limit ? items.slice(0, limit) : items;
@@ -37,23 +67,9 @@ export function Mosaic({ items, limit, onMore }: { items: readonly MosaicItem[];
   const pairs = shown.length === 1 ? 0 : shown.length === 2 || shown.length === 4 ? shown.length : (shown.length - 2) % 3 === 0 ? 2 : (shown.length - 4) % 3 === 0 ? 4 : 0;
   return (
     <div className={cx(styles.mosaic, shown.length === 1 && styles.single, !limit && styles.all)}>
-      {shown.map((item, index) => {
-        const last = hidden > 0 && index === shown.length - 1;
-        const inside = (
-          <>
-            {item.src ? (item.video
-              ? <Clip src={item.src} />
-              : <Picture src={item.src} />) : <span className={styles.waiting}>{item.children}</span>}
-            {item.video && item.src && !last ? <span className={styles.play}><Play aria-hidden="true" size={16} /></span> : null}
-            {last ? <span className={styles.more}>+{hidden + 1}</span> : null}
-          </>
-        );
-        const classes = cx(styles.tile, index < pairs && styles.half);
-        const onPress = last ? onMore : item.onOpen;
-        return onPress
-          ? <button aria-label={last ? `${hidden + 1} more` : item.label} className={classes} key={item.id} onClick={onPress} type="button">{inside}</button>
-          : <div className={classes} key={item.id}>{inside}</div>;
-      })}
+      {shown.map((item, index) => (
+        <Tile half={index < pairs} item={item} key={item.id} more={hidden > 0 && index === shown.length - 1 ? { count: hidden + 1, onMore } : undefined} />
+      ))}
     </div>
   );
 }

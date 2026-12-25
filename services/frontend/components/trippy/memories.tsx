@@ -9,6 +9,7 @@ import type { GlobeResponse, GlobeTrip, MediaAsset, TimelineItem, TimelineRespon
 import { formatLocalDateInput, parseDateInputPreservingTime } from "../../lib/formatters";
 import { formatBytes, prepareUpload, type CompressionId } from "../../lib/media-images";
 import { captureInstant, readCaptureTime } from "../../lib/media-metadata";
+import { recentAnswer } from "../../lib/recent-answers";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import { PageHeading } from "../layout/page-heading";
@@ -20,9 +21,10 @@ import {
 } from "../kit";
 import { formatRequestError, RequestSurface } from "./common";
 import { tripStatus } from "./data";
+import { MemoriesLoading, MemoriesWaiting } from "./loading";
 import { MediaViewer, memoryLabel } from "./media-viewer";
 import styles from "./memories.module.css";
-import { groupByDay, loadMemories as loadTripMemories, memoryCount, memoryDayId, memoryDayLabel, placeSummary, suggestPlace } from "./memory-days";
+import { groupByDay, loadMemories as loadTripMemories, recentMemories, memoryCount, memoryDayId, memoryDayLabel, placeSummary, suggestPlace } from "./memory-days";
 import { PhotoSizeSheet, readPhotoSize } from "./photo-size";
 import { dayCities, planDays, planNights } from "./plan-data";
 
@@ -66,6 +68,9 @@ export function Memories({ tripId }: { tripId: string }) {
   const cameraInput = useRef<HTMLInputElement>(null);
   const chipRow = useRef<HTMLDivElement>(null);
   const loadRequest = useRef(0);
+  // Whether this trip's memories are on the screen, for a refresh that fails.
+  const onScreen = useRef(false);
+  onScreen.current = trip?.id === tripId && mapData !== null;
   const refreshStorageRef = useRef<(() => Promise<void>) | null>(null);
 
   // Uploads that finished while this page was mounted, or before it was. The
@@ -116,17 +121,23 @@ export function Memories({ tripId }: { tripId: string }) {
       setTimeline(timelineResponse?.items ?? []);
     } catch (loadError) {
       if (requestId !== loadRequest.current) return;
-      setError(formatRequestError(loadError, "Unable to load trip memories."));
+      const message = formatRequestError(loadError, "Unable to load trip memories.");
+      if (onScreen.current) setUploadError(`Not refreshed. ${message}`);
+      else setError(message);
     } finally {
       if (requestId === loadRequest.current) setLoading(false);
     }
   }, [authorizedRequest, refreshStorage, tripId]);
 
   useEffect(() => {
-    setTrip(null);
-    setMapData(null);
-    setTimeline([]);
-    setMedia([]);
+    // What it showed a moment ago, if it was open then. It is asked again anyway.
+    const recentTrip = recentAnswer<Trip>(`/trips/${tripId}/`);
+    const recentMedia = recentMemories(tripId);
+    setTrip(recentMedia && recentTrip);
+    setMapData(recentAnswer<TripMapDataResponse>(`/trips/${tripId}/map-data/`));
+    setTimeline(recentAnswer<TimelineResponse>(`/trips/${tripId}/timeline/`)?.items ?? []);
+    setMedia(recentMedia ?? []);
+    setTrips(recentAnswer<GlobeResponse>("/trips/globe/")?.trips ?? []);
     setSelectedPlace("all");
     setViewerMediaId(null);
     setEditingMedia(null);
@@ -224,10 +235,11 @@ export function Memories({ tripId }: { tripId: string }) {
   }, [chips]);
 
   // The trip's page leads to one day: #day-2026-10-10.
+  const shown = Boolean(trip && mapData);
   useEffect(() => {
-    if (loading || !window.location.hash.startsWith("#day-")) return;
+    if (!shown || !window.location.hash.startsWith("#day-")) return;
     document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
-  }, [loading]);
+  }, [shown]);
 
   useEffect(() => {
     if (viewerMediaId && viewerIndex < 0) setViewerMediaId(null);
@@ -356,7 +368,7 @@ export function Memories({ tripId }: { tripId: string }) {
   }
 
   return (
-    <AuthGuard>
+    <AuthGuard waiting={<MemoriesLoading />}>
       <Shell busy={loading} currentTrip={trip}>
         <PageHeading eyebrow={chips.length > 1 ? undefined : trip?.title} title="Memories">
           {canEdit ? (
@@ -381,7 +393,9 @@ export function Memories({ tripId }: { tripId: string }) {
           <RequestSurface error={error} noun="memories" onRetry={() => setReloadKey((value) => value + 1)} state="error" />
         ) : null}
 
-        {!loading && !error && trip && mapData ? (
+        {loading && !(trip && mapData) ? <MemoriesWaiting /> : null}
+
+        {!error && trip && mapData ? (
           <div className={styles.page}>
             {uploadError && !editingMedia && !pendingDelete ? <FormMessage>{uploadError}</FormMessage> : null}
 

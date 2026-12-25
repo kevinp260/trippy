@@ -4,8 +4,9 @@ import { ImageIcon, Luggage, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type { GlobeResponse, GlobeTrip } from "../../types";
+import { recentAnswer } from "../../lib/recent-answers";
 import { openSheet } from "../../lib/sheet-url";
-import { Button, MapThumb, PictureLine, Section, StatePanel } from "../kit";
+import { Button, MapThumb, PictureLine, Section, SkeletonList, StatePanel } from "../kit";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import { PageHeading } from "../layout/page-heading";
@@ -75,8 +76,10 @@ function grouped(trips: GlobeTrip[]) {
 export function Trips() {
   const { authorizedRequest, isAuthenticated, ready } = useAuth();
   const wide = useWide();
-  const [trips, setTrips] = useState<GlobeTrip[]>([]);
+  const [trips, setTrips] = useState(() => recentAnswer<GlobeResponse>("/trips/globe/")?.trips ?? []);
   const [loading, setLoading] = useState(true);
+  // Nothing to show yet, rather than nothing new.
+  const waiting = loading && !trips.length;
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState("");
   const [destinationId, setDestinationId] = useState<string | null>(null);
@@ -152,13 +155,14 @@ export function Trips() {
   return (
     <AuthGuard>
       <Shell bleed busy={loading} navTripId={chooseCurrentTrip(trips)?.id}>
-        <Split side={loading || error ? undefined : globe({ still: false, headroom: 0 })}>
+        <Split side={waiting || error ? undefined : globe({ still: false, headroom: 0 })}>
           <div className={styles.world}>
-            {wide || loading || error ? null : <TripsGlobe globe={globe} picked={picked ? row(picked) : null} />}
+            {wide || waiting || error ? null : <TripsGlobe globe={globe} picked={picked ? row(picked) : null} />}
             <PageHeading copy={trips.length ? summary : undefined} title="Your trips" />
           </div>
 
           <div className={styles.list}>
+            {waiting ? <SkeletonList groups={2} picture={60} rows={3} /> : null}
             {!loading && error ? <RequestSurface error={error} noun="trips" onRetry={load} state="error" /> : null}
             {!loading && !error && !trips.length ? (
               <StatePanel action={<Button icon={Plus} onClick={() => openSheet({ open: "add", kind: "trip" })}>New trip</Button>} icon={Luggage} title="Where to first?">

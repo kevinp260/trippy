@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { DISPLAY_LOCALE } from "../../lib/formatters";
 import { sheetHref } from "../../lib/sheet-url";
 import type { GlobeResponse, TimelineItem, TripOverviewResponse } from "../../types";
-import { CopyIcon, IconLink, Note, PlanList, PlanRow, Section, TypeTile } from "../kit";
+import { CopyIcon, IconLink, Note, PlanList, PlanRow, Section, TypeTile, SkeletonList } from "../kit";
 import { useAuth } from "../layout/auth-provider";
 import { offlineTrips, timelineAnchor } from "./data";
 import { timelineItemTitle } from "./plan-data";
@@ -86,7 +86,7 @@ function dayOf({ at, zone }: Coming) {
 /** What somebody looks for in a hurry, before a letter is typed. */
 export function ComingTickets({ groups, ready }: { groups: TicketGroup[]; ready: boolean }) {
   const shown = groups.filter((group) => group.tickets.length);
-  if (!shown.length) return ready ? <Note>Tickets and references of coming plans show here, ready to open or copy.</Note> : null;
+  if (!shown.length) return ready ? <Note>Tickets and references of coming plans show here, ready to open or copy.</Note> : <SkeletonList groups={1} rows={3} />;
   return (
     <>
       {shown.map((group, index) => (

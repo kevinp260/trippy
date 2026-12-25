@@ -112,7 +112,7 @@ Validation errors come back as `{"detail": "Validation failed.", "errors": {...}
   - `apps/attachments/downloads.py` sends them: whole or the part asked for
     (`Range`), reading from storage only what it sends. Gunicorn runs threads,
     so a long download never holds up a data request. A page cancels its photos
-    and videos when it is left (`kit/use-media-source.ts`). See
+    and videos when it is left (`kit/use-media.ts`). See
     `docs/decisions/0039-media-never-holds-the-app.md`.
 - A `MediaAsset` belongs to a trip.
   - It can be tagged with one of the trip's places.

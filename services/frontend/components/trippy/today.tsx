@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import type { GlobeResponse } from "../../types";
+import { recentAnswer } from "../../lib/recent-answers";
 import { openSheet } from "../../lib/sheet-url";
 import { Button } from "../kit";
 import { AuthGuard } from "../layout/auth-guard";
@@ -11,6 +12,7 @@ import { useAuth } from "../layout/auth-provider";
 import { Shell } from "../layout/shell";
 import { formatRequestError, RequestSurface } from "./common";
 import { chooseCurrentTrip } from "./data";
+import { TripLoading } from "./loading";
 import { TripPage } from "./trip";
 
 /**
@@ -20,7 +22,10 @@ import { TripPage } from "./trip";
 export function Today() {
   const { authorizedRequest, isAuthenticated, ready } = useAuth();
   // Undefined until the trips are known, null when there are none.
-  const [tripId, setTripId] = useState<string | null | undefined>(undefined);
+  const [tripId, setTripId] = useState<string | null | undefined>(() => {
+    const recent = recentAnswer<GlobeResponse>("/trips/globe/");
+    return recent ? chooseCurrentTrip(recent.trips)?.id : undefined;
+  });
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -38,11 +43,12 @@ export function Today() {
     void load();
   }, [isAuthenticated, load, ready]);
 
-  if (tripId) return <TripPage tripId={tripId} />;
+  if (tripId) return <TripPage key={tripId} tripId={tripId} />;
+  if (tripId === undefined && !error) return <AuthGuard waiting={<TripLoading />}><TripLoading /></AuthGuard>;
 
   return (
     <AuthGuard>
-      <Shell busy={tripId === undefined && !error}>
+      <Shell>
         {error ? <RequestSurface error={error} noun="trips" onRetry={() => void load()} state="error" /> : null}
         {!error && tripId === null ? (
           <RequestSurface

@@ -41,8 +41,7 @@ one 90 MB video and a 30 Mbit/s connection. From Memories to Now, the plan took
 - A file is sent by `apps/attachments/downloads.py`, after the same access check
   as before. It answers `Range`, names the bytes with an `ETag`, and reads from
   storage only what it sends.
-- Leaving a page cancels its photos and videos: `useMediaSource` in the kit
-  takes the address off the element, and the proxy passes the cancel on to
+- Leaving a page cancels its photos and videos: `useMedia` in the kit takes the address off the element, and the proxy passes the cancel on to
   Django. Only reads are cancelled, never a change.
 - The proxy answers with or without a slash, keeps a file's length, and says 502
   when Django does not answer.

@@ -72,6 +72,7 @@
 }
 
 .stage {
+  position: relative;
   display: grid;
   place-items: center;
   min-height: 0;
@@ -85,4 +86,44 @@
   width: auto;
   height: auto;
   object-fit: contain;
+  opacity: 0;
+  transition: opacity var(--trippy-motion-base) var(--trippy-ease);
+}
+
+.stage img[data-ready],
+.stage video[data-ready] {
+  opacity: 1;
+}
+
+.coming {
+  --trippy-fill: rgba(255, 255, 255, 0.16);
+  --trippy-fill-strong: rgba(255, 255, 255, 0.22);
+  --trippy-primary: #ffffff;
+  --trippy-text: #ffffff;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  padding: 24px;
+  color: #ffffff;
+  transition: opacity var(--trippy-motion-base) var(--trippy-ease) var(--trippy-motion-fast);
+}
+
+.coming > span {
+  width: 180px;
+}
+
+.coming[data-done] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage img,
+  .stage video,
+  .coming {
+    transition: none;
+  }
 }

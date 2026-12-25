@@ -1,12 +1,13 @@
 "use client";
 
-import { ArrowLeft, CalendarDays, ChevronDown, ChevronUp, Download, Ellipsis, ImageIcon, List, ListChecks, Map as MapIcon, MapPin, Navigation, Pencil, Plus, Printer, Ticket, TriangleAlert, Users } from "lucide-react";
+import { ArrowLeft, CalendarDays, ChevronDown, ChevronUp, CloudOff, Download, Ellipsis, ImageIcon, List, ListChecks, Map as MapIcon, MapPin, Navigation, Pencil, Plus, Printer, Ticket, TriangleAlert, Users } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import type { DestinationCandidate, TripCollaboratorsResponse, TripDashboardResponse, TripMapDataResponse, TripOverviewResponse, TripWeatherResponse, TimelineItem } from "../../types";
 import { DISPLAY_LOCALE } from "../../lib/formatters";
 import { onPlanChange } from "../../lib/plan-changed";
+import { recentAnswer } from "../../lib/recent-answers";
 import { backFromSheet, closeSheet, openSheet, sheetHref, type SheetParams as SheetKeys } from "../../lib/sheet-url";
 import { buildTimelineActionRows } from "../../lib/timeline-action-language";
 import { AuthGuard } from "../layout/auth-guard";
@@ -22,6 +23,7 @@ import {
 import { formatRequestError, RequestSurface } from "./common";
 import { daysUntil, timelineAnchor, timelineLocation, timelineTime, timeStateFor, todayDashboardPath, tripDateRange, tripMapDataToPlaces, tripStatus } from "./data";
 import { ItemSheet } from "./item-sheet";
+import { TripLoading, TripWaiting } from "./loading";
 import { GoogleTripMap, type MapPin as Pin } from "./maps/google-trip-map";
 import type { MapTrip } from "./maps/map-data";
 import { MapLibreGlobe } from "./maps/maplibre-globe";
@@ -127,8 +129,9 @@ export function TripPage({ tripId }: { tripId: string }) {
   const pathname = usePathname();
   const toast = useToast();
   const { authorizedRequest, isAuthenticated, ready } = useAuth();
-  const [overview, setOverview] = useState<TripOverviewResponse | null>(null);
-  const [mapData, setMapData] = useState<TripMapDataResponse | null>(null);
+  // What it showed a moment ago, if it was open then. It is asked again anyway.
+  const [overview, setOverview] = useState(() => recentAnswer<TripOverviewResponse>(`/trips/${tripId}/overview/`));
+  const [mapData, setMapData] = useState(() => recentAnswer<TripMapDataResponse>(`/trips/${tripId}/map-data/`));
   const [destinationCandidates, setDestinationCandidates] = useState<DestinationCandidate[]>([]);
   const [weather, setWeather] = useState<TripWeatherResponse | null>(null);
   const [city, setCity] = useState<string | null>(null);
@@ -137,10 +140,15 @@ export function TripPage({ tripId }: { tripId: string }) {
   const [showEarlierDays, setShowEarlierDays] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notRefreshed, setNotRefreshed] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [calendarLoading, setCalendarLoading] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const stripRef = useRef<HTMLDivElement>(null);
+  // Whether there is a plan on the screen, for a refresh that fails. One answer
+  // of three may have come, and that shows nothing.
+  const shown = useRef(false);
+  shown.current = Boolean(overview && mapData);
   const wide = useWide();
 
   // The countdown, the present on the line and what is past move with the clock.
@@ -152,6 +160,7 @@ export function TripPage({ tripId }: { tripId: string }) {
   const loadTrip = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setNotRefreshed(false);
     try {
       const [overviewResponse, mapResponse, candidateResponse] = await Promise.all([
         authorizedRequest<TripOverviewResponse>(`/trips/${tripId}/overview/`),
@@ -162,7 +171,10 @@ export function TripPage({ tripId }: { tripId: string }) {
       setMapData(mapResponse);
       setDestinationCandidates(candidateResponse);
     } catch (loadError) {
-      setError(formatRequestError(loadError, "Unable to load this trip."));
+      const message = formatRequestError(loadError, "Unable to load this trip.");
+      // The plan from a moment ago is worth more than a page that says no.
+      if (shown.current) setNotRefreshed(true);
+      else setError(message);
     } finally {
       setLoading(false);
     }
@@ -547,10 +559,11 @@ export function TripPage({ tripId }: { tripId: string }) {
   ].filter(Boolean).join(", ");
 
   return (
-    <AuthGuard>
+    <AuthGuard waiting={<TripLoading />}>
       <Shell bleed busy={loading} currentTrip={trip}>
         <Split id="trip-plan" side={trip && !error ? map : undefined}>
-          {trip ? (
+          {loading && !(trip && mapData) ? <TripWaiting /> : null}
+          {trip && (mapData || error) ? (
             <Band
               actions={(
                 <>
@@ -611,6 +624,12 @@ export function TripPage({ tripId }: { tripId: string }) {
                     ))}
                   </PlanList>
                 </PlanDay>
+              ) : null}
+
+              {notRefreshed ? (
+                <Notice action={<Button compact onClick={() => void loadTrip()} variant="quiet">Try again</Button>} icon={CloudOff} role="status">
+                  This is the plan from a moment ago. The newest one did not load.
+                </Notice>
               ) : null}
 
               {ahead && undated.length ? ideas : null}
@@ -768,7 +787,7 @@ export function TripPage({ tripId }: { tripId: string }) {
                 </Sheet>
               );
             }
-            return !wide && pins.length && !itemId && !open ? (
+            return !wide && trip && pins.length && !itemId && !open ? (
               <Button className={styles.mapButton} icon={MapIcon} onClick={() => openSheet({ open: "map" })} variant="float">Map</Button>
             ) : null;
           }}

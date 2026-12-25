@@ -1,11 +1,11 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Download, X } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { ChevronLeft, ChevronRight, Download, RotateCw, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 
 import type { MediaAsset } from "../../types";
-import { IconButton, Menu, useMediaSource, type MenuAction } from "../kit";
+import { Button, IconButton, LoadingBar, Menu, useDownload, type MenuAction } from "../kit";
 import styles from "./media-viewer.module.css";
 import { tripTime } from "./memory-days";
 
@@ -33,14 +33,75 @@ export function MemoryWhen({ item, timeZone, withDay = false }: { item: MediaAss
 /** How far a finger goes sideways before it means the next one. */
 const SWIPE = 48;
 
+/** What stands on the stage until the file is in, and when it does not come. */
+function Coming({ what, progress, failed, done, onRetry }: { what: "photo" | "video"; progress?: number | null; failed: string | null; done: boolean; onRetry: () => void }) {
+  if (failed) {
+    return (
+      <div className={styles.coming}>
+        <p role="alert">{failed}</p>
+        <Button icon={RotateCw} onClick={onRetry} variant="secondary">Try again</Button>
+      </div>
+    );
+  }
+  return (
+    <div className={styles.coming} data-done={done || undefined}>
+      <LoadingBar done={done} label={done ? undefined : `Getting the ${what}`} value={progress} />
+    </div>
+  );
+}
+
 function FullVideo({ label, src }: { label: string; src: string }) {
-  const ref = useMediaSource<HTMLVideoElement>(src);
-  return <video aria-label={label} controls playsInline preload="metadata" ref={ref} />;
+  const [state, setState] = useState<"loading" | "ready" | "failed" | "unplayable">("loading");
+  const [attempt, setAttempt] = useState(0);
+  const ref = useRef<HTMLVideoElement>(null);
+  const settle = () => setState((current) => (current === "loading" ? "ready" : current));
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return undefined;
+    element.src = src;
+    return () => {
+      // Without this the browser goes on fetching a video nobody is watching.
+      element.removeAttribute("src");
+      element.load();
+    };
+  }, [src, attempt]);
+
+  return (
+    <>
+      <video
+        aria-label={label}
+        controls
+        data-ready={state === "ready" || undefined}
+        onError={(event) => {
+          if (!event.currentTarget.getAttribute("src")) return;
+          setState(event.currentTarget.error?.code === MediaError.MEDIA_ERR_NETWORK ? "failed" : "unplayable");
+        }}
+        onLoadedData={settle}
+        onSuspend={settle}
+        playsInline
+        preload="metadata"
+        ref={ref}
+      />
+      <Coming
+        done={state === "ready"}
+        failed={state === "failed" ? "The video did not load." : state === "unplayable" ? "This browser could not play the video. You can download it at the top." : null}
+        onRetry={() => { setState("loading"); setAttempt((count) => count + 1); }}
+        what="video"
+      />
+    </>
+  );
 }
 
 function FullPhoto({ item, label, src }: { item: MediaAsset; label: string; src: string }) {
-  const ref = useMediaSource<HTMLImageElement>(src);
-  return <img alt={label} height={item.height ?? undefined} ref={ref} width={item.width ?? undefined} />;
+  const file = useDownload(src);
+  const [drawn, setDrawn] = useState(false);
+  return (
+    <>
+      {file.src ? <img alt={label} data-ready={drawn || undefined} height={item.height ?? undefined} onLoad={() => setDrawn(true)} src={file.src} width={item.width ?? undefined} /> : null}
+      <Coming done={drawn} failed={file.failed ? "The photo did not load." : null} onRetry={file.retry} progress={file.progress} what="photo" />
+    </>
+  );
 }
 
 /** One memory, filling the screen, with the ones before and after it. */
