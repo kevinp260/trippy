@@ -20,6 +20,7 @@ task needs:
 | Storage, backups, media durability | `docs/operations/security-and-storage.md` |
 | Personal data, legal pages, account deletion | `docs/legal/README.md` |
 | Native mobile app (deferred) | `docs/mobile/` |
+| Product ideas saved for later (not decided) | `docs/ideas/` |
 
 ## Current state
 
