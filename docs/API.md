@@ -93,6 +93,8 @@ page costing its photos once and costing them on every visit.
 `GET /media/{id}/download/` answers `private, max-age=<MEDIA_CACHE_MAX_AGE_SECONDS>,
 immutable` — safe because a media file cannot be replaced and its storage key is
 the asset's own UUID, so the URL and the bytes are the same thing.
+It also takes `Range` (`206`, or `416` past the end) and `If-None-Match`
+(`304`), like `GET /attachments/{id}/download/`.
 `GET /trips/{id}/media/` answers `private, no-cache` with an `ETag` over the
 newest `updated_at`, the row count and the query string; send it back as
 `If-None-Match` and an unchanged list returns `304` with no body.

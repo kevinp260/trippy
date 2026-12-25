@@ -115,5 +115,8 @@ export function formatRequestError(error: unknown, fallback: string) {
   if (error instanceof TypeError && typeof navigator !== "undefined" && !navigator.onLine) {
     return "You are offline, and this is not saved on this device. Trippy keeps the trip in progress and the next one for offline use.";
   }
+  if (error instanceof DOMException && error.name === "TimeoutError") {
+    return "This is taking too long. Check your connection, then try again.";
+  }
   return error instanceof Error ? error.message : fallback;
 }

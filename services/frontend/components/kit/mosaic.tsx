@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import { cx } from "./cx";
 import styles from "./mosaic.module.css";
+import { useMediaSource } from "./use-media-source";
 
 export type MosaicItem = {
   id: string;
@@ -14,6 +15,16 @@ export type MosaicItem = {
   children?: ReactNode;
   onOpen?: () => void;
 };
+
+function Picture({ src }: { src: string }) {
+  const ref = useMediaSource<HTMLImageElement>(src);
+  return <img alt="" decoding="async" fetchPriority="low" loading="lazy" ref={ref} />;
+}
+
+function Clip({ src }: { src: string }) {
+  const ref = useMediaSource<HTMLVideoElement>(src);
+  return <video aria-hidden="true" muted playsInline preload="metadata" ref={ref} tabIndex={-1} />;
+}
 
 /**
  * A day's pictures edge to edge: two large, then rows of three. With `limit`,
@@ -31,8 +42,8 @@ export function Mosaic({ items, limit, onMore }: { items: readonly MosaicItem[];
         const inside = (
           <>
             {item.src ? (item.video
-              ? <video aria-hidden="true" muted playsInline preload="metadata" src={item.src} tabIndex={-1} />
-              : <img alt="" loading="lazy" src={item.src} />) : <span className={styles.waiting}>{item.children}</span>}
+              ? <Clip src={item.src} />
+              : <Picture src={item.src} />) : <span className={styles.waiting}>{item.children}</span>}
             {item.video && item.src && !last ? <span className={styles.play}><Play aria-hidden="true" size={16} /></span> : null}
             {last ? <span className={styles.more}>+{hidden + 1}</span> : null}
           </>

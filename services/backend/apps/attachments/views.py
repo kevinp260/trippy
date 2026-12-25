@@ -2,7 +2,6 @@ import hashlib
 
 from django.conf import settings
 from django.db import models, transaction
-from django.http import FileResponse
 from rest_framework import generics, status
 from rest_framework.exceptions import APIException, PermissionDenied
 from rest_framework.permissions import IsAuthenticated
@@ -15,6 +14,7 @@ from apps.trips.models import Trip
 
 from apps.accounts.storage import quota_state
 
+from .downloads import stored_file_response
 from .models import MediaAsset, TimelineItemAttachment
 from .serializers import (
     MediaAssetSerializer,
@@ -82,13 +82,14 @@ class TimelineItemAttachmentDownloadView(generics.GenericAPIView):
 
     def get(self, request, *args, **kwargs):
         attachment = self.get_object()
-        inline = request.query_params.get("inline") == "true"
-        response = FileResponse(attachment.file.open("rb"), as_attachment=not inline)
-        response["Content-Type"] = attachment.content_type
-        response["Content-Length"] = attachment.size_bytes
-        disposition = "inline" if inline else "attachment"
-        response["Content-Disposition"] = f'{disposition}; filename="{attachment.original_filename}"'
-        return response
+        return stored_file_response(
+            request,
+            attachment.file,
+            etag=str(attachment.id),
+            content_type=attachment.content_type,
+            filename=attachment.original_filename,
+            as_attachment=request.query_params.get("inline") != "true",
+        )
 
 
 class TripMediaListCreateView(generics.ListCreateAPIView):
@@ -207,13 +208,13 @@ class MediaAssetDownloadView(generics.GenericAPIView):
         # Same toggle the attachment download has used all along: the viewer
         # renders the response inline, the download button asks for it as a
         # file. One endpoint, so permissions are checked in exactly one place.
-        download = request.query_params.get("download") == "1"
-        response = FileResponse(media.file.open("rb"), as_attachment=download)
-        response["Content-Type"] = media.content_type
-        response["Content-Length"] = media.size_bytes
-        disposition = "attachment" if download else "inline"
-        response["Content-Disposition"] = (
-            f'{disposition}; filename="{media.original_filename}"'
+        response = stored_file_response(
+            request,
+            media.file,
+            etag=str(media.id),
+            content_type=media.content_type,
+            filename=media.original_filename,
+            as_attachment=request.query_params.get("download") == "1",
         )
         # The bytes behind this URL cannot change — a media file cannot be
         # replaced and the storage key is this asset's UUID — so a browser that

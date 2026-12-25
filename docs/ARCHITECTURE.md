@@ -109,6 +109,11 @@ Validation errors come back as `{"detail": "Validation failed.", "errors": {...}
   - They are stored on the local media volume, or in a private S3-compatible
     bucket when `USE_S3_STORAGE=true`. See
     `docs/operations/security-and-storage.md`.
+  - `apps/attachments/downloads.py` sends them: whole or the part asked for
+    (`Range`), reading from storage only what it sends. Gunicorn runs threads,
+    so a long download never holds up a data request. A page cancels its photos
+    and videos when it is left (`kit/use-media-source.ts`). See
+    `docs/decisions/0039-media-never-holds-the-app.md`.
 - A `MediaAsset` belongs to a trip.
   - It can be tagged with one of the trip's places.
   - It records who uploaded it.
