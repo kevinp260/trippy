@@ -361,7 +361,7 @@ export function Memories({ tripId }: { tripId: string }) {
           {canEdit ? (
             <>
               <IconButton icon={Camera} label="Take a photo" onClick={() => cameraInput.current?.click()} />
-              <Button icon={ImagePlus} onClick={() => uploadInput.current?.click()}>Add photos</Button>
+              <Button compact icon={ImagePlus} onClick={() => uploadInput.current?.click()} title="Add photos">Add photos</Button>
             </>
           ) : null}
         </PageHeading>

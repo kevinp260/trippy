@@ -7,7 +7,7 @@ import {
   ActionGrid, ActionTile, Answers, Avatar, Badge, Band, BandDays, BandTail, BookingStatus, Button, ButtonRow, CheckField, CheckLine, Chips, ConfirmDialog, CopyReference, Count,
   DateInput, DateTimeInput, DayStrip, Disclosure, Fact, Facts, Field, FieldGrid, FormMessage, IconButton, KindGrid, Legs, Line, Lines, Menu, Meter,
   MissingHint, Note, Notice, Pass, PaymentStatus, People, PictureLine, PlaceTile, PlanAdd, PlanDay, PlanGap, PlanList, PlanNight, PlanNow, PlanRow, QuickFill,
-  SearchInput, Section, Segmented, SelectInput, Sheet, StatePanel, Stat, Stats, Switch, TextareaInput, TextInput, Thumb, TypeTile, useToast,
+  SearchInput, Section, Segmented, SelectInput, Sheet, StatePanel, Stat, Stats, Switch, TextareaInput, TextInput, Thumb, MapThumb, TypeTile, useToast,
 } from "./index";
 import styles from "./catalog.module.css";
 
@@ -71,6 +71,8 @@ function Panel() {
           {TYPES.map((type) => <TypeTile key={type} type={type} />)}
           <TypeTile state="past" type="flight" /><TypeTile state="now" type="restaurant" /><TypeTile state="idea" type="event" />
           <PlaceTile category="restaurant" /><Thumb />
+          <MapThumb places={[{ longitude: 20.49, latitude: 38.18 }, { longitude: 20.75, latitude: 38.96 }]} />
+          <MapThumb here places={[{ longitude: -3.7, latitude: 40.42 }, { longitude: 2.17, latitude: 41.39 }]} />
         </ButtonRow>
         <ButtonRow><Avatar name="Arben Leka" /><Avatar name="Dea Leka" size="small" tint={1} /><People names={["Arben Leka", "Dea Leka", "Mira Hoxha"]} /></ButtonRow>
       </Section>

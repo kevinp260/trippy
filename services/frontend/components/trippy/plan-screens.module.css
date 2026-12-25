@@ -2,7 +2,7 @@
 .plan {
   display: grid;
   gap: 18px;
-  padding: 0 18px 40px;
+  padding: 0 16px 40px;
 }
 
 .plan > :first-child:not(:has(> .next)) {
@@ -11,7 +11,7 @@
 
 /* The card is part of the band above it, so it goes to the column's edges. */
 .plan > :has(> .next) {
-  margin: 0 -18px;
+  margin: 0 -16px;
 }
 
 .next {

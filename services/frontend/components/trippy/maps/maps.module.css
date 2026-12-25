@@ -24,9 +24,25 @@
   filter: saturate(0.94) contrast(1.04) brightness(1.02);
 }
 
+/* Who made the pictures. MapLibre's own stylesheet is not loaded, so without
+   this the credit falls below the globe and out of sight. */
 .providerFrame :global(.maplibregl-ctrl-bottom-right) {
-  right: 12px;
-  bottom: 10px;
+  position: absolute;
+  right: 16px;
+  bottom: 8px;
+  z-index: 4;
+  color: #ffffff;
+  font-size: 12px;
+  line-height: 1.3;
+  text-shadow: 0 0 3px #0b2a44, 0 0 8px #0b2a44;
+}
+
+.providerFrame :global(.maplibregl-ctrl-attrib a) {
+  color: inherit;
+}
+
+.providerFrame :global(.maplibregl-ctrl-attrib-button) {
+  display: none;
 }
 
 /* A picture, except for the credit its maker is owed. */
@@ -37,8 +53,13 @@
 /* The world at night: the same map, turned down. */
 @media screen and (prefers-color-scheme: dark) {
   .dashboardGlobeProvider :global(.maplibregl-canvas) {
-    filter: brightness(0.74) saturate(0.7);
+    filter: brightness(0.86) saturate(0.86);
   }
+}
+
+/* It lies under the page's own scrolling, so a finger on it moves the page. */
+.providerFrame.still.dashboardGlobeProvider {
+  touch-action: auto;
 }
 
 .still .mapLoading,

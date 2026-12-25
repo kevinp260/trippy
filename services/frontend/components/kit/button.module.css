@@ -124,6 +124,11 @@
     padding: 0;
   }
 
+  .compact:has(.label) svg {
+    width: 20px;
+    height: 20px;
+  }
+
   .compact .label {
     position: absolute;
     width: 1px;

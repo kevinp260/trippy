@@ -41,9 +41,57 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 14px;
+  width: 60px;
+  height: 60px;
+  overflow: hidden;
+  border-radius: var(--trippy-radius);
   background: var(--trippy-primary-soft) center / cover;
   color: var(--trippy-primary);
+}
+
+/* Where a trip went, as a chart: sea, land, and its places in order. */
+.map {
+  --spot: var(--trippy-deep);
+  background: var(--trippy-sea);
+}
+
+.map svg {
+  width: 100%;
+  height: 100%;
+}
+
+.land {
+  fill: var(--trippy-land);
+  stroke: var(--trippy-shore);
+  stroke-width: 0.7;
+  stroke-linejoin: round;
+  animation: land-in var(--trippy-motion-slow) var(--trippy-ease);
+}
+
+.way {
+  fill: none;
+  stroke: var(--spot);
+  stroke-width: 1.6;
+  stroke-dasharray: 2.6 2.4;
+  stroke-linecap: round;
+}
+
+.spot {
+  fill: var(--spot);
+  stroke: #ffffff;
+  stroke-width: 1.6;
+}
+
+.here {
+  --spot: var(--trippy-way);
+}
+
+@keyframes land-in {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .land {
+    animation: none;
+  }
 }

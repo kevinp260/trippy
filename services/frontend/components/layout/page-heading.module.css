@@ -15,9 +15,10 @@
   min-width: min(180px, 50%);
 }
 
-/* Its own buttons stay beside the title, on a phone too. */
+/* Its own buttons stay beside the title, and go under it before they touch it:
+   on a narrow phone, or with the phone's text set large. */
 .copy:has(+ .own) {
-  min-width: 0;
+  min-width: min-content;
 }
 
 .heading h1 {
@@ -55,13 +56,6 @@
     width: 44px;
     height: 44px;
     margin-right: -6px;
-  }
-}
-
-/* Room for a title and its buttons on the narrowest phones. */
-@media (max-width: 380px) {
-  .copy:has(+ .own) h1 {
-    font-size: 23px;
   }
 }
 
