@@ -38,6 +38,7 @@ decision was made.
 | 0025 | [Page titles are set at weight 700](0025-page-titles-at-700.md) | 2026-11-06 |
 | 0026 | [Memories are dated from the file, placed from the timeline, and stored without location](0026-memories-dates-places-no-location.md) | 2026-11-07 |
 | 0028 | [One component library, and the old one is gone](0028-one-component-library.md) | 2026-12-25 |
+| 0029 | [Today and the trip are one plan screen](0029-one-plan-screen.md) | 2026-12-25 |
 
 ## Template
 

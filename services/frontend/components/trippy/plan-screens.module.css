@@ -1,7 +1,23 @@
-/* What Today and the trip page add to the kit: where the map sits. */
-.map {
+/* What a trip's page adds to the kit: where its parts sit. */
+
+/* A long trip's row of days scrolls by itself instead of widening the page. */
+.column {
+  min-width: 0;
+}
+
+/* The days stay in reach while the plan goes by under them. */
+.strip {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  padding: 8px 0;
+  margin: -8px 0 14px;
+  background: var(--trippy-bg);
+}
+
+.plan {
   display: grid;
-  gap: 10px;
+  gap: 20px;
 }
 
 .mapFrame {
@@ -9,6 +25,10 @@
   height: clamp(220px, 34vh, 320px);
   overflow: hidden;
   border-radius: 20px;
+}
+
+.mapSheet .mapFrame {
+  height: 62svh;
 }
 
 .hints {
@@ -20,4 +40,13 @@
 
 .earlier {
   justify-content: flex-start;
+}
+
+@media (max-width: 640px) {
+  .strip {
+    /* Under the phone's own bar. */
+    top: 60px;
+    padding: 6px 16px;
+    margin: -8px -16px 12px;
+  }
 }

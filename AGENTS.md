@@ -30,10 +30,10 @@ Working: email/password and Google sign-in, email verification, trips and
 the trip library, timeline plans with travel legs and generated
 occurrences, gaps and missing-detail hints, gap actions that open the plan
 form filled in from the gap, saved places and destinations, Google trip maps,
-the MapLibre globe home (`/globe`), trip mode (Today as Next up with the
-booking reference, Tonight, Today, Tomorrow and today's places; on a phone,
-the trip page opening on Next up and a "now" bar on the globe), a countdown
-on Today before a trip starts, dates and times in the browser's locale, a
+the MapLibre globe home (`/globe`), one plan screen for a trip, which Today
+opens too (a row with every day, the next thing with its booking reference,
+what is still to sort, the days from today on and where you sleep), dates and
+times in the browser's locale and in the zone they happen in, a
 fixed vocabulary of visual cues (item type, time, gaps, booking state, missing
 details; `docs/DESIGN.md` "Cues"), one component library that every screen is
 built from (`components/kit/`, shown on `/design-system` in light and dark),
@@ -65,8 +65,8 @@ Known gaps:
 - A dark palette is defined for every token but the app does not switch to it
   (`docs/DESIGN.md` "Dark" lists what to look at first).
 - The UI is being reworked in batches after the December 2026 review. The parts
-  are done (`docs/decisions/0028-one-component-library.md`); what each screen
-  holds and the navigation come next.
+  and the plan screen are done (`docs/decisions/0028-one-component-library.md`,
+  `0029-one-plan-screen.md`); items as a sheet and the navigation come next.
 - Storage plans have prices in settings, but no billing exists.
 - No Redis is deployed, so the weather cache is per-process memory.
 - Frontend has no lint or test script; `npm run build` is the only check.
@@ -127,7 +127,7 @@ line range you need:
 
 | File | Lines | Holds |
 |---|---|---|
-| `services/frontend/components/trippy/trip.tsx` | ~1,400 | trip page and timeline |
+| `services/frontend/components/trippy/trip.tsx` | ~600 | the plan screen |
 | `services/frontend/components/forms/timeline-plan-form.tsx` | ~1,600 | booking/plan form |
 | `services/backend/apps/timeline/serializers.py` | ~1,200 | timeline API |
 | `services/frontend/components/trippy/memories.tsx` | ~1,000 | Memories |

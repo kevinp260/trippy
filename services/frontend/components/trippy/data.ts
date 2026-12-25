@@ -104,7 +104,7 @@ export function offlineTrips(trips: readonly GlobeTrip[]) {
  * which has to store the response under exactly this URL for Today to find it.
  * Before a trip starts, today has nothing on it, so it asks for the first day.
  */
-export function todayDashboardPath(trip: GlobeTrip) {
+export function todayDashboardPath(trip: Trip) {
   const query = new URLSearchParams({ timezone: trip.timezone });
   if (tripStatus(trip) === "Upcoming" && trip.start_date) {
     query.set("date", trip.start_date);

@@ -7,6 +7,7 @@ import type { TimelineItem } from "../../types";
 import { MapAction, resolveMapSource } from "./common";
 import { localDateKey, missingDetailKeys, timelineAnchor, timelineLocation } from "./data";
 import { buildExternalDirectionsUrl } from "./maps/map-data";
+import { calendarDay } from "./plan-data";
 import styles from "./plan-screens.module.css";
 import { CopyReference, countdownText, LinkButton, MissingHint, Pass } from "../kit";
 
@@ -21,17 +22,18 @@ function anchorLabel(item: TimelineItem) {
 }
 
 /** "Today", "Tomorrow", or "Sat 8 Nov" for anything further out. */
-function dayLabel(value: string, now: number) {
-  const key = localDateKey(new Date(value));
+function dayLabel(value: string, now: number, timeZone: string | null) {
+  const key = calendarDay(value, timeZone);
   const today = localDateKey(new Date(now));
   const tomorrow = localDateKey(new Date(now + 86_400_000));
   if (key === today) return "Today";
   if (key === tomorrow) return "Tomorrow";
-  return new Intl.DateTimeFormat(DISPLAY_LOCALE, { weekday: "short", day: "numeric", month: "short" }).format(new Date(value));
+  return new Intl.DateTimeFormat(DISPLAY_LOCALE, { weekday: "short", day: "numeric", month: "short", timeZone: timeZone || undefined }).format(new Date(value));
 }
 
-export function clock(value: string) {
-  return new Intl.DateTimeFormat(DISPLAY_LOCALE, { hour: "2-digit", minute: "2-digit" }).format(new Date(value));
+/** A time as it reads where it happens; without a zone, where the reader is. */
+export function clock(value: string, timeZone?: string | null) {
+  return new Intl.DateTimeFormat(DISPLAY_LOCALE, { hour: "2-digit", minute: "2-digit", timeZone: timeZone || undefined }).format(new Date(value));
 }
 
 /**
@@ -70,13 +72,13 @@ export function NextUpCard({
   return (
     <Pass
       label={`${eyebrow}: ${item.display_title}`}
-      place={timelineLocation(item)}
-      time={anchor ? clock(anchor) : null}
+      place={missing.includes("place") ? undefined : timelineLocation(item)}
+      time={anchor ? clock(anchor, item.timezone) : null}
       title={item.display_title}
       when={(
         <>
           {eyebrow}{countdown ? <time dateTime={anchor ?? undefined}>{countdown}</time> : null}
-          {anchor ? <small>{anchorLabel(item)} · {dayLabel(anchor, now)}</small> : null}
+          {anchor ? <small>{anchorLabel(item)} · {dayLabel(anchor, now, item.timezone)}</small> : null}
         </>
       )}
     >

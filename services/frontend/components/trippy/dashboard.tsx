@@ -176,7 +176,7 @@ export function Dashboard() {
                     <span className={styles.nowDot} aria-hidden="true" />
                     <span>
                       <strong>{nowBar.current_city || currentTrip.main_location ? `In ${nowBar.current_city || currentTrip.main_location}` : "On your trip"}</strong>
-                      <small>{nextItem ? `Next: ${nextItem.display_title}${nextAt ? ` ${clock(nextAt)}` : ""}` : "Nothing else planned"}</small>
+                      <small>{nextItem ? `Next: ${nextItem.display_title}${nextAt ? ` ${clock(nextAt, nextItem.timezone)}` : ""}` : "Nothing else planned"}</small>
                     </span>
                     <ArrowRight aria-hidden="true" size={20} />
                   </Link>

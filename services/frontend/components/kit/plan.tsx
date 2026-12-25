@@ -1,7 +1,9 @@
+"use client";
+
 import type { LucideIcon } from "lucide-react";
 import { Moon, TriangleAlert } from "lucide-react";
 import Link from "next/link";
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import { cx } from "./cx";
 import styles from "./plan.module.css";
@@ -106,24 +108,17 @@ export type GapKind = "free" | "tight" | "overnight" | "overlap";
  * few quiet words. Only a tight or overlapping one is coloured, because only
  * those need something done.
  */
-export function PlanGap({ kind, children, action, now }: {
+export function PlanGap({ kind, children, action }: {
   kind: GapKind;
   children: ReactNode;
   action?: ReactNode;
-  /** How far through the gap the present moment is, 0 to 1. */
-  now?: { fraction: number; label: string };
 }) {
   const urgent = kind === "tight" || kind === "overlap";
   return (
-    <li className={cx(styles.gap, urgent && styles.gapUrgent, now && styles.gapNow)}>
+    <li className={cx(styles.gap, urgent && styles.gapUrgent)}>
       {urgent ? <TriangleAlert aria-hidden="true" size={16} /> : kind === "overnight" ? <Moon aria-hidden="true" size={15} /> : null}
       <span>{children}</span>
       {action}
-      {now ? (
-        <span className={styles.nowInGap} style={{ "--now": now.fraction } as CSSProperties}>
-          <span aria-hidden="true" className={styles.nowDot} />Now, {now.label}
-        </span>
-      ) : null}
     </li>
   );
 }
@@ -150,14 +145,21 @@ export function PlanAdd({ icon: Icon, href, children }: { icon: LucideIcon; href
   return <Link className={styles.add} href={href}><Icon aria-hidden="true" size={18} />{children}</Link>;
 }
 
-/** The days of a trip in a row. The chosen one is filled, today has the dot. */
+/** The days of a trip in a row. The chosen one is filled and kept in view, today has the dot. */
 export function DayStrip({ days, value, onChange }: {
   days: Array<{ key: string; weekday: string; day: number; today?: boolean; label: string }>;
   value: string;
   onChange: (key: string) => void;
 }) {
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = strip.current;
+    const chosen = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    // By hand, because scrollIntoView would move the page as well.
+    if (row && chosen) row.scrollLeft = chosen.offsetLeft - (row.clientWidth - chosen.offsetWidth) / 2;
+  }, [value]);
   return (
-    <div aria-label="Days" className={styles.strip} role="group">
+    <div aria-label="Days" className={styles.strip} ref={strip} role="group">
       {days.map((day) => (
         <button aria-label={day.label} aria-pressed={day.key === value} data-today={day.today || undefined} key={day.key} onClick={() => onChange(day.key)} type="button">
           <small>{day.weekday}</small>

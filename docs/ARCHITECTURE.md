@@ -169,7 +169,7 @@ plain React state; there is no form library.
 | `app/` | Routes (below), `api/auth/*` and `api/proxy/*` route handlers, `globals.css` |
 | `components/kit/` | The component library, imported from `index.ts`: the tokens (`tokens.css`, light and dark), buttons, badges, fields, dates, selects, sheets, menus, toasts, rows, tiles, cues and the plan's parts. `catalog.tsx` is the `/design-system` page. See `docs/DESIGN.md` "The library" |
 | `components/layout/` | The frame: `shell.tsx` (rail, phone bars, notices), `page-chrome.tsx` (a page's title and actions, declared once), `page-heading.tsx`, sign-in state |
-| `components/trippy/` | Page components (`trip.tsx`, `memories.tsx`, `today.tsx`, `trips.tsx`, `profile-*.tsx`, …), each with a small stylesheet that only places kit parts, and `next-up.tsx`, shared by Today and the trip page |
+| `components/trippy/` | Page components (`trip.tsx`, `memories.tsx`, `today.tsx`, `trips.tsx`, `profile-*.tsx`, …), each with a small stylesheet that only places kit parts, and `next-up.tsx`, the card for the next thing |
 | `components/public/`, `components/auth/` | Signed-out pages: header and footer, `EntryScreen` (log-in, invites, passwords) and the landing |
 | `components/trippy/maps/` | MapLibre globe and Google trip map adapters, each loaded on demand |
 | `components/forms/` | Trip form, plan form (type, booking with ticket, "More details"), place dialog, place endpoint field, timezone field, `attach-ticket.ts` (saves a form's ticket to a plan) |
@@ -188,20 +188,17 @@ plain React state; there is no form library.
   and memory counts. On a phone during a trip, a slim bar over the globe says
   where you are and what is next, and opens Today.
 - `/dashboard`: redirects to `/globe`.
-- `/today`: trip mode. Next up (time, countdown, place, booking reference,
-  Ticket / Map / Directions), Tonight, Today, Tomorrow, then today's places.
-  Before a trip starts: a countdown, the first day's plan and what is still
-  missing.
+- `/today`: the trip under way, or the next to start, on the same screen as
+  `/trips/[tripId]`.
 - `/trips`: searchable trip library (current, upcoming, completed).
 - `/trips/new`, `/trips/[tripId]/edit`: trip settings.
-- `/trips/[tripId]`: the trip guide. It shows:
-  - the timeline grouped by day, with gaps and a "now" marker
-  - the saved-place library
-  - destinations
-  - the map
-
-  On a phone during the trip it opens with the Next up card, folds the map to
-  a strip and folds the days before today.
+- `/trips/[tripId]`: the plan (`docs/decisions/0029-one-plan-screen.md`). A row
+  with every day of the trip, the next thing, what is still to sort, then the
+  days with their gaps, the present and where you sleep. While the trip is on
+  it opens at today with earlier days folded. The map, destinations and saved
+  places sit beside it on a wide screen and after it on others, where the map
+  opens in a sheet. `trip.tsx` is the screen, `plan-data.ts` turns items into
+  days, nights and gaps, `trip-places.tsx` holds destinations and places.
 - `/trips/[tripId]/timeline/new`: create a plan. It opens on type tiles
   unless `?template=` names the type. `?date=` (from a day heading's "+")
   sets the day the time fields start on. A gap row adds `after` and `before`

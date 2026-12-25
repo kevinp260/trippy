@@ -366,7 +366,6 @@ label.lineMain {
 
 .notice {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 10px 12px;
   margin-bottom: 16px;
@@ -383,7 +382,8 @@ label.lineMain {
 }
 
 .notice > div {
-  flex: 1 1 220px;
+  flex: 1;
+  min-width: 0;
 }
 
 .notice p {

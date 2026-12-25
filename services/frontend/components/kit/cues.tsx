@@ -72,6 +72,9 @@ const missing: Record<MissingDetail, string> = {
   "check-out": "No check-out",
 };
 
+/** "No ticket": the words on their own, for a sentence. */
+export const missingWords = (what: MissingDetail) => missing[what];
+
 /** Names what is missing, one hint each: an outline, never an error. */
 export function MissingHint({ what }: { what: MissingDetail }) {
   return <Badge hint icon={CircleDashed}>{missing[what]}</Badge>;

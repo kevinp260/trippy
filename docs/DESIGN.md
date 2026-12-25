@@ -138,15 +138,16 @@ violet, meal red, event and activity pink, reminder and other slate.
 
 - Past: muted text and a grey tile. Never faded with opacity.
 - Now and next: the tile turns orange with a ring, and a badge says which.
-  Only one row in a list is now or next.
+  At most two rows in a plan have it: what is on, and what follows.
 - An idea with no time yet: an outlined tile.
 - A countdown reads "in 25 min", "in 3h 20m", "tomorrow", "in 12 days". It goes
   when the moment has passed and never says you are late, because the app does
   not know.
 
-**Gaps**, on the line between two rows: free time and nights are quiet;
+**Gaps**, on the line between two rows: free time inside a day is quiet;
 tight (under 1 h) and overlapping are a dotted red line with an icon and
-words. A gap is one line, not drawn to scale.
+words. A gap is one line, not drawn to scale. Between days there is no gap:
+the day ends with where you sleep.
 
 **Booking and payment.** Booked and paid are green, cancelled, unpaid and part
 paid red, planned and done neutral. Payment "unknown" shows nothing.

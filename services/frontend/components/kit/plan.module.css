@@ -277,26 +277,6 @@
   flex: none;
 }
 
-.gapNow {
-  min-height: 84px;
-}
-
-.nowInGap {
-  position: absolute;
-  top: calc(12px + (100% - 24px) * var(--now));
-  left: calc(var(--line-x) - 6px);
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  color: var(--trippy-way-text);
-  font-weight: 600;
-  transform: translateY(-50%);
-}
-
-.gapNow > span:first-of-type {
-  align-self: flex-start;
-}
-
 .nowDot {
   outline: 3px solid var(--trippy-bg);
 }
@@ -356,6 +336,7 @@
 /* Days ------------------------------------------------------------------ */
 
 .strip {
+  position: relative;
   display: flex;
   gap: 2px;
   overflow-x: auto;

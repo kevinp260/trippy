@@ -7,7 +7,7 @@ export { Badge, Count, type BadgeTone } from "./badge";
 export { Button, ButtonRow, FileButton, IconButton, IconLink, LinkButton, type ButtonVariant } from "./button";
 export { Answers, Chips, KindGrid, Segmented, Switch, type Choice } from "./choice";
 export { CopyReference } from "./copy-reference";
-export { BookingStatus, countdownText, MissingHint, PaymentStatus, type MissingDetail } from "./cues";
+export { BookingStatus, countdownText, MissingHint, missingWords, PaymentStatus, type MissingDetail } from "./cues";
 export { cx } from "./cx";
 export { DateInput, DateTimeInput } from "./dates";
 export { CheckField, Composer, Field, FieldGrid, FormMessage, FormPart, FormStack, QuickFill, SearchInput, TextareaInput, TextInput, ValueSuggestions } from "./fields";
