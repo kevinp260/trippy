@@ -13,7 +13,12 @@ export type MosaicItem = {
   /** What it is called, for whoever cannot see it. */
   label: string;
   src?: string;
+  /** It plays, and says so with its sign. */
   video?: boolean;
+  /** The address is the video itself: nobody has made a picture of it yet. */
+  clip?: boolean;
+  /** It has drawn its first moment, which can be kept as its picture. */
+  onClip?: (clip: HTMLVideoElement) => void;
   /** In place of the picture while there is none: it is on its way, or failed. */
   children?: ReactNode;
   onOpen?: () => void;
@@ -22,19 +27,19 @@ export type MosaicItem = {
 function Tile({ item, half, more }: { item: MosaicItem; half: boolean; more?: { count: number; onMore?: () => void } }) {
   const { ref, state, waiting, retry, settle, fail } = useMedia<HTMLImageElement | HTMLVideoElement>(
     // Not the very start, or some phones draw nothing until it plays.
-    item.src && item.video ? `${item.src}#t=0.1` : item.src,
+    item.src && item.clip ? `${item.src}#t=0.1` : item.src,
   );
   const failed = Boolean(item.src) && state === "failed";
   const Icon = failed ? RotateCw : item.video ? Play : ImageIcon;
   const inside = (
     <>
       {!item.src ? <span className={styles.waiting}>{item.children}</span> : null}
-      {item.src && item.video ? (
+      {item.src && item.clip ? (
         /* A phone that saves data stops before the first picture. Then the
            tile with its play sign is what there is. */
-        <video aria-hidden="true" data-ready={state === "ready" || undefined} muted onError={fail} onLoadedData={settle} onSuspend={settle} playsInline preload="metadata" ref={ref as Ref<HTMLVideoElement>} tabIndex={-1} />
+        <video aria-hidden="true" data-ready={state === "ready" || undefined} muted onError={fail} onLoadedData={(event) => { settle(); item.onClip?.(event.currentTarget); }} onSuspend={settle} playsInline preload="metadata" ref={ref as Ref<HTMLVideoElement>} tabIndex={-1} />
       ) : null}
-      {item.src && !item.video ? (
+      {item.src && !item.clip ? (
         <img alt="" data-ready={state === "ready" || undefined} decoding="async" fetchPriority="low" onError={fail} onLoad={settle} ref={ref as Ref<HTMLImageElement>} />
       ) : null}
       {item.src ? (

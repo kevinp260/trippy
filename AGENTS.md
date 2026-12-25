@@ -53,7 +53,8 @@ suggested from the timeline and confirmed once per day, a grid by trip day, and
 location removed from photos and videos as they are uploaded. Downloads run on
 their own threads, take `Range`, and stop when the page is left (`0039`). A page
 waits in the shape of its content, and one that was open a moment ago opens on
-what it showed then (`0040`).
+what it showed then (`0040`). Grids and the viewer show smaller copies that
+`media_worker` makes beside each photo, whose file never changes (`0041`).
 Also working: Terms acceptance, account data export, account deletion with
 shared-trip transfer, and opt-in sign-out of other devices on password change.
 For development, `make dev-seed` creates a demo user with a trip in progress and

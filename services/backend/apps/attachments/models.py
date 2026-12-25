@@ -26,6 +26,11 @@ def media_upload_to(instance, filename):
     return f"trips/{instance.trip_id}/media/{instance.id}{ext}"
 
 
+def media_copy_upload_to(instance, filename):
+    """Beside the file it was made from, under a name that says which it is."""
+    return f"trips/{instance.trip_id}/media/{instance.id}-{filename}"
+
+
 class TimelineItemAttachment(UUIDTimeStampedModel):
     class AttachmentType(models.TextChoices):
         TICKET = "ticket", "Ticket"
@@ -105,6 +110,8 @@ class MediaAsset(UUIDTimeStampedModel):
         READY = "ready", "Ready"
         FAILED = "failed", "Failed"
 
+    COPY_SIZES = ("small", "screen")
+
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -159,6 +166,27 @@ class MediaAsset(UUIDTimeStampedModel):
         default=Compression.ORIGINAL,
     )
 
+    # Smaller copies for looking at, made from the file by the media worker. The
+    # file itself is never replaced, and they do not count towards a storage
+    # allowance: `size_bytes` is what somebody chose to keep.
+    small_file = models.FileField(
+        upload_to=media_copy_upload_to,
+        max_length=255,
+        blank=True,
+        help_text="For a grid. A video's is a picture of its first moment.",
+    )
+    screen_file = models.FileField(
+        upload_to=media_copy_upload_to,
+        max_length=255,
+        blank=True,
+        help_text="Fills a phone. Empty when the file is hardly larger.",
+    )
+    # Null until the worker has been here, also on everything uploaded before
+    # there were copies: that is the whole queue.
+    copies_made_at = models.DateTimeField(blank=True, null=True)
+    copies_started_at = models.DateTimeField(blank=True, null=True)
+    copies_attempts = models.PositiveSmallIntegerField(default=0)
+
     class Meta:
         ordering = ("-captured_at", "-created_at")
         indexes = [
@@ -169,6 +197,11 @@ class MediaAsset(UUIDTimeStampedModel):
             models.Index(
                 fields=("trip", "place"),
                 name="attachments_media_trip_pl_idx",
+            ),
+            models.Index(
+                fields=("-created_at",),
+                name="attachments_media_copies_idx",
+                condition=models.Q(copies_made_at__isnull=True, media_type="photo"),
             ),
         ]
 
@@ -210,3 +243,6 @@ def enqueue_stored_file(sender, instance, **kwargs):
     from apps.accounts.storage_cleanup import enqueue_file
 
     enqueue_file(instance.file)
+    if isinstance(instance, MediaAsset):
+        enqueue_file(instance.small_file)
+        enqueue_file(instance.screen_file)

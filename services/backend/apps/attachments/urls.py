@@ -3,6 +3,7 @@ from django.urls import path
 from .views import (
     MediaAssetDetailView,
     MediaAssetDownloadView,
+    MediaAssetPosterView,
     TimelinePlanAttachmentCreateView,
     TimelineItemAttachmentCreateView,
     TimelineItemAttachmentDeleteView,
@@ -40,6 +41,11 @@ urlpatterns = [
         "media/<uuid:media_id>/download/",
         MediaAssetDownloadView.as_view(),
         name="media-download",
+    ),
+    path(
+        "media/<uuid:media_id>/poster/",
+        MediaAssetPosterView.as_view(),
+        name="media-poster",
     ),
     path(
         "media/<uuid:media_id>/",

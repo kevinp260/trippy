@@ -545,6 +545,10 @@ export interface MediaAsset {
   /** Which version the uploader chose to store. Nothing keeps the others. */
   compression: "original" | "balanced" | "space_saver";
   download_url: string;
+  /** The smaller sizes there are, for `?size=` (`lib/media-url.ts`). A video's is a picture of it. */
+  copies: ("small" | "screen")[];
+  /** A photo still in line for them. */
+  copies_pending: boolean;
   created_at: string;
   updated_at: string;
 }

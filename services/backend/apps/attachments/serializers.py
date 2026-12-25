@@ -6,7 +6,7 @@ from rest_framework import exceptions, serializers
 from apps.accounts.storage import quota_state
 from apps.trips.models import Place, TripPlace
 
-from .images import verify_uploaded_image
+from .images import make_copies, verify_uploaded_image
 from .location import strip_location
 from .models import MediaAsset, TimelineItemAttachment
 
@@ -131,8 +131,37 @@ class TimelineItemAttachmentSerializer(serializers.ModelSerializer):
         )
 
 
+MAX_POSTER_BYTES = 5 * 1024 * 1024
+
+
+class PosterField(serializers.FileField):
+    """A picture of a video, taken by the browser: the server cannot open one.
+
+    Never stored as sent. What is kept is made from it, so it is a picture and
+    carries nothing but one.
+    """
+
+    default_error_messages = {"not_a_picture": "This is not a picture of the video."}
+
+    def to_internal_value(self, data):
+        upload = super().to_internal_value(data)
+        if upload.size > MAX_POSTER_BYTES:
+            self.fail("not_a_picture")
+        try:
+            verify_uploaded_image(upload)
+            return make_copies(upload, upload.size)["small"]
+        except ValueError:
+            self.fail("not_a_picture")
+
+
+class PosterSerializer(serializers.Serializer):
+    poster = PosterField()
+
+
 class MediaAssetSerializer(serializers.ModelSerializer):
     file = serializers.FileField(write_only=True, required=False)
+    copies = serializers.SerializerMethodField()
+    copies_pending = serializers.SerializerMethodField()
     source_filename = serializers.CharField(
         write_only=True,
         required=False,
@@ -180,6 +209,8 @@ class MediaAssetSerializer(serializers.ModelSerializer):
             "processing_attempts",
             "compression",
             "download_url",
+            "copies",
+            "copies_pending",
             "created_at",
             "updated_at",
         )
@@ -204,6 +235,17 @@ class MediaAssetSerializer(serializers.ModelSerializer):
 
     def get_download_url(self, obj):
         return f"/api/v1/media/{obj.id}/download/"
+
+    def get_copies(self, obj):
+        """The smaller sizes `?size=` can ask for."""
+        return [size for size in MediaAsset.COPY_SIZES if getattr(obj, f"{size}_file")]
+
+    def get_copies_pending(self, obj):
+        return (
+            obj.media_type == MediaAsset.MediaType.PHOTO
+            and obj.copies_made_at is None
+            and obj.copies_attempts < settings.MEDIA_PROCESSING_MAX_ATTEMPTS
+        )
 
     def get_uploaded_by_name(self, obj):
         uploader = obj.uploaded_by

@@ -9,7 +9,9 @@ import type { GlobeResponse, GlobeTrip, MediaAsset, TimelineItem, TimelineRespon
 import { formatLocalDateInput, parseDateInputPreservingTime } from "../../lib/formatters";
 import { formatBytes, prepareUpload, type CompressionId } from "../../lib/media-images";
 import { captureInstant, readCaptureTime } from "../../lib/media-metadata";
+import { isPreparing, mediaTile } from "../../lib/media-url";
 import { recentAnswer } from "../../lib/recent-answers";
+import { videoPicture } from "../../lib/video-poster";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import { PageHeading } from "../layout/page-heading";
@@ -68,6 +70,7 @@ export function Memories({ tripId }: { tripId: string }) {
   const cameraInput = useRef<HTMLInputElement>(null);
   const chipRow = useRef<HTMLDivElement>(null);
   const loadRequest = useRef(0);
+  const pictured = useRef(new Set<string>());
   const refreshStorageRef = useRef<(() => Promise<void>) | null>(null);
 
   // Uploads that finished while this page was mounted, or before it was. The
@@ -149,7 +152,7 @@ export function Memories({ tripId }: { tripId: string }) {
     void loadMemories();
   }, [isAuthenticated, loadMemories, ready, reloadKey]);
 
-  const hasProcessingMedia = media.some((item) => item.processing_status === "pending" || item.processing_status === "processing");
+  const hasProcessingMedia = media.some((item) => item.processing_status === "pending" || item.processing_status === "processing" || isPreparing(item));
   useEffect(() => {
     if (!hasProcessingMedia || !ready || !isAuthenticated) return;
     const interval = window.setInterval(() => {
@@ -322,6 +325,21 @@ export function Memories({ tripId }: { tripId: string }) {
     }
   }
 
+  /** The first to see a video draw makes its picture, so that nobody has to load it for the grid again. */
+  async function keepPicture(item: MediaAsset, clip: HTMLVideoElement) {
+    if (pictured.current.has(item.id)) return;
+    pictured.current.add(item.id);
+    try {
+      const picture = await videoPicture(clip);
+      if (!picture) return;
+      const payload = new FormData();
+      payload.set("poster", picture, "poster.jpg");
+      await authorizedRequest(`/media/${item.id}/poster/`, { method: "POST", body: payload });
+    } catch {
+      // The video shows itself, as it did. The next visit tries again.
+    }
+  }
+
   /** The grid's per-day confirm, for memories already uploaded without a place. */
   async function tagDay(dayKey: string, assignments: readonly { id: string; place: string }[]) {
     setTaggingDay(dayKey);
@@ -470,8 +488,8 @@ export function Memories({ tripId }: { tripId: string }) {
                       items={day.items.map((item) => ({
                         id: item.id,
                         label: memoryLabel(item),
-                        src: item.processing_status === "ready" ? `/api/proxy/media/${item.id}/download/` : undefined,
-                        video: item.media_type === "video",
+                        ...(item.processing_status === "ready" && !isPreparing(item) ? mediaTile(item, day.items.length === 1) : { video: item.media_type === "video" }),
+                        onClip: canEdit ? (clip) => void keepPicture(item, clip) : undefined,
                         onOpen: isSettled(item) ? () => setViewerMediaId(item.id) : undefined,
                         children: item.processing_status === "failed" ? <><CircleAlert aria-hidden="true" size={22} />Could not be prepared</> : <><ImageIcon aria-hidden="true" size={22} />Getting ready</>,
                       }))}
