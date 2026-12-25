@@ -1,70 +1,62 @@
 .heading {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 14px 24px;
-  margin-bottom: 24px;
+  align-items: center;
+  gap: 4px 10px;
+  margin-bottom: 18px;
+}
+
+.heading > a:first-child {
+  margin-left: -12px;
 }
 
 .copy {
-  flex: 1 1 260px;
-  min-width: 0;
+  flex: 1;
+  min-width: min(180px, 50%);
 }
 
-.copy h1 {
+.heading h1 {
   margin: 0;
-  font: 700 36px/1.08 var(--font-fraunces), Georgia, serif;
+  font: 700 30px/1.15 var(--font-fraunces), Georgia, serif;
   text-wrap: balance;
-  overflow-wrap: anywhere;
 }
 
-.copy p {
-  margin: 6px 0 0;
+.eyebrow {
+  margin: 0;
+  color: var(--trippy-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.about {
+  flex-basis: 100%;
   max-width: 62ch;
+  margin: 0;
   color: var(--trippy-muted);
-  font-size: 16px;
-  line-height: 1.5;
 }
 
-.copy .eyebrow {
-  margin: 0 0 4px;
-  color: var(--trippy-primary);
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  color: var(--trippy-primary);
-  font-size: 15px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.side,
 .actions {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 8px;
 }
 
+.account {
+  display: none;
+}
+
 @media (max-width: 640px) {
-  .heading {
-    margin-bottom: 18px;
+  .account {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-right: -6px;
   }
+}
 
-  .copy h1 {
-    font-size: 30px;
-  }
-
-  /* The bar at the top carries both of these on a phone. */
-  .back,
-  .wideOnly {
+@media print {
+  .heading > a,
+  .actions {
     display: none;
   }
 }

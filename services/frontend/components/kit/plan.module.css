@@ -54,6 +54,32 @@
   line-height: 1.25;
 }
 
+/* The whole top of the card, through the name. */
+.big h2 button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.big h2 button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 20px 20px 0 0;
+}
+
+.big h2 button:focus-visible {
+  outline: none;
+}
+
+.big h2 button:focus-visible::after {
+  outline: 3px solid var(--trippy-way);
+}
+
 .big p {
   margin: 2px 0 0;
   color: var(--trippy-muted);
@@ -70,7 +96,7 @@
   border-top: 2px dashed var(--trippy-line);
 }
 
-.tear > :not(button) {
+.tear > * {
   flex: 1 1 96px;
 }
 
@@ -138,7 +164,7 @@
 .row {
   position: relative;
   display: grid;
-  grid-template-columns: 62px 34px minmax(0, 1fr) auto auto;
+  grid-template-columns: 62px 34px minmax(0, 1fr) auto;
   column-gap: 10px;
   align-items: center;
   min-height: 64px;
@@ -222,14 +248,12 @@
   padding-bottom: 4px;
 }
 
-.tag {
-  padding: 3px 10px;
-  border-radius: var(--trippy-pill);
-  background: var(--trippy-way-soft);
-  color: var(--trippy-way-text);
-  font-size: 13px;
-  font-style: normal;
-  font-weight: 600;
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .trailing {
@@ -343,6 +367,32 @@
   scrollbar-width: none;
 }
 
+.city {
+  flex: 1 0 auto;
+  min-width: 0;
+}
+
+.city > span {
+  display: block;
+  margin: 0 3px 6px;
+  padding-bottom: 5px;
+  border-bottom: 3px solid var(--trippy-line);
+  color: var(--trippy-muted);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.city:has([aria-pressed="true"]) > span {
+  border-color: currentColor;
+  color: var(--trippy-text);
+}
+
+.city > div {
+  display: flex;
+  gap: 2px;
+}
+
 .strip button {
   position: relative;
   display: grid;
@@ -449,12 +499,6 @@
   font-size: 14px;
   text-align: center;
   white-space: nowrap;
-}
-
-@media (max-width: 640px) {
-  .trailing > :nth-child(n + 2) {
-    display: none;
-  }
 }
 
 @media (max-width: 380px) {

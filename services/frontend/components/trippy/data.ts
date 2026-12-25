@@ -183,6 +183,7 @@ export function globeTripsToMapTrips(trips: readonly GlobeTrip[]): MapTrip[] {
     .map((trip) => ({
       id: trip.id,
       title: trip.title,
+      here: tripStatus(trip) === "Current",
       destinations: trip.destinations.flatMap<MapDestination>((destination) => {
         const coordinates = coordinate(
           destination.effective_longitude,
@@ -277,5 +278,5 @@ export function globeTripFallback(trip: GlobeTrip): MapTrip {
 
 export function tripLocationSummary(trip: GlobeTrip) {
   const labels = trip.destinations.map((destination) => destination.label);
-  return labels.length ? labels.join(" · ") : trip.main_location || "Destinations not set";
+  return labels.length ? labels.join(", ") : trip.main_location || "No place yet";
 }

@@ -39,7 +39,7 @@ class SignedOut extends Error {}
 /** The network went away mid-sync: stop, keep what is already there. */
 class Unreachable extends Error {}
 
-const ACCOUNT_PAGES = ["/globe", "/today", "/trips"];
+const ACCOUNT_PAGES = ["/today", "/trips", "/find"];
 
 const absolute = (path: string) => new URL(path, window.location.origin).href;
 const api = (path: string) => `/api/proxy${path}`;
@@ -190,7 +190,7 @@ async function runSync(userId: number) {
     if (!globeResponse) return;
     const { trips } = (await globeResponse.json()) as GlobeResponse;
     await keep(account, accountKept, api("/notifications/settings/"));
-    // The installed app opens on /globe, and Today is what you want at the
+    // The installed app opens on /today, which is what you want at the
     // airport. Their own data is in the trip caches below.
     for (const page of ACCOUNT_PAGES) {
       await keep(account, accountKept, page, "text/html");

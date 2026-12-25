@@ -40,6 +40,7 @@ decision was made.
 | 0028 | [One component library, and the old one is gone](0028-one-component-library.md) | 2026-12-25 |
 | 0029 | [Today and the trip are one plan screen](0029-one-plan-screen.md) | 2026-12-25 |
 | 0030 | [A plan item opens over its trip](0030-items-open-over-the-trip.md) | 2026-12-25 |
+| 0031 | [Now, Trips, Add, Memories, Find](0031-now-trips-add-memories-find.md) | 2026-12-25 |
 
 ## Template
 

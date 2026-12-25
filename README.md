@@ -19,10 +19,10 @@ offline.
   the booking reference, the ticket, a map link and a reminder.
 - **Places:** saved from Google Places, map links or by hand, and reused across
   the trip.
-- **Maps:** a MapLibre globe of all your trips as the home page, and a Google map
-  per trip.
-- **Trip mode:** Next up, Tonight, Today and Tomorrow, and a countdown before
-  the trip starts.
+- **Maps:** a MapLibre globe of all your trips, and a Google map that follows
+  the day you are reading.
+- **Now:** the app opens on the trip that matters, at today, with the next
+  thing on top.
 - **Sharing:** invite companions by link as editors or readers.
 - **Reminders:** Web Push notifications for items.
 - **Memories:** a trip's photos and videos, uploaded in the background,

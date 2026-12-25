@@ -18,20 +18,6 @@ import { Button, KindGrid, Narrow, Section, TypeTile } from "../kit";
 import { Shell } from "../layout/shell";
 import { PageHeading } from "../layout/page-heading";
 
-/** What each kind of item asks for, so the tile says what comes next. */
-const TILE_HINTS: Record<QuickAddTemplate, string> = {
-  flight: "Departure, arrival, reference",
-  train: "Stations, times, seat or reference",
-  bus: "Stops, times, reference",
-  hotel: "Place, check-in, check-out",
-  transport: "From, to, pickup time",
-  activity: "Place and time",
-  restaurant: "Place and table time",
-  event: "Name, venue, time",
-  reminder: "What and when",
-  scratch: "Anything else",
-};
-
 function templateType(template: QuickAddTemplate): TimelineItemType {
   return template === "scratch" ? "custom" : template;
 }
@@ -160,7 +146,6 @@ export function TimelineNew({ tripId }: { tripId: string }) {
               options={QUICK_ADD_TEMPLATES.map((template) => ({
                 value: template.value,
                 label: template.label,
-                note: TILE_HINTS[template.value],
                 tile: <TypeTile type={templateType(template.value)} />,
               }))}
             />

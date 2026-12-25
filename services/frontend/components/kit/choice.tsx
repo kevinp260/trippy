@@ -78,7 +78,7 @@ export function Switch({ label, checked, onChange, disabled }: {
 /** The kinds of thing there are, each under its own tile. One tap chooses. */
 export function KindGrid({ label, options, value, onChoose }: {
   label: string;
-  options: Array<{ value: string; label: string; note?: string; tile: ReactNode }>;
+  options: Array<{ value: string; label: string; tile: ReactNode }>;
   value?: string;
   onChoose: (value: string) => void;
 }) {
@@ -88,7 +88,6 @@ export function KindGrid({ label, options, value, onChoose }: {
         <button aria-pressed={value === undefined ? undefined : option.value === value} key={option.value} onClick={() => onChoose(option.value)} type="button">
           {option.tile}
           <b>{option.label}</b>
-          {option.note ? <small>{option.note}</small> : null}
         </button>
       ))}
     </div>

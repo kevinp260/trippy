@@ -482,3 +482,25 @@ export function planStretches(days: PlanDayGroup[], keep: string | null) {
   flush();
   return stretches;
 }
+
+/**
+ * The city each day is spent in: where you sleep, else where you arrive, else
+ * where you were the day before. Empty for a day nothing is known about yet.
+ */
+export function dayCities(
+  days: PlanDayGroup[],
+  nights: Map<string, TimelineItem>,
+  localityOf: (placeId: string | null) => string | null,
+) {
+  const cities = new Map<string, string>();
+  let last: string | null = null;
+  days.forEach((day, index) => {
+    const stay = nights.get(day.key);
+    const slept = stay ? localityOf(stay.place) : null;
+    const arrival = index === days.length - 1 ? null : [...day.entries].reverse().find((entry) => entry.kind === "travel_leg")?.secondary;
+    const city: string | null = slept ?? (stay || !arrival ? null : localityOf(arrival.place)) ?? last;
+    if (city) cities.set(day.key, city);
+    last = city;
+  });
+  return cities;
+}

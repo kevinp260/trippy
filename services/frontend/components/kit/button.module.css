@@ -39,6 +39,13 @@
   color: var(--trippy-danger);
 }
 
+.float {
+  border-radius: var(--trippy-pill);
+  background: var(--trippy-text);
+  color: var(--trippy-bg);
+  box-shadow: var(--trippy-shadow-float);
+}
+
 .wide {
   width: 100%;
   min-height: 52px;

@@ -1,17 +1,72 @@
-.toolbar {
+/* On a phone and a tablet the globe is the head of the list. Beside the list on
+   a wide screen, the head is only its title. */
+.world {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  height: clamp(300px, 40svh, 420px);
+  padding: calc(18px + env(safe-area-inset-top)) 18px;
+  overflow: hidden;
+  background: var(--trippy-deep);
+  color: var(--trippy-deep-text);
+}
+
+.globe {
+  position: absolute;
+  inset: 0;
+}
+
+.world > div:not(.globe) {
+  position: relative;
+  z-index: 6;
+  pointer-events: none;
+  text-shadow: 0 1px 12px var(--trippy-deep);
+}
+
+.world > a {
+  position: relative;
+  z-index: 6;
+}
+
+.world h1 {
+  margin: 0;
+  font: 700 30px/1.1 var(--font-fraunces), Georgia, serif;
+}
+
+.world p {
+  margin: 4px 0 0;
+  color: var(--trippy-deep-muted);
+  font-size: 15px;
+}
+
+.list {
   display: grid;
-  gap: 12px;
-  max-width: 720px;
-  margin-bottom: 14px;
+  gap: 0;
+  padding: 14px 18px 40px;
 }
 
-.count {
-  flex: none;
-  color: var(--trippy-muted);
-  font-size: 14px;
+.list > :last-child {
+  margin-top: 18px;
 }
 
-.dates {
-  color: var(--trippy-text);
-  font-weight: 500;
+@media (min-width: 1081px) {
+  .world {
+    height: auto;
+    padding: 28px 24px 4px;
+    background: none;
+    color: var(--trippy-text);
+  }
+
+  .world > div:not(.globe) {
+    text-shadow: none;
+  }
+
+  .world p {
+    color: var(--trippy-muted);
+  }
+
+  .list {
+    padding-inline: 24px;
+  }
 }

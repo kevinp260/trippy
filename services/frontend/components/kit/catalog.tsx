@@ -4,9 +4,9 @@ import { Camera, Check, Image as ImageIcon, List, MapPin, Navigation, Pencil, Ph
 import { useState } from "react";
 
 import {
-  ActionGrid, ActionTile, Answers, Avatar, Badge, BookingStatus, Button, ButtonRow, CheckField, CheckLine, Chips, ConfirmDialog, CopyReference, Count,
+  ActionGrid, ActionTile, Answers, Avatar, Badge, Band, BandDays, BandTail, BookingStatus, Button, ButtonRow, CheckField, CheckLine, Chips, ConfirmDialog, CopyReference, Count,
   DateInput, DateTimeInput, DayStrip, Disclosure, Fact, Facts, Field, FieldGrid, FormMessage, IconButton, KindGrid, Legs, Line, Lines, Menu, Meter,
-  MissingHint, Note, Notice, Pass, PaymentStatus, People, PlaceTile, PlanAdd, PlanDay, PlanGap, PlanList, PlanNight, PlanNow, PlanRow, QuickFill,
+  MissingHint, Note, Notice, Pass, PaymentStatus, People, PictureLine, PlaceTile, PlanAdd, PlanDay, PlanGap, PlanList, PlanNight, PlanNow, PlanRow, QuickFill,
   SearchInput, Section, Segmented, SelectInput, Sheet, StatePanel, Stat, Stats, Switch, TextareaInput, TextInput, Thumb, TypeTile, useToast,
 } from "./index";
 import styles from "./catalog.module.css";
@@ -77,18 +77,23 @@ function Panel({ theme }: { theme: "light" | "dark" }) {
       </Section>
 
       <Section title="The plan">
-        <DayStrip
-          days={[
-            { key: "thu", weekday: "Thu", day: 24, label: "Thursday 24 December" },
-            { key: "fri", weekday: "Fri", day: 25, label: "Friday 25 December", today: true },
-            { key: "sat", weekday: "Sat", day: 26, label: "Saturday 26 December" },
-          ]}
-          onChange={setDay}
-          value={day}
-        />
-        <Pass label="Next up: Lunch at Casa Lucio" place="Cava Baja 35, Madrid" time="13:30" title="Lunch at Casa Lucio" when="Next, in 40 min">
-          <ButtonRow><Button icon={Navigation}>Directions</Button><Button icon={Ticket} variant="secondary">Ticket</Button></ButtonRow>
-        </Pass>
+        <Band actions={<People names={["Arben Leka", "Dea Leka"]} />} note="Day 4 of 8, Madrid" title="Christmas in Spain" />
+        <BandDays>
+          <DayStrip
+            days={[
+              { key: "thu", weekday: "Thu", day: 24, label: "Thursday 24 December", city: "Madrid" },
+              { key: "fri", weekday: "Fri", day: 25, label: "Friday 25 December", city: "Madrid", today: true },
+              { key: "sat", weekday: "Sat", day: 26, label: "Saturday 26 December", city: "Barcelona" },
+            ]}
+            onChange={setDay}
+            value={day}
+          />
+        </BandDays>
+        <BandTail>
+          <Pass label="Next up: Lunch at Casa Lucio" place="Cava Baja 35, Madrid" time="13:30" title="Lunch at Casa Lucio" when="Next, in 40 min">
+            <ButtonRow><Button icon={Navigation}>Directions</Button><Button icon={Ticket} variant="secondary">Ticket</Button></ButtonRow>
+          </Pass>
+        </BandTail>
         <PlanDay note="2 plans" title="Friday 25 December">
           <PlanList>
             <PlanRow href="#" meta="Prado, main entrance" state="past" tile={<TypeTile state="past" type="event" />} time="10:00" title="Prado Museum" />
@@ -116,6 +121,7 @@ function Panel({ theme }: { theme: "light" | "dark" }) {
           <Line href="https://example.com" icon={Phone} meta="Leaves Trippy" title="Call the hotel" />
           <Line leading={<Avatar name="Dea Leka" />} meta="Can edit" title="Dea Leka" trailing={<Badge>Editor</Badge>} />
         </Lines>
+        <PictureLine href="#" meta="3 to 17 Apr 2027, Tokyo, Kyoto" note="99 days" picture={<Thumb />} title="Japan in spring" />
         <CheckLine checked={packed} onChange={() => setPacked(!packed)}>Passports</CheckLine>
         <Facts><Fact label="Seat" value="14C" /><Fact label="Gate" value="" /></Facts>
         <CopyReference value="4KJ2P1" />

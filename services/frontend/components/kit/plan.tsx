@@ -29,13 +29,15 @@ export type TimeState = "past" | "now" | "next" | "later";
  * time is the largest thing on the screen, and what you need for it (the
  * reference, the ticket, the way there) sits under the tear.
  */
-export function Pass({ label, when, time, title, place, children }: {
+export function Pass({ label, when, time, title, place, onOpen, children }: {
   /** Read out as the name of the card: "Next up: Lunch at Casa Lucio". */
   label: string;
   when: ReactNode;
   time: string | null;
   title: string;
   place?: ReactNode;
+  /** The top of the card opens the thing itself. */
+  onOpen?: () => void;
   children?: ReactNode;
 }) {
   return (
@@ -44,7 +46,7 @@ export function Pass({ label, when, time, title, place, children }: {
       <div className={styles.big}>
         {time ? <strong>{time}</strong> : null}
         <div>
-          <h2>{title}</h2>
+          <h2>{onOpen ? <button onClick={onOpen} type="button">{title}</button> : title}</h2>
           {place ? <p>{place}</p> : null}
         </div>
       </div>
@@ -80,7 +82,7 @@ export function PlanList({ children }: { children: ReactNode }) {
 
 /**
  * One moment: its time, what kind of thing it is, its name and a line about
- * it. The whole row opens it; at most two quick buttons sit at the end.
+ * it. The whole row opens it; one quick button at most sits at the end.
  */
 export function PlanRow({ time, timeNote, tile, title, meta, href, onOpen, state = "later", trailing, children }: {
   time: ReactNode;
@@ -109,7 +111,7 @@ export function PlanRow({ time, timeNote, tile, title, meta, href, onOpen, state
         {children ? <div className={styles.extra}>{children}</div> : null}
       </div>
       {state === "now" || state === "next" ? (
-        <em className={styles.tag}>{state === "now" ? "Now" : "Next"}</em>
+        <em className={styles.srOnly}>{state === "now" ? "Now" : "Next"}</em>
       ) : null}
       {trailing ? <div className={styles.trailing}>{trailing}</div> : null}
     </li>
@@ -160,9 +162,25 @@ export function PlanAdd({ icon: Icon, href, onOpen, children }: { icon: LucideIc
   return <Link className={styles.add} href={href} onClick={openHere(onOpen)}><Icon aria-hidden="true" size={18} />{children}</Link>;
 }
 
-/** The days of a trip in a row. The chosen one is filled and kept in view, today has the dot. */
+type StripDay = { key: string; weekday: string; day: number; today?: boolean; label: string; city?: string | null };
+
+/** Days in a row that share a city, in order. */
+function byCity(days: StripDay[]) {
+  const groups: Array<{ city: string | null; days: StripDay[] }> = [];
+  for (const day of days) {
+    const last = groups[groups.length - 1];
+    if (last && last.city === (day.city ?? null)) last.days.push(day);
+    else groups.push({ city: day.city ?? null, days: [day] });
+  }
+  return groups;
+}
+
+/**
+ * The days of a trip in a row. The chosen one is filled and kept in view, today
+ * has the dot. A trip through more than one city says which over its days.
+ */
 export function DayStrip({ days, value, onChange }: {
-  days: Array<{ key: string; weekday: string; day: number; today?: boolean; label: string }>;
+  days: StripDay[];
   value: string;
   onChange: (key: string) => void;
 }) {
@@ -173,13 +191,29 @@ export function DayStrip({ days, value, onChange }: {
     // By hand, because scrollIntoView would move the page as well.
     if (row && chosen) row.scrollLeft = chosen.offsetLeft - (row.clientWidth - chosen.offsetWidth) / 2;
   }, [value]);
+  const groups = byCity(days);
+  const cities = new Set(groups.map((group) => group.city).filter(Boolean)).size > 1;
   return (
     <div aria-label="Days" className={styles.strip} ref={strip} role="group">
-      {days.map((day) => (
-        <button aria-label={day.label} aria-pressed={day.key === value} data-today={day.today || undefined} key={day.key} onClick={() => onChange(day.key)} type="button">
-          <small>{day.weekday}</small>
-          <b>{day.day}</b>
-        </button>
+      {groups.map((group) => (
+        <div className={styles.city} key={group.days[0].key} style={{ flexGrow: group.days.length }}>
+          {cities ? <span>{group.city}</span> : null}
+          <div>
+            {group.days.map((day) => (
+              <button
+                aria-label={day.city && cities ? `${day.label}, ${day.city}` : day.label}
+                aria-pressed={day.key === value}
+                data-today={day.today || undefined}
+                key={day.key}
+                onClick={() => onChange(day.key)}
+                type="button"
+              >
+                <small>{day.weekday}</small>
+                <b>{day.day}</b>
+              </button>
+            ))}
+          </div>
+        </div>
       ))}
     </div>
   );

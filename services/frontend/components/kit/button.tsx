@@ -7,9 +7,10 @@ import styles from "./button.module.css";
 
 /**
  * `primary` is the one thing to do here, `secondary` anything beside it,
- * `quiet` a way out or a small aside, `danger` something that removes.
+ * `quiet` a way out or a small aside, `danger` something that removes. `float`
+ * lies over the page: the way to the map and back.
  */
-export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger";
+export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger" | "float";
 
 type Look = {
   variant?: ButtonVariant;
@@ -89,9 +90,16 @@ export function ButtonRow({ children }: { children: ReactNode }) {
 }
 
 /** An icon that goes somewhere: the same 44px square as `IconButton`. */
-export function IconLink({ label, icon: Icon, href, tone = "soft" }: { label: string; icon: LucideIcon; href: string; tone?: "soft" | "ghost" }) {
+export function IconLink({ label, icon: Icon, href, tone = "soft", newTab = false }: {
+  label: string;
+  icon: LucideIcon;
+  href: string;
+  tone?: "soft" | "ghost";
+  /** For a ticket or a map, which are not pages of ours. */
+  newTab?: boolean;
+}) {
   return (
-    <Link aria-label={label} className={cx(styles.icon, styles[tone])} href={href} title={label}>
+    <Link aria-label={label} className={cx(styles.icon, styles[tone])} href={href} rel={newTab ? "noreferrer" : undefined} target={newTab ? "_blank" : undefined} title={label}>
       <Icon aria-hidden="true" size={20} />
     </Link>
   );

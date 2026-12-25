@@ -5,6 +5,7 @@ const APP_SHELL = [
   "/",
   "/today",
   "/trips",
+  "/find",
   "/manifest.webmanifest",
   "/pwa/trippy-mark.svg",
   "/pwa/trippy-maskable.svg",
@@ -14,7 +15,7 @@ const APP_SHELL = [
   "/pwa/maskable-512.png",
   "/pwa/apple-touch-icon.png",
 ];
-const SHELL_PAGES = new Set(["/", "/today", "/trips"]);
+const SHELL_PAGES = new Set(["/", "/today", "/trips", "/find"]);
 
 /**
  * Development serves a different file from the same URL on every rebuild, so

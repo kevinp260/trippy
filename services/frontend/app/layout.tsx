@@ -35,7 +35,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#ffffff",
+  // The deep band a trip and the globe open with runs under the status bar.
+  themeColor: "#0b4f71",
   // Required for env(safe-area-inset-*) to resolve to anything but zero. The
   // phone tab bar needs it to clear the home indicator, and it also switches on
   // the safe-area padding already written for the full-screen dialogs.

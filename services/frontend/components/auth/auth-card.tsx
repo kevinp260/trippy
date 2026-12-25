@@ -21,7 +21,7 @@ export type AuthMode = "login" | "register";
  */
 export function AuthCard({
   mode,
-  nextPath = "/globe",
+  nextPath = "/today",
   initialNotice = null,
   initialError = null,
 }: {
@@ -89,7 +89,7 @@ export function AuthCard({
       // Registered but not signed in: the address has to be confirmed, and the
       // place to do that from is the login page with the notice attached.
       const params = new URLSearchParams({ registered: "1" });
-      if (nextPath !== "/globe") params.set("next", nextPath);
+      if (nextPath !== "/today") params.set("next", nextPath);
       router.replace(`/login?${params.toString()}`);
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "Unable to create your account.");
@@ -107,7 +107,7 @@ export function AuthCard({
   const isLogin = mode === "login";
   // Switching between the two forms keeps where the reader was going. An invite
   // sends people here, and half of them have no account yet.
-  const nextQuery = nextPath === "/globe" ? "" : `?next=${encodeURIComponent(nextPath)}`;
+  const nextQuery = nextPath === "/today" ? "" : `?next=${encodeURIComponent(nextPath)}`;
 
   return (
     <EntryScreen

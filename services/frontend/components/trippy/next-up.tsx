@@ -1,10 +1,10 @@
 "use client";
 
-import { ArrowRight, Navigation, Ticket } from "lucide-react";
+import { ArrowRight, MapPin, Navigation, Ticket } from "lucide-react";
 
 import { DISPLAY_LOCALE } from "../../lib/formatters";
 import type { TimelineItem } from "../../types";
-import { MapAction, resolveMapSource } from "./common";
+import { resolveMapSource } from "./common";
 import { localDateKey, missingDetailKeys, timelineAnchor, timelineLocation } from "./data";
 import { buildExternalDirectionsUrl } from "./maps/map-data";
 import { calendarDay } from "./plan-data";
@@ -47,7 +47,7 @@ export function NextUpCard({
   item,
   now,
   onOpen,
-  eyebrow = "Next up",
+  eyebrow = "Next",
 }: {
   item: TimelineItem;
   now: number;
@@ -69,25 +69,32 @@ export function NextUpCard({
   const ticketHref = item.primary_ticket_url
     ?? (item.primary_ticket_attachment ? `/api/proxy/attachments/${item.primary_ticket_attachment.id}/download/?inline=true` : null);
 
+  const wayThere = directionsUrl ?? mapSource?.directions_url ?? mapSource?.maps_url ?? null;
+  const starts = anchorLabel(item);
+
   return (
     <Pass
       label={`${eyebrow}: ${item.display_title}`}
+      onOpen={onOpen}
       place={missing.includes("place") ? undefined : timelineLocation(item)}
       time={anchor ? clock(anchor, item.timezone) : null}
       title={item.display_title}
       when={(
         <>
-          {eyebrow}{countdown ? <time dateTime={anchor ?? undefined}>{countdown}</time> : null}
-          {anchor ? <small>{anchorLabel(item)} · {dayLabel(anchor, now, item.timezone)}</small> : null}
+          <span>{eyebrow}{countdown ? <>, <time dateTime={anchor ?? undefined}>{countdown}</time></> : null}</span>
+          {anchor ? <small>{[starts === "Starts" ? null : starts, dayLabel(anchor, now, item.timezone)].filter(Boolean).join(" · ")}</small> : null}
         </>
       )}
     >
-      {item.reference_code ? <CopyReference value={item.reference_code} /> : null}
       {missing.length ? <div className={styles.hints}>{missing.map((what) => <MissingHint key={what} what={what} />)}</div> : null}
-      {ticketHref ? <LinkButton href={ticketHref} icon={Ticket} rel="noreferrer" target="_blank">Ticket</LinkButton> : null}
-      <MapAction source={mapSource} />
-      {directionsUrl ? <LinkButton href={directionsUrl} icon={Navigation} rel="noreferrer" target="_blank" variant="secondary">Directions</LinkButton> : null}
-      <Button icon={ArrowRight} onClick={onOpen} variant="secondary">Details</Button>
+      {wayThere ? (
+        <LinkButton href={wayThere} icon={directionsUrl || mapSource?.directions_url ? Navigation : MapPin} rel="noreferrer" target="_blank">
+          {directionsUrl || mapSource?.directions_url ? "Directions" : "Map"}
+        </LinkButton>
+      ) : null}
+      {ticketHref ? <LinkButton href={ticketHref} icon={Ticket} rel="noreferrer" target="_blank" variant={wayThere ? "secondary" : "primary"}>Ticket</LinkButton> : null}
+      {item.reference_code && !ticketHref ? <CopyReference compact value={item.reference_code} /> : null}
+      {!wayThere && !ticketHref && !item.reference_code ? <Button icon={ArrowRight} onClick={onOpen} variant="secondary">Details</Button> : null}
     </Pass>
   );
 }

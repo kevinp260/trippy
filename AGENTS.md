@@ -30,8 +30,8 @@ Working: email/password and Google sign-in, email verification, trips and
 the trip library, timeline plans with travel legs and generated
 occurrences, gaps and missing-detail hints, gap actions that open the plan
 form filled in from the gap, saved places and destinations, Google trip maps,
-the MapLibre globe home (`/globe`), one plan screen for a trip, which Today
-opens too (a row with every day, the next thing with its booking reference,
+a home that opens on the trip that matters now (`/today`), one plan screen for
+a trip, with the map beside it on a wide screen (a row with every day, the next thing with its booking reference,
 what is still to sort, the days from today on and where you sleep), dates and
 times in the browser's locale and in the zone they happen in, a
 fixed vocabulary of visual cues (item type, time, gaps, booking state, missing
@@ -41,8 +41,7 @@ an add form that starts from the type and fills the date, currency and gap
 ends in (with the ticket file and link attached on save), items that
 open over the plan on the facts at a glance (times in their own zones, the
 reference with copy, Ticket / Directions / Remind me), search across trips and the
-bookings inside them (references, providers, places) from the top bar or the
-phone header, print, calendar export, sharing
+bookings inside them (references, providers, places) on `/find`, print, calendar export, sharing
 by invite link, item reminders as Web Push through kvn-notify 1.0, the trip
 in progress and the next one offline (timeline, items, Today and ticket files
 kept on the device, with a notice saying when the copy was saved, cleared on
@@ -60,14 +59,13 @@ Known gaps:
   neither. Manual order is a number field under the plan form's "More
   details".
 - No "duplicate trip". No parsing of booking emails or PDFs.
-- No in-app list of reminders, so the top bar has no notifications button
-  until there is one (UX 11).
+- No in-app list of reminders (UX 11).
 - A dark palette is defined for every token but the app does not switch to it
   (`docs/DESIGN.md` "Dark" lists what to look at first).
 - The UI is being reworked in batches after the December 2026 review. The parts
   and the plan screen are done (`docs/decisions/0028-one-component-library.md`,
-  `0029-one-plan-screen.md`), and items open over it (`0030`); the navigation
-  comes next.
+  `0029-one-plan-screen.md`), items open over it (`0030`) and the navigation is
+  Now, Trips, Add, Memories, Find (`0031`); shorter add forms come next.
 - Storage plans have prices in settings, but no billing exists.
 - No Redis is deployed, so the weather cache is per-process memory.
 - Frontend has no lint or test script; `npm run build` is the only check.
@@ -99,8 +97,8 @@ Known gaps:
 - Keep `/api/v1/` unless a breaking change is explicitly agreed.
 - The main app is the Next.js frontend. Django templates are used only for
   emails, and Django admin is for internal use only.
-- Do not add versioned route trees (`/v2`). `/globe` is the authenticated home;
-  `/dashboard` only redirects there.
+- Do not add versioned route trees (`/v2`). `/today` is the authenticated home;
+  `/globe` and `/dashboard` only redirect.
 - No secrets, domains, ports, API URLs or credentials in code; use env vars.
 - Prefer simple, readable code over abstractions.
 - UI follows `docs/DESIGN.md`. Build screens from `components/kit`; a part or a

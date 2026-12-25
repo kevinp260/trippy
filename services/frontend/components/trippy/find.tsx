@@ -1,15 +1,18 @@
 "use client";
 
-import { ArrowLeft, Luggage } from "lucide-react";
+import { Luggage } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { DISPLAY_LOCALE } from "../../lib/formatters";
 import { sheetHref } from "../../lib/sheet-url";
 import type { TripSearchResponse, TripSearchResult } from "../../types";
+import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
-import styles from "./search.module.css";
-import { IconButton, SearchInput, Thumb, TypeTile } from "../kit";
+import { PageHeading } from "../layout/page-heading";
+import { Shell } from "../layout/shell";
+import styles from "./find.module.css";
+import { SearchInput, Thumb, TypeTile } from "../kit";
 
 const MATCH_LABELS: Record<TripSearchResult["matched_field"], string | null> = {
   reference: "Reference",
@@ -35,29 +38,26 @@ function tripDates(start: string | null, end: string | null) {
 type Option = { key: string; href: string; kind: "trip" | "booking"; group: number };
 
 /**
- * Searches every trip the reader can open, down to the bookings inside them:
- * titles, booking references, providers and places (`GET /trips/search/`).
- * Results come grouped by trip, and a booking opens its own page directly.
- *
- * `bar` is the top bar's box; `sheet` is the same search over the page on a
- * phone, where the top bar is hidden.
+ * Finds a booking or a trip: titles, references, providers and places
+ * (`GET /trips/search/`). Results come grouped by trip, and a booking opens
+ * over its trip.
  */
-export function BookingSearch({ variant = "bar", onClose }: { variant?: "bar" | "sheet"; onClose?: () => void }) {
+export function Find() {
   const router = useRouter();
   const { authorizedRequest, isAuthenticated } = useAuth();
   const [query, setQuery] = useState("");
   const [data, setData] = useState<TripSearchResponse | null>(null);
   const [loading, setLoading] = useState(false);
-  const [open, setOpen] = useState(variant === "sheet");
   // -1 until the arrow keys move it: then the highlight sits on the best
   // match, which is what Enter opens.
   const [active, setActive] = useState(-1);
   const fieldRef = useRef<HTMLDivElement>(null);
   const listId = useId();
 
+  // Ready to type where there is a keyboard. On a phone it would cover the page.
   useEffect(() => {
-    if (variant === "sheet") fieldRef.current?.querySelector("input")?.focus();
-  }, [variant]);
+    if (window.matchMedia("(hover: hover)").matches) fieldRef.current?.querySelector("input")?.focus();
+  }, []);
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -108,28 +108,20 @@ export function BookingSearch({ variant = "bar", onClose }: { variant?: "bar" | 
 
   function go(option: Option | undefined) {
     if (!option) return;
-    setOpen(false);
-    setQuery("");
-    onClose?.();
     window.dispatchEvent(new Event("trippy:navigation-start"));
     router.push(option.href);
   }
 
-  const showResults = open && query.trim().length >= 2;
+  const showResults = query.trim().length >= 2;
   const activeIndex = options.length ? Math.min(active < 0 ? defaultIndex : active, options.length - 1) : -1;
   const optionId = (index: number) => `${listId}-option-${index}`;
   let counter = -1;
 
   return (
-    <div
-      className={variant === "sheet" ? styles.sheet : styles.bar}
-      onBlur={variant === "bar" ? () => window.setTimeout(() => setOpen(false), 120) : undefined}
-    >
-      <div className={styles.field} ref={fieldRef}>
-        {variant === "sheet" ? (
-          <IconButton icon={ArrowLeft} label="Close search" onClick={() => onClose?.()} tone="ghost" />
-        ) : null}
-        <div className={styles.input}>
+    <AuthGuard>
+      <Shell busy={loading}>
+        <PageHeading title="Find" />
+        <div className={styles.field} ref={fieldRef}>
           <SearchInput
             aria-label="Search trips and bookings"
             aria-activedescendant={showResults && activeIndex >= 0 ? optionId(activeIndex) : undefined}
@@ -139,15 +131,10 @@ export function BookingSearch({ variant = "bar", onClose }: { variant?: "bar" | 
             enterKeyHint="search"
             onChange={(event) => {
               setQuery(event.target.value);
-              setOpen(true);
               setActive(-1);
             }}
-            onFocus={() => setOpen(true)}
             onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                if (variant === "sheet") onClose?.();
-                setOpen(false);
-              }
+              if (event.key === "Escape") setQuery("");
               if (event.key === "ArrowDown" && options.length) {
                 event.preventDefault();
                 setActive((activeIndex + 1) % options.length);
@@ -161,13 +148,12 @@ export function BookingSearch({ variant = "bar", onClose }: { variant?: "bar" | 
                 go(options[activeIndex]);
               }
             }}
-            placeholder="Search trips, references, places"
+            placeholder="Trip, place or reference"
             role="combobox"
             type="search"
             value={query}
           />
         </div>
-      </div>
 
       {showResults ? (
         <div className={styles.results} id={listId} role="listbox" aria-label="Search results">
@@ -228,6 +214,7 @@ export function BookingSearch({ variant = "bar", onClose }: { variant?: "bar" | 
           {data?.truncated ? <p className={styles.state}>More matches than shown. Add a word to narrow it.</p> : null}
         </div>
       ) : null}
-    </div>
+      </Shell>
+    </AuthGuard>
   );
 }

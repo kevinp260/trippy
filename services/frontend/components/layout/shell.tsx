@@ -1,25 +1,23 @@
 "use client";
 
-import { ArrowLeft, Clock3, CloudOff, Globe2, ImageIcon, Luggage, RotateCw, Search, Settings, ShieldCheck, Upload } from "lucide-react";
+import { CloudOff, Globe2, ImageIcon, Plus, RotateCw, Route, Search, Settings, ShieldCheck, Upload } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { MouseEvent, ReactNode } from "react";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { DISPLAY_LOCALE } from "../../lib/formatters";
 import { getFromDevice, resetFromDevice, subscribeFromDevice } from "../../lib/offline";
 import type { LegalDocumentState } from "../../types";
-import { Avatar, Button, cx, IconButton, Menu, Notice } from "../kit";
-import { BookingSearch } from "../trippy/search";
+import { closeSheet, openSheet } from "../../lib/sheet-url";
+import { Avatar, Button, cx, Notice } from "../kit";
+import { AddSheet } from "../trippy/add-sheet";
 import { useUploadQueue } from "../upload/upload-queue-provider";
 import { useAuth } from "./auth-provider";
-import type { PageAction, PageChromePayload } from "./page-chrome";
-import { backTarget, NO_CHROME, PageChromeContext } from "./page-chrome";
+import { backTarget, BackContext } from "./page-chrome";
+import { SheetParams } from "./sheet-params";
 import styles from "./shell.module.css";
-
-/** Kept in step with `.bar`'s height in shell.module.css. */
-const BAR_HEIGHT = 60;
 
 function Mark({ size = 36 }: { size?: number }) {
   return <Image alt="" className={styles.mark} height={size} src="/pwa/trippy-mark-light.svg" width={size} />;
@@ -27,7 +25,6 @@ function Mark({ size = 36 }: { size?: number }) {
 
 /** Which tab owns the current path. */
 function isActive(label: string, href: string, pathname: string) {
-  if (label === "Globe") return pathname === "/globe" || pathname === "/dashboard";
   if (label === "Trips") return pathname === href || (pathname.startsWith(`${href}/`) && !pathname.endsWith("/memories"));
   if (label === "Memories") return pathname.endsWith("/memories");
   if (label === "Account") return pathname.startsWith("/profile");
@@ -36,52 +33,30 @@ function isActive(label: string, href: string, pathname: string) {
 
 /**
  * The one navigation: a bar along the bottom of a phone, a rail down the side
- * of anything wider. The same five places in the same order on every screen.
+ * of anything wider. Four places, and adding something in the middle of them,
+ * where the thumb is.
  */
 function Tabs({ currentTripId, name }: { currentTripId?: string; name: string }) {
   const pathname = usePathname();
-  const items = [
-    { label: "Globe", icon: Globe2, href: "/globe" },
-    { label: "Trips", icon: Luggage, href: "/trips" },
-    { label: "Today", icon: Clock3, href: "/today" },
-    { label: "Memories", icon: ImageIcon, href: currentTripId ? `/trips/${currentTripId}/memories` : "/memories" },
-    ...(process.env.NODE_ENV === "development" ? [{ label: "Kit", icon: Settings, href: "/design-system" }] : []),
-  ];
+  const place = ({ label, icon: Icon, href }: { label: string; icon: typeof Route; href: string }) => (
+    <Link aria-current={isActive(label, href, pathname) ? "page" : undefined} data-wide={label === "Kit" || undefined} href={href} key={label}>
+      <Icon aria-hidden="true" size={23} />
+      {label}
+    </Link>
+  );
   return (
     <nav aria-label="Trippy" className={styles.tabs}>
-      <Link aria-label="Trippy, home" className={styles.home} href="/globe"><Mark size={44} /></Link>
-      {items.map(({ label, icon: Icon, href }) => (
-        <Link aria-current={isActive(label, href, pathname) ? "page" : undefined} data-wide={label === "Kit" || undefined} href={href} key={label}>
-          <Icon aria-hidden="true" size={23} />
-          {label}
-        </Link>
-      ))}
+      <Link aria-label="Trippy, home" className={styles.home} href="/today"><Mark size={40} /></Link>
+      {place({ label: "Now", icon: Route, href: "/today" })}
+      {place({ label: "Trips", icon: Globe2, href: "/trips" })}
+      <button aria-label="Add" className={styles.add} onClick={() => openSheet({ open: "add" })} title="Add" type="button"><Plus aria-hidden="true" size={27} /></button>
+      {place({ label: "Memories", icon: ImageIcon, href: currentTripId ? `/trips/${currentTripId}/memories` : "/memories" })}
+      {place({ label: "Find", icon: Search, href: "/find" })}
+      {process.env.NODE_ENV === "development" ? place({ label: "Kit", icon: Settings, href: "/design-system" }) : null}
       <Link aria-current={isActive("Account", "/profile", pathname) ? "page" : undefined} aria-label={name ? `Account: ${name}` : "Account"} className={styles.account} href="/profile">
         <Avatar name={name || " "} size="small" />
-        Account
       </Link>
     </nav>
-  );
-}
-
-/** The page's actions in a phone's bar: two in sight, the rest behind the dots. */
-function BarActions({ actions }: { actions: PageAction[] }) {
-  if (!actions.length) return null;
-  const shown = [...actions].filter((action) => action.weight).slice(0, 2);
-  const rest = actions.filter((action) => !shown.includes(action));
-  return (
-    <>
-      {shown.map(({ id, label, icon: Icon, href, onClick, disabled, weight }) => (href ? (
-        <Link aria-label={label} className={cx(styles.barAction, weight === "primary" && styles.barPrimary)} href={href} key={id} title={label}>
-          <Icon aria-hidden="true" size={21} />
-        </Link>
-      ) : (
-        <button aria-label={label} className={cx(styles.barAction, weight === "primary" && styles.barPrimary)} disabled={disabled} key={id} onClick={onClick} title={label} type="button">
-          <Icon aria-hidden="true" size={21} />
-        </button>
-      )))}
-      <Menu actions={rest} tone="ghost" />
-    </>
   );
 }
 
@@ -258,7 +233,7 @@ function handleRouteIntent(event: MouseEvent<HTMLDivElement>) {
 }
 
 export function Shell({
-  children, currentTrip, navTripId, busy = false, fullBleed = false,
+  children, currentTrip, navTripId, busy = false, bleed = false,
 }: {
   children: ReactNode;
   currentTrip?: { id: string; title: string } | null;
@@ -273,13 +248,9 @@ export function Shell({
    * opens directly instead of going through /memories to find the same trip.
    */
   navTripId?: string;
-  /** The page draws to the edges itself: the globe. */
-  fullBleed?: boolean;
+  /** The page draws to the edges itself: a trip's band, the globe. */
+  bleed?: boolean;
 }) {
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [chrome, setChrome] = useState<PageChromePayload>(NO_CHROME);
-  const [titleTaken, setTitleTaken] = useState(false);
-  const contentRef = useRef<HTMLElement | null>(null);
   const pathname = usePathname();
   const { user, ready } = useAuth();
   const routePending = useRoutePending(pathname);
@@ -287,67 +258,35 @@ export function Shell({
   // tab stays nameless rather than painting a stand-in that then changes.
   const name = user?.first_name || user?.username || "";
   const back = backTarget(pathname, currentTrip);
-  const publish = useCallback((payload: PageChromePayload) => setChrome(payload), []);
-
-  // On a phone the page's title moves into the bar once it has scrolled away.
-  useEffect(() => {
-    setTitleTaken(false);
-    if (!window.matchMedia("(max-width: 640px)").matches) return undefined;
-    const heading = contentRef.current?.querySelector<HTMLElement>("[data-page-heading]");
-    if (!heading) return undefined;
-    // The bar is sticky, so the title is gone once it has passed behind it.
-    const measure = () => setTitleTaken(heading.getBoundingClientRect().bottom <= BAR_HEIGHT);
-    measure();
-    window.addEventListener("scroll", measure, { passive: true });
-    window.addEventListener("resize", measure, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", measure);
-      window.removeEventListener("resize", measure);
-    };
-  }, [pathname, chrome.title]);
-
-  const pageChrome = useMemo(() => ({ publish, back }), [publish, back]);
+  const tripId = currentTrip?.id ?? navTripId;
 
   return (
-    <PageChromeContext.Provider value={pageChrome}>
-      <div className={cx(styles.shell, fullBleed && styles.fullBleed)} onClickCapture={handleRouteIntent}>
+    <BackContext.Provider value={back}>
+      <div className={styles.shell} onClickCapture={handleRouteIntent}>
         {/* Three sources, one line: a click heading elsewhere, the session
             check on a cold load, and the page's own fetch. */}
         {routePending || !ready || busy ? (
           <div aria-live="polite" className={styles.progress} role="status"><span aria-hidden="true" /><span className={styles.srOnly}>Loading</span></div>
         ) : null}
 
-        <Tabs currentTripId={currentTrip?.id ?? navTripId} name={name} />
+        <Tabs currentTripId={tripId} name={name} />
 
-        <div className={styles.workspace}>
-          <div className={styles.bar}>
-            {back ? (
-              <Link aria-label={`Back to ${back.label}`} className={styles.barAction} href={back.href}><ArrowLeft aria-hidden="true" size={22} /></Link>
-            ) : <span className={styles.barMark}><Mark size={34} /></span>}
-            <span className={styles.barTitle}>
-              {titleTaken && chrome.title ? (
-                <><strong>{chrome.title}</strong>{chrome.subtitle ? <small>{chrome.subtitle}</small> : null}</>
-              ) : back ? <small>{back.label}</small> : <b>Trippy</b>}
-            </span>
-            <IconButton icon={Search} label="Search bookings" onClick={() => setSearchOpen(true)} tone="ghost" />
-            <BarActions actions={chrome.actions} />
-          </div>
-
-          {searchOpen ? <BookingSearch onClose={() => setSearchOpen(false)} variant="sheet" /> : null}
-
-          <header className={styles.top}><BookingSearch /></header>
-
-          <main className={styles.content} ref={contentRef}>
-            {/* First, because whatever follows is only as current as it says. */}
+        <main className={cx(styles.content, bleed && styles.bleed)}>
+          {/* First, because whatever follows is only as current as it says. */}
+          <div className={styles.notices}>
             <OfflineNotice />
             <UploadActivity />
             {/* Not while something blocking is outstanding: that screen settles
                 every document at once, so this would ask twice. */}
             <LegalNotice documents={user?.legal?.blocking ? [] : (user?.legal?.outstanding ?? []).filter((doc) => !doc.blocking)} />
-            {children}
-          </main>
-        </div>
+          </div>
+          {children}
+        </main>
+
+        <SheetParams>
+          {(params) => (params.get("open") === "add" ? <AddSheet date={params.get("date")} onClose={closeSheet} tripId={tripId} /> : null)}
+        </SheetParams>
       </div>
-    </PageChromeContext.Provider>
+    </BackContext.Provider>
   );
 }

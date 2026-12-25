@@ -1,0 +1,80 @@
+/* On the deep ground the tokens mean something else, so a button, a face or a
+   row of days inside it needs no version of its own. */
+.deep {
+  --trippy-bg: var(--trippy-deep);
+  --trippy-text: var(--trippy-deep-text);
+  --trippy-muted: var(--trippy-deep-muted);
+  --trippy-fill: rgba(255, 255, 255, 0.14);
+  --trippy-fill-strong: rgba(255, 255, 255, 0.22);
+  --trippy-primary: #ffffff;
+  --trippy-on-primary: #0b4f71;
+  --trippy-line: rgba(255, 255, 255, 0.3);
+  background: var(--trippy-deep);
+  color: var(--trippy-text);
+}
+
+.band {
+  position: relative;
+  padding: calc(14px + env(safe-area-inset-top)) 18px 12px;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.top > h1,
+.space {
+  flex: 1;
+}
+
+.band h1 {
+  min-width: 0;
+  margin: 0;
+  font: 700 24px/1.12 var(--font-fraunces), Georgia, serif;
+  text-wrap: balance;
+}
+
+.note {
+  margin: 4px 0 0;
+  color: var(--trippy-muted);
+  font-size: 15px;
+}
+
+.cover {
+  display: flex;
+  flex-direction: column;
+  min-height: 330px;
+  background-position: center;
+  background-size: cover;
+}
+
+.cover > h1 {
+  margin-top: auto;
+  font-size: 38px;
+}
+
+.days {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  padding: 0 12px 8px;
+}
+
+/* A stretch of band under whatever comes first. */
+.tail {
+  position: relative;
+}
+
+.tail::before {
+  content: "";
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 46px;
+  background: var(--trippy-deep);
+}
+
+.tail > * {
+  position: relative;
+}

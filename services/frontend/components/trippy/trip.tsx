@@ -1,30 +1,30 @@
 "use client";
 
-import { CalendarDays, ChevronDown, ChevronUp, Download, ImageIcon, ListChecks, Map as MapIcon, Pencil, Plus, Printer, Share2, Ticket, TriangleAlert } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { ArrowLeft, CalendarDays, ChevronDown, ChevronUp, Download, Ellipsis, ImageIcon, List, ListChecks, Map as MapIcon, MapPin, Navigation, Pencil, Plus, Printer, Ticket, TriangleAlert, Users } from "lucide-react";
+import { usePathname } from "next/navigation";
+import Link from "next/link";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import type { DestinationCandidate, TripDashboardResponse, TripMapDataResponse, TripOverviewResponse, TripWeatherResponse } from "../../types";
+import type { DestinationCandidate, TripCollaboratorsResponse, TripDashboardResponse, TripMapDataResponse, TripOverviewResponse, TripWeatherResponse, TimelineItem } from "../../types";
 import { DISPLAY_LOCALE } from "../../lib/formatters";
-import { closeSheet, openSheet, sheetHref } from "../../lib/sheet-url";
+import { backFromSheet, closeSheet, openSheet, sheetHref } from "../../lib/sheet-url";
 import { buildTimelineActionRows } from "../../lib/timeline-action-language";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
-import type { PageAction } from "../layout/page-chrome";
-import { PageHeading } from "../layout/page-heading";
 import { SheetParams } from "../layout/sheet-params";
 import { Shell } from "../layout/shell";
+import { Split, useWide } from "../layout/split";
 import {
-  Button, Columns, DayStrip, FormMessage, IconLink, Line, Lines, LinkButton, MissingHint, missingWords, Note, Notice, PlanAdd, PlanDay, PlanGap, PlanList,
-  PlanNight, PlanNow, PlanRow, Sheet, StatePanel, TypeTile,
+  Band, BandDays, BandTail, Button, DayStrip, IconButton, IconLink, Line, Lines, LinkButton, MissingHint, missingWords, Note, Notice, People, PlanAdd, PlanDay, PlanGap, PlanList,
+  PlanNight, PlanNow, PlanRow, Sheet, StatePanel, TypeTile, useToast,
 } from "../kit";
-import { formatRequestError, MapAction, RequestSurface } from "./common";
+import { formatRequestError, RequestSurface } from "./common";
 import { daysUntil, timelineLocation, timelineTime, timeStateFor, todayDashboardPath, tripDateRange, tripMapDataToPlaces, tripStatus } from "./data";
 import { ItemSheet } from "./item-sheet";
-import { GoogleTripMap } from "./maps/google-trip-map";
+import { GoogleTripMap, type MapPin as Pin } from "./maps/google-trip-map";
 import { clock, NextUpCard } from "./next-up";
 import {
-  buildTimelineSegments, calendarDay, entriesBegun, gapActionHref, gapDurationLabel, gapEndsAt, gapWorthShowing, missingDetailsForEntry, nextOnPlan, planDays, planNights,
+  buildTimelineSegments, calendarDay, dayCities, entriesBegun, gapActionHref, gapDurationLabel, gapEndsAt, gapWorthShowing, missingDetailsForEntry, nextOnPlan, planDays, planNights,
   planStretches, stretchLabel, timelineItemTitle, timelineSubtitle, timesText, travelDuration, zonedTimeFormatter, type PlanDayGroup, type TimelineDisplayEntry,
 } from "./plan-data";
 import styles from "./plan-screens.module.css";
@@ -52,19 +52,6 @@ function countdown(startDate: string, today: string) {
 
 /** The part of a trip's plan that holds a day: `day-2026-12-25`. */
 const dayId = (key: string) => `day-${key}`;
-
-/** True where the page has a second column to put the map in. */
-function useWide() {
-  return useSyncExternalStore(
-    (listener) => {
-      const query = window.matchMedia("(min-width: 1081px)");
-      query.addEventListener("change", listener);
-      return () => query.removeEventListener("change", listener);
-    },
-    () => window.matchMedia("(min-width: 1081px)").matches,
-    () => true,
-  );
-}
 
 /**
  * Which day of the plan is on screen, and going to another.
@@ -119,6 +106,16 @@ function useDayOnScreen(firstDay: string, stripRef: React.RefObject<HTMLDivEleme
   return { dayOnScreen: chosen ?? firstDay, goTo };
 }
 
+/** The map over the plan. The plan stays where it was, out of reach until it closes. */
+function MapLayer({ children }: { children: ReactNode }) {
+  useEffect(() => {
+    const plan = document.getElementById("trip-plan");
+    if (plan) plan.inert = true;
+    return () => { if (plan) plan.inert = false; };
+  }, []);
+  return <div className={styles.mapLayer}>{children}</div>;
+}
+
 /**
  * A trip: what is next, then its days.
  *
@@ -127,19 +124,21 @@ function useDayOnScreen(firstDay: string, stripRef: React.RefObject<HTMLDivEleme
  * the trip is on it opens at today and the days behind are folded away.
  */
 export function TripPage({ tripId }: { tripId: string }) {
-  const router = useRouter();
+  const pathname = usePathname();
+  const toast = useToast();
   const { authorizedRequest, isAuthenticated, ready } = useAuth();
   const [overview, setOverview] = useState<TripOverviewResponse | null>(null);
   const [mapData, setMapData] = useState<TripMapDataResponse | null>(null);
   const [destinationCandidates, setDestinationCandidates] = useState<DestinationCandidate[]>([]);
   const [weather, setWeather] = useState<TripWeatherResponse | null>(null);
   const [city, setCity] = useState<string | null>(null);
+  // Everyone but the owner. Only the owner may ask who they are.
+  const [people, setPeople] = useState<string[]>([]);
   const [showEarlierDays, setShowEarlierDays] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [calendarLoading, setCalendarLoading] = useState(false);
-  const [calendarError, setCalendarError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const stripRef = useRef<HTMLDivElement>(null);
   const wide = useWide();
@@ -193,6 +192,19 @@ export function TripPage({ tripId }: { tripId: string }) {
     return () => { cancelled = true; };
   }, [authorizedRequest, todayPath, tripId]);
 
+  const askPeople = Boolean(trip?.is_owner && trip.collaborator_count);
+  useEffect(() => {
+    if (!askPeople) {
+      setPeople([]);
+      return undefined;
+    }
+    let cancelled = false;
+    void authorizedRequest<TripCollaboratorsResponse>(`/trips/${tripId}/members/`)
+      .then((response) => { if (!cancelled) setPeople(response.memberships.map((entry) => entry.user.username)); })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [askPeople, authorizedRequest, tripId]);
+
   const mapPlaces = useMemo(() => mapData ? tripMapDataToPlaces(mapData) : [], [mapData]);
   // Timeline items carry endpoint places as bare ids. Resolving them here is
   // what turns "Köln to Köln" into the two places actually involved; until the
@@ -202,6 +214,10 @@ export function TripPage({ tripId }: { tripId: string }) {
       tripPlace.place.id,
       tripPlace.label || tripPlace.place.name,
     ])) as Record<string, string>,
+    [mapData],
+  );
+  const localityOf = useCallback(
+    (placeId: string | null) => mapData?.places.find((entry) => entry.place.id === placeId)?.place.effective_locality_name ?? null,
     [mapData],
   );
   const placeName = useCallback(
@@ -218,6 +234,7 @@ export function TripPage({ tripId }: { tripId: string }) {
     [items, trip?.end_date, trip?.start_date],
   );
   const nights = useMemo(() => planNights(items), [items]);
+  const cities = useMemo(() => dayCities(days, nights, localityOf), [days, localityOf, nights]);
   const nextItem = nextOnPlan(items, overview?.summary.next_upcoming_item?.id ?? null, now);
   const nextId = nextItem?.id ?? null;
 
@@ -263,7 +280,6 @@ export function TripPage({ tripId }: { tripId: string }) {
 
   async function downloadCalendar() {
     setCalendarLoading(true);
-    setCalendarError(null);
     try {
       const response = await fetch(`/api/proxy/trips/${tripId}/calendar/`);
       if (!response.ok) throw new Error("Unable to export this trip calendar.");
@@ -274,49 +290,43 @@ export function TripPage({ tripId }: { tripId: string }) {
       link.click();
       window.URL.revokeObjectURL(url);
     } catch (downloadError) {
-      setCalendarError(formatRequestError(downloadError, "Unable to export this trip calendar."));
+      toast(formatRequestError(downloadError, "Unable to export this trip calendar."));
     } finally {
       setCalendarLoading(false);
     }
   }
 
   /**
-   * The trip's actions, declared once: buttons beside the title, icons in the
-   * phone's bar, and whatever is not marked behind the dots on both.
+   * What the map shows: the chosen day in order, or everything the trip has
+   * when that day has nothing with a place.
    */
-  const tripActions: PageAction[] = trip ? [
-    ...(canEdit ? [{
-      id: "add-item",
-      label: "Add",
-      icon: Plus,
-      href: `/trips/${trip.id}/timeline/new`,
-      weight: "primary" as const,
-    }] : []),
-    // Beside the plan where there is room for it.
-    ...(wide ? [] : [{ id: "map", label: "Map", icon: MapIcon, onClick: () => openSheet({ open: "map" }), weight: "shown" as const }]),
-    ...(trip.is_owner ? [{
-      id: "share",
-      label: "Share",
-      icon: Share2,
-      href: `/trips/${trip.id}/sharing`,
-      weight: wide ? "shown" as const : undefined,
-    }] : []),
-    { id: "memories", label: "Memories", icon: ImageIcon, href: `/trips/${trip.id}/memories` },
-    {
-      id: "calendar",
-      label: calendarLoading ? "Exporting" : "Calendar",
-      icon: Download,
-      onClick: () => void downloadCalendar(),
-      disabled: calendarLoading,
-    },
-    { id: "print", label: "Print", icon: Printer, href: `/trips/${trip.id}/print` },
-    ...(canEdit ? [{
-      id: "edit-trip",
-      label: "Edit trip",
-      icon: Pencil,
-      href: `/trips/${trip.id}/edit`,
-    }] : []),
-  ] : [];
+  const { pins, pinsAreDay } = useMemo(() => {
+    const at = (item: TimelineItem): Pin | null => {
+      const saved = mapData?.places.find((entry) => entry.place.id === item.place)?.place;
+      const longitude = Number(item.longitude ?? saved?.effective_longitude ?? Number.NaN);
+      const latitude = Number(item.latitude ?? saved?.effective_latitude ?? Number.NaN);
+      if (!Number.isFinite(longitude) || !Number.isFinite(latitude)) return null;
+      return { id: item.id, name: timelineItemTitle(item), coordinates: [longitude, latitude], next: item.id === nextId };
+    };
+    const seen = new Set<string>();
+    const dayPins = (days.find((day) => day.key === markedDay)?.entries ?? [])
+      .flatMap((entry) => [entry.primary, entry.secondary])
+      .flatMap((item) => {
+        const pin = item ? at(item) : null;
+        const spot = pin?.coordinates.join() ?? "";
+        if (!pin || seen.has(spot)) return [];
+        seen.add(spot);
+        return [pin];
+      });
+    if (dayPins.length) return { pins: dayPins, pinsAreDay: true };
+    const cityPins = (mapData?.destinations ?? []).flatMap<Pin>((entry) => (
+      entry.effective_longitude === null || entry.effective_latitude === null
+        ? []
+        : [{ id: entry.id, name: entry.label, coordinates: [Number(entry.effective_longitude), Number(entry.effective_latitude)] }]
+    ));
+    const placePins = mapPlaces.flatMap<Pin>((place) => (place.coordinates ? [{ id: place.id, name: place.name, coordinates: place.coordinates }] : []));
+    return { pins: cityPins.length ? cityPins : placePins, pinsAreDay: false };
+  }, [days, mapData, mapPlaces, markedDay, nextId]);
 
   const itemHref = (id: string) => sheetHref(`/trips/${tripId}`, { item: id });
   const openItem = (id: string) => openSheet({ item: id });
@@ -345,6 +355,8 @@ export function TripPage({ tripId }: { tripId: string }) {
     const ticketHref = item.primary_ticket_url
       ?? (item.primary_ticket_attachment ? `/api/proxy/attachments/${item.primary_ticket_attachment.id}/download/` : null);
 
+    const wayThere = item.directions_url || item.maps_url;
+
     const shownGap = gapWorthShowing(entry);
     const gapEnd = shownGap ? gapEndsAt(entry) : null;
     // Nothing can be done with time that has gone, and once inside a free
@@ -365,11 +377,11 @@ export function TripPage({ tripId }: { tripId: string }) {
           // Said only when the time is not simply when it starts.
           timeNote={first && first.tone === "warning" ? first.label : undefined}
           title={timelineItemTitle(entry.kind === "travel_leg" ? entry.primary : item)}
-          trailing={state !== "past" && (ticketHref || item.maps_url || item.directions_url) ? (
-            <>
-              {ticketHref ? <LinkButton compact href={ticketHref} icon={Ticket} rel="noreferrer" target="_blank" title="Ticket" variant="secondary">Ticket</LinkButton> : null}
-              <MapAction compact source={item} />
-            </>
+          // The ticket is what a queue asks for; the way there comes second.
+          trailing={state === "past" ? null : ticketHref ? (
+            <IconLink href={ticketHref} icon={Ticket} label={`Ticket, ${timelineItemTitle(item)}`} newTab />
+          ) : wayThere ? (
+            <IconLink href={wayThere} icon={item.directions_url ? Navigation : MapPin} label={`${item.directions_url ? "Directions" : "Map"}, ${timelineItemTitle(item)}`} newTab />
           ) : null}
         >
           {missing.length ? missing.map((what) => <MissingHint key={what} what={what} />) : null}
@@ -420,7 +432,7 @@ export function TripPage({ tripId }: { tripId: string }) {
         ) : null}
         id={dayId(day.key)}
         key={day.key}
-        note={isToday ? "Today" : undefined}
+        note={[isToday ? "Today" : null, manyCities ? cities.get(day.key) : null].filter(Boolean).join(", ") || undefined}
         title={day.label}
       >
         {day.entries.length ? (
@@ -436,7 +448,10 @@ export function TripPage({ tripId }: { tripId: string }) {
     );
   }
 
-  const heading = (() => {
+  const manyCities = new Set(cities.values()).size > 1;
+
+  /** Where the trip stands, under its name. */
+  const note = (() => {
     if (!trip) return null;
     const places = mapData?.destinations.map((item) => item.label).join(", ") || trip.main_location;
     if (isCurrent) {
@@ -445,22 +460,34 @@ export function TripPage({ tripId }: { tripId: string }) {
       const degrees = weather?.status === "ready" && weather.current
         ? [`${Math.round(weather.current.temperature)}${weather.current.units.temperature}`, weatherWords(weather.current.weather_code)].filter(Boolean).join(", ")
         : null;
-      return {
-        eyebrow: dayNumber && length && length > 1 ? `Day ${dayNumber} of ${length}` : "Today",
-        copy: [city || trip.main_location || places, degrees].filter(Boolean).join(" · "),
-      };
+      return [dayNumber && length && length > 1 ? `Day ${dayNumber} of ${length}` : null, city || trip.main_location || places, degrees].filter(Boolean).join(" · ");
     }
-    if (status === "Upcoming" && trip.start_date) {
-      return { eyebrow: countdown(trip.start_date, todayKey), copy: [tripDateRange(trip), places].filter(Boolean).join(" · ") };
-    }
-    return { eyebrow: tripDateRange(trip), copy: trip.description || places || undefined };
+    return [
+      status === "Upcoming" && trip.start_date ? countdown(trip.start_date, todayKey) : null,
+      trip.start_date || trip.end_date ? tripDateRange(trip) : null,
+      places,
+    ].filter(Boolean).join(" · ");
   })();
 
-  const map = mapPlaces.length ? (
-    <div className={styles.mapFrame}>
-      <GoogleTripMap compact onBack={() => router.push("/globe")} places={mapPlaces} tripId={tripId} />
-    </div>
-  ) : <Note>Places show on a map here once they have a location.</Note>;
+  const map = <GoogleTripMap line={pinsAreDay} onSelect={pinsAreDay ? openItem : undefined} pins={pins} />;
+  const names = trip ? [trip.owner_username, ...people] : [];
+  const strip = days.length > 1 && items.length ? (
+    <DayStrip
+      days={days.map((day) => {
+        const date = new Date(`${day.key}T12:00:00`);
+        return {
+          key: day.key,
+          weekday: new Intl.DateTimeFormat(DISPLAY_LOCALE, { weekday: "short" }).format(date),
+          day: date.getDate(),
+          label: day.label,
+          today: day.key === todayKey,
+          city: cities.get(day.key),
+        };
+      })}
+      onChange={openDay}
+      value={markedDay}
+    />
+  ) : null;
 
   const sortSummary = [
     toSort.tight.length ? plural(toSort.tight.length, "tight connection") : null,
@@ -469,114 +496,93 @@ export function TripPage({ tripId }: { tripId: string }) {
 
   return (
     <AuthGuard>
-      <Shell busy={loading} currentTrip={trip}>
-        {trip && heading ? (
-          <PageHeading copy={heading.copy} eyebrow={heading.eyebrow} pageActions={tripActions} subtitle={heading.eyebrow} title={trip.title} />
-        ) : null}
-        {calendarError ? <FormMessage>{calendarError}</FormMessage> : null}
+      <Shell bleed busy={loading} currentTrip={trip}>
+        <Split id="trip-plan" side={trip && !error ? map : undefined}>
+          {trip ? (
+            <Band
+              actions={(
+                <>
+                  {trip.is_owner ? <Link aria-label={`People on this trip: ${names.join(", ")}`} className={styles.people} href={`/trips/${trip.id}/sharing`}><People names={names} /></Link> : <People names={names} />}
+                  <IconButton icon={Ellipsis} label="Trip settings" onClick={() => openSheet({ open: "trip" })} tone="ghost" />
+                </>
+              )}
+              leading={pathname.startsWith("/trips/") ? <IconLink href="/trips" icon={ArrowLeft} label="Back to your trips" tone="ghost" /> : undefined}
+              note={note}
+              title={trip.title}
+            />
+          ) : null}
+          {strip ? <BandDays ref={stripRef}>{strip}</BandDays> : null}
 
-        {!loading && error ? (
-          <RequestSurface error={error} noun="trip" onRetry={() => setReloadKey((value) => value + 1)} state="error" />
-        ) : null}
+          {!loading && error ? (
+            <RequestSurface error={error} noun="trip" onRetry={() => setReloadKey((value) => value + 1)} state="error" />
+          ) : null}
 
-        {!error && trip && overview && mapData ? (
-          <Columns
-            aside={(
-              <>
-                {wide ? map : null}
-                <TripPlaces
-                  canEdit={canEdit}
-                  destinationCandidates={destinationCandidates}
-                  mapData={mapData}
-                  reload={loadTrip}
-                  setDestinationCandidates={setDestinationCandidates}
-                  setMapData={setMapData}
-                  tripId={tripId}
-                />
-                {isCurrent && weather?.status === "ready" ? (
-                  <Note>
-                    Weather from {weather.attribution.url
-                      ? <a href={weather.attribution.url} rel="noreferrer" target="_blank">{weather.attribution.name}</a>
-                      : weather.attribution.name}
-                    {weather.fetched_at ? `, ${clock(weather.fetched_at)}` : ""}
-                  </Note>
-                ) : null}
-              </>
-            )}
-          >
-            <div className={styles.column}>
-              {items.length && days.length > 1 ? (
-                <div className={styles.strip} ref={stripRef}>
-                  <DayStrip
-                    days={days.map((day) => {
-                      const date = new Date(`${day.key}T12:00:00`);
-                      return {
-                        key: day.key,
-                        weekday: new Intl.DateTimeFormat(DISPLAY_LOCALE, { weekday: "short" }).format(date),
-                        day: date.getDate(),
-                        label: day.label,
-                        today: day.key === todayKey,
-                      };
-                    })}
-                    onChange={openDay}
-                    value={markedDay}
-                  />
-                </div>
+          {!error && trip && overview && mapData ? (
+            <div className={styles.plan}>
+              {nextItem && status !== "Completed" ? (
+                <BandTail>
+                  <div className={styles.next}>
+                    <NextUpCard eyebrow={isCurrent ? "Next" : "First"} item={nextItem} now={now} onOpen={() => openItem(nextItem.id)} />
+                  </div>
+                </BandTail>
               ) : null}
 
-              <div className={styles.plan}>
-                {nextItem && status !== "Completed" ? (
-                  <NextUpCard eyebrow={isCurrent ? "Next up" : "First up"} item={nextItem} now={now} onOpen={() => openItem(nextItem.id)} />
-                ) : null}
+              {toSort.count && status !== "Completed" ? (
+                <Notice action={<Button compact onClick={() => openSheet({ open: "sort" })} variant="quiet">Show</Button>} icon={ListChecks}>{sortSummary}</Notice>
+              ) : null}
 
-                {toSort.count && status !== "Completed" ? (
-                  <Notice action={<Button compact onClick={() => openSheet({ open: "sort" })} variant="quiet">Show</Button>} icon={ListChecks}>{sortSummary}</Notice>
-                ) : null}
+              {items.length ? (
+                <div>
+                  {earlierDays.length ? (
+                    <Button
+                      aria-expanded={showEarlierDays}
+                      className={styles.earlier}
+                      icon={showEarlierDays ? ChevronUp : ChevronDown}
+                      onClick={() => setShowEarlierDays((value) => !value)}
+                      variant="quiet"
+                    >
+                      {showEarlierDays ? "Hide earlier days" : plural(earlierDays.length, "earlier day")}
+                    </Button>
+                  ) : null}
+                  {stretches.map((stretch) => stretch.kind === "day" ? renderDay(stretch.day) : (
+                    <PlanDay
+                      id={dayId(stretch.days[0].key)}
+                      key={stretch.days[0].key}
+                      note={plural(stretch.days.length, "day")}
+                      title={stretchLabel(stretch.days)}
+                    >
+                      {canEdit ? (
+                        <PlanAdd href={`/trips/${tripId}/timeline/new?date=${stretch.days[0].key}`} icon={Plus}>Nothing planned</PlanAdd>
+                      ) : <Note>Nothing planned.</Note>}
+                    </PlanDay>
+                  ))}
+                  {undated.length ? (
+                    <PlanDay note="Ideas and loose ends" title="No day yet">
+                      <PlanList>{undated.map((entry) => renderEntry(entry, false))}</PlanList>
+                    </PlanDay>
+                  ) : null}
+                </div>
+              ) : (
+                <StatePanel
+                  action={canEdit ? <LinkButton href={`/trips/${tripId}/timeline/new`} icon={Plus}>Add the first thing</LinkButton> : null}
+                  icon={CalendarDays}
+                  title="Nothing planned yet"
+                >
+                  Start with what is booked: the flight there, or the first night.
+                </StatePanel>
+              )}
 
-                {items.length ? (
-                  <div>
-                    {earlierDays.length ? (
-                      <Button
-                        aria-expanded={showEarlierDays}
-                        className={styles.earlier}
-                        icon={showEarlierDays ? ChevronUp : ChevronDown}
-                        onClick={() => setShowEarlierDays((value) => !value)}
-                        variant="quiet"
-                      >
-                        {showEarlierDays ? "Hide earlier days" : plural(earlierDays.length, "earlier day")}
-                      </Button>
-                    ) : null}
-                    {stretches.map((stretch) => stretch.kind === "day" ? renderDay(stretch.day) : (
-                      <PlanDay
-                        id={dayId(stretch.days[0].key)}
-                        key={stretch.days[0].key}
-                        note={plural(stretch.days.length, "day")}
-                        title={stretchLabel(stretch.days)}
-                      >
-                        {canEdit ? (
-                          <PlanAdd href={`/trips/${tripId}/timeline/new?date=${stretch.days[0].key}`} icon={Plus}>Nothing planned</PlanAdd>
-                        ) : <Note>Nothing planned.</Note>}
-                      </PlanDay>
-                    ))}
-                    {undated.length ? (
-                      <PlanDay note="Ideas and loose ends" title="No day yet">
-                        <PlanList>{undated.map((entry) => renderEntry(entry, false))}</PlanList>
-                      </PlanDay>
-                    ) : null}
-                  </div>
-                ) : (
-                  <StatePanel
-                    action={canEdit ? <LinkButton href={`/trips/${tripId}/timeline/new`} icon={Plus}>Add the first thing</LinkButton> : null}
-                    icon={CalendarDays}
-                    title="Nothing planned yet"
-                  >
-                    Start with what is booked: the flight there, or the first night.
-                  </StatePanel>
-                )}
-              </div>
+              {isCurrent && weather?.status === "ready" ? (
+                <Note>
+                  Weather from {weather.attribution.url
+                    ? <a href={weather.attribution.url} rel="noreferrer" target="_blank">{weather.attribution.name}</a>
+                    : weather.attribution.name}
+                  {weather.fetched_at ? `, ${clock(weather.fetched_at)}` : ""}
+                </Note>
+              ) : null}
             </div>
-          </Columns>
-        ) : null}
+          ) : null}
+        </Split>
 
         <SheetParams>
           {(params) => {
@@ -596,7 +602,45 @@ export function TripPage({ tripId }: { tripId: string }) {
                 />
               );
             }
-            if (open === "map") return <Sheet onClose={closeSheet} title="Map"><div className={styles.mapSheet}>{map}</div></Sheet>;
+            // Under the days and over the plan, until there is room for both.
+            if (open === "map" && !wide && trip) {
+              return (
+                <MapLayer>
+                  {strip ? <BandDays>{strip}</BandDays> : null}
+                  <div className={styles.map}>{map}</div>
+                  <Button className={styles.mapButton} icon={List} onClick={closeSheet} variant="float">Plan</Button>
+                </MapLayer>
+              );
+            }
+            if (open === "trip" && trip) {
+              return (
+                <Sheet onClose={closeSheet} title={trip.title}>
+                  <Lines>
+                    {canEdit ? <Line icon={Pencil} meta={tripDateRange(trip)} title="Name and dates" to={`/trips/${tripId}/edit`} /> : null}
+                    {trip.is_owner ? <Line icon={Users} meta={people.length ? plural(people.length + 1, "person", "people") : "Only you"} title="People" to={`/trips/${tripId}/sharing`} /> : null}
+                    <Line deeper icon={MapPin} meta={mapData?.places.length ? `${mapData.places.length} saved` : "None saved yet"} onOpen={() => openSheet({ open: "places" })} title="Places" />
+                    <Line icon={ImageIcon} meta={trip.media_count ? plural(trip.media_count, "photo") : "None yet"} title="Memories" to={`/trips/${tripId}/memories`} />
+                    <Line icon={Download} meta={calendarLoading ? "Getting it ready" : "A file your calendar can open"} onOpen={calendarLoading ? undefined : () => void downloadCalendar()} title="Add to calendar" />
+                    <Line icon={Printer} title="Print the plan" to={`/trips/${tripId}/print`} />
+                  </Lines>
+                </Sheet>
+              );
+            }
+            if (open === "places" && mapData) {
+              return (
+                <Sheet onBack={backFromSheet} onClose={closeSheet} title="Places">
+                  <TripPlaces
+                    canEdit={canEdit}
+                    destinationCandidates={destinationCandidates}
+                    mapData={mapData}
+                    reload={loadTrip}
+                    setDestinationCandidates={setDestinationCandidates}
+                    setMapData={setMapData}
+                    tripId={tripId}
+                  />
+                </Sheet>
+              );
+            }
             if (open === "sort" && overview) {
               return (
                 <Sheet onClose={closeSheet} title="Still to sort">
@@ -624,7 +668,9 @@ export function TripPage({ tripId }: { tripId: string }) {
                 </Sheet>
               );
             }
-            return null;
+            return !wide && pins.length && !itemId && !open ? (
+              <Button className={styles.mapButton} icon={MapIcon} onClick={() => openSheet({ open: "map" })} variant="float">Map</Button>
+            ) : null;
           }}
         </SheetParams>
       </Shell>

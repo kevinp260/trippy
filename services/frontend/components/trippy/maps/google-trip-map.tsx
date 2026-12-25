@@ -1,209 +1,155 @@
 "use client";
 
-import { ArrowLeft, Building2, CloudOff, ExternalLink, LocateFixed, MapPin, Navigation, TrainFront } from "lucide-react";
+import { CloudOff, LocateFixed } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { buildExternalMapUrl, getMapTrip, tripMapPlaces, type MapDestination } from "./map-data";
+import { Switch, cx } from "../../kit";
 import { loadGoogleMapLibraries } from "./google-loader";
+import type { MapCoordinate } from "./map-data";
 import styles from "./maps.module.css";
-import { Button, Line, Lines, Section, Switch } from "../../kit";
 
-type GoogleStatus = "loading" | "ready" | "fallback";
-
-/** Street level: the closest the opening view goes when places sit together. */
+/** Street level: the closest the view goes when places sit together. */
 const MAX_FIT_ZOOM = 15;
 /** A single place has nothing to be fitted against, so it gets a fixed zoom. */
-const SINGLE_PLACE_ZOOM = 13;
-const MAP_PADDING = { top: 56, right: 56, bottom: 56, left: 56 };
-/** The compact map is a side panel, so it cannot spare as much edge. */
-const COMPACT_PADDING = { top: 28, right: 28, bottom: 28, left: 28 };
+const SINGLE_PLACE_ZOOM = 14;
+const PADDING = { top: 64, right: 56, bottom: 72, left: 56 };
 
-function placeIcon(kind: MapDestination["kind"]) {
-  if (kind === "station") return TrainFront;
-  if (kind === "hotel") return Building2;
-  if (kind === "airport") return Navigation;
-  return MapPin;
-}
+export type MapPin = {
+  id: string;
+  name: string;
+  coordinates: MapCoordinate;
+  /** The next thing: the one orange pin. */
+  next?: boolean;
+};
 
-export function GoogleTripMap({
-  tripId,
-  places: providedPlaces,
-  forceFallback = false,
-  compact = false,
-  onBack,
-}: {
-  tripId: string;
-  places?: readonly MapDestination[];
-  forceFallback?: boolean;
-  compact?: boolean;
-  onBack: () => void;
+type Libraries = Awaited<ReturnType<typeof loadGoogleMapLibraries>>;
+
+/**
+ * The places of a day, or of a whole trip, on Google's streets. The map is made
+ * once and stays; choosing another day moves it and changes the pins.
+ */
+export function GoogleTripMap({ pins, line = false, onSelect }: {
+  pins: readonly MapPin[];
+  /** Joins the pins in order: a day has one, a trip's saved places do not. */
+  line?: boolean;
+  onSelect?: (id: string) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<google.maps.Map | null>(null);
-  const trafficRef = useRef<google.maps.TrafficLayer | null>(null);
-  const [trafficEnabled, setTrafficEnabled] = useState(false);
-  const [status, setStatus] = useState<GoogleStatus>("loading");
+  const librariesRef = useRef<Libraries | null>(null);
+  const [map, setMap] = useState<google.maps.Map | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [traffic, setTraffic] = useState(false);
+  const selectRef = useRef(onSelect);
+  selectRef.current = onSelect;
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const mapId = process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID;
-  const places = providedPlaces ?? tripMapPlaces[tripId] ?? getMapTrip(tripId).destinations;
-  const locatedPlaces = useMemo(
-    () => places.filter((place): place is MapDestination & { coordinates: [number, number] } => Boolean(place.coordinates)),
-    [places],
-  );
+  const anything = pins.length > 0;
+  // What is on the map, not which array it came in.
+  const shown = useMemo(() => JSON.stringify(pins), [pins]);
 
   useEffect(() => {
-    if (forceFallback || !apiKey || !mapId || !locatedPlaces.length || !containerRef.current) {
-      setStatus("fallback");
-      return;
+    if (!apiKey || !mapId) {
+      setFailed(true);
+      return undefined;
     }
-
+    // Nothing to show yet, so there is no map on the page either.
+    if (!anything) return undefined;
     let cancelled = false;
-    const markers: google.maps.marker.AdvancedMarkerElement[] = [];
-
-    void loadGoogleMapLibraries(apiKey).then(async ([{ Map, TrafficLayer }, { AdvancedMarkerElement }, { LatLngBounds, event }]) => {
+    void loadGoogleMapLibraries(apiKey).then((libraries) => {
       if (cancelled || !containerRef.current) return;
-
-      // Frame the places rather than averaging them. A trip with a flight holds
-      // both airports, and the mean of Tirana and Barcelona is open sea; at the
-      // fixed city zoom this used, that put every marker off screen and the map
-      // looked broken.
-      const bounds = new LatLngBounds();
-      locatedPlaces.forEach((place) => {
-        bounds.extend({ lat: place.coordinates[1], lng: place.coordinates[0] });
-      });
-
-      const map = new Map(containerRef.current, {
-        center: bounds.getCenter(),
-        zoom: SINGLE_PLACE_ZOOM,
+      librariesRef.current = libraries;
+      const [{ Map }] = libraries;
+      setMap(new Map(containerRef.current, {
+        center: { lat: 42, lng: 12 },
+        zoom: 4,
         mapId,
         disableDefaultUI: true,
         clickableIcons: false,
         gestureHandling: "greedy",
-      });
-
-      // One place, or several on the same street, gives bounds with no real
-      // area, and fitting those zooms into the pavement. The centre is already
-      // right there, so only the zoom needs holding back.
-      if (locatedPlaces.length > 1) {
-        map.fitBounds(bounds, compact ? COMPACT_PADDING : MAP_PADDING);
-        event.addListenerOnce(map, "idle", () => {
-          const fitted = map.getZoom();
-          if (fitted !== undefined && fitted > MAX_FIT_ZOOM) {
-            map.setZoom(MAX_FIT_ZOOM);
-          }
-        });
-      }
-      const traffic = new TrafficLayer();
-      mapRef.current = map;
-      trafficRef.current = traffic;
-
-      locatedPlaces.forEach((place, index) => {
-        const markerContent = document.createElement("div");
-        markerContent.className = styles.googleMarker;
-        markerContent.textContent = String(index + 1);
-        markers.push(new AdvancedMarkerElement({
-          map,
-          position: { lat: place.coordinates[1], lng: place.coordinates[0] },
-          title: place.name,
-          content: markerContent,
-        }));
-      });
-      setStatus("ready");
-    }).catch(() => setStatus("fallback"));
-
+      }));
+    }).catch(() => { if (!cancelled) setFailed(true); });
     return () => {
       cancelled = true;
-      markers.forEach((marker) => { marker.map = null; });
-      trafficRef.current?.setMap(null);
-      trafficRef.current = null;
-      mapRef.current = null;
+      setMap(null);
     };
-  }, [apiKey, compact, forceFallback, locatedPlaces, mapId]);
+  }, [anything, apiKey, mapId]);
 
   useEffect(() => {
-    trafficRef.current?.setMap(trafficEnabled ? mapRef.current : null);
-  }, [trafficEnabled, status]);
+    const libraries = librariesRef.current;
+    const places = JSON.parse(shown) as MapPin[];
+    if (!map || !libraries || !places.length) return undefined;
+    const [{ Polyline }, { AdvancedMarkerElement }, { LatLngBounds, event }] = libraries;
 
-  const externalUrls = useMemo(() => new Map(places.map((place) => [
-    place.id,
-    buildExternalMapUrl(process.env.NEXT_PUBLIC_GOOGLE_MAPS_EXTERNAL_URL, place),
-  ])), [places]);
+    // Frame the places rather than averaging them: the mean of Tirana and
+    // Barcelona is open sea.
+    const bounds = new LatLngBounds();
+    const path = places.map(({ coordinates: [lng, lat] }) => ({ lat, lng }));
+    path.forEach((point) => bounds.extend(point));
+    if (places.length === 1) {
+      map.setCenter(path[0]);
+      map.setZoom(SINGLE_PLACE_ZOOM);
+    } else {
+      // Several on one street have no area to fit; hold the zoom back.
+      event.addListenerOnce(map, "idle", () => {
+        const fitted = map.getZoom();
+        if (fitted !== undefined && fitted > MAX_FIT_ZOOM) map.setZoom(MAX_FIT_ZOOM);
+      });
+      map.fitBounds(bounds, PADDING);
+    }
 
-  if (status === "fallback") {
-    return <GoogleMapFallback compact={compact} hasLocatedPlaces={locatedPlaces.length > 0} onBack={onBack} places={places} externalUrls={externalUrls} />;
-  }
+    const markers = places.map((place, index) => {
+      const content = document.createElement("div");
+      content.className = cx(styles.pin, place.next && styles.pinNext);
+      content.textContent = String(index + 1);
+      const marker = new AdvancedMarkerElement({ map, position: path[index], title: place.name, content, gmpClickable: Boolean(selectRef.current) });
+      if (selectRef.current) marker.addListener("click", () => selectRef.current?.(place.id));
+      return marker;
+    });
+    const route = line && places.length > 1
+      ? new Polyline({ map, path, strokeColor: "#0c6d97", strokeOpacity: 0.85, strokeWeight: 3, geodesic: true })
+      : null;
+    return () => {
+      markers.forEach((marker) => { marker.map = null; });
+      route?.setMap(null);
+    };
+  }, [line, map, shown]);
+
+  useEffect(() => {
+    const libraries = librariesRef.current;
+    if (!map || !libraries || !traffic) return undefined;
+    const layer = new libraries[0].TrafficLayer();
+    layer.setMap(map);
+    return () => layer.setMap(null);
+  }, [map, traffic]);
+
+  if (failed || !anything) return <MapFallback located={anything} pins={pins} />;
 
   return (
-    <div className={`${styles.providerFrame} ${compact ? styles.compactGoogleMap : ""}`} data-map-provider="google">
-      <div aria-label="Detailed trip map" className={styles.googleCanvas} ref={containerRef} role="application" />
-      {status === "loading" ? <div className={styles.mapLoading}><LocateFixed aria-hidden="true" size={22} /><strong>Loading the map</strong></div> : null}
-      <div className={styles.mapTopControls}>
-        <Button icon={ArrowLeft} onClick={onBack}>Back to the globe</Button>
-        <div className={styles.traffic}><span aria-hidden="true">Traffic</span><Switch checked={trafficEnabled} label="Traffic" onChange={setTrafficEnabled} /></div>
-      </div>
-      <div className={styles.livePlaceRail}>
-        {places.map((place, index) => {
-          const externalUrl = externalUrls.get(place.id);
-          return (
-            <div key={place.id}>
-              <span>{index + 1}</span>
-              <strong>{place.name}</strong>
-              {externalUrl ? <a aria-label={`Open ${place.name} in Google Maps`} href={externalUrl} rel="noreferrer" target="_blank"><ExternalLink aria-hidden="true" size={15} /></a> : null}
-            </div>
-          );
-        })}
-      </div>
+    <div className={styles.providerFrame} data-map-provider="google">
+      <div aria-label="Trip map" className={styles.canvas} ref={containerRef} role="application" />
+      {map ? (
+        <div className={styles.traffic}><span aria-hidden="true">Traffic</span><Switch checked={traffic} label="Traffic" onChange={setTraffic} /></div>
+      ) : <div className={styles.mapLoading}><LocateFixed aria-hidden="true" size={22} /><strong>Loading the map</strong></div>}
     </div>
   );
 }
 
-function GoogleMapFallback({
-  places,
-  externalUrls,
-  onBack,
-  hasLocatedPlaces,
-  compact,
-}: {
-  places: readonly MapDestination[];
-  externalUrls: ReadonlyMap<string, string | null>;
-  onBack: () => void;
-  hasLocatedPlaces: boolean;
-  compact: boolean;
-}) {
+/** Where the map would be: what it would show, and why it does not. */
+function MapFallback({ pins, located }: { pins: readonly MapPin[]; located: boolean }) {
   return (
-    <div className={`${styles.googleFallback} ${!hasLocatedPlaces ? styles.googleFallbackUnlocated : ""} ${compact ? styles.compactGoogleFallback : ""}`} data-map-provider="google-fallback" data-map-reason={hasLocatedPlaces ? "provider" : "unlocated"}>
-      <div className={`${styles.fallbackMapCanvas} ${!hasLocatedPlaces ? styles.fallbackMapCanvasUnlocated : ""}`} aria-label="Trip places fallback map" role="img">
-        {hasLocatedPlaces ? <>
-          <span className={`${styles.fallbackRoad} ${styles.fallbackRoadOne}`} />
-          <span className={`${styles.fallbackRoad} ${styles.fallbackRoadTwo}`} />
-          <span className={styles.fallbackRoute} />
-          {places.map((place, index) => place.coordinates ? (
-            <span className={styles.fallbackMapMarker} key={place.id} style={{ left: `${20 + (index * 19) % 68}%`, top: `${64 - (index * 13) % 43}%` }}>{index + 1}</span>
-          ) : null)}
-        </> : null}
+    <div className={styles.providerFrame} data-map-provider="fallback">
+      <div aria-label={located ? "The map could not load" : "Nothing on the map yet"} className={styles.fallbackMapCanvas} role="img">
+        {pins.slice(0, 12).map((pin, index) => (
+          <span className={cx(styles.pin, styles.fallbackPin, pin.next && styles.pinNext)} key={pin.id} style={{ left: `${20 + (index * 19) % 62}%`, top: `${64 - (index * 13) % 43}%` }}>{index + 1}</span>
+        ))}
         <div className={styles.fallbackNotice}>
-          {hasLocatedPlaces ? <CloudOff aria-hidden="true" size={18} /> : <LocateFixed aria-hidden="true" size={18} />}
+          {located ? <CloudOff aria-hidden="true" size={18} /> : <LocateFixed aria-hidden="true" size={18} />}
           <span>
-            <strong>{hasLocatedPlaces ? "The map could not load" : "Not on the map yet"}</strong>
-            <small>{hasLocatedPlaces ? "Your places are saved" : "Add a location to a place to see it here"}</small>
+            <strong>{located ? "The map could not load" : "Not on the map yet"}</strong>
+            <small>{located ? "Your places are saved" : "Add a location to see it here"}</small>
           </span>
         </div>
       </div>
-      {!compact ? <div className={styles.placeFallbackPanel}>
-        <Section actions={<Button icon={ArrowLeft} onClick={onBack} variant="quiet">Globe</Button>} title="Trip places">
-          <Lines>
-            {places.map((place) => (
-              <Line
-                href={externalUrls.get(place.id) ?? undefined}
-                icon={placeIcon(place.kind)}
-                key={place.id}
-                meta={place.address === place.name ? "On the plan" : place.address}
-                title={place.name}
-              />
-            ))}
-          </Lines>
-        </Section>
-      </div> : null}
     </div>
   );
 }

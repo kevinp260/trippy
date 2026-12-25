@@ -90,6 +90,33 @@ export function Line({
   );
 }
 
+/**
+ * Something with a picture, picked as a whole: a trip in a list. `note` is the
+ * one thing to know about it, at the end.
+ */
+export function PictureLine({ picture, title, meta, note, href, selected, onPoint, id }: {
+  picture: ReactNode;
+  title: ReactNode;
+  meta?: ReactNode;
+  note?: ReactNode;
+  href: string;
+  selected?: boolean;
+  /** Pointed at or focused, for a map beside the list. */
+  onPoint?: () => void;
+  id?: string;
+}) {
+  return (
+    <Link className={styles.picture} data-selected={selected || undefined} href={href} id={id} onFocus={onPoint} onPointerEnter={onPoint}>
+      {picture}
+      <span className={styles.lineCopy}>
+        <strong>{title}</strong>
+        {meta ? <small>{meta}</small> : null}
+      </span>
+      {note ? <em>{note}</em> : null}
+    </Link>
+  );
+}
+
 /** Small facts: a label and its value. */
 export function Facts({ children }: { children: ReactNode }) {
   return <dl className={styles.facts}>{children}</dl>;

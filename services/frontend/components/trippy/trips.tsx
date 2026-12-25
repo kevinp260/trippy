@@ -1,173 +1,163 @@
 "use client";
 
-import { Plus, X } from "lucide-react";
+import { Luggage, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type { GlobeResponse, GlobeTrip } from "../../types";
+import { LinkButton, PictureLine, Section, StatePanel, Thumb } from "../kit";
+import { AccountLink } from "../layout/account-link";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
-import styles from "./trips.module.css";
-import { chooseCurrentTrip, tripDateRange, tripLocationSummary, tripStatus } from "./data";
-import { formatRequestError, RequestSurface } from "./common";
-import { Badge, Button, Chips, Line, Lines, LinkButton, SearchInput, Thumb, type BadgeTone } from "../kit";
 import { Shell } from "../layout/shell";
-import { PageHeading } from "../layout/page-heading";
+import { Split, useWide } from "../layout/split";
+import { formatRequestError, RequestSurface } from "./common";
+import { chooseCurrentTrip, daysUntil, globeTripFallback, globeTripsToMapTrips, localDateKey, tripDateRange, tripLocationSummary, tripStatus } from "./data";
+import { MapLibreGlobe } from "./maps/maplibre-globe";
+import styles from "./trips.module.css";
 
-// "Draft" is what tripStatus() calls a trip with neither date, and it renders
-// as a badge. A mobile-layout commit dropped the chip and left the badge, so
-// those trips could be labelled but never isolated.
-const statusOptions = ["All", "Current", "Upcoming", "Draft", "Completed"] as const;
+const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
-function matchesTrip(trip: GlobeTrip, query: string) {
-  const searchText = [
-    trip.title,
-    trip.main_location,
-    ...trip.destinations.flatMap((destination) => [destination.label, destination.country_code]),
-  ]
-    .filter(Boolean)
-    .join(" ")
-    .toLowerCase();
-  return searchText.includes(query);
+/** Where a trip stands, in two or three words. */
+function standing(trip: GlobeTrip) {
+  const today = localDateKey();
+  const status = tripStatus(trip, today);
+  if (status === "Current" && trip.start_date) {
+    const day = daysUntil(today, trip.start_date) + 1;
+    return trip.end_date ? `Day ${day} of ${daysUntil(trip.end_date, trip.start_date) + 1}` : "Today";
+  }
+  if (status === "Upcoming" && trip.start_date) {
+    const days = daysUntil(trip.start_date, today);
+    return days === 1 ? "Tomorrow" : `${days} days`;
+  }
+  return trip.media_count ? plural(trip.media_count, "photo") : null;
 }
 
-function isOpenTrip(trip: GlobeTrip) {
-  return tripStatus(trip) !== "Completed";
+/** What is on or ahead, then loose ideas, then the years gone by. */
+function grouped(trips: GlobeTrip[]) {
+  const ahead: GlobeTrip[] = [];
+  const undated: GlobeTrip[] = [];
+  const years = new Map<string, GlobeTrip[]>();
+  for (const trip of trips) {
+    const status = tripStatus(trip);
+    if (status === "Draft") undated.push(trip);
+    else if (status !== "Completed") ahead.push(trip);
+    else {
+      const year = (trip.start_date ?? trip.end_date ?? "").slice(0, 4);
+      years.set(year, [...(years.get(year) ?? []), trip]);
+    }
+  }
+  const start = (trip: GlobeTrip) => trip.start_date ?? trip.end_date ?? "";
+  ahead.sort((a, b) => start(a).localeCompare(start(b)));
+  return [
+    { title: "Now and next", trips: ahead },
+    { title: "No dates yet", trips: undated },
+    ...[...years.entries()].sort(([a], [b]) => b.localeCompare(a)).map(([year, list]) => ({
+      title: year,
+      trips: list.sort((a, b) => start(b).localeCompare(start(a))),
+    })),
+  ].filter((group) => group.trips.length);
 }
 
-/** The trip you are on is the one marked in orange: it is where you are. */
-export function statusTone(trip: GlobeTrip): BadgeTone {
-  const status = tripStatus(trip);
-  if (status === "Current") return "now";
-  return status === "Upcoming" ? "info" : "neutral";
-}
-
+/** Every trip, under the globe that shows where they went. */
 export function Trips() {
   const { authorizedRequest, isAuthenticated, ready } = useAuth();
+  const wide = useWide();
   const [trips, setTrips] = useState<GlobeTrip[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<(typeof statusOptions)[number]>("All");
+  const [selectedId, setSelectedId] = useState("");
+  const [destinationId, setDestinationId] = useState<string | null>(null);
 
-  const loadTrips = useCallback(async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const response = await authorizedRequest<GlobeResponse>("/trips/globe/");
       setTrips(response.trips);
+      setSelectedId((current) => current || (chooseCurrentTrip(response.trips)?.id ?? ""));
     } catch (loadError) {
-      setError(formatRequestError(loadError, "Unable to load trips."));
+      setError(formatRequestError(loadError, "Unable to load your trips."));
     } finally {
       setLoading(false);
     }
   }, [authorizedRequest]);
 
   useEffect(() => {
-    if (ready && isAuthenticated) void loadTrips();
-  }, [isAuthenticated, loadTrips, ready]);
+    if (ready && isAuthenticated) void load();
+  }, [isAuthenticated, load, ready]);
 
-  const filtering = query.trim() !== "" || status !== "All";
+  const groups = useMemo(() => grouped(trips), [trips]);
+  const mapTrips = useMemo(() => {
+    const located = globeTripsToMapTrips(trips);
+    return located.length || !trips.length ? located : [globeTripFallback(trips[0])];
+  }, [trips]);
+  const countries = new Set(trips.flatMap((trip) => trip.destinations.map((destination) => destination.country_code).filter(Boolean))).size;
+  const photos = trips.reduce((count, trip) => count + (trip.media_count ?? 0), 0);
 
-  /** Which filter is hiding everything, so the panel can name it. */
-  const filterSummary = (() => {
-    const search = query.trim();
-    if (search && status !== "All") {
-      return `Nothing matches "${search}" in ${status.toLowerCase()} trips.`;
-    }
-    if (search) return `Nothing matches "${search}".`;
-    return `You have no ${status.toLowerCase()} trips.`;
-  })();
-
-  function clearFilters() {
-    setQuery("");
-    setStatus("All");
+  /** Turns the globe to a trip in the list. */
+  function point(trip: GlobeTrip) {
+    if (!wide || trip.id === selectedId) return;
+    setSelectedId(trip.id);
+    setDestinationId(mapTrips.find((entry) => entry.id === trip.id)?.destinations[0]?.id ?? null);
   }
 
-  const filteredTrips = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
-    return trips.filter((trip) => {
-      if (status !== "All" && tripStatus(trip) !== status) return false;
-      return !normalizedQuery || matchesTrip(trip, normalizedQuery);
-    });
-  }, [query, status, trips]);
+  const globe = (
+    <MapLibreGlobe
+      dashboardMode
+      onSelectDestination={(destination) => {
+        setSelectedId(destination.tripId);
+        setDestinationId(destination.id);
+        document.getElementById(`trip-${destination.tripId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }}
+      selectedDestinationId={destinationId}
+      selectedTripId={selectedId}
+      trips={mapTrips}
+    />
+  );
+  const summary = [plural(trips.length, "trip"), countries ? plural(countries, "country", "countries") : null, photos ? plural(photos, "photo") : null].filter(Boolean).join(", ");
 
   return (
     <AuthGuard>
-      {/* The library already holds the trips, so Memories can link straight to
-          one rather than sending the reader through /memories to fetch them again. */}
-      <Shell busy={loading} navTripId={chooseCurrentTrip(trips)?.id}>
-        <PageHeading
-          pageActions={[{ id: "new-trip", label: "New trip", icon: Plus, href: "/trips/new", weight: "primary" }]}
-          copy="Everywhere you're going, and everywhere you've been."
-          title="Trips"
-        />
-
-        {!loading && error ? <RequestSurface error={error} noun="trips" onRetry={loadTrips} state="error" /> : null}
-        {!loading && !error ? (
-          <>
-            <div className={styles.toolbar}>
-              {/* Filters this list only. Searching inside bookings is the job
-                  of the search at the top. */}
-              <SearchInput
-                aria-label="Filter trips"
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Filter by name or place"
-                trailing={<span aria-live="polite" className={styles.count}>{filteredTrips.length} of {trips.length}</span>}
-                value={query}
-              />
-              <Chips label="Trip status" onChange={setStatus} options={statusOptions.map((option) => ({ value: option, label: option }))} value={status} />
+      <Shell bleed busy={loading} navTripId={chooseCurrentTrip(trips)?.id}>
+        <Split side={loading || error ? undefined : globe}>
+          <header className={styles.world}>
+            {wide || loading || error ? null : <div className={styles.globe}>{globe}</div>}
+            <div>
+              <h1>Your trips</h1>
+              {trips.length ? <p>{summary}</p> : null}
             </div>
+            <AccountLink />
+          </header>
 
-              {filteredTrips.length ? (
-                <Lines>
-                  {filteredTrips.map((trip) => (
-                    <Line
+          <div className={styles.list}>
+            {!loading && error ? <RequestSurface error={error} noun="trips" onRetry={load} state="error" /> : null}
+            {!loading && !error && !trips.length ? (
+              <StatePanel action={<LinkButton href="/trips/new" icon={Plus}>New trip</LinkButton>} icon={Luggage} title="Where to first?">
+                Add where you are going and when. The globe fills in as you travel.
+              </StatePanel>
+            ) : null}
+            {groups.map((group) => (
+              <Section key={group.title} title={group.title}>
+                <div>
+                  {group.trips.map((trip) => (
+                    <PictureLine
+                      href={`/trips/${trip.id}`}
+                      id={`trip-${trip.id}`}
                       key={trip.id}
-                      leading={<Thumb image={trip.cover_image} />}
-                      meta={(
-                        <>
-                          <span className={styles.dates}>{tripDateRange(trip)}</span>
-                          {" · "}{tripLocationSummary(trip)}
-                        </>
-                      )}
+                      meta={[trip.start_date || trip.end_date ? tripDateRange(trip) : null, tripLocationSummary(trip)].filter(Boolean).join(", ")}
+                      note={standing(trip)}
+                      onPoint={() => point(trip)}
+                      picture={<Thumb icon={Luggage} image={trip.cover_image} />}
+                      selected={trip.id === selectedId}
                       title={trip.title}
-                      to={`/trips/${trip.id}`}
-                      trailing={isOpenTrip(trip) ? <Badge tone={statusTone(trip)}>{tripStatus(trip)}</Badge> : null}
                     />
                   ))}
-                </Lines>
-              ) : (
-                /* Two different empty pages that used to share one answer.
-                   A filter that matched nothing offered "Back to trips" from
-                   the trips page, which did nothing at all; having no trips
-                   offered "Back to trip setup", which is not somewhere anybody
-                   had been. What is useful in each case is the thing that
-                   changes the state you are looking at. */
-                filtering ? (
-                  <RequestSurface
-                    action={
-                      <Button icon={X} onClick={clearFilters} variant="secondary">
-                        {query.trim() && status === "All" ? "Clear search" : "Clear filters"}
-                      </Button>
-                    }
-                    copy={filterSummary}
-                    noun="matching trips"
-                    state="empty"
-                    title="No trips match"
-                  />
-                ) : (
-                  <RequestSurface
-                    action={
-                      <LinkButton href="/trips/new" icon={Plus}>Create a trip</LinkButton>
-                    }
-                    copy="Add where you are going and when, and the timeline follows."
-                    noun="trips"
-                    state="empty"
-                  />
-                )
-              )}
-          </>
-        ) : null}
+                </div>
+              </Section>
+            ))}
+            {trips.length ? <LinkButton href="/trips/new" icon={Plus} variant="secondary" wide>New trip</LinkButton> : null}
+          </div>
+        </Split>
       </Shell>
     </AuthGuard>
   );

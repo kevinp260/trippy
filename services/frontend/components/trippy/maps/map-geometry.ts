@@ -46,6 +46,7 @@ export function destinationFeatureCollection(
           tripId: destination.tripId,
           name: destination.name,
           active: destination.tripId === selectedTripId,
+          here: Boolean(trip.here),
         },
       }];
     })),

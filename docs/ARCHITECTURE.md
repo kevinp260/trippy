@@ -168,7 +168,7 @@ plain React state; there is no form library.
 |---|---|
 | `app/` | Routes (below), `api/auth/*` and `api/proxy/*` route handlers, `globals.css` |
 | `components/kit/` | The component library, imported from `index.ts`: the tokens (`tokens.css`, light and dark), buttons, badges, fields, dates, selects, sheets, menus, toasts, rows, tiles, cues and the plan's parts. `catalog.tsx` is the `/design-system` page. See `docs/DESIGN.md` "The library" |
-| `components/layout/` | The frame: `shell.tsx` (rail, phone bars, notices), `page-chrome.tsx` (a page's title and actions, declared once), `page-heading.tsx`, sign-in state |
+| `components/layout/` | The frame: `shell.tsx` (rail, phone tabs, notices, the Add sheet), `page-heading.tsx` (a page's title, way back and actions), `split.tsx` (a column with a map beside it), `sheet-params.tsx`, sign-in state |
 | `components/trippy/` | Page components (`trip.tsx`, `memories.tsx`, `today.tsx`, `trips.tsx`, `profile-*.tsx`, …), each with a small stylesheet that only places kit parts, and `next-up.tsx`, the card for the next thing |
 | `components/public/`, `components/auth/` | Signed-out pages: header and footer, `EntryScreen` (log-in, invites, passwords) and the landing |
 | `components/trippy/maps/` | MapLibre globe and Google trip map adapters, each loaded on demand |
@@ -181,23 +181,24 @@ plain React state; there is no form library.
 
 ### Routes
 
-- `/`: sign-in/register landing. Signed-in users go to `/globe`.
+- `/`: sign-in/register landing. Signed-in users go to `/today`.
 - `/login`, `/register`, `/auth/forgot-password`, `/auth/reset-password/[key]`,
   `/auth/verify-email/[key]`, `/verify-email-required`: account entry.
-- `/globe`: authenticated home. A globe of all trips, with trip, destination
-  and memory counts. On a phone during a trip, a slim bar over the globe says
-  where you are and what is next, and opens Today.
-- `/dashboard`: redirects to `/globe`.
-- `/today`: the trip under way, or the next to start, on the same screen as
-  `/trips/[tripId]`.
-- `/trips`: searchable trip library (current, upcoming, completed).
+- `/today`: Now, the home. The trip under way, or the next to start, on the
+  same screen as `/trips/[tripId]`.
+- `/trips`: the globe, then every trip: now and next, without dates, by year.
+- `/find`: search across trips and the bookings inside them
+  (`GET /trips/search/`). A booking opens over its trip.
+- `/globe` and `/dashboard` only redirect
+  (`docs/decisions/0031-now-trips-add-memories-find.md`).
 - `/trips/new`, `/trips/[tripId]/edit`: trip settings.
 - `/trips/[tripId]`: the plan (`docs/decisions/0029-one-plan-screen.md`). A row
   with every day of the trip, the next thing, what is still to sort, then the
   days with their gaps, the present and where you sleep. While the trip is on
-  it opens at today with earlier days folded. The map, destinations and saved
-  places sit beside it on a wide screen and after it on others, where the map
-  opens in a sheet. `trip.tsx` is the screen, `plan-data.ts` turns items into
+  it opens at today with earlier days folded. Above 1080 px the map stands
+  beside it and shows the day being read; below that `?open=map` lays it over
+  the plan. `?open=trip` holds everything else about the trip. `trip.tsx` is the
+  screen, `plan-data.ts` turns items into
   days, nights and gaps, `trip-places.tsx` holds destinations and places.
 - `/trips/[tripId]/timeline/new`: create a plan. It opens on type tiles
   unless `?template=` names the type. `?date=` (from a day heading's "+")
@@ -231,7 +232,7 @@ The trip in progress and the next one open without a connection
   `trippy-offline-trip-<id>` cache per trip (trip page data, Today's
   dashboard, every item, plan and reminder, ticket and booking files, the trip
   page) and `trippy-offline-account` (trip list, notification
-  settings, `/globe`, `/today`, `/trips`). Each copy carries
+  settings, `/today`, `/trips`, `/find`). Each copy carries
   `X-Trippy-Synced-At`. It runs after start-up, on reconnect and when the app
   comes to the front, at most every 30 minutes, and fetches the pages' static
   files so the worker caches them.
@@ -251,11 +252,10 @@ The trip in progress and the next one open without a connection
 
 ### Navigation and layout
 
-- Desktop and tablet use a sidebar, which becomes a drawer below 860px.
-- Phones (≤640px) use a floating bottom tab bar.
-- Search across trips and bookings is in the top bar; below 860px, where the
-  top bar is hidden, the header's search button opens it over the page
-  (`components/trippy/search.tsx`).
+- Phones (≤640px) have a tab bar along the bottom, everything wider a rail:
+  Now, Trips, Add, Memories, Find.
+- Above 1080 px a trip and the list of trips have a map or the globe beside
+  them (`Split`).
 - The details are in `docs/DESIGN.md`.
 
 ## Deployment

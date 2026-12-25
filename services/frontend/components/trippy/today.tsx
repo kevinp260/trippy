@@ -46,7 +46,7 @@ export function Today() {
         {!error && tripId === null ? (
           <RequestSurface
             action={<LinkButton href="/trips/new" icon={Plus}>Create a trip</LinkButton>}
-            copy="Add where you are going and when. During the trip, this page shows what is next."
+            copy="Add where you are going and when. During the trip, this shows what is next."
             noun="trips"
             state="empty"
           />

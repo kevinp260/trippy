@@ -3,6 +3,7 @@
  * for a button, a badge, a row, a field or a sheet. `/design-system` shows all
  * of it; docs/DESIGN.md says when to use what.
  */
+export { Band, BandDays, BandTail } from "./band";
 export { Badge, Count, type BadgeTone } from "./badge";
 export { Button, ButtonRow, FileButton, IconButton, IconLink, LinkButton, type ButtonVariant } from "./button";
 export { Answers, Chips, KindGrid, Segmented, Switch, type Choice } from "./choice";
@@ -12,7 +13,7 @@ export { cx } from "./cx";
 export { DateInput, DateTimeInput } from "./dates";
 export { CheckField, Composer, Field, FieldGrid, FormMessage, FormPart, FormStack, QuickFill, SearchInput, TextareaInput, TextInput, ValueSuggestions } from "./fields";
 export {
-  ActionGrid, ActionTile, CheckLine, Columns, Disclosure, Fact, Facts, Line, Lines, Meter, Narrow, Note, Notice, Section, StatePanel, Stat, Stats,
+  ActionGrid, ActionTile, CheckLine, Columns, Disclosure, Fact, Facts, Line, Lines, Meter, Narrow, Note, Notice, PictureLine, Section, StatePanel, Stat, Stats,
 } from "./lines";
 export { Menu, type MenuAction } from "./menu";
 export { Avatar, People } from "./people";

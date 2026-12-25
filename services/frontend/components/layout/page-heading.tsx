@@ -1,22 +1,21 @@
 "use client";
 
 import { ArrowLeft } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 
-import { Button, cx, LinkButton, Menu } from "../kit";
-import type { PageAction } from "./page-chrome";
-import { useBackTarget, usePageChrome } from "./page-chrome";
+import { Button, IconLink, LinkButton, Menu } from "../kit";
+import { AccountLink } from "./account-link";
+import { useBackTarget, type PageAction } from "./page-chrome";
 import styles from "./page-heading.module.css";
 
-/** A page's actions beside its title, on a screen with room for words. */
-export function PageActions({ actions, className }: { actions: PageAction[]; className?: string }) {
+/** A page's actions beside its title. */
+function PageActions({ actions }: { actions: PageAction[] }) {
   const router = useRouter();
-  const shown = actions.length <= 3 ? actions : actions.filter((action) => action.weight);
+  const shown = actions.length <= 2 ? actions : actions.filter((action) => action.weight);
   const rest = actions.filter((action) => !shown.includes(action));
   return (
-    <div className={cx(styles.actions, className)}>
+    <div className={styles.actions}>
       {shown.map(({ id, label, icon, href, onClick, disabled, weight }) => {
         const variant = weight === "primary" ? "primary" as const : "secondary" as const;
         return href
@@ -28,34 +27,28 @@ export function PageActions({ actions, className }: { actions: PageAction[]; cla
   );
 }
 
-export function PageHeading({
-  title, eyebrow, subtitle, copy, actions, pageActions, status,
-}: {
+/**
+ * A page's name, the way back before it and what can be done after it. A page
+ * the tabs lead to has no way back, and carries the account instead.
+ */
+export function PageHeading({ title, eyebrow, copy, pageActions }: {
   title: string;
   /** Only when it says something the title does not: the trip a page belongs to. */
   eyebrow?: string;
-  /** The second line of the phone's bar once the title has scrolled away. */
-  subtitle?: string;
   copy?: ReactNode;
-  /** Heading content that is not a list of actions. */
-  actions?: ReactNode;
-  /** Declared once: buttons here, icons in the phone's bar. */
   pageActions?: PageAction[];
-  /** A condition rather than an action: the weather. */
-  status?: ReactNode;
 }) {
-  usePageChrome({ title, subtitle, actions: pageActions });
   const back = useBackTarget();
   return (
     <header className={styles.heading}>
+      {back ? <IconLink href={back.href} icon={ArrowLeft} label={`Back to ${back.label}`} tone="ghost" /> : null}
       <div className={styles.copy}>
-        {back ? <Link className={styles.back} href={back.href}><ArrowLeft aria-hidden="true" size={18} />{back.label}</Link> : null}
         {eyebrow ? <p className={styles.eyebrow}>{eyebrow}</p> : null}
-        <h1 data-page-heading>{title}</h1>
-        {copy ? <p>{copy}</p> : null}
+        <h1>{title}</h1>
       </div>
-      {status || actions ? <div className={styles.side}>{status}{actions}</div> : null}
-      {pageActions?.length ? <PageActions actions={pageActions} className={styles.wideOnly} /> : null}
+      {pageActions?.length ? <PageActions actions={pageActions} /> : null}
+      {back ? null : <AccountLink />}
+      {copy ? <p className={styles.about}>{copy}</p> : null}
     </header>
   );
 }

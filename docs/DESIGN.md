@@ -26,7 +26,7 @@ The Trippy mark is a route shaped like a **T**, ending at an orange destination 
 
 ## Product Navigation
 
-The authenticated home is **Globe** at `/globe`. The route list lives in
+The authenticated home is **Now** at `/today`. The route list lives in
 `docs/ARCHITECTURE.md`.
 
 ## Visual Principles
@@ -67,6 +67,8 @@ ones. A state or a part that is missing goes into the kit first. See
 | `TypeTile`, `PlaceTile`, `Thumb`, `Avatar`, `People` | What or who a row is about |
 | `Section`, `Lines`, `Line` | A titled part of a page and its rows. `to` goes deeper, `href` leaves Trippy, `onOpen` acts here |
 | `Facts`, `CopyReference`, `Stats`, `Meter`, `Legs` | Values: labels, a booking reference, counts, storage, a journey's two ends |
+| `Band`, `BandDays`, `BandTail` | The deep head of a trip, the days that stay on screen, and the card that overlaps it. Inside it the tokens change meaning, so its parts read light on dark by themselves |
+| `PictureLine` | A trip in a list: picture, name, where, and the one thing to know |
 | `Pass` | The next thing, as a ticket. One per page |
 | `PlanDay`, `PlanList`, `PlanRow`, `PlanGap`, `PlanNow`, `PlanNight`, `PlanAdd`, `DayStrip` | A plan by day, joined by the route line |
 | `ActionGrid`, `ActionTile` | Two or three things to do with what is open |
@@ -77,9 +79,7 @@ ones. A state or a part that is missing goes into the kit first. See
 | `StatePanel`, `Notice`, `Note`, toast | Nothing here; something true right now; a quiet sentence; it worked |
 | `Disclosure` | Detail most people never open |
 
-`PageHeading` and `Shell` (`components/layout/`) are the frame. A page
-declares its actions once: buttons beside the title on a wide screen, icons in
-the phone's bar.
+`Shell`, `PageHeading` and `Split` (`components/layout/`) are the frame.
 
 ## Core Tokens
 
@@ -137,7 +137,8 @@ violet, meal red, event and activity pink, reminder and other slate.
 **Time.**
 
 - Past: muted text and a grey tile. Never faded with opacity.
-- Now and next: the tile turns orange with a ring, and a badge says which.
+- Now and next: the tile turns orange with a ring. The Now marker stands on the
+  line and the card on top names the next one, so the row needs no badge.
   At most two rows in a plan have it: what is on, and what follows.
 - An idea with no time yet: an outlined tile.
 - A countdown reads "in 25 min", "in 3h 20m", "tomorrow", "in 12 days". It goes
@@ -195,11 +196,15 @@ One curve, three lengths, no hard-coded ones. Everything that moves stops under
 
 ## Navigation
 
-- **Above 640px**: a narrow rail with an icon and a word for each place, the
-  account at its foot, and search at the top of the page.
-- **Phones (≤640px)**: a bar of five tabs along the bottom, over the home
-  indicator, and a bar on top with the way back, search and the page's actions
-  as icons. Below every sheet and the media viewer.
+- **Now, Trips, Add, Memories, Find.** Four places and one action, in that
+  order on every screen.
+- **Phones (≤640px)**: a bar along the bottom, over the home indicator, with
+  Add raised in the middle. There is no bar at the top: a page has its own
+  heading, and the account is a face in its corner.
+- **Above 640px**: a rail with an icon and a word for each place, Add first,
+  the account at its foot.
+- **Above 1080px**: a trip and the list of trips are a column of 480px with a
+  map or the globe filling the rest. A sheet lies over the map, not dimmed.
 - A page clears the tabs with `--trippy-tabbar-space`, which is `0` on wide
   screens, so a layout can add it without asking.
 - The place you are in is filled and carries `aria-current`.

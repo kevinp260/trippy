@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CircleAlert, MapPin, Navigation, Plus, RotateCcw } from "lucide-react";
+import { ArrowLeft, CircleAlert, Plus, RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";
 
 import type { TimelineItem, TimelinePlan } from "../../types";
@@ -8,10 +8,8 @@ import { buildExternalMapUrl } from "./maps/map-data";
 import { Button, LinkButton, StatePanel } from "../kit";
 
 /**
- * The one map action an item gets.
- *
- * A transfer runs *between* two places, so it opens directions with both ends
- * and a route drawn; everything else has a single location and opens a pin.
+ * An item's way onto a map. A transfer runs *between* two places, so it has
+ * directions with both ends; everything else has a single location.
  *
  * `maps_url` is whatever was saved or verified for the item and wins when it is
  * set. `directions_url` is derived server-side from the two endpoints, and is
@@ -52,33 +50,6 @@ export function resolveMapSource(...sources: Array<LocatedSource | null | undefi
   return null;
 }
 
-export function MapAction({
-  compact = false,
-  source,
-}: {
-  compact?: boolean;
-  source: MapLinkSource | null;
-}) {
-  if (!source) return null;
-  const href = source.maps_url || source.directions_url;
-  if (!href) return null;
-  const isRoute = Boolean(source.directions_url);
-  const label = isRoute ? "Directions" : "Map";
-  return (
-    <LinkButton
-      compact={compact}
-      href={href}
-      icon={isRoute ? Navigation : MapPin}
-      rel="noreferrer"
-      target="_blank"
-      title={label}
-      variant="secondary"
-    >
-      {label}
-    </LinkButton>
-  );
-}
-
 /**
  * A panel for the two states that have somewhere to go: nothing here yet, and
  * it did not load. Waiting is deliberately not one of them — it used to share
@@ -87,7 +58,7 @@ export function MapAction({
  */
 /** What to call a destination this panel offers, since it offers five. */
 function destinationLabel(href: string) {
-  if (href === "/globe") return "the globe";
+  if (href === "/today") return "now";
   if (href === "/trips") return "trips";
   if (href === "/trips/new") return "trip setup";
   if (href === "/profile") return "your account";
@@ -99,7 +70,7 @@ export function RequestSurface({
   noun,
   error,
   onRetry,
-  backHref = "/globe",
+  backHref = "/trips",
   title,
   copy,
   action,
