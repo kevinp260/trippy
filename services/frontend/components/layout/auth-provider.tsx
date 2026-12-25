@@ -272,7 +272,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const authorizedRequest = useCallback(async <T,>(path: string, options: RequestInit = {}) => {
     try {
-      return await appRequest<T>(`/api/proxy${path}`, options);
+      // Next answers an address that ends in a slash by sending the browser to
+      // the one without it, and an upload would go up twice. Reads keep the
+      // slash, because the copies on the device are kept under it.
+      const address = (options.method ?? "GET") === "GET" ? path : path.replace(/\/(?=\?|$)/, "");
+      return await appRequest<T>(`/api/proxy${address}`, options);
     } catch (error) {
       if (error instanceof ApiError && error.code === "email_verification_required") {
         applyVerificationRequiredState(error.email);

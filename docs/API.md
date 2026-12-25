@@ -333,7 +333,7 @@ optionally `source_filename`, `title`, `place` (a place saved to the trip) and
 compressed, since a compressed copy has lost its metadata. Before the file is
 stored, the server blanks any location in it (`apps/attachments/location.py`):
 EXIF and XMP GPS in JPEG, PNG and WebP, `©xyz`, `loci` and location metadata
-keys in MP4 and MOV. Nothing else in the file changes, its length included.
+keys in MP4 and MOV, also in the video inside a motion photo. Nothing else in the file changes, its length included.
 
 ## Reminders and push
 

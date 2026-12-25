@@ -34,6 +34,11 @@ already uploaded as they are.
   orientation and capture date. Done on the server rather than in the browser
   so that an older copy of the app, which the offline service worker can keep
   running, cannot store a location.
+- **A motion photo is kept as its still picture** (added 2026-12-25). An
+  Android phone saves one as a JPEG with a short video at its end, which can be
+  most of the file and can carry its own location. The browser leaves the video
+  out before sending, at every size (`lib/still-photo.ts`). The server blanks
+  the location in it if one arrives another way.
 - **Places are suggested from the timeline**, in the browser
   (`components/trippy/memory-days.ts`): the saved place of the timeline item
   running at the capture time (between its start and end; two hours after the

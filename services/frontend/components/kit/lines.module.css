@@ -166,9 +166,11 @@ label.lineMain {
   color: var(--trippy-muted);
 }
 
+/* Where it does not fit beside the words it goes under them, clear of the line below. */
 .lineTrailing {
   display: flex;
   flex: none;
+  padding-block: 6px;
   align-items: center;
   gap: 8px;
   margin-left: auto;

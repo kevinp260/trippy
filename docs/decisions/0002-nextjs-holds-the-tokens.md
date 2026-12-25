@@ -33,5 +33,5 @@ model. For the overall split: not recorded.
 
 A native client can use bearer tokens directly against Django. Every new
 frontend call goes through `lib/api/client.ts` and the proxy. A
-`Sec-Fetch-Site` check in `middleware.ts` refuses cross-site writes, because
+`Sec-Fetch-Site` check (`lib/server/same-site.ts`) refuses cross-site writes, because
 the browser attaches the cookies to them automatically.

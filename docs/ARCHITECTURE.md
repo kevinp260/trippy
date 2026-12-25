@@ -20,8 +20,11 @@ Browser ──> host nginx ──> Next.js (frontend) ──> Django API (backen
 - Django issues JWTs (15-minute access, 30-day rotating refresh). Next.js keeps
   them in HttpOnly cookies, so page JavaScript never sees a token. The proxy
   shares concurrent refreshes so parallel requests don't sign each other out.
-- `middleware.ts` refuses cross-site writes to `/api/*`, using
-  `Sec-Fetch-Site`.
+- Cross-site writes to `/api/*` are refused by `Sec-Fetch-Site`: in
+  `middleware.ts` for the auth routes and in the proxy itself for the rest
+  (`lib/server/same-site.ts`). Never put `/api/proxy` back under middleware:
+  Next then keeps only the first 10 MB of a request, and larger uploads arrive
+  cut off.
 - Bearer tokens still work directly against Django, for a future native
   client.
 - Production and staging serve frontend and backend on localhost-bound ports

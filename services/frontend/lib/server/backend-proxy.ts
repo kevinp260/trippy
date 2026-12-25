@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
+import { CROSS_SITE_REFUSAL, isCrossSiteWrite } from "./same-site";
 import {
   clearAuthCookies,
   readAuthCookies,
@@ -153,6 +154,9 @@ export async function handleAuthenticatedProxy(
   request: NextRequest,
   backendPath: string,
 ) {
+  // Here and not in middleware.ts, which would cut a large upload short.
+  if (isCrossSiteWrite(request)) return NextResponse.json(CROSS_SITE_REFUSAL, { status: 403 });
+
   const { access, refresh } = readAuthCookies(request);
   const bodyBuffer =
     request.method === "GET" || request.method === "HEAD"
