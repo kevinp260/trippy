@@ -327,7 +327,7 @@ label.lineMain {
   align-content: center;
   column-gap: 8px;
   width: auto;
-  min-height: 48px;
+  min-height: var(--trippy-control);
   margin: 0;
   padding: 4px 10px;
   text-align: center;

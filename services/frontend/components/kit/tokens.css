@@ -57,6 +57,9 @@
   --trippy-type-note: #66758e;
   --trippy-on-type: #ffffff;
 
+  /* Every button is this tall, with words or with an icon alone. */
+  --trippy-control: 48px;
+
   /* Shape */
   --trippy-radius-s: 12px;
   --trippy-radius: 16px;

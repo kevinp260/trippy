@@ -3,7 +3,7 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 48px;
+  min-height: var(--trippy-control);
   padding: 0 18px;
   border: 0;
   border-radius: 14px;
@@ -48,13 +48,9 @@
 
 .wide {
   width: 100%;
-  min-height: 52px;
-  border-radius: 16px;
-  font-size: 16px;
 }
 
 .compact {
-  min-height: 44px;
   padding: 0 14px;
   font-size: 14px;
 }
@@ -67,8 +63,8 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: var(--trippy-control);
+  height: var(--trippy-control);
   padding: 0;
   border: 0;
   border-radius: 14px;
@@ -124,7 +120,7 @@
 @media (max-width: 640px) {
   .compact:has(.label) {
     flex: none;
-    width: 44px;
+    width: var(--trippy-control);
     padding: 0;
   }
 

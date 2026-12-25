@@ -58,6 +58,13 @@
   }
 }
 
+/* Room for a title and its buttons on the narrowest phones. */
+@media (max-width: 380px) {
+  .copy:has(+ .own) h1 {
+    font-size: 23px;
+  }
+}
+
 @media print {
   .heading {
     display: block;

@@ -162,7 +162,11 @@
 }
 
 .list {
-  --line-x: 88.5px;
+  /* The time starts where the day's name does, and takes no more than it
+     needs: what is on the plan gets the rest. */
+  --time: 52px;
+  --gap: 8px;
+  --line-x: calc(var(--time) + var(--gap) + 17px);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -171,10 +175,23 @@
 .row {
   position: relative;
   display: grid;
-  grid-template-columns: 62px 34px minmax(0, 1fr) auto;
-  column-gap: 10px;
+  grid-template-columns: var(--time) 34px minmax(0, 1fr) auto;
+  column-gap: var(--gap);
   align-items: center;
   min-height: 64px;
+}
+
+/* Nothing here has a time yet, so no room is kept for one. */
+.list:not(:has(time:not(:empty))) {
+  --line-x: 17px;
+}
+
+.list:not(:has(time:not(:empty))) > .row {
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+}
+
+.list:not(:has(time:not(:empty))) > .row > time {
+  display: none;
 }
 
 /* The route line: one stroke through every row of the day. */
@@ -207,14 +224,13 @@
   font-size: 15px;
   font-weight: 600;
   line-height: 1.2;
-  text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
 .row > time small {
   display: block;
   color: var(--trippy-muted);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
 }
 
@@ -225,7 +241,7 @@
 
 .what {
   min-width: 0;
-  padding: 6px 0;
+  padding: 6px 0 6px 3px;
 }
 
 .open {
@@ -287,7 +303,7 @@
   align-items: center;
   gap: 6px;
   min-height: 32px;
-  padding: 3px 0 3px 116px;
+  padding: 3px 0 3px calc(var(--time) + 37px + 2 * var(--gap));
   color: var(--trippy-muted);
   font-size: 14px;
 }
@@ -316,8 +332,8 @@
 .nowRow {
   position: relative;
   display: grid;
-  grid-template-columns: 62px 34px 1fr;
-  column-gap: 10px;
+  grid-template-columns: var(--time) 34px 1fr;
+  column-gap: var(--gap);
   align-items: center;
   min-height: 34px;
   color: var(--trippy-way-text);
@@ -326,7 +342,6 @@
 
 .nowRow > time {
   font-weight: 600;
-  text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
@@ -344,7 +359,7 @@
   align-items: center;
   gap: 10px;
   min-height: 44px;
-  margin: 4px 0 0 80px;
+  margin: 4px 0 0 69px;
   color: var(--trippy-muted);
   font-size: 14px;
   font-weight: 500;
@@ -355,7 +370,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 50px;
+  min-height: var(--trippy-control);
   padding: 0 16px;
   border: 2px dashed var(--trippy-line);
   border-radius: 14px;
@@ -522,5 +537,5 @@
 /* Full-size to touch, without making every gap a full-size row. */
 .gap > a,
 .gap > button {
-  margin-block: -6px;
+  margin-block: -8px;
 }

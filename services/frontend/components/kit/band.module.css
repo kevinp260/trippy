@@ -93,7 +93,12 @@
   position: sticky;
   top: 0;
   z-index: 10;
-  padding: 0 12px 8px;
+  padding: 8px 12px;
+}
+
+/* On the plain band the days are part of it. Under a picture they start anew. */
+.band:not(.cover, .scene):has(+ .days) {
+  padding-bottom: 4px;
 }
 
 /* A stretch of band under whatever comes first. */
