@@ -25,7 +25,7 @@ export function Mosaic({ items, limit, onMore }: { items: readonly MosaicItem[];
   // One is wide, two or four are pairs. Otherwise a pair opens rows of three.
   const pairs = shown.length === 1 ? 0 : shown.length === 2 || shown.length === 4 ? shown.length : (shown.length - 2) % 3 === 0 ? 2 : (shown.length - 4) % 3 === 0 ? 4 : 0;
   return (
-    <div className={cx(styles.mosaic, shown.length === 1 && styles.single)}>
+    <div className={cx(styles.mosaic, shown.length === 1 && styles.single, !limit && styles.all)}>
       {shown.map((item, index) => {
         const last = hidden > 0 && index === shown.length - 1;
         const inside = (

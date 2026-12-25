@@ -162,7 +162,9 @@ function OfflineNotice() {
 /** A count of uploads still running, wherever you have wandered off to. */
 function UploadActivity() {
   const { activeCount } = useUploadQueue();
-  if (activeCount === 0) return null;
+  const pathname = usePathname();
+  // Memories shows them itself, by name.
+  if (activeCount === 0 || pathname.endsWith("/memories")) return null;
   return (
     <Notice icon={Upload} role="status">
       {activeCount === 1 ? "Uploading 1 memory." : `Uploading ${activeCount} memories.`} They will appear on the trip&apos;s memories page.

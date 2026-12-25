@@ -1,23 +1,14 @@
 /**
- * Offering a choice about compression instead of making it silently.
- *
- * Uploads used to be re-encoded to WebP here without asking, and then re-encoded
- * a second time on the server. Two lossy passes, no way to keep an original, and
- * no indication that anything had happened to the photo at all.
- *
- * Now every option is encoded up front so the form can show what each one
- * actually costs, and the chosen bytes are the bytes stored. Sizes are measured,
- * never estimated as a percentage: how well a photo compresses depends entirely
- * on the photo, and a real number is both honest and more useful when what the
- * person is really asking is "will this fit".
+ * How a photo is kept: as it is, or re-encoded here, by choice. Re-encoding it
+ * without asking loses detail nobody agreed to lose, so the choice is asked
+ * once and kept (`photo-size.tsx`), and the bytes sent are the bytes stored.
+ * Sizes are measured, never estimated: how far a photo shrinks depends on it.
  */
 
 export type CompressionId = "original" | "balanced" | "space_saver";
 
 export type UploadVariant = {
   id: CompressionId;
-  label: string;
-  detail: string;
   file: File;
   bytes: number;
 };
@@ -59,10 +50,18 @@ const PRESETS: Preset[] = [
   {
     id: "space_saver",
     label: "Space saver",
-    detail: "Scaled down and compressed harder — softer up close.",
+    detail: "Smaller and softer up close.",
     maxDimension: 2048,
     quality: 0.65,
   },
+];
+
+/** What a photo can be kept as, largest first. */
+export const COMPRESSIONS: ReadonlyArray<{ id: CompressionId; label: string; detail: string }> = [
+  // The server blanks the location a phone writes into a photo, and nothing
+  // else (docs/decisions/0026-memories-dates-places-no-location.md).
+  { id: "original", label: "Original", detail: "The file you picked, full quality, without its location." },
+  ...PRESETS.map(({ id, label, detail }) => ({ id, label, detail })),
 ];
 
 function webpName(filename: string, suffix: string) {
@@ -120,15 +119,19 @@ async function encode(image: HTMLImageElement, file: File, preset: Preset) {
 }
 
 function originalVariant(file: File): UploadVariant {
-  return {
-    id: "original",
-    label: "Original",
-    // The server blanks the location a phone writes into a photo, and nothing
-    // else (docs/decisions/0026-memories-dates-places-no-location.md).
-    detail: "The file you picked, full quality, without its location.",
-    file,
-    bytes: file.size,
-  };
+  return { id: "original", file, bytes: file.size };
+}
+
+/** The file to send for a chosen size: itself when it is a video, cannot be read, or would not shrink. */
+export async function prepareUpload(file: File, size: CompressionId): Promise<UploadVariant> {
+  const preset = PRESETS.find((option) => option.id === size);
+  if (!preset || !file.type.startsWith("image/")) return originalVariant(file);
+  try {
+    const output = await encode(await loadImage(file), file, preset);
+    return output && output.size < file.size ? { id: preset.id, file: output, bytes: output.size } : originalVariant(file);
+  } catch {
+    return originalVariant(file);
+  }
 }
 
 /**
@@ -155,8 +158,6 @@ export async function buildUploadVariants(file: File): Promise<UploadVariant[]> 
         if (!output || output.size >= file.size) return null;
         return {
           id: preset.id,
-          label: preset.label,
-          detail: preset.detail,
           file: output,
           bytes: output.size,
         };

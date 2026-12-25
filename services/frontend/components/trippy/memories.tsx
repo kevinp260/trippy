@@ -1,139 +1,33 @@
 "use client";
 
-import {
-  Camera, Check, CircleAlert, Grid2X2, ImageIcon, List, MapPin, Pencil, Play, Repeat2, Trash2, Undo2, Upload, Video, X,
-} from "lucide-react";
+import { Camera, Check, CircleAlert, ImageIcon, ImagePlus, MapPin, Pencil, Trash2, Upload, X } from "lucide-react";
 import type { ChangeEvent, FormEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import type { GlobeResponse, GlobeTrip, MediaAsset, PaginatedResponse, TimelineItem, TimelineResponse, Trip, TripMapDataResponse, TripStorage } from "../../types";
+import type { GlobeResponse, GlobeTrip, MediaAsset, TimelineItem, TimelineResponse, Trip, TripMapDataResponse, TripStorage } from "../../types";
 import { formatLocalDateInput, parseDateInputPreservingTime } from "../../lib/formatters";
-import { buildUploadVariants, formatBytes, type CompressionId, type UploadVariant } from "../../lib/media-images";
+import { formatBytes, prepareUpload, type CompressionId } from "../../lib/media-images";
 import { captureInstant, readCaptureTime } from "../../lib/media-metadata";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
-import { useUploadQueue } from "../upload/upload-queue-provider";
-import styles from "./memories.module.css";
-import { tripDateRange, tripStatus } from "./data";
-import { MediaViewer, memoryLabel, MemoryWhen } from "./media-viewer";
-import { groupByDay, memoryDayLabel, placeSummary, suggestPlace, tripTime } from "./memory-days";
-import { formatRequestError, RequestSurface } from "./common";
-import {
-  Answers, Badge, Button, ButtonRow, Chips, ConfirmDialog, cx, DateInput, Field, FormMessage, IconButton, Line, Lines, Menu, Meter, Note, Notice, Section,
-  Segmented, SelectInput, Sheet, StatePanel, TextInput, Thumb, type SelectOption,
-} from "../kit";
-import { Shell } from "../layout/shell";
 import { PageHeading } from "../layout/page-heading";
-import { type PageAction } from "../layout/page-chrome";
+import { Shell } from "../layout/shell";
+import { useUploadQueue } from "../upload/upload-queue-provider";
+import {
+  Button, Chips, ConfirmDialog, DateInput, Field, FormMessage, IconButton, Line, Lines, Mosaic, Note, Notice, Section, SelectInput, Sheet, StatePanel, TextInput,
+  type SelectOption,
+} from "../kit";
+import { formatRequestError, RequestSurface } from "./common";
+import { tripStatus } from "./data";
+import { MediaViewer, memoryLabel } from "./media-viewer";
+import styles from "./memories.module.css";
+import { groupByDay, loadMemories as loadTripMemories, memoryCount, memoryDayId, memoryDayLabel, placeSummary, suggestPlace } from "./memory-days";
+import { PhotoSizeSheet, readPhotoSize } from "./photo-size";
+import { dayCities, planDays, planNights } from "./plan-data";
 
-/**
- * How full this trip is, and where the file being added would land.
- *
- * The pending segment is the point of the whole thing: "4.2 MB" means nothing
- * on its own, and "1.2 GB of 2 GB" still leaves the person doing arithmetic.
- * Showing the upload sitting on the end of the bar answers the actual question,
- * which is whether it fits.
- */
-function StorageMeter({ storage, pendingBytes }: { storage: TripStorage; pendingBytes: number }) {
-  const { allowance_bytes: allowance, used_bytes: used } = storage.trip;
-  // The account ceiling only earns space on screen when it is the binding one:
-  // saying "and also 41 GB of 100 GB" is noise until it is the reason.
-  const accountBinds = storage.account.remaining_bytes < storage.trip.remaining_bytes;
-
-  return (
-    <>
-      <Meter
-        label="Trip storage used"
-        note={storage.is_over ? "Over the limit" : `${formatBytes(storage.remaining_bytes)} left`}
-        pending={pendingBytes}
-        title={`${formatBytes(used)} of ${formatBytes(allowance)}`}
-        total={allowance}
-        used={used}
-      />
-      {accountBinds ? (
-        <Note>{`Across all your trips: ${formatBytes(storage.account.used_bytes)} of ${formatBytes(storage.account.allowance_bytes)}.`}</Note>
-      ) : null}
-    </>
-  );
-}
-
-/**
- * The three ways this file can be stored, priced in real bytes.
- *
- * Laid out as one row of tiles rather than three stacked rows: the sizes are
- * the comparison being made, and side by side they can be read at a glance
- * instead of scanned down a list. Only the selected option explains itself,
- * on a single line beneath — repeating all three descriptions tripled the
- * height of the dialog to say things nobody reads twice.
- *
- * Percentages were tempting and would have been a lie: how far a photo
- * compresses depends on the photo. An option that will not fit stays visible
- * but disabled, so a short list still shows why it is short.
- */
-function CompressionChoice({
-  variants,
-  value,
-  onChange,
-  remainingBytes,
-}: {
-  variants: UploadVariant[];
-  value: CompressionId;
-  onChange: (value: CompressionId) => void;
-  remainingBytes: number | null;
-}) {
-  const selected = variants.find((variant) => variant.id === value);
-
-  return (
-    <Field group helpText={`${selected ? `${selected.detail} ` : ""}Only the version you pick is kept.`} label="Store this as">
-      <Answers
-        options={variants.map((variant) => {
-          const fits = remainingBytes === null || variant.bytes <= remainingBytes;
-          return {
-            key: variant.id,
-            label: variant.label,
-            note: fits ? formatBytes(variant.bytes) : "Too large",
-            chosen: value === variant.id,
-            disabled: !fits,
-            onPress: () => onChange(variant.id),
-          };
-        })}
-      />
-    </Field>
-  );
-}
-
-function itemCount(count: number) {
-  return count === 1 ? "1 item" : `${count} items`;
-}
-
-/**
- * A file waiting in the tray, before anything is sent.
- *
- * Every field is per file. Ten photos from one afternoon often share a place,
- * but not always, and a tray that decides that for you is a tray you have to
- * undo afterwards.
- */
-type StagedUpload = {
-  id: string;
-  file: File;
-  title: string;
-  place: string;
-  /** From the file's own metadata: undefined while reading, null if it has none. */
-  capturedAt: string | null | undefined;
-  /** The place of the timeline item running when it was taken. */
-  suggestedPlace: string | null;
-  /** True when `place` came from confirming the day's suggestions. */
-  placeFromTimeline: boolean;
-  /** Null until the encoder has worked out the options for this file. */
-  variants: UploadVariant[] | null;
-  compression: CompressionId;
-};
-
-/** Enough to empty a camera roll from one outing without holding the browser. */
-const MAX_BATCH = 10;
-
-let stagedId = 0;
+/** Ready, or never going to be: either way it can be opened. */
+const isSettled = (item: MediaAsset) => item.processing_status === "ready" || item.processing_status === "failed";
 
 export function Memories({ tripId }: { tripId: string }) {
   const router = useRouter();
@@ -153,10 +47,12 @@ export function Memories({ tripId }: { tripId: string }) {
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [selectedPlace, setSelectedPlace] = useState("all");
-  const [view, setView] = useState<"grid" | "list">("grid");
-  const [staged, setStaged] = useState<StagedUpload[]>([]);
+  const [choosingPlace, setChoosingPlace] = useState(false);
+  /** Picked, and waiting for the one question about size. */
+  const [asking, setAsking] = useState<File[] | null>(null);
+  /** Picked, and still being read here. */
+  const [preparing, setPreparing] = useState(0);
   const [uploadError, setUploadError] = useState<string | null>(null);
-  const [overflowNote, setOverflowNote] = useState<string | null>(null);
   const [storage, setStorage] = useState<TripStorage | null>(null);
   const [editingMedia, setEditingMedia] = useState<MediaAsset | null>(null);
   const [editTitle, setEditTitle] = useState("");
@@ -166,9 +62,9 @@ export function Memories({ tripId }: { tripId: string }) {
   const [pendingDelete, setPendingDelete] = useState<MediaAsset | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [viewerMediaId, setViewerMediaId] = useState<string | null>(null);
-  const [tripSwitcherOpen, setTripSwitcherOpen] = useState(false);
   const uploadInput = useRef<HTMLInputElement>(null);
   const cameraInput = useRef<HTMLInputElement>(null);
+  const chipRow = useRef<HTMLDivElement>(null);
   const loadRequest = useRef(0);
   const refreshStorageRef = useRef<(() => Promise<void>) | null>(null);
 
@@ -205,7 +101,7 @@ export function Memories({ tripId }: { tripId: string }) {
       const [tripResponse, mapResponse, mediaResponse, tripsResponse, timelineResponse] = await Promise.all([
         authorizedRequest<Trip>(`/trips/${tripId}/`),
         authorizedRequest<TripMapDataResponse>(`/trips/${tripId}/map-data/`),
-        authorizedRequest<PaginatedResponse<MediaAsset>>(`/trips/${tripId}/media/?page_size=100`),
+        loadTripMemories(authorizedRequest, tripId),
         authorizedRequest<GlobeResponse>("/trips/globe/"),
         // Only to suggest where photos were taken; a failure costs suggestions,
         // not the page.
@@ -215,7 +111,7 @@ export function Memories({ tripId }: { tripId: string }) {
       if (requestId !== loadRequest.current) return;
       setTrip(tripResponse);
       setMapData(mapResponse);
-      setMedia(mediaResponse.results);
+      setMedia(mediaResponse);
       setTrips(tripsResponse.trips);
       setTimeline(timelineResponse?.items ?? []);
     } catch (loadError) {
@@ -235,12 +131,9 @@ export function Memories({ tripId }: { tripId: string }) {
     setViewerMediaId(null);
     setEditingMedia(null);
     setPendingDelete(null);
-    setTripSwitcherOpen(false);
-    setStaged([]);
+    setAsking(null);
+    setPreparing(0);
     setUploadError(null);
-    setOverflowNote(null);
-    if (uploadInput.current) uploadInput.current.value = "";
-    if (cameraInput.current) cameraInput.current.value = "";
   }, [tripId]);
 
   useEffect(() => {
@@ -252,8 +145,8 @@ export function Memories({ tripId }: { tripId: string }) {
   useEffect(() => {
     if (!hasProcessingMedia || !ready || !isAuthenticated) return;
     const interval = window.setInterval(() => {
-      void authorizedRequest<PaginatedResponse<MediaAsset>>(`/trips/${tripId}/media/?page_size=100`)
-        .then((response) => setMedia(response.results))
+      void loadTripMemories(authorizedRequest, tripId)
+        .then(setMedia)
         .catch(() => undefined);
     }, 2000);
     return () => window.clearInterval(interval);
@@ -263,7 +156,6 @@ export function Memories({ tripId }: { tripId: string }) {
     () => selectedPlace === "all" ? media : media.filter((item) => item.place === selectedPlace),
     [media, selectedPlace],
   );
-  // The upload form and the edit form offer the same list, so it is built once.
   const placeOptions = useMemo<SelectOption[]>(
     () => [
       { value: "", label: "No place" },
@@ -299,7 +191,7 @@ export function Memories({ tripId }: { tripId: string }) {
   );
   // The viewer steps through memories in the order the page shows them.
   const viewerItems = useMemo(
-    () => mediaDays.flatMap((day) => day.items).filter((item) => item.processing_status === "ready"),
+    () => mediaDays.flatMap((day) => day.items).filter(isSettled),
     [mediaDays],
   );
   const viewerIndex = viewerMediaId ? viewerItems.findIndex((item) => item.id === viewerMediaId) : -1;
@@ -309,23 +201,36 @@ export function Memories({ tripId }: { tripId: string }) {
   // than one person could have.
   const isShared = (trip?.collaborator_count ?? 0) > 0;
 
+  const cities = useMemo(() => dayCities(
+    planDays(timeline, trip?.start_date ?? null, trip?.end_date ?? null).days,
+    planNights(timeline),
+    (placeId) => mapData?.places.find((entry) => entry.place.id === placeId)?.place.effective_locality_name ?? null,
+  ), [mapData, timeline, trip]);
+  const failed = pendingUploads.filter((item) => item.status === "failed");
+  const sending = pendingUploads.filter((item) => item.status !== "failed");
+  // Trips that have begun, or that already hold something, newest first.
+  const chips = useMemo(
+    () => trips
+      .filter((entry) => entry.id === tripId || entry.media_count || ["Active", "Completed"].includes(tripStatus(entry)))
+      .sort((a, b) => (b.start_date ?? "").localeCompare(a.start_date ?? "")),
+    [tripId, trips],
+  );
+
+  useEffect(() => {
+    const chosen = chipRow.current?.querySelector<HTMLElement>("[aria-pressed='true']");
+    const row = chosen?.parentElement;
+    if (chosen && row) row.scrollLeft = chosen.offsetLeft - row.offsetLeft - 16;
+  }, [chips]);
+
+  // The trip's page leads to one day: #day-2026-10-10.
+  useEffect(() => {
+    if (loading || !window.location.hash.startsWith("#day-")) return;
+    document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+  }, [loading]);
+
   useEffect(() => {
     if (viewerMediaId && viewerIndex < 0) setViewerMediaId(null);
   }, [viewerIndex, viewerMediaId]);
-
-  useEffect(() => {
-    if (!tripSwitcherOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") setTripSwitcherOpen(false);
-    }
-    window.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [tripSwitcherOpen]);
 
   const closeViewer = useCallback(() => setViewerMediaId(null), []);
   const moveViewer = useCallback((offset: -1 | 1) => {
@@ -336,151 +241,43 @@ export function Memories({ tripId }: { tripId: string }) {
     });
   }, [viewerItems]);
 
-  /**
-   * The best quality that will actually fit.
-   *
-   * Original is the default: compression is one-way, and the version that keeps
-   * everything is the one to land on when there is room for it. Choosing to
-   * lose detail should be a decision, not something that already happened.
-   *
-   * When it does not fit, landing on it anyway means a disabled button and an
-   * error to read before discovering the smaller options were there all along —
-   * so fall to the largest one that does fit. If nothing fits, stay on Original:
-   * the error then describes a real dead end rather than pointing at an option
-   * that would not have helped either.
-   */
-  function defaultCompression(options: UploadVariant[], remaining: number | null): CompressionId {
-    const preferred = options.find((option) => option.id === "original") ?? options[0];
-    if (remaining === null || !preferred) return preferred?.id ?? "original";
-    if (preferred.bytes <= remaining) return preferred.id;
-
-    const fitting = options
-      .filter((option) => option.bytes <= remaining)
-      .sort((a, b) => b.bytes - a.bytes)[0];
-    return fitting?.id ?? preferred.id;
-  }
-
-  function clearInputs() {
-    // Without this, choosing the same file again fires no change event and the
-    // tray never reopens.
-    if (uploadInput.current) uploadInput.current.value = "";
-    if (cameraInput.current) cameraInput.current.value = "";
-  }
-
-  function cancelUpload() {
-    setStaged([]);
-    setUploadError(null);
-    setOverflowNote(null);
-    clearInputs();
-  }
-
-  function selectFiles(event: ChangeEvent<HTMLInputElement>) {
-    const picked = Array.from(event.target.files ?? []);
-    setUploadError(null);
-    if (picked.length === 0) return;
-
-    // A cap rather than a refusal: taking the first ten and saying so beats
-    // rejecting the whole selection and making somebody pick again.
-    const taken = picked.slice(0, MAX_BATCH);
-    setOverflowNote(
-      picked.length > MAX_BATCH
-        ? `${picked.length} files chosen. The first ${MAX_BATCH} are here; add the rest afterwards.`
-        : null,
-    );
-
-    const rows: StagedUpload[] = taken.map((file) => ({
-      id: `staged-${stagedId++}`,
-      file,
-      title: "",
-      place: "",
-      capturedAt: undefined,
-      suggestedPlace: null,
-      placeFromTimeline: false,
-      variants: null,
-      compression: "original",
-    }));
-    setStaged((current) => [...current, ...rows]);
-
-    // When each was taken, from the file, and what the timeline says was
-    // happening then. Nothing is applied until the day is confirmed.
-    rows.forEach((row) => {
-      void readCaptureTime(row.file).then((capture) => {
-        const capturedAt = capture ? captureInstant(capture, timeZone) : null;
-        const suggestedPlace = capturedAt ? suggestPlace(capturedAt, timeline, tripPlaceIds) : null;
-        setStaged((current) => current.map((item) => item.id === row.id ? { ...item, capturedAt, suggestedPlace } : item));
-      });
-    });
-
-    // Encoding every option up front is what lets each row show what it costs
-    // against the space left, rather than asking anybody to guess. Videos come
-    // back with one option and no choice to make.
-    const remaining = storage?.remaining_bytes ?? null;
-    rows.forEach((row) => {
-      void buildUploadVariants(row.file).then((options) => {
-        setStaged((current) => current.map((item) => item.id === row.id
-          ? { ...item, variants: options, compression: defaultCompression(options, remaining) }
-          : item));
-      });
-    });
-    clearInputs();
-  }
-
-  function updateStaged(id: string, patch: Partial<StagedUpload>) {
-    setStaged((current) => current.map((item) => item.id === id ? { ...item, ...patch } : item));
+  /** Where files wait while the size is asked for the first time. */
+  function pickFiles(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []);
+    // Without this, choosing the same file again fires no change event.
+    event.target.value = "";
+    if (!files.length) return;
+    const size = readPhotoSize();
+    const total = files.reduce((sum, file) => sum + file.size, 0);
+    // Only the size kept as it is can be checked before anything is encoded.
+    const fits = !storage || size !== "original" || total <= storage.remaining_bytes;
+    if (size && (fits || files.every((file) => file.type.startsWith("video/")))) void add(files, size);
+    else setAsking(files);
   }
 
   /**
-   * One confirm for a day: every file from it that has a suggestion and no
-   * place chosen by hand takes the suggested place. A place picked by hand is
-   * never overwritten.
+   * Straight to the queue, one at a time: a day of photos encoded at once
+   * would hold the browser. The day and the place sort themselves out after.
    */
-  function applyDayPlaces(ids: readonly string[], use: boolean) {
-    setStaged((current) => current.map((item) => {
-      if (!ids.includes(item.id) || !item.suggestedPlace) return item;
-      if (use && !item.place) return { ...item, place: item.suggestedPlace, placeFromTimeline: true };
-      if (!use && item.placeFromTimeline) return { ...item, place: "", placeFromTimeline: false };
-      return item;
-    }));
-  }
-
-  function removeStaged(id: string) {
-    setStaged((current) => current.filter((item) => item.id !== id));
-  }
-
-  function variantFor(item: StagedUpload) {
-    return item.variants?.find((option) => option.id === item.compression)
-      ?? item.variants?.[0]
-      ?? null;
-  }
-
-  const remainingBytes = storage?.remaining_bytes ?? null;
-  const stagedReady = staged.every((item) => item.variants !== null);
-  const stagedBytes = staged.reduce((total, item) => total + (variantFor(item)?.bytes ?? 0), 0);
-  // Checked against the batch, not each file: ten photos that each fit
-  // individually can still overrun the allowance together.
-  const wouldNotFit = remainingBytes !== null && stagedBytes > remainingBytes;
-
-  function submitBatch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (staged.length === 0 || !stagedReady || wouldNotFit) return;
-
-    enqueue(staged.map((item) => {
-      const variant = variantFor(item);
-      return {
+  async function add(files: readonly File[], size: CompressionId) {
+    setAsking(null);
+    setPreparing((count) => count + files.length);
+    for (const file of files) {
+      // The date is in the file as it was picked. A smaller copy has none.
+      const [capture, variant] = await Promise.all([readCaptureTime(file).catch(() => null), prepareUpload(file, size)]);
+      enqueue([{
         tripId,
-        file: variant?.file ?? item.file,
-        displayName: item.title.trim() || item.file.name,
-        sourceFilename: item.file.name,
-        compression: variant?.id ?? "original",
-        title: item.title,
-        place: item.place,
-        capturedAt: item.capturedAt ?? null,
-        bytes: variant?.bytes ?? item.file.size,
-      };
-    }));
-
-    // Closed at once. The queue owns these now, and the grid shows them.
-    cancelUpload();
+        file: variant.file,
+        displayName: file.name,
+        sourceFilename: file.name,
+        compression: variant.id,
+        title: "",
+        place: "",
+        capturedAt: capture ? captureInstant(capture, timeZone) : null,
+        bytes: variant.bytes,
+      }]);
+      setPreparing((count) => count - 1);
+    }
   }
 
   function openEdit(item: MediaAsset) {
@@ -551,38 +348,32 @@ export function Memories({ tripId }: { tripId: string }) {
     }
   }
 
-  function switchTrip(nextTripId: string) {
-    if (!nextTripId || nextTripId === tripId) return;
-    setTripSwitcherOpen(false);
+  function openTrip(nextTripId: string) {
+    if (nextTripId === tripId) return;
     window.dispatchEvent(new Event("trippy:navigation-start"));
     router.push(`/trips/${nextTripId}/memories`);
   }
 
-  /**
-   * Declared as data so one list serves both placements: words in the heading
-   * on a wide screen, an icon in the bar on a phone. "Create recap" was here,
-   * disabled; it comes back when recaps exist.
-   */
-  const memoryActions: PageAction[] = [
-    {
-      id: "change-trip",
-      label: "Change trip",
-      icon: Repeat2,
-      onClick: () => setTripSwitcherOpen(true),
-      disabled: trips.length < 2,
-      weight: "shown",
-    },
-  ];
-
   return (
     <AuthGuard>
       <Shell busy={loading} currentTrip={trip}>
-        {trip ? (
-          <PageHeading
-            eyebrow={trip.title}
-            pageActions={memoryActions}
-            title="Memories"
-          />
+        <PageHeading eyebrow={chips.length > 1 ? undefined : trip?.title} title="Memories">
+          {canEdit ? (
+            <>
+              <IconButton icon={Camera} label="Take a photo" onClick={() => cameraInput.current?.click()} />
+              <Button icon={ImagePlus} onClick={() => uploadInput.current?.click()}>Add photos</Button>
+            </>
+          ) : null}
+        </PageHeading>
+        <input accept="image/*" capture="environment" hidden onChange={pickFiles} ref={cameraInput} type="file" />
+        {/* Extensions as well as types: browsers report octet-stream for plenty
+            of ordinary videos, and a list of types alone greys them out. */}
+        <input accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm,.jpg,.jpeg,.png,.webp,.mp4,.m4v,.mov,.webm" hidden multiple onChange={pickFiles} ref={uploadInput} type="file" />
+
+        {chips.length > 1 ? (
+          <div className={styles.trips} ref={chipRow}>
+            <Chips label="Trip" onChange={openTrip} options={chips.map((entry) => ({ value: entry.id, label: entry.title }))} value={tripId} />
+          </div>
         ) : null}
 
         {!loading && error ? (
@@ -591,62 +382,28 @@ export function Memories({ tripId }: { tripId: string }) {
 
         {!loading && !error && trip && mapData ? (
           <div className={styles.page}>
-            {canEdit ? (
-              <>
-                <ButtonRow>
-                  <Button icon={Upload} onClick={() => uploadInput.current?.click()}>Add photos</Button>
-                  <Button icon={Camera} onClick={() => cameraInput.current?.click()} variant="secondary">Take a photo</Button>
-                </ButtonRow>
-                <input accept="image/*" capture="environment" hidden onChange={selectFiles} ref={cameraInput} type="file" />
-                {/* Extensions as well as MIME types: the browser reports
-                    application/octet-stream for plenty of ordinary videos, and
-                    on a type-only accept list those files are greyed out in
-                    the picker before anybody can choose them. */}
-                <input accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm,.jpg,.jpeg,.png,.webp,.mp4,.m4v,.mov,.webm" hidden multiple onChange={selectFiles} ref={uploadInput} type="file" />
-                {staged.length === 0 && uploadError ? <FormMessage>{uploadError}</FormMessage> : null}
-              </>
+            {uploadError && !editingMedia && !pendingDelete ? <FormMessage>{uploadError}</FormMessage> : null}
+
+            {placesWithMedia.length > 1 || selectedPlace !== "all" ? (
+              <div className={styles.filter}>
+                <Button icon={MapPin} onClick={() => setChoosingPlace(true)} variant="quiet">{selectedPlace === "all" ? "All places" : placeName(selectedPlace)}</Button>
+                {selectedPlace !== "all" ? <IconButton icon={X} label="Show all places" onClick={() => setSelectedPlace("all")} tone="ghost" /> : null}
+              </div>
             ) : null}
 
-            <div className={styles.filters}>
-              {placesWithMedia.length ? (
-                <Chips
-                  label="Places"
-                  onChange={setSelectedPlace}
-                  options={[
-                    { value: "all", label: "All", note: media.length },
-                    ...placesWithMedia.map(({ tripPlace, count }) => ({
-                      value: tripPlace.place.id,
-                      label: tripPlace.label || tripPlace.place.name,
-                      note: count,
-                    })),
-                  ]}
-                  value={selectedPlace}
-                />
-              ) : <span />}
-              <Segmented
-                iconsOnly
-                label="Gallery view"
-                onChange={setView}
-                options={[{ value: "grid", label: "Grid", icon: Grid2X2 }, { value: "list", label: "List", icon: List }]}
-                value={view}
-              />
-            </div>
-
-            {/* Ahead of the real ones, because they are the newest thing the
-                person did: the upload is visibly happening rather than holding
-                a sheet open. */}
-            {pendingUploads.length ? (
-              <Section title="On their way">
+            {/* Ahead of the rest, because it is the newest thing the person did. */}
+            {pendingUploads.length || preparing ? (
+              <Section note={pendingUploads.length + preparing > 1 ? `${pendingUploads.length + preparing} to go` : undefined} title="On their way">
                 <Lines>
-                  {pendingUploads.map((item) => (
+                  {[...failed, ...sending.slice(0, 3)].map((item) => (
                     <Line
                       icon={item.status === "failed" ? CircleAlert : Upload}
                       key={item.id}
                       meta={item.status === "failed" ? item.error : `${formatBytes(item.bytes)} · ${item.status === "uploading" ? "Uploading" : "Waiting"}`}
                       title={item.displayName}
                       trailing={item.status === "failed" ? (
-                        /* The browser still holds the file, so trying again
-                           costs nothing and nobody has to find it. */
+                        /* The browser still holds the file, so nobody has to
+                           find it again. */
                         <>
                           <Button onClick={() => retry(item.id)} variant="secondary">Try again</Button>
                           <IconButton icon={X} label="Discard" onClick={() => dismiss(item.id)} />
@@ -655,12 +412,13 @@ export function Memories({ tripId }: { tripId: string }) {
                     />
                   ))}
                 </Lines>
+                <Note>You can leave this page. Keep Trippy open until they are in.</Note>
               </Section>
             ) : null}
 
-            <div>{mediaDays.map((day) => {
-              // The day's confirm: memories here with no place whose time
-              // falls inside something on the timeline.
+            {mediaDays.map((day) => {
+              // The day's one question: photos with no place, taken while
+              // something on the plan was going on.
               const assignments = canEdit && day.key
                 ? day.items.flatMap((item) => {
                   const place = !item.place && item.captured_at ? suggestPlace(item.captured_at, timeline, tripPlaceIds) : null;
@@ -668,190 +426,70 @@ export function Memories({ tripId }: { tripId: string }) {
                 })
                 : [];
               const dayKey = day.key ?? "undated";
+              const city = day.key ? cities.get(day.key) : null;
               return (
-                <Section key={dayKey} note={itemCount(day.items.length)} title={day.key ? memoryDayLabel(day.key, trip) : "No date"}>
+                <Section
+                  id={memoryDayId(dayKey)}
+                  key={dayKey}
+                  note={[city, memoryCount(day.items)].filter(Boolean).join(", ")}
+                  title={day.key ? memoryDayLabel(day.key) : "No date"}
+                >
                   {assignments.length ? (
                     <Notice
                       action={(
                         <Button disabled={taggingDay !== null} icon={Check} onClick={() => void tagDay(dayKey, assignments)} variant="quiet">
-                          {taggingDay === dayKey ? "Tagging" : `Tag ${assignments.length}`}
+                          {taggingDay === dayKey ? "Saving" : "Yes"}
                         </Button>
                       )}
                       icon={MapPin}
                     >
-                      From your plan: <strong>{placeSummary(assignments.map((entry) => entry.place), placeName)}</strong>
+                      Taken at <strong>{placeSummary(assignments.map((entry) => entry.place), placeName)}</strong>?
                     </Notice>
                   ) : null}
-                  {!day.key ? <Note>These files did not say when they were taken. Set a date from their menu.</Note> : null}
-                  <div className={cx(styles.gallery, view === "list" && styles.list)}>
-                    {day.items.map((item) => {
-                      const mediaUrl = `/api/proxy/media/${item.id}/download/`;
-                      const label = memoryLabel(item);
-                      return (
-                        <article className={styles.memory} key={item.id}>
-                          {item.processing_status !== "ready" ? (
-                            <div className={styles.waiting}>
-                              <ImageIcon aria-hidden="true" size={26} />
-                              <strong>{item.processing_status === "failed" ? "Could not be prepared" : "Getting ready"}</strong>
-                              {item.processing_status === "failed" ? <small>{item.processing_error}</small> : null}
-                            </div>
-                          ) : (
-                            <button aria-haspopup="dialog" aria-label={`View ${label}`} className={styles.picture} onClick={() => setViewerMediaId(item.id)} type="button">
-                              {item.media_type === "video" ? (
-                                <>
-                                  <video aria-hidden="true" muted playsInline preload="metadata" src={mediaUrl} tabIndex={-1} />
-                                  <span className={styles.play}><Play aria-hidden="true" size={18} /></span>
-                                </>
-                              ) : <img alt="" loading="lazy" src={mediaUrl} />}
-                            </button>
-                          )}
-                          <div className={styles.caption}>
-                            {/* Place and time. The place is the name when there
-                                is no title, so it is not said twice. */}
-                            <p>
-                              <strong>{label}</strong>
-                              <small>
-                                {item.title || !item.place_name ? `${item.place_name || "No place"} · ` : null}
-                                <MemoryWhen item={item} timeZone={timeZone} />
-                                {/* Only on a trip others can see, and absent
-                                    rather than guessed on older memories. */}
-                                {isShared && item.uploaded_by_name ? ` · ${item.uploaded_by_name}` : null}
-                              </small>
-                            </p>
-                            {canEdit ? (
-                              <Menu
-                                actions={[
-                                  { id: "edit", label: "Edit details", icon: Pencil, onClick: () => openEdit(item) },
-                                  { id: "delete", label: "Delete", icon: Trash2, danger: true, onClick: () => setPendingDelete(item) },
-                                ]}
-                                label={`Actions for ${label}`}
-                                tone="ghost"
-                              />
-                            ) : null}
-                          </div>
-                        </article>
-                      );
-                    })}
+                  {!day.key && canEdit ? <Note>These files did not say when they were taken. Open one to set its date.</Note> : null}
+                  <div className={styles.edge}>
+                    <Mosaic
+                      items={day.items.map((item) => ({
+                        id: item.id,
+                        label: memoryLabel(item),
+                        src: item.processing_status === "ready" ? `/api/proxy/media/${item.id}/download/` : undefined,
+                        video: item.media_type === "video",
+                        onOpen: isSettled(item) ? () => setViewerMediaId(item.id) : undefined,
+                        children: item.processing_status === "failed" ? <><CircleAlert aria-hidden="true" size={22} />Could not be prepared</> : <><ImageIcon aria-hidden="true" size={22} />Getting ready</>,
+                      }))}
+                    />
                   </div>
                 </Section>
               );
-            })}</div>
+            })}
 
-            {!filteredMedia.length && !pendingUploads.length ? (
+            {!filteredMedia.length && !pendingUploads.length && !preparing ? (
               <StatePanel icon={ImageIcon} title="No memories yet">
-                {canEdit ? "Add photos and videos from this trip. They are sorted by day for you." : "Photos and videos from this trip will show here."}
+                {canEdit ? "Add photos and videos from this trip. They sort themselves by day." : "Photos and videos from this trip will show here."}
               </StatePanel>
             ) : null}
           </div>
         ) : null}
 
-        {tripSwitcherOpen && trip ? (
-          <Sheet onClose={() => setTripSwitcherOpen(false)} title="Change trip">
+        {asking ? <PhotoSizeSheet files={asking} onChosen={(size) => void add(asking, size)} onClose={() => setAsking(null)} storage={storage} /> : null}
+
+        {choosingPlace ? (
+          <Sheet onClose={() => setChoosingPlace(false)} title="Show photos from">
             <Lines>
-              {trips.map((availableTrip) => {
-                const isCurrentTrip = availableTrip.id === tripId;
-                return (
-                  <Line
-                    key={availableTrip.id}
-                    leading={<Thumb image={availableTrip.cover_image} />}
-                    meta={`${tripDateRange(availableTrip)} · ${tripStatus(availableTrip)}`}
-                    onOpen={isCurrentTrip ? undefined : () => switchTrip(availableTrip.id)}
-                    title={availableTrip.title}
-                    trailing={isCurrentTrip ? <Badge icon={Check} tone="info">Open now</Badge> : null}
-                  />
-                );
-              })}
+              {[{ id: "all", label: "All places", count: media.length }, ...placesWithMedia.map(({ tripPlace, count }) => ({ id: tripPlace.place.id, label: tripPlace.label || tripPlace.place.name, count }))].map(({ id, label, count }) => (
+                <Line
+                  icon={id === "all" ? ImageIcon : MapPin}
+                  key={id}
+                  meta={`${count} ${count === 1 ? "memory" : "memories"}`}
+                  onOpen={() => {
+                    setSelectedPlace(id);
+                    setChoosingPlace(false);
+                  }}
+                  title={label}
+                  trailing={id === selectedPlace ? <Check aria-hidden="true" size={20} /> : null}
+                />
+              ))}
             </Lines>
-          </Sheet>
-        ) : null}
-
-        {staged.length > 0 ? (
-          <Sheet
-            footer={(
-              <Button disabled={!stagedReady || wouldNotFit} icon={Upload} type="submit" wide>
-                {staged.length === 1 ? "Add 1 memory" : `Add ${staged.length} memories`}
-              </Button>
-            )}
-            locked
-            onClose={cancelUpload}
-            onSubmit={submitBatch}
-            title="Add to memories"
-          >
-            {overflowNote ? <Note>{overflowNote}</Note> : null}
-            {staged.some((item) => item.capturedAt === undefined) ? <Note>Reading when each one was taken…</Note> : null}
-
-            {/* By day, because that is how a camera roll is uploaded and how
-                places were planned: one confirm per day takes every suggestion
-                from the plan, and each file can still be set by hand below. */}
-            {groupByDay(staged, (item) => item.capturedAt ?? null, timeZone).map((day) => {
-              const ids = day.items.map((item) => item.id);
-              const suggested = day.items.filter((item) => item.suggestedPlace);
-              const applied = suggested.length > 0 && suggested.every((item) => item.placeFromTimeline || (item.place && item.place !== item.suggestedPlace));
-              const usable = suggested.filter((item) => !item.place || item.placeFromTimeline);
-              return (
-                <Section
-                  key={day.key ?? "undated"}
-                  note={day.items.length === 1 ? "1 file" : `${day.items.length} files`}
-                  title={day.key && trip ? memoryDayLabel(day.key, trip) : "No date in these files"}
-                >
-                  {usable.length ? (
-                    <Notice
-                      action={applied
-                        ? <Button icon={Undo2} onClick={() => applyDayPlaces(ids, false)} variant="quiet">Undo</Button>
-                        : <Button icon={Check} onClick={() => applyDayPlaces(ids, true)} variant="quiet">Use these</Button>}
-                      icon={MapPin}
-                    >
-                      {applied ? "Tagged from your plan: " : "From your plan: "}
-                      <strong>{placeSummary(usable.map((item) => item.suggestedPlace as string), placeName)}</strong>
-                    </Notice>
-                  ) : null}
-                  {day.key === null && day.items.every((item) => item.capturedAt !== undefined) ? <Note>You can set a date after uploading.</Note> : null}
-
-                  {day.items.map((item) => {
-                    const variant = variantFor(item);
-                    return (
-                      <div className={styles.staged} key={item.id}>
-                        <Line
-                          icon={item.file.type.startsWith("video/") ? Video : ImageIcon}
-                          meta={`${item.capturedAt ? `${tripTime(item.capturedAt, timeZone)} · ` : ""}${formatBytes(variant ? variant.bytes : item.file.size)}`}
-                          title={item.file.name}
-                          trailing={<IconButton icon={X} label={`Remove ${item.file.name}`} onClick={() => removeStaged(item.id)} />}
-                        />
-                        <Field label="Title">
-                          <TextInput onChange={(event) => updateStaged(item.id, { title: event.target.value })} placeholder="Optional" value={item.title} />
-                        </Field>
-                        <Field label="Place">
-                          <SelectInput
-                            options={placeOptions}
-                            value={item.place}
-                            onValueChange={(value) => updateStaged(item.id, { place: value, placeFromTimeline: false })}
-                          />
-                        </Field>
-                        {item.variants === null ? <Note>Working out the size options…</Note> : null}
-                        {/* Videos come back with one option, so there is nothing
-                            to choose and the control does not appear. */}
-                        {item.variants && item.variants.length > 1 ? (
-                          <CompressionChoice
-                            onChange={(value) => updateStaged(item.id, { compression: value })}
-                            remainingBytes={remainingBytes}
-                            value={item.compression}
-                            variants={item.variants}
-                          />
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                </Section>
-              );
-            })}
-
-            {storage ? <StorageMeter pendingBytes={stagedBytes} storage={storage} /> : null}
-            {wouldNotFit ? (
-              <FormMessage>
-                {`These need ${formatBytes(stagedBytes)} together and only ${formatBytes(remainingBytes ?? 0)} is left. Remove some, pick smaller versions, or raise the limit.`}
-              </FormMessage>
-            ) : null}
-            {uploadError ? <FormMessage>{uploadError}</FormMessage> : null}
           </Sheet>
         ) : null}
 
@@ -890,13 +528,19 @@ export function Memories({ tripId }: { tripId: string }) {
           />
         ) : null}
 
-        {viewerMedia ? (
+        {/* It steps aside for its own sheets, and is back when they close. */}
+        {viewerMedia && !editingMedia && !pendingDelete ? (
           <MediaViewer
+            actions={canEdit ? [
+              { id: "edit", label: "Edit details", icon: Pencil, onClick: () => openEdit(viewerMedia) },
+              { id: "delete", label: "Delete", icon: Trash2, danger: true, onClick: () => { setUploadError(null); setPendingDelete(viewerMedia); } },
+            ] : []}
             item={viewerMedia}
             itemCount={viewerItems.length}
             itemIndex={viewerIndex}
             onClose={closeViewer}
             onMove={moveViewer}
+            showAuthor={isShared}
             timeZone={timeZone}
           />
         ) : null}

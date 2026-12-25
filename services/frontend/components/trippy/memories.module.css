@@ -3,148 +3,24 @@
   gap: 22px;
 }
 
-.filters {
+/* The strip runs under the page's edge, so it reads as one that scrolls. */
+.trips {
+  margin: 0 -16px 20px;
+}
+
+.trips > div {
+  padding: 0 16px;
+  scroll-padding: 16px;
+}
+
+.filter {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-width: 0;
-}
-
-.filters > :last-child {
-  flex: none;
-}
-
-.gallery {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
-  gap: 18px 12px;
-}
-
-.memory {
-  min-width: 0;
-}
-
-.picture {
-  position: relative;
-  display: block;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  border-radius: 16px;
-  background: var(--trippy-fill);
-  cursor: pointer;
-}
-
-.picture img,
-.picture video {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.play {
-  position: absolute;
-  right: 10px;
-  bottom: 10px;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: rgba(7, 28, 43, 0.72);
-  color: #fff;
-}
-
-.waiting {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 4px;
-  aspect-ratio: 4 / 3;
-  padding: 12px;
-  border-radius: 16px;
-  background: var(--trippy-fill);
-  color: var(--trippy-muted);
-  font-size: 14px;
-  text-align: center;
-}
-
-.caption {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding-left: 2px;
-}
-
-.caption p {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  padding: 8px 0;
-}
-
-.caption strong,
-.caption small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.caption strong {
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.caption small {
-  color: var(--trippy-muted);
-  font-size: 14px;
-}
-
-.list {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0;
-}
-
-.list .memory {
-  display: grid;
-  grid-template-columns: 76px minmax(0, 1fr);
-  gap: 14px;
-  align-items: center;
-  padding: 8px 0;
-  border-top: 1px solid var(--trippy-line);
-}
-
-.list .picture,
-.list .waiting {
-  border-radius: 12px;
-}
-
-.list .play {
-  right: 4px;
-  bottom: 4px;
-  width: 26px;
-  height: 26px;
-}
-
-.list .waiting strong,
-.list .waiting small {
-  display: none;
-}
-
-.staged {
-  display: grid;
-  gap: 12px;
-  padding-bottom: 8px;
+  margin: -14px 0 -10px -12px;
 }
 
 @media (max-width: 640px) {
-  .gallery:not(.list) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+  .edge {
+    margin-inline: -13px;
   }
 }

@@ -1,11 +1,11 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, Download, X } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 
 import type { MediaAsset } from "../../types";
-import { IconButton } from "../kit";
+import { IconButton, Menu, type MenuAction } from "../kit";
 import styles from "./media-viewer.module.css";
 import { tripTime } from "./memory-days";
 
@@ -30,22 +30,32 @@ export function MemoryWhen({ item, timeZone, withDay = false }: { item: MediaAss
   return <time dateTime={item.captured_at}>{day ? `${day}, ${time}` : time}</time>;
 }
 
+/** How far a finger goes sideways before it means the next one. */
+const SWIPE = 48;
+
 /** One memory, filling the screen, with the ones before and after it. */
 export function MediaViewer({
+  actions = [],
   item,
   itemCount,
   itemIndex,
   onClose,
   onMove,
+  showAuthor = false,
   timeZone,
 }: {
+  /** What can be done with it, behind the dots. */
+  actions?: MenuAction[];
   item: MediaAsset;
   itemCount: number;
   itemIndex: number;
   onClose: () => void;
   onMove: (offset: -1 | 1) => void;
+  /** Say who added it: only worth it on a trip others add to. */
+  showAuthor?: boolean;
   timeZone: string;
 }) {
+  const from = useRef<{ x: number; y: number } | null>(null);
   const mediaUrl = `/api/proxy/media/${item.id}/download/`;
   const label = memoryLabel(item);
 
@@ -72,10 +82,29 @@ export function MediaViewer({
                 flag reaches the API through the proxy and flips the response
                 to an attachment; without it the same URL renders inline. */}
             <a aria-label={`Download ${label}`} href={`${mediaUrl}?download=1`} title="Download"><Download aria-hidden="true" size={21} /></a>
+            {actions.length ? <Menu actions={actions} label={`Actions for ${label}`} tone="ghost" /> : null}
           </header>
 
-          <div className={styles.stage}>
-            {item.media_type === "video" ? (
+          <div
+            className={styles.stage}
+            onTouchEnd={(event) => {
+              const start = from.current;
+              from.current = null;
+              // A pinched picture is being looked at, not left.
+              if (!start || (window.visualViewport?.scale ?? 1) > 1.05) return;
+              const x = event.changedTouches[0].clientX - start.x;
+              const y = event.changedTouches[0].clientY - start.y;
+              if (Math.abs(x) < SWIPE || Math.abs(x) < Math.abs(y) * 1.5) return;
+              if (x < 0 && itemIndex < itemCount - 1) onMove(1);
+              if (x > 0 && itemIndex > 0) onMove(-1);
+            }}
+            onTouchStart={(event) => {
+              from.current = event.touches.length === 1 ? { x: event.touches[0].clientX, y: event.touches[0].clientY } : null;
+            }}
+          >
+            {item.processing_status !== "ready" ? (
+              <p>{item.processing_error || "This one could not be prepared. Delete it and add it again."}</p>
+            ) : item.media_type === "video" ? (
               <video aria-label={label} controls key={item.id} playsInline preload="metadata" src={mediaUrl} />
             ) : (
               <img alt={label} height={item.height ?? undefined} key={item.id} src={mediaUrl} width={item.width ?? undefined} />
@@ -84,7 +113,7 @@ export function MediaViewer({
 
           <footer>
             <IconButton disabled={itemIndex === 0} icon={ChevronLeft} label="Previous" onClick={() => onMove(-1)} tone="ghost" />
-            <p>{item.place_name || "No place"} · <MemoryWhen item={item} timeZone={timeZone} withDay /></p>
+            <p>{item.place_name || "No place"} · <MemoryWhen item={item} timeZone={timeZone} withDay />{showAuthor && item.uploaded_by_name ? ` · ${item.uploaded_by_name}` : null}</p>
             <IconButton disabled={itemIndex === itemCount - 1} icon={ChevronRight} label="Next" onClick={() => onMove(1)} tone="ghost" />
           </footer>
         </Dialog>

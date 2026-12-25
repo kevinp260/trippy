@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 
-import { Button, IconLink, LinkButton, Menu } from "../kit";
+import { Button, cx, IconLink, LinkButton, Menu } from "../kit";
 import { AccountLink } from "./account-link";
 import { useBackTarget, type PageAction } from "./page-chrome";
 import styles from "./page-heading.module.css";
@@ -31,12 +31,14 @@ function PageActions({ actions }: { actions: PageAction[] }) {
  * A page's name, the way back before it and what can be done after it. A page
  * the tabs lead to has no way back, and carries the account instead.
  */
-export function PageHeading({ title, eyebrow, copy, pageActions }: {
+export function PageHeading({ title, eyebrow, copy, pageActions, children }: {
   title: string;
   /** Only when it says something the title does not: the trip a page belongs to. */
   eyebrow?: string;
   copy?: ReactNode;
   pageActions?: PageAction[];
+  /** Buttons of the page's own, in place of `pageActions`. On a phone they take the account's spot. */
+  children?: ReactNode;
 }) {
   const back = useBackTarget();
   return (
@@ -47,7 +49,8 @@ export function PageHeading({ title, eyebrow, copy, pageActions }: {
         <h1>{title}</h1>
       </div>
       {pageActions?.length ? <PageActions actions={pageActions} /> : null}
-      {back ? null : <AccountLink />}
+      {children ? <div className={cx(styles.actions, styles.own)}>{children}</div> : null}
+      {back || children ? null : <AccountLink />}
       {copy ? <p className={styles.about}>{copy}</p> : null}
     </header>
   );

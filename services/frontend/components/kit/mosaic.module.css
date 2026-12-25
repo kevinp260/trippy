@@ -80,3 +80,15 @@ button.tile {
   font-size: 13px;
   text-align: center;
 }
+
+/* With room to spare, a whole day is a grid of small ones. */
+@media (min-width: 900px) {
+  .all {
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  }
+
+  .all .tile {
+    grid-column: auto;
+    aspect-ratio: 1;
+  }
+}

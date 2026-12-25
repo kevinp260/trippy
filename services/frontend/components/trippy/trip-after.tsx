@@ -5,12 +5,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { DISPLAY_LOCALE } from "../../lib/formatters";
-import type { MediaAsset, PaginatedResponse, TimelineItem, Trip } from "../../types";
+import type { MediaAsset, TimelineItem, Trip } from "../../types";
 import { LinkButton, Mosaic, Section, Stat, StatePanel, Stats } from "../kit";
 import { useAuth } from "../layout/auth-provider";
 import { daysUntil } from "./data";
 import { MediaViewer, memoryLabel } from "./media-viewer";
-import { groupByDay } from "./memory-days";
+import { groupByDay, loadMemories, memoryCount, memoryDayId, memoryDayLabel } from "./memory-days";
 import styles from "./plan-screens.module.css";
 
 /** The pictures of a finished trip. Null until they are known, or while it is not finished. */
@@ -23,8 +23,8 @@ export function useTripPhotos(trip: Trip | null, finished: boolean) {
     setPhotos(null);
     if (!id || !finished) return undefined;
     let cancelled = false;
-    void authorizedRequest<PaginatedResponse<MediaAsset>>(`/trips/${id}/media/?page_size=100`)
-      .then((response) => { if (!cancelled) setPhotos(response.results.filter((item) => item.processing_status === "ready")); })
+    void loadMemories(authorizedRequest, id)
+      .then((all) => { if (!cancelled) setPhotos(all.filter((item) => item.processing_status === "ready")); })
       // Without a connection the plan still opens, only without its pictures.
       .catch(() => { if (!cancelled) setPhotos([]); });
     return () => { cancelled = true; };
@@ -88,8 +88,8 @@ export function TripAfter({ trip, items, photos, cities, cityOf, canEdit }: {
       {days.map((day) => (
         <Section
           key={day.key ?? "undated"}
-          note={[day.key ? cityOf(day.key) : null, `${day.items.length} ${day.items.length === 1 ? "photo" : "photos"}`].filter(Boolean).join(", ")}
-          title={day.key ? new Intl.DateTimeFormat(DISPLAY_LOCALE, { weekday: "short", day: "numeric", month: "short" }).format(new Date(`${day.key}T12:00:00`)) : "No date"}
+          note={[day.key ? cityOf(day.key) : null, memoryCount(day.items)].filter(Boolean).join(", ")}
+          title={day.key ? memoryDayLabel(day.key) : "No date"}
         >
           <div className={styles.edge}>
             <Mosaic
@@ -101,7 +101,7 @@ export function TripAfter({ trip, items, photos, cities, cityOf, canEdit }: {
                 onOpen: () => setOpenId(item.id),
               }))}
               limit={5}
-              onMore={() => router.push(memories)}
+              onMore={() => router.push(day.key ? `${memories}#${memoryDayId(day.key)}` : memories)}
             />
           </div>
         </Section>

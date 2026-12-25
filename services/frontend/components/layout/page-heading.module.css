@@ -15,6 +15,11 @@
   min-width: min(180px, 50%);
 }
 
+/* Its own buttons stay beside the title, on a phone too. */
+.copy:has(+ .own) {
+  min-width: 0;
+}
+
 .heading h1 {
   margin: 0;
   font: 700 30px/1.15 var(--font-fraunces), Georgia, serif;

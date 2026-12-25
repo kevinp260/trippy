@@ -1,14 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-import { BellRing, DatabaseBackup, KeyRound, LogOut, Scale, ShieldCheck, UserRound } from "lucide-react";
+import { BellRing, DatabaseBackup, ImageIcon, KeyRound, LogOut, Scale, ShieldCheck, UserRound } from "lucide-react";
 
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import { Button, ConfirmDialog, Line, Lines, Narrow, Note, Section } from "../kit";
 import { Shell } from "../layout/shell";
 import { PageHeading } from "../layout/page-heading";
+import type { CompressionId } from "../../lib/media-images";
+import { photoSizeLabel, PhotoSizeSheet, readPhotoSize } from "./photo-size";
 
 /**
  * The account, as a place you navigate rather than a page you scan.
@@ -25,6 +27,9 @@ import { PageHeading } from "../layout/page-heading";
 export function Profile() {
   const { user, logout } = useAuth();
   const [confirmingLogout, setConfirmingLogout] = useState(false);
+  const [photoSize, setPhotoSize] = useState<CompressionId | null>(null);
+  const [choosingSize, setChoosingSize] = useState(false);
+  useEffect(() => setPhotoSize(readPhotoSize()), []);
 
   const name = [user?.first_name, user?.last_name].filter(Boolean).join(" ").trim();
   const displayName = name || user?.username || "Your account";
@@ -60,6 +65,12 @@ export function Profile() {
                 to="/profile/notifications"
               />
               <Line
+                icon={ImageIcon}
+                meta={photoSizeLabel(photoSize)}
+                onOpen={() => setChoosingSize(true)}
+                title="Photo size"
+              />
+              <Line
                 icon={DatabaseBackup}
                 meta="Export everything, or close your account"
                 title="Your data"
@@ -85,6 +96,16 @@ export function Profile() {
               the session rather than opening something. */}
           <Button icon={LogOut} onClick={() => setConfirmingLogout(true)} variant="secondary" wide>Log out</Button>
         </Narrow>
+
+        {choosingSize ? (
+          <PhotoSizeSheet
+            onChosen={(size) => {
+              setPhotoSize(size);
+              setChoosingSize(false);
+            }}
+            onClose={() => setChoosingSize(false)}
+          />
+        ) : null}
 
         {confirmingLogout ? (
           <ConfirmDialog

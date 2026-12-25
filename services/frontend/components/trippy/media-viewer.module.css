@@ -75,6 +75,7 @@
   display: grid;
   place-items: center;
   min-height: 0;
+  touch-action: pan-y pinch-zoom;
 }
 
 .stage img,

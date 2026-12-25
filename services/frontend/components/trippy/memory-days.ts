@@ -11,8 +11,17 @@
  */
 
 import { DISPLAY_LOCALE } from "../../lib/formatters";
-import type { TimelineItem, Trip } from "../../types";
-import { daysUntil, formatDayHeading } from "./data";
+import type { MediaAsset, PaginatedResponse, TimelineItem } from "../../types";
+
+/** Everything a trip holds. The API gives a hundred at a time. */
+export async function loadMemories(request: <T>(path: string) => Promise<T>, tripId: string) {
+  const all: MediaAsset[] = [];
+  for (let page = 1; ; page += 1) {
+    const response = await request<PaginatedResponse<MediaAsset>>(`/trips/${tripId}/media/?page_size=100${page > 1 ? `&page=${page}` : ""}`);
+    all.push(...response.results);
+    if (!response.next || !response.results.length) return all;
+  }
+}
 
 /** How long an item with no end is taken to last, for suggesting its place. */
 const OPEN_ITEM_SPAN_MS = 2 * 60 * 60 * 1000;
@@ -44,13 +53,19 @@ export function tripTime(instant: string, timeZone: string) {
   })).format(new Date(instant));
 }
 
-/** "Day 2 · Friday 6 November", or just the date outside the trip's dates. */
-export function memoryDayLabel(dayKey: string, trip: Pick<Trip, "start_date" | "end_date">) {
-  const heading = formatDayHeading(dayKey);
-  if (!trip.start_date) return heading;
-  const number = daysUntil(dayKey, trip.start_date) + 1;
-  const last = trip.end_date ? daysUntil(trip.end_date, trip.start_date) + 1 : number;
-  return number >= 1 && number <= last ? `Day ${number} · ${heading}` : heading;
+/** "Fri 6 Nov": a day of memories, whichever trip it is on. */
+export function memoryDayLabel(dayKey: string) {
+  return new Intl.DateTimeFormat(DISPLAY_LOCALE, { weekday: "short", day: "numeric", month: "short" }).format(new Date(`${dayKey}T12:00:00`));
+}
+
+/** Where a day's section sits on the Memories page. */
+export const memoryDayId = (dayKey: string) => `day-${dayKey}`;
+
+/** "4 photos", "1 photo, 2 videos". */
+export function memoryCount(items: readonly MediaAsset[]) {
+  const videos = items.filter((item) => item.media_type === "video").length;
+  const photos = items.length - videos;
+  return [photos ? `${photos} ${photos === 1 ? "photo" : "photos"}` : null, videos ? `${videos} ${videos === 1 ? "video" : "videos"}` : null].filter(Boolean).join(", ");
 }
 
 /** The saved place an item stands for: its own, else the end it happens at. */
