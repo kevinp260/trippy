@@ -23,6 +23,10 @@ What is covered:
   whose key mentions a location (iPhone's `com.apple.quicktime.location.*`,
   and the plain `location` other writers use) has its value zeroed.
 
+- Motion photos: the video an Android phone sticks to the end of a JPEG is
+  treated like any other MP4. Trippy's own app leaves that video out before
+  sending (`lib/still-photo.ts`), so this is for whatever else calls the API.
+
 WebM is not covered: phones do not write location into it.
 """
 
@@ -267,6 +271,22 @@ def _strip_mp4_boxes(buf: bytearray, start: int, end: int) -> bool:
     return changed
 
 
+def _strip_motion_video(buf: bytearray) -> bool:
+    """The video after a motion photo's picture, found by its opening `ftyp` box."""
+    found = buf.find(b"ftyp")
+    while found != -1:
+        start = found - 4
+        if start > 0 and 16 <= struct.unpack_from(">I", buf, start)[0] <= 512:
+            return _strip_mp4_boxes(buf, start, len(buf))
+        found = buf.find(b"ftyp", found + 1)
+    return False
+
+
+def _strip_photo(buf: bytearray) -> bool:
+    picture = _strip_jpeg(buf)
+    return _strip_motion_video(buf) or picture
+
+
 def _strip_mp4_file(fileobj) -> bool:
     """Walk the top level by seeking; only `moov` is read into memory."""
     fileobj.seek(0, 2)
@@ -310,7 +330,7 @@ def strip_location(fileobj) -> bool:
         return _strip_mp4_file(fileobj)
 
     if head.startswith(b"\xff\xd8"):
-        strip = _strip_jpeg
+        strip = _strip_photo
     elif head.startswith(b"\x89PNG\r\n\x1a\n"):
         strip = _strip_png
     elif head[:4] == b"RIFF" and head[8:12] == b"WEBP":

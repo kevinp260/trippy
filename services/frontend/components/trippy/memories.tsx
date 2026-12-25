@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, Check, CircleAlert, ImageIcon, ImagePlus, MapPin, Pencil, Trash2, Upload, X } from "lucide-react";
+import { Camera, Check, CircleAlert, ImageIcon, ImagePlus, MapPin, Pencil, RotateCw, Trash2, Upload, X } from "lucide-react";
 import type { ChangeEvent, FormEvent } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -208,6 +208,7 @@ export function Memories({ tripId }: { tripId: string }) {
   ), [mapData, timeline, trip]);
   const failed = pendingUploads.filter((item) => item.status === "failed");
   const sending = pendingUploads.filter((item) => item.status !== "failed");
+  const onTheirWay = sending.length + preparing;
   // Trips that have begun, or that already hold something, newest first.
   const chips = useMemo(
     () => trips
@@ -393,7 +394,13 @@ export function Memories({ tripId }: { tripId: string }) {
 
             {/* Ahead of the rest, because it is the newest thing the person did. */}
             {pendingUploads.length || preparing ? (
-              <Section note={pendingUploads.length + preparing > 1 ? `${pendingUploads.length + preparing} to go` : undefined} title="On their way">
+              <Section
+                note={[
+                  onTheirWay > 1 ? `${onTheirWay} to go` : null,
+                  onTheirWay && failed.length ? `${failed.length} not added` : null,
+                ].filter(Boolean).join(", ") || undefined}
+                title={onTheirWay ? "On their way" : "Not added"}
+              >
                 <Lines>
                   {[...failed, ...sending.slice(0, 3)].map((item) => (
                     <Line
@@ -405,14 +412,14 @@ export function Memories({ tripId }: { tripId: string }) {
                         /* The browser still holds the file, so nobody has to
                            find it again. */
                         <>
-                          <Button onClick={() => retry(item.id)} variant="secondary">Try again</Button>
-                          <IconButton icon={X} label="Discard" onClick={() => dismiss(item.id)} />
+                          {item.canRetry ? <IconButton icon={RotateCw} label={`Try ${item.displayName} again`} onClick={() => retry(item.id)} /> : null}
+                          <IconButton icon={X} label={`Remove ${item.displayName} from the list`} onClick={() => dismiss(item.id)} />
                         </>
                       ) : null}
                     />
                   ))}
                 </Lines>
-                <Note>You can leave this page. Keep Trippy open until they are in.</Note>
+                {onTheirWay ? <Note>You can leave this page. Keep Trippy open until they are in.</Note> : null}
               </Section>
             ) : null}
 

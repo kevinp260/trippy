@@ -5,6 +5,8 @@
  * Sizes are measured, never estimated: how far a photo shrinks depends on it.
  */
 
+import { stillPhoto } from "./still-photo";
+
 export type CompressionId = "original" | "balanced" | "space_saver";
 
 export type UploadVariant = {
@@ -60,7 +62,7 @@ const PRESETS: Preset[] = [
 export const COMPRESSIONS: ReadonlyArray<{ id: CompressionId; label: string; detail: string }> = [
   // The server blanks the location a phone writes into a photo, and nothing
   // else (docs/decisions/0026-memories-dates-places-no-location.md).
-  { id: "original", label: "Original", detail: "The file you picked, full quality, without its location." },
+  { id: "original", label: "Original", detail: "Full quality, without its location. A motion photo is kept as a still." },
   ...PRESETS.map(({ id, label, detail }) => ({ id, label, detail })),
 ];
 
@@ -122,8 +124,12 @@ function originalVariant(file: File): UploadVariant {
   return { id: "original", file, bytes: file.size };
 }
 
-/** The file to send for a chosen size: itself when it is a video, cannot be read, or would not shrink. */
-export async function prepareUpload(file: File, size: CompressionId): Promise<UploadVariant> {
+/**
+ * The file to send for a chosen size: itself when it is a video, cannot be read,
+ * or would not shrink. A motion photo is sent as its still picture.
+ */
+export async function prepareUpload(picked: File, size: CompressionId): Promise<UploadVariant> {
+  const file = await stillPhoto(picked).catch(() => picked);
   const preset = PRESETS.find((option) => option.id === size);
   if (!preset || !file.type.startsWith("image/")) return originalVariant(file);
   try {
@@ -145,7 +151,8 @@ export async function prepareUpload(file: File, size: CompressionId): Promise<Up
  * small or already-compressed images, and "save space" that costs space is not
  * a choice worth showing.
  */
-export async function buildUploadVariants(file: File): Promise<UploadVariant[]> {
+export async function buildUploadVariants(picked: File): Promise<UploadVariant[]> {
+  const file = await stillPhoto(picked).catch(() => picked);
   if (!file.type.startsWith("image/")) {
     return [originalVariant(file)];
   }
