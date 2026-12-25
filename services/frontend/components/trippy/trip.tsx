@@ -190,9 +190,9 @@ function buildTimelineEntries(source: TimelineItem[]) {
 }
 
 /**
- * Where the current moment sits in the timeline. Gaps are drawn at a height
- * proportional to their duration, so when now falls inside one it is placed at
- * the real fraction through it rather than merely between two items.
+ * Where the current moment sits in the timeline. When now falls inside a gap it
+ * is placed at the real fraction through it rather than merely between two
+ * items; the gap holding it is the one that gets extra height.
  */
 type NowPlacement =
   | { kind: "before" }
@@ -382,6 +382,20 @@ function gapDurationLabel(minutes: number) {
     remaining && !days ? `${remaining}m` : null,
   ].filter(Boolean);
   return parts.length ? parts.join(" ") : `${remaining}m`;
+}
+
+/**
+ * What a gap with nothing to act on says. A night is a night, not "16h free":
+ * the hours only matter while you are awake to use them.
+ */
+function freeGapCopy(item: TimelineItem, minutes: number) {
+  const end = item.end_at || item.start_at || item.be_there_at;
+  if (end && minutes < 1440) {
+    const from = new Date(end);
+    const until = new Date(from.getTime() + minutes * 60000);
+    if (dateKeyFormatter.format(from) !== dateKeyFormatter.format(until)) return { duration: null, note: "Overnight" };
+  }
+  return { duration: gapDurationLabel(minutes), note: "free" };
 }
 
 function timelineItemTitle(item: TimelineItem) {
@@ -1226,29 +1240,29 @@ export function TripPage({ tripId }: { tripId: string }) {
           <>
             <section className={styles.tripWorkspace}>
               <div className={styles.tripMain}>
-                <section className={styles.tripGuideStrip} aria-label="Trip guide status">
+                <section className={styles.tripGuideStrip} aria-label="Trip status">
                   {/* On a phone during the trip, the Next up card at the top says this. */}
                   <article className={isCurrent && nextFullItem ? tripMode.wideOnly : ""}>
                     <span><CalendarDays aria-hidden="true" size={17} />Next</span>
                     <strong>{nextItem?.title || "No upcoming item"}</strong>
-                    <small>{nextItem ? guideSummaryTime(nextItem) : "Add dated items to build the guide."}</small>
+                    <small>{nextItem ? guideSummaryTime(nextItem) : "Add something with a date."}</small>
                   </article>
                   <article className={tightGapCount ? styles.guideWarning : ""}>
-                    <span><AlertTriangle aria-hidden="true" size={17} />Movement</span>
+                    <span><AlertTriangle aria-hidden="true" size={17} />Connections</span>
                     <strong>{tightGapCount ? `${tightGapCount} tight gap${tightGapCount === 1 ? "" : "s"}` : `${freeTimeCount} free window${freeTimeCount === 1 ? "" : "s"}`}</strong>
-                    <small>{tightGapCount ? overview.summary.tight_gap_warnings[0]?.text : "Free time is shown between scheduled items."}</small>
+                    <small>{tightGapCount ? overview.summary.tight_gap_warnings[0]?.text : "No tight connections."}</small>
                   </article>
                   <article className={missingDetailCount ? styles.guideWarning : ""}>
-                    <span><ListChecks aria-hidden="true" size={17} />Completeness</span>
-                    <strong>{missingDetailCount ? `${missingDetailCount} missing detail${missingDetailCount === 1 ? "" : "s"}` : "Guide ready"}</strong>
-                    <small>{ticketReadyCount} item{ticketReadyCount === 1 ? "" : "s"} with ticket or reference access.</small>
+                    <span><ListChecks aria-hidden="true" size={17} />Details</span>
+                    <strong>{missingDetailCount ? `${missingDetailCount} missing detail${missingDetailCount === 1 ? "" : "s"}` : "Nothing missing"}</strong>
+                    <small>{ticketReadyCount} with a ticket or reference.</small>
                   </article>
                 </section>
 
                 <div className={styles.realTimeline}>
                   <div className={styles.sectionHeading}>
-                    <div><span className={styles.eyebrow}>Planner</span><h2>Timeline guide</h2></div>
-                    <Badge tone="info">{overview.items.length} items</Badge>
+                    <div><h2>Plan</h2></div>
+                    <Badge tone="info">{overview.items.length} item{overview.items.length === 1 ? "" : "s"}</Badge>
                   </div>
                   {overview.items.length ? (
                     <div className={styles.realTimelineItems}>
@@ -1311,6 +1325,7 @@ export function TripPage({ tripId }: { tripId: string }) {
                             const subtitle = timelineSubtitle(entry, item, placeName);
                             const missing = missingDetailsForEntry(entry);
                             const gap = entry.gapSource.gap_after;
+                            const freeCopy = gap?.label === "free_time" ? freeGapCopy(entry.gapSource, gap.minutes) : null;
                             const duration = entry.kind === "travel_leg" ? travelDuration(entry.primary, entry.secondary) : null;
                             return (
                               <div className={styles.realTimelineEntry} key={entry.key}>
@@ -1369,7 +1384,6 @@ export function TripPage({ tripId }: { tripId: string }) {
                                 {gap ? (
                                   <div
                                     className={`${styles.timelineGap} ${gap.label === "tight" ? styles.timelineGapTight : gap.label === "overlap" ? styles.timelineGapOverlap : ""} ${nowPlacement?.kind === "gap" && nowPlacement.entryKey === entry.key ? styles.timelineGapNow : ""}`}
-                                    style={{ "--gap-minutes": Math.max(0, gap.minutes) } as CSSProperties}
                                   >
                                     <span aria-hidden="true" className={styles.timelineGapRule} />
                                     {nowPlacement?.kind === "gap" && nowPlacement.entryKey === entry.key ? (
@@ -1380,10 +1394,11 @@ export function TripPage({ tripId }: { tripId: string }) {
                                         <NowMarker label={nowLabel} />
                                       </div>
                                     ) : null}
-                                    <span className={styles.timelineGapDuration}>{gapDurationLabel(gap.minutes)}</span>
+                                    {/* The empty span keeps the desktop grid's time column. */}
+                                    <span className={styles.timelineGapDuration}>{freeCopy ? freeCopy.duration : gapDurationLabel(gap.minutes)}</span>
                                     <span className={styles.timelineGapNote}>
-                                      {gap.label === "free_time" ? (
-                                        "Free before the next item"
+                                      {freeCopy ? (
+                                        freeCopy.note
                                       ) : gap.label === "tight" ? (
                                         <><b>Tight.</b> Little room to connect.</>
                                       ) : (
@@ -1418,7 +1433,7 @@ export function TripPage({ tripId }: { tripId: string }) {
               <aside className={styles.tripAside}>
                 <section className={styles.globeDestinationsPanel}>
                   <div className={styles.sectionHeading}>
-                    <div><span className={styles.eyebrow}>Route</span><h2>Destinations</h2><p>Cities or regions that define the trip and appear on the globe.</p></div>
+                    <div><h2>Destinations</h2><p>The cities this trip shows on the globe.</p></div>
                     <div className={styles.compactPanelActions}>
                       <Badge>{mapData.destinations.length}</Badge>
                       {canEdit ? <Button id="add-destination-button" icon={Plus} onClick={openDestinationDialog}>Add</Button> : null}
@@ -1462,7 +1477,7 @@ export function TripPage({ tripId }: { tripId: string }) {
 
                 <section className={styles.savedPlacesPanel}>
                   <div className={styles.sectionHeading}>
-                    <div><span className={styles.eyebrow}>Exact points</span><h2>Place library</h2><p>Reusable airports, hotels, stations, restaurants, and venues assigned by timeline items.</p></div>
+                    <div><h2>Saved places</h2><p>Pick from these when you add to the plan.</p></div>
                     <div className={styles.compactPanelActions}>
                       <Badge>{mapData.places.length}</Badge>
                       {canEdit ? <Button id="add-place-button" icon={Plus} onClick={openPlaceDialog}>Add</Button> : null}
@@ -1539,7 +1554,7 @@ export function TripPage({ tripId }: { tripId: string }) {
                   role="dialog"
                 >
                   <div className={styles.entryDialogHeader}>
-                    <div><span className={styles.eyebrow}>Globe route</span><h2>Add destination</h2><p>Choose a broad city or region for this trip.</p></div>
+                    <div><h2>Add destination</h2><p>Choose a broad city or region for this trip.</p></div>
                     <button aria-label="Close add destination" className={styles.dialogCloseButton} onClick={closeDestinationDialog} type="button"><X aria-hidden="true" size={18} /></button>
                   </div>
                   <EntryModeSwitch

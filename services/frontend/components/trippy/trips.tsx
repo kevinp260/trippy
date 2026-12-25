@@ -29,6 +29,22 @@ function matchesTrip(trip: GlobeTrip, query: string) {
   return searchText.includes(query);
 }
 
+function countLabel(count: number, noun: string) {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+function isOpenTrip(trip: GlobeTrip) {
+  return tripStatus(trip) !== "Completed";
+}
+
+/** The same tones the globe's trip list uses. */
+function statusTone(trip: GlobeTrip): "neutral" | "info" | "success" {
+  const status = tripStatus(trip);
+  if (status === "Current") return "info";
+  if (status === "Upcoming") return "success";
+  return "neutral";
+}
+
 export function Trips() {
   const { authorizedRequest, isAuthenticated, ready } = useAuth();
   const [trips, setTrips] = useState<GlobeTrip[]>([]);
@@ -87,7 +103,6 @@ export function Trips() {
         <PageHeading
           pageActions={[{ id: "new-trip", label: "New trip", icon: Plus, href: "/trips/new", variant: "primary", primary: true }]}
           copy="Everywhere you're going, and everywhere you've been."
-          eyebrow="Trip library"
           title="Trips"
         />
 
@@ -133,7 +148,7 @@ export function Trips() {
 
             <section className={styles.contentSection}>
               <div className={styles.sectionHeading}>
-                <div><span className={styles.eyebrow}>Library</span><h2>Your journeys</h2></div>
+                <div><h2>Your journeys</h2></div>
                 <span>{filteredTrips.length} of {trips.length}</span>
               </div>
               {filteredTrips.length ? (
@@ -147,10 +162,12 @@ export function Trips() {
                       </span>
                       <span className={styles.tripRowMeta}>
                         <strong>{tripDateRange(trip)}</strong>
-                        <span>{trip.destinations.length} destinations · {trip.items_count ?? 0} items</span>
+                        <span>{countLabel(trip.destinations.length, "destination")} · {countLabel(trip.items_count ?? 0, "item")}</span>
                       </span>
-                      <span className={styles.libraryRowEnd}>
-                        <Badge>{tripStatus(trip)}</Badge>
+                      {/* A phone has room for one badge, so it keeps the two that
+                          help you pick a trip and drops "Completed". */}
+                      <span className={styles.libraryRowEnd} data-quiet={isOpenTrip(trip) ? undefined : "true"}>
+                        <Badge tone={statusTone(trip)}>{tripStatus(trip)}</Badge>
                         <ArrowRight aria-hidden="true" size={18} />
                       </span>
                     </Link>

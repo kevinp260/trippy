@@ -56,13 +56,11 @@ export function MemoriesEntry() {
         {!loading && !error && !hasTrips ? (
           <>
             <PageHeading
-              copy="Memories are saved against a trip, so there is nowhere to put them yet."
-              eyebrow="Memories"
-              title="No trips yet"
+              copy="Photos and videos live with a trip."
+              title="Memories"
             />
             <div className={styles.fallbackPanel}>
               <div>
-                <span className={styles.eyebrow}>Start here</span>
                 <h3>Add a trip first</h3>
               </div>
               <LinkButton href="/trips/new">New trip</LinkButton>

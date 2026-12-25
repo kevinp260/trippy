@@ -1,6 +1,5 @@
 "use client";
 
-import { CalendarDays, Clock3, MapPin, WalletCards } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -8,7 +7,7 @@ import { TripForm } from "../forms/trip-form";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import type { Trip } from "../../types";
-import { DetailSection, ResourceList, ResourceRow } from "./detail-components";
+import { DetailSection } from "./detail-components";
 import styles from "./styles.module.css";
 import { formatRequestError, PageHeading, RequestSurface } from "./common";
 import { Shell } from "./ui";
@@ -55,32 +54,22 @@ export function TripFormPage({ tripId }: { tripId?: string }) {
     <AuthGuard>
       <Shell busy={loading} currentTrip={trip}>
         <PageHeading
-          copy="Keep dates, location, timezone, and trip defaults aligned with the timeline."
-          eyebrow={tripId ? "Trip settings" : "New trip"}
+          copy={tripId ? undefined : "Only the title is needed. Everything can be changed later."}
+          eyebrow={tripId ? "Trip settings" : undefined}
           title={tripId ? trip?.title ?? "Edit trip" : "Create a trip"}
         />
         {!loading && error ? <RequestSurface error={error} noun="trip" state="error" /> : null}
         {!loading && !error && (!tripId || trip) ? (
           trip?.access_role === "reader" ? <RequestSurface noun="editable trip" state="empty" /> : (
-            <div className={styles.editorWorkspace}>
+            <div className={`${styles.editorWorkspace} ${styles.editorWorkspaceNarrow}`}>
               {saved ? <p className={styles.editorSaved}>Changes saved.</p> : null}
               <main>
-                <DetailSection eyebrow={tripId ? "Trip settings" : "New journey"} title="Core details">
+                <DetailSection>
                   <div className={styles.trippyFormBridge}>
                     <TripForm embedded onSubmit={saveTrip} submitLabel={tripId ? "Save changes" : "Create trip"} trip={trip} />
                   </div>
                 </DetailSection>
               </main>
-              <aside>
-                <DetailSection eyebrow="Defaults" title="Timeline context">
-                  <ResourceList>
-                    <ResourceRow icon={MapPin} meta={trip?.main_location || "Flexible"} title="Main location" />
-                    <ResourceRow icon={CalendarDays} meta={trip?.start_date && trip?.end_date ? `${trip.start_date} to ${trip.end_date}` : "Dates open"} title="Trip dates" />
-                    <ResourceRow icon={Clock3} meta={trip?.timezone || "Europe/Tirane"} title="Default timezone" />
-                    <ResourceRow icon={WalletCards} meta={trip?.currency || "EUR"} title="Default currency" />
-                  </ResourceList>
-                </DetailSection>
-              </aside>
             </div>
           )
         ) : null}

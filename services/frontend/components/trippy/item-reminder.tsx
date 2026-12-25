@@ -165,7 +165,6 @@ export function ItemReminderSection({ item }: { item: TimelineItem }) {
   return (
     <DetailSection
       actions={reminder ? <Badge tone={reminder.status === "failed" ? "danger" : "info"}>{reminder.status}</Badge> : null}
-      eyebrow="Reminder"
       title="Remind me"
     >
       {reminder ? (

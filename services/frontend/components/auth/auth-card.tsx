@@ -106,11 +106,14 @@ export function AuthCard({
   }
 
   const isLogin = mode === "login";
+  // Switching between the two forms keeps where the reader was going. An invite
+  // sends people here, and half of them have no account yet.
+  const nextQuery = nextPath === "/globe" ? "" : `?next=${encodeURIComponent(nextPath)}`;
 
   return (
     <main className="auth-screen">
       <PublicHeader
-        trailing={<Link href={isLogin ? "/register" : "/login"}>{isLogin ? "Create account" : "Log in"}</Link>}
+        trailing={<Link href={`${isLogin ? "/register" : "/login"}${nextQuery}`}>{isLogin ? "Create account" : "Log in"}</Link>}
       />
       <div className="auth-screen-body">
         {/* Every link here sits inside a sentence — the forgotten password, the
@@ -218,9 +221,9 @@ export function AuthCard({
 
           <p className="auth-screen-footer">
             {isLogin ? (
-              <>Need an account? <Link href="/register">Create one here</Link>.</>
+              <>Need an account? <Link href={`/register${nextQuery}`}>Create one here</Link>.</>
             ) : (
-              <>Already registered? <Link href="/login">Log in here</Link>.</>
+              <>Already registered? <Link href={`/login${nextQuery}`}>Log in here</Link>.</>
             )}
           </p>
         </section>

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, ExternalLink } from "lucide-react";
+import { ArrowRight, ExternalLink, Plus } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 
@@ -243,7 +243,14 @@ export function Today() {
         {!loading && error ? (
           <RequestSurface error={error} noun="today's plans" onRetry={() => setReloadKey((value) => value + 1)} state="error" />
         ) : null}
-        {!loading && !error && !trip ? <RequestSurface noun="trips" state="empty" /> : null}
+        {!loading && !error && !trip ? (
+          <RequestSurface
+            action={<LinkButton href="/trips/new" icon={Plus}>Create a trip</LinkButton>}
+            copy="Add where you are going and when. During the trip, this page shows what is next."
+            noun="trips"
+            state="empty"
+          />
+        ) : null}
 
         {!loading && !error && trip && dashboard ? (
           <div className={styles.todayLayout}>

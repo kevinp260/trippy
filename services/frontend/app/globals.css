@@ -1467,6 +1467,7 @@ textarea {
   color: #ffffff;
   font: inherit;
   font-weight: 700;
+  text-decoration: none;
   cursor: pointer;
 }
 

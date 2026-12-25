@@ -94,7 +94,8 @@ export function PageHeading({
   className,
 }: {
   title: string;
-  eyebrow: string;
+  /** Only when it says something the title does not: the trip a page belongs to, say. */
+  eyebrow?: string;
   /**
    * The second line of the phone bar. Not taken from `eyebrow`: Trips' eyebrow
    * is "Trip library" and Today's is the trip name, and neither belongs under
@@ -129,10 +130,12 @@ export function PageHeading({
   return (
     <header className={`${styles.pageHeading} ${className ?? ""}`}>
       <div>
-        <div className={styles.pageHeadingEyebrowRow}>
-          <span className={styles.eyebrow}>{eyebrow}</span>
-          {eyebrowAction}
-        </div>
+        {eyebrow || eyebrowAction ? (
+          <div className={styles.pageHeadingEyebrowRow}>
+            {eyebrow ? <span className={styles.eyebrow}>{eyebrow}</span> : null}
+            {eyebrowAction}
+          </div>
+        ) : null}
         <h1 data-page-heading>{title}</h1>
         {copy ? <p>{copy}</p> : null}
       </div>

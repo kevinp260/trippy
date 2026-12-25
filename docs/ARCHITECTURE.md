@@ -213,7 +213,9 @@ plain React state; there is no form library.
   the places that have memories. `/memories` opens the current trip.
 - `/trips/[tripId]/print`: printable itinerary.
 - `/trips/[tripId]/sharing`: invite links and members (owner).
-- `/share/[token]`: accept an invite.
+- `/share/[token]`: accept an invite. Signed out, it sends people to log in or
+  register with `next` set, and the two forms keep `next` when you switch
+  between them.
 - `/profile` and `/profile/{details,password,notifications,data}`: account,
   reminders, export and deletion.
 - `/privacy`, `/terms`: public, no sign-in.

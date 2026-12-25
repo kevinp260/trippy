@@ -41,7 +41,7 @@ export function Profile() {
         />
 
         <div className={styles.accountColumn}>
-          <DetailSection eyebrow="Settings" title="Your account">
+          <DetailSection title="Your account">
             <ResourceList>
               <ResourceRow
                 icon={UserRound}
@@ -51,7 +51,7 @@ export function Profile() {
               />
               <ResourceRow
                 icon={KeyRound}
-                meta="Changing it signs out other devices"
+                meta="You choose whether other devices stay signed in"
                 title="Password"
                 to="/profile/password"
               />
@@ -70,7 +70,7 @@ export function Profile() {
             </ResourceList>
           </DetailSection>
 
-          <DetailSection eyebrow="Trippy" title="About">
+          <DetailSection title="About">
             <ResourceList>
               {/* These left the account menu when it stopped being a dropdown,
                   and this is where somebody signed in goes looking for them. */}

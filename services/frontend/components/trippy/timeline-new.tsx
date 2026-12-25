@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CalendarClock, MapPin, PlaneTakeoff } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
@@ -14,11 +14,7 @@ import type { TimelineItemType, TimelinePlan, TripOverviewResponse, TripPlace } 
 import addStyles from "./add-item.module.css";
 import { formatDayHeading, localDateKey, timelineAnchor, tripStatus } from "./data";
 import { TravelIcon } from "./travel-components";
-import {
-  DetailSection,
-  ResourceList,
-  ResourceRow,
-} from "./detail-components";
+import { DetailSection } from "./detail-components";
 import styles from "./styles.module.css";
 import { formatRequestError, PageHeading, RequestSurface } from "./common";
 import { Button, Shell } from "./ui";
@@ -154,9 +150,8 @@ export function TimelineNew({ tripId }: { tripId: string }) {
     <AuthGuard>
       <Shell busy={loading} currentTrip={overview?.trip}>
         <PageHeading
-          copy="Add the next stop, ride, booking, stay, or reminder. Unconfirmed details can remain flexible."
-          eyebrow="Timeline"
-          title="Add an item"
+          copy={selectedTemplate === null ? "Fill in what you know now. The rest can wait." : gapCopy ?? (defaultDate ? `Starts on ${formatDayHeading(defaultDate)}. Change the day if it is wrong.` : undefined)}
+          title="Add to the trip"
         />
         {!loading && error ? <RequestSurface error={error} noun="trip defaults" state="error" /> : null}
         {!loading && !error && overview && paramsRead && selectedTemplate === null ? (
@@ -182,14 +177,13 @@ export function TimelineNew({ tripId }: { tripId: string }) {
           </section>
         ) : null}
         {!loading && !error && overview && selectedTemplate !== null ? (
-          <div className={styles.editorWorkspace}>
+          <div className={`${styles.editorWorkspace} ${styles.editorWorkspaceNarrow}`}>
             <main>
               <DetailSection
                 actions={gap ? null : (
                   <Button icon={ArrowLeft} onClick={() => setSelectedTemplate(null)} variant="tertiary">All types</Button>
                 )}
-                eyebrow="Timeline editor"
-                title="New booking plan"
+                title={QUICK_ADD_TEMPLATES.find((template) => template.value === selectedTemplate)?.label}
               >
                 <div className={`${styles.trippyFormBridge} ${styles.createFormBridge}`}>
                   <TimelinePlanForm
@@ -203,7 +197,7 @@ export function TimelineNew({ tripId }: { tripId: string }) {
                     knownPlaces={knownPlaces}
                     onSubmit={createPlan}
                     resetKey={resetKey}
-                    submitLabel="Create item"
+                    submitLabel="Add to the trip"
                     tripId={tripId}
                     tripPlaces={tripPlaces}
                     tripTimezone={overview.trip.timezone}
@@ -211,22 +205,6 @@ export function TimelineNew({ tripId }: { tripId: string }) {
                 </div>
               </DetailSection>
             </main>
-            <aside>
-              <DetailSection eyebrow="Trip context" title="Planning defaults">
-                <ResourceList>
-                  <ResourceRow icon={PlaneTakeoff} meta={`${overview.items.length} timeline item${overview.items.length === 1 ? "" : "s"}`} title={overview.trip.title} />
-                  <ResourceRow icon={MapPin} meta={`${tripPlaces.length} saved place${tripPlaces.length === 1 ? "" : "s"}`} title="Place library" />
-                  <ResourceRow icon={CalendarClock} meta={overview.trip.timezone} title="Default timezone" />
-                </ResourceList>
-              </DetailSection>
-              {gapCopy || defaultDate ? (
-                <DetailSection eyebrow="Starting from" title={gap ? "A gap" : "A day"}>
-                  <p className={styles.mutedCopy}>
-                    {gapCopy ?? `Dates start on ${formatDayHeading(defaultDate as string)}. Type the times; change the day if it is wrong.`}
-                  </p>
-                </DetailSection>
-              ) : null}
-            </aside>
           </div>
         ) : null}
       </Shell>

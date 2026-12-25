@@ -2,11 +2,9 @@
 
 import {
   CalendarClock,
-  CheckSquare,
   Download,
   FileText,
   Link2,
-  MapPin,
   Pencil,
   Plus,
   Ticket,
@@ -301,15 +299,6 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
     }
   }
 
-  const locationName = source
-    ? placeName(source.place) || source.location_name || source.address
-    : null;
-  const originName = source
-    ? placeName(source.origin_place) || source.origin_name
-    : null;
-  const destinationName = source
-    ? placeName(source.destination_place) || source.destination_name
-    : null;
   const money = source ? formatMoney(source.cost_amount, source.cost_currency) : null;
   const primaryTicketLink = item?.primary_ticket_url || links.find((link) => link.link_type === "ticket")?.url || null;
   const coordinateValue = source?.latitude && source.longitude
@@ -328,16 +317,15 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
             variant: editing ? "secondary" : "primary",
             primary: true,
           }] : undefined}
-          eyebrow="Timeline item"
           title={plan?.display_title ?? item?.display_title ?? "Item details"}
         />
         {!loading && error ? <RequestSurface error={error} noun="timeline item" onRetry={() => void loadItem()} state="error" /> : null}
 
         {!loading && !error && item && source ? (
           editing && canEdit ? (
-            <div className={styles.editorWorkspace}>
+            <div className={`${styles.editorWorkspace} ${styles.editorWorkspaceNarrow}`}>
               <main>
-                <DetailSection eyebrow="Timeline editor" title={plan ? "Booking plan" : "Item details"}>
+                <DetailSection>
                   <div className={styles.trippyFormBridge}>
                     {plan ? (
                       <TimelinePlanForm
@@ -366,15 +354,6 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
                   </div>
                 </DetailSection>
               </main>
-              <aside>
-                <DetailSection eyebrow="Editing" title="Record context">
-                    <ResourceList>
-                      <ResourceRow icon={FileText} meta={readable(source.type)} title="Item type" />
-                      <ResourceRow icon={CheckSquare} meta={readable(item.status)} title="Current status" />
-                      <ResourceRow icon={MapPin} meta={locationName || [originName, destinationName].filter(Boolean).join(" to ") || "Not set"} title="Location" />
-                    </ResourceList>
-                </DetailSection>
-              </aside>
             </div>
           ) : (
             <div className={styles.itemDetailPage}>
@@ -393,7 +372,7 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
                   {/* What the booking costs and who it is with. Times, places and
                       the reference are on the card above and not repeated here. */}
                   {source.provider_name || money || source.payment_status !== "unknown" || source.description ? (
-                    <DetailSection eyebrow="Access" title={bookingSectionTitle(item.type)}>
+                    <DetailSection title={bookingSectionTitle(item.type)}>
                       <FactGrid>
                         {source.provider_name ? <Fact label="Provider" value={source.provider_name} /> : null}
                         {money ? <Fact label="Cost" value={money} /> : null}
@@ -409,7 +388,6 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
 
                   <DetailSection
                     actions={<Badge tone={item.checklist_open_count ? "warning" : "neutral"}>{item.checklist_open_count} open</Badge>}
-                    eyebrow="Preparation"
                     title="Checklist"
                   >
                     {item.checklist_items.length ? item.checklist_items.map((entry) => (
@@ -432,7 +410,6 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
                   </DetailSection>
                   <DetailSection
                     actions={<Badge>{links.length}</Badge>}
-                    eyebrow="Access"
                     title="Links"
                   >
                     {links.length ? (
@@ -467,7 +444,7 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
                 </main>
 
                 <aside className={styles.itemDetailAside}>
-                  <DetailSection actions={<Badge>{attachments.length}</Badge>} eyebrow="Documents" title="Attachments">
+                  <DetailSection actions={<Badge>{attachments.length}</Badge>} title="Attachments">
                     {attachments.length ? (
                       <ResourceList>
                         {attachments.map((attachment) => (

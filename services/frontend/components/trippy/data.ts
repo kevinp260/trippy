@@ -115,7 +115,13 @@ export function todayDashboardPath(trip: GlobeTrip) {
 export function tripDateRange(trip: Trip) {
   if (!trip.start_date && !trip.end_date) return "Open dates";
   if (trip.start_date && trip.end_date) {
-    return `${dateFormatter.format(new Date(`${trip.start_date}T12:00:00`))} – ${dateFormatter.format(new Date(`${trip.end_date}T12:00:00`))}`;
+    const start = new Date(`${trip.start_date}T12:00:00`);
+    const end = new Date(`${trip.end_date}T12:00:00`);
+    // "22–29 Dec 2026", in the reader's own order: the month and year are said
+    // once when both ends share them. A range that runs backwards would throw.
+    return start <= end
+      ? dateFormatter.formatRange(start, end)
+      : `${dateFormatter.format(start)} – ${dateFormatter.format(end)}`;
   }
   return dateFormatter.format(new Date(`${trip.start_date ?? trip.end_date}T12:00:00`));
 }

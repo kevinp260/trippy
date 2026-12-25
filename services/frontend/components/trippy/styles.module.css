@@ -1782,7 +1782,9 @@ button.textLink {
   grid-template-columns: 68px 18px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
-  height: clamp(52px, calc(var(--gap-minutes) * 0.62px), 190px);
+  /* One quiet line whatever its length. Drawn to scale, a night took more of
+     the page than the flight before it. */
+  min-height: 44px;
 }
 
 /* Masks the continuous rail behind it, then redraws it dashed, so the line
@@ -1847,9 +1849,9 @@ button.textLink {
   box-shadow: 0 0 0 3px var(--trippy-bg);
 }
 
-/* Positioned at the true fraction through the gap, which is only meaningful
-   because the gap's height is proportional to its duration. The floor keeps it
-   clear of the gap's own top-aligned duration and note. */
+/* Positioned at the true fraction through the gap, which is made taller while
+   it holds the marker. The floor keeps it clear of the gap's own top-aligned
+   duration and note. */
 .timelineNowInGap {
   position: absolute;
   top: clamp(26px, calc(var(--now-fraction) * 100%), calc(100% - 26px));
@@ -1860,10 +1862,13 @@ button.textLink {
 
 .timelineGapNow {
   align-items: start;
+  min-height: 104px;
 }
 
+/* Free time is information, not a warning: only tight and overlapping gaps
+   take colour (docs/DESIGN.md "Gaps"). */
 .timelineGapDuration {
-  color: var(--trippy-warning);
+  color: var(--trippy-muted-strong);
   font-size: 11px;
   font-weight: 850;
   font-variant-numeric: tabular-nums;
@@ -1877,8 +1882,12 @@ button.textLink {
 }
 
 .timelineGapNote b {
-  color: var(--trippy-warning);
+  color: var(--trippy-warning-text);
   font-weight: 850;
+}
+
+.timelineGapTight .timelineGapDuration {
+  color: var(--trippy-warning-text);
 }
 
 .timelineGapTight .timelineGapRule::after,
@@ -3229,6 +3238,11 @@ button.textLink {
   gap: 18px;
 }
 
+/* One column at a comfortable reading width, for a form with nothing beside it. */
+.editorWorkspaceNarrow {
+  grid-template-columns: minmax(0, 760px);
+}
+
 .editorWorkspace > main,
 .editorWorkspace > aside {
   display: grid;
@@ -4114,8 +4128,15 @@ button.textLink {
 
   .tripRow { grid-template-columns: 40px minmax(0, 1fr) 18px; }
   .libraryTripRow { grid-template-columns: 40px minmax(0, 1fr) auto; }
-  .tripRowMeta { display: none; }
-  .libraryRowEnd > span:first-child { display: none; }
+  /* The dates move under the name. They were hidden here, which left a list of
+     trips with no way to tell which one is next. */
+  .libraryTripRow { row-gap: 2px; min-height: 72px; }
+  .libraryTripRow > .tripIcon { grid-row: 1 / span 2; }
+  .libraryTripRow > .tripRowMeta { grid-column: 2; grid-row: 2; text-align: left; }
+  .libraryTripRow > .tripRowMeta strong { color: var(--trippy-muted-strong); font-weight: 600; }
+  .libraryTripRow > .tripRowMeta span { display: none; }
+  .libraryTripRow > .libraryRowEnd { grid-column: 3; grid-row: 1 / span 2; }
+  .libraryRowEnd[data-quiet] > span:first-child { display: none; }
   .tripOverviewFacts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tripOverviewFacts div { padding: 6px; }
   .destinationStrip { display: flex; overflow-x: auto; }
@@ -4190,12 +4211,13 @@ button.textLink {
     align-items: center;
     gap: 10px;
     padding-left: 28px;
-    height: clamp(44px, calc(var(--gap-minutes) * 0.42px), 150px);
   }
 
   .timelineGapDuration { flex: 0 0 auto; text-align: left; }
   .timelineGapNote { flex: 1 1 auto; min-width: 0; }
-  .timelineGapNote { font-size: 10px; }
+  .timelineGapDuration:empty { display: none; }
+  .timelineGapDuration,
+  .timelineGapNote { font-size: 13px; }
   /* A row, not a grid. Its two children carry explicit grid-column 1 and 2 from
      the desktop layout, so a narrower column set put "Now 9:55 AM" inside the
      18px rail track and left the tick out in the content area. Flex ignores

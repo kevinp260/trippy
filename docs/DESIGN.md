@@ -148,6 +148,9 @@ to settle when the add form is reworked (UX 4).
 
 Only tight and overlap are coloured: they are the gaps to act on.
 
+A gap is one line whatever its length. It is not drawn to scale: a night took
+more of the page than the flight before it.
+
 ### Booking state
 
 `BookingStatus` and `PaymentStatus`, each an icon and a word:

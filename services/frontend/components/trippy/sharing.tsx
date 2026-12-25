@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Mail, RefreshCcw, Share2, ShieldCheck, Trash2, UserRound } from "lucide-react";
+import { Copy, RefreshCcw, Share2, ShieldCheck, Trash2, UserRound } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import type { Trip, TripCollaboratorsResponse, TripMembership, TripShareLink } from "../../types";
@@ -18,8 +18,8 @@ function visibilityTone(visibility: Trip["visibility"]): "neutral" | "warning" {
 }
 
 const SHARE_ROLE_OPTIONS: SelectOption[] = [
-  { value: "reader", label: "Reader access" },
-  { value: "editor", label: "Editor access" },
+  { value: "reader", label: "Can view the trip" },
+  { value: "editor", label: "Can edit the trip" },
 ];
 
 export function Sharing({ tripId }: { tripId: string }) {
@@ -169,7 +169,7 @@ export function Sharing({ tripId }: { tripId: string }) {
     <AuthGuard>
       <Shell busy={loading || sharingLoading} currentTrip={trip}>
         <PageHeading
-          copy="Invite readers or editors, review active collaborators, and remove access without leaving the upgraded trip workspace."
+          copy="Invite people, choose what they can do, or remove them."
           eyebrow="Sharing"
           title={trip?.title ?? "Sharing"}
         />
@@ -181,18 +181,17 @@ export function Sharing({ tripId }: { tripId: string }) {
 
         {!loading && trip ? (
           trip.is_owner ? (
-            <div className={styles.editorWorkspace}>
+            <div className={`${styles.editorWorkspace} ${styles.editorWorkspaceNarrow}`}>
               <main>
                 <DetailSection
                   actions={<Badge tone={visibilityTone(trip.visibility)}>{trip.visibility}</Badge>}
-                  eyebrow="Owner controls"
                   title="Invite link"
                 >
                   <div className={styles.shareBuilder}>
                     <label>
-                      <span>Invite role</span>
+                      <span>People who use the link</span>
                       <SelectInput
-                        ariaLabel="Invite role"
+                        ariaLabel="People who use the link"
                         options={SHARE_ROLE_OPTIONS}
                         value={shareRole}
                         onValueChange={(value) => setShareRole(value as "reader" | "editor")}
@@ -202,15 +201,14 @@ export function Sharing({ tripId }: { tripId: string }) {
                       {submitting ? "Preparing" : canNativeShare ? "Share invite" : "Copy invite"}
                     </Button>
                   </div>
-                  <p className={styles.mutedCopy}>Invite links expire after 24 hours.</p>
+                  <p className={styles.mutedCopy}>The link works for 24 hours. Only you can change who is on the trip.</p>
                   {notice ? <p className={styles.formSuccess}>{notice}</p> : null}
                   {error ? <p className={styles.formError}>{error}</p> : null}
                 </DetailSection>
 
                 <DetailSection
                   actions={<Button disabled={sharingLoading} icon={RefreshCcw} onClick={() => void loadSharing()} variant="secondary">Refresh</Button>}
-                  eyebrow="Access list"
-                  title="Collaborators"
+                  title="On this trip"
                 >
                   {!sharingLoading && collaborators ? (
                     <ResourceList>
@@ -234,14 +232,14 @@ export function Sharing({ tripId }: { tripId: string }) {
                                   onClick={() => membership.role !== "reader" ? void updateMembershipRole(membership, "reader") : undefined}
                                   type="button"
                                 >
-                                  Reader
+                                  View
                                 </button>
                                 <button
                                   aria-pressed={membership.role === "editor"}
                                   onClick={() => membership.role !== "editor" ? void updateMembershipRole(membership, "editor") : undefined}
                                   type="button"
                                 >
-                                  Editor
+                                  Edit
                                 </button>
                               </div>
                               <IconButton icon={Trash2} label={`Remove ${membership.user.username}`} onClick={() => setPendingRemoval(membership)} />
@@ -252,19 +250,10 @@ export function Sharing({ tripId }: { tripId: string }) {
                     </ResourceList>
                   ) : null}
                   {!sharingLoading && collaborators && !collaborators.memberships.length ? (
-                    <InlineEmpty>No collaborators have joined yet.</InlineEmpty>
+                    <InlineEmpty>Nobody else has joined yet.</InlineEmpty>
                   ) : null}
                 </DetailSection>
               </main>
-              <aside>
-                <DetailSection eyebrow="Permissions" title="Access model">
-                  <ResourceList>
-                    <ResourceRow icon={ShieldCheck} meta="Can change sharing, trip details, and all timeline items." title="Owner" />
-                    <ResourceRow icon={UserRound} meta="Can edit trip and timeline content, but cannot manage sharing." title="Editor" />
-                    <ResourceRow icon={Mail} meta="Can view the itinerary without editing it." title="Reader" />
-                  </ResourceList>
-                </DetailSection>
-              </aside>
             </div>
           ) : (
             <RequestSurface backHref={`/trips/${tripId}`} noun="owner sharing controls" state="empty" />
@@ -279,7 +268,7 @@ export function Sharing({ tripId }: { tripId: string }) {
             confirmLabel="Remove"
             onCancel={() => setPendingRemoval(null)}
             onConfirm={() => void removeMembership(pendingRemoval)}
-            title="Remove collaborator?"
+            title="Remove from the trip?"
           />
         ) : null}
       </Shell>
