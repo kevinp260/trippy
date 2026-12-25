@@ -35,6 +35,19 @@
   cursor: pointer;
 }
 
+/* The option and, beside it, its one quick button. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 8px;
+}
+
+.row .option {
+  flex: 1;
+  min-width: 0;
+}
+
 .option:hover {
   background: var(--trippy-fill);
 }

@@ -188,7 +188,9 @@ plain React state; there is no form library.
   same screen as `/trips/[tripId]`.
 - `/trips`: the globe, then every trip: now and next, without dates, by year.
 - `/find`: search across trips and the bookings inside them
-  (`GET /trips/search/`). A booking opens over its trip.
+  (`GET /trips/search/`). A booking opens over its trip. Before anything is
+  typed it lists coming tickets and references (`coming-tickets.tsx`), also
+  offline.
 - `/globe` and `/dashboard` only redirect
   (`docs/decisions/0031-now-trips-add-memories-find.md`).
 - `/trips/[tripId]/edit`: trip settings.

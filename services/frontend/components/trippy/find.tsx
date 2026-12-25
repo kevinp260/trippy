@@ -1,6 +1,6 @@
 "use client";
 
-import { Luggage } from "lucide-react";
+import { Luggage, Ticket } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
@@ -12,7 +12,8 @@ import { useAuth } from "../layout/auth-provider";
 import { PageHeading } from "../layout/page-heading";
 import { Shell } from "../layout/shell";
 import styles from "./find.module.css";
-import { SearchInput, Thumb, TypeTile } from "../kit";
+import { CopyIcon, IconLink, Narrow, Note, SearchInput, Thumb, TypeTile } from "../kit";
+import { ComingTickets, matches, useComingTickets } from "./coming-tickets";
 
 const MATCH_LABELS: Record<TripSearchResult["matched_field"], string | null> = {
   reference: "Reference",
@@ -48,6 +49,9 @@ export function Find() {
   const [query, setQuery] = useState("");
   const [data, setData] = useState<TripSearchResponse | null>(null);
   const [loading, setLoading] = useState(false);
+  // The search needs the server. Without it, what is on this device still counts.
+  const [unreachable, setUnreachable] = useState(false);
+  const { groups: coming, ticketOf, ready } = useComingTickets();
   // -1 until the arrow keys move it: then the highlight sits on the best
   // match, which is what Enter opens.
   const [active, setActive] = useState(-1);
@@ -73,11 +77,14 @@ export function Find() {
         .then((response) => {
           if (!cancelled) {
             setData(response);
+            setUnreachable(false);
             setActive(-1);
           }
         })
         .catch(() => {
-          if (!cancelled) setData(null);
+          if (cancelled) return;
+          setData(null);
+          setUnreachable(true);
         })
         .finally(() => {
           if (!cancelled) setLoading(false);
@@ -121,6 +128,7 @@ export function Find() {
     <AuthGuard>
       <Shell busy={loading}>
         <PageHeading title="Find" />
+        <Narrow>
         <div className={styles.field} ref={fieldRef}>
           <SearchInput
             aria-label="Search trips and bookings"
@@ -155,7 +163,14 @@ export function Find() {
           />
         </div>
 
-      {showResults ? (
+      {showResults ? null : <ComingTickets groups={coming} ready={ready} />}
+      {showResults && unreachable && !data ? (
+        <>
+          <Note>Only the trips kept on this device can be searched without a connection.</Note>
+          <ComingTickets groups={coming.map((group) => ({ ...group, tickets: group.tickets.filter((ticket) => matches(ticket, query)) }))} ready={ready} />
+        </>
+      ) : null}
+      {showResults && !(unreachable && !data) ? (
         <div className={styles.results} id={listId} role="listbox" aria-label="Search results">
           {loading && !data ? <p className={styles.state}>Searching</p> : null}
           {data && !data.groups.length ? (
@@ -185,12 +200,13 @@ export function Find() {
                   counter += 1;
                   const index = counter;
                   const label = MATCH_LABELS[result.matched_field];
+                  const ticket = ticketOf(result.plan_id);
                   return (
+                    <div className={styles.row} key={`${result.plan_id ?? result.item_id}`} role="presentation">
                     <button
                       aria-selected={activeIndex === index}
                       className={styles.option}
                       id={optionId(index)}
-                      key={`${result.plan_id ?? result.item_id}`}
                       onClick={() => go(options[index])}
                       onMouseDown={(event) => event.preventDefault()}
                       role="option"
@@ -206,6 +222,9 @@ export function Find() {
                         </small>
                       </span>
                     </button>
+                    {ticket ? <IconLink href={ticket} icon={Ticket} label={`Ticket, ${result.title}`} newTab />
+                      : result.matched_field === "reference" && result.matched_value ? <CopyIcon label={`Copy ${result.matched_value}`} value={result.matched_value} /> : null}
+                    </div>
                   );
                 })}
               </div>
@@ -214,6 +233,7 @@ export function Find() {
           {data?.truncated ? <p className={styles.state}>More matches than shown. Add a word to narrow it.</p> : null}
         </div>
       ) : null}
+        </Narrow>
       </Shell>
     </AuthGuard>
   );

@@ -42,7 +42,8 @@ browser and confirmed, short forms by kind with the ticket attached on save, a
 trip from where and when), items that
 open over the plan on the facts at a glance (times in their own zones, the
 reference with copy, Ticket / Directions / Remind me), search across trips and the
-bookings inside them (references, providers, places) on `/find`, print, calendar export, sharing
+bookings inside them (references, providers, places) on `/find`, which starts with the coming
+tickets and references, print, calendar export, sharing
 by invite link, item reminders as Web Push through kvn-notify 1.0, the trip
 in progress and the next one offline (timeline, items, Today and ticket files
 kept on the device, with a notice saying when the copy was saved, cleared on
@@ -66,7 +67,8 @@ Known gaps:
 - The UI is being reworked in batches after the December 2026 review. The parts
   and the plan screen are done (`docs/decisions/0028-one-component-library.md`,
   `0029-one-plan-screen.md`), items open over it (`0030`) and the navigation is
-  Now, Trips, Add, Memories, Find (`0031`). Adding is one sheet (`0032`); Find comes next.
+  Now, Trips, Add, Memories, Find (`0031`). Adding is one sheet (`0032`) and Find lists coming tickets
+  (`0033`); before and after a trip come next.
 - Storage plans have prices in settings, but no billing exists.
 - No Redis is deployed, so the weather cache is per-process memory.
 - Frontend has no lint script and no component tests. `npm test` covers the

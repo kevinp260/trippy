@@ -76,8 +76,12 @@ export function PlanDay({ title, note, action, children, id }: {
 }
 
 /** The rows of a day, joined by the route line. */
-export function PlanList({ children }: { children: ReactNode }) {
-  return <ol className={styles.list}>{children}</ol>;
+export function PlanList({ children, apart = false }: {
+  children: ReactNode;
+  /** Rows that are not one after the other, so nothing joins them. */
+  apart?: boolean;
+}) {
+  return <ol className={cx(styles.list, apart && styles.apart)}>{children}</ol>;
 }
 
 /**

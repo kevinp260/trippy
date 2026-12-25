@@ -191,6 +191,7 @@
   bottom: 50%;
 }
 
+.apart > .row::before,
 .list > .row:only-child::before {
   display: none;
 }
