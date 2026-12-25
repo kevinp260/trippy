@@ -123,8 +123,11 @@ Validation errors come back as `{"detail": "Validation failed.", "errors": {...}
 - The Memories page (`components/trippy/memories.tsx`, helpers in
   `memory-days.ts`) groups by trip day in the trip's time zone, suggests each
   photo's place from the timeline item running when it was taken, and asks for
-  one confirm per day, in the upload tray or on the grid.
-- See `docs/decisions/0026-memories-dates-places-no-location.md`.
+  one confirm per day, on the day itself. Files go to the queue as they are
+  picked; the size photos are kept at is asked once and stays on the device
+  (`photo-size.tsx`).
+- See `docs/decisions/0026-memories-dates-places-no-location.md` and
+  `0035-memories-are-photos-first.md`.
 - Storage is limited per trip and per account by the plan in
   `settings.STORAGE_PLANS`, with optional per-user and per-trip overrides.
 
@@ -214,8 +217,8 @@ plain React state; there is no form library.
   opened by `?item=<id>` on the trip or Today
   (`docs/decisions/0030-items-open-over-the-trip.md`). `lib/sheet-url.ts`
   opens and closes sheets through the address, `SheetParams` reads it.
-- `/trips/[tripId]/memories`, `/memories`: trip media, by day, with a rail of
-  the places that have memories. `/memories` opens the current trip.
+- `/trips/[tripId]/memories`, `/memories`: trip media, by day, with the trips as
+  chips and places as a filter. `/memories` opens the current trip.
 - `/trips/[tripId]/print`: printable itinerary.
 - `/trips/[tripId]/sharing`: invite links and members (owner).
 - `/share/[token]`: accept an invite. Signed out, it sends people to log in or

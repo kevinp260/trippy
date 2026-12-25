@@ -47,8 +47,8 @@ tickets and references, print, calendar export, sharing
 by invite link, item reminders as Web Push through kvn-notify 1.0, the trip
 in progress and the next one offline (timeline, items, Today and ticket files
 kept on the device, with a notice saying when the copy was saved, cleared on
-sign-out), and Memories with background upload, compression chosen in the
-browser, per-plan storage quotas, capture dates read from the files, places
+sign-out), and Memories with background upload, a photo size asked once
+and kept on the device, per-plan storage quotas, capture dates read from the files, places
 suggested from the timeline and confirmed once per day, a grid by trip day, and
 location removed from photos and videos as they are uploaded.
 Also working: Terms acceptance, account data export, account deletion with
@@ -69,7 +69,8 @@ Known gaps:
   `0029-one-plan-screen.md`), items open over it (`0030`) and the navigation is
   Now, Trips, Add, Memories, Find (`0031`). Adding is one sheet (`0032`) and Find lists coming tickets
   (`0033`). A trip has its own look before and after it
-  (`0034`); Memories comes next.
+  (`0034`). Memories is photos by day (`0035`); trip settings,
+  people and the account come next.
 - Storage plans have prices in settings, but no billing exists.
 - No Redis is deployed, so the weather cache is per-process memory.
 - Frontend has no lint script and no component tests. `npm test` covers the
@@ -134,7 +135,7 @@ line range you need:
 | `services/frontend/components/trippy/trip.tsx` | ~600 | the plan screen |
 | `services/frontend/components/forms/plan-form.tsx` | ~560 | plan form; what it sends is in `plan-values.ts` |
 | `services/backend/apps/timeline/serializers.py` | ~1,200 | timeline API |
-| `services/frontend/components/trippy/memories.tsx` | ~1,000 | Memories |
+| `services/frontend/components/trippy/memories.tsx` | ~550 | Memories |
 
 ## Definition of done
 
