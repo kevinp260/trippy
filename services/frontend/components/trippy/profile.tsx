@@ -6,11 +6,9 @@ import { BellRing, DatabaseBackup, KeyRound, LogOut, Scale, ShieldCheck, UserRou
 
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
-import { ConfirmDialog } from "./confirm-dialog";
-import { DetailSection, ResourceList, ResourceRow } from "./detail-components";
-import styles from "./styles.module.css";
-import { PageHeading } from "./common";
-import { Button, Shell } from "./ui";
+import { Button, ConfirmDialog, Line, Lines, Narrow, Note, Section } from "../kit";
+import { Shell } from "../layout/shell";
+import { PageHeading } from "../layout/page-heading";
 
 /**
  * The account, as a place you navigate rather than a page you scan.
@@ -40,59 +38,53 @@ export function Profile() {
           title={displayName}
         />
 
-        <div className={styles.accountColumn}>
-          <DetailSection title="Your account">
-            <ResourceList>
-              <ResourceRow
+        <Narrow>
+          <Section title="Your account">
+            <Lines>
+              <Line
                 icon={UserRound}
                 meta={user?.username ? `Signed in as ${user.username}` : "Your name and username"}
                 title="Personal details"
                 to="/profile/details"
               />
-              <ResourceRow
+              <Line
                 icon={KeyRound}
                 meta="You choose whether other devices stay signed in"
                 title="Password"
                 to="/profile/password"
               />
-              <ResourceRow
+              <Line
                 icon={BellRing}
                 meta="Which devices receive your trip reminders"
                 title="Reminders"
                 to="/profile/notifications"
               />
-              <ResourceRow
+              <Line
                 icon={DatabaseBackup}
                 meta="Export everything, or close your account"
                 title="Your data"
                 to="/profile/data"
               />
-            </ResourceList>
-          </DetailSection>
+            </Lines>
+          </Section>
 
-          <DetailSection title="About">
-            <ResourceList>
+          <Section title="About">
+            <Lines>
               {/* These left the account menu when it stopped being a dropdown,
                   and this is where somebody signed in goes looking for them. */}
-              <ResourceRow href="/privacy" icon={ShieldCheck} title="Privacy Policy" />
-              <ResourceRow href="/terms" icon={Scale} title="Terms of Service" />
-            </ResourceList>
-          </DetailSection>
+              <Line href="/privacy" icon={ShieldCheck} title="Privacy Policy" />
+              <Line href="/terms" icon={Scale} title="Terms of Service" />
+            </Lines>
+          </Section>
 
-          {/* Below the card, not in it: a sentence is not a row, and keeping it
-              out lets the list run to the card's edges like the one above. */}
-          <p className={styles.mutedCopy}>
+          <Note>
             Questions about any of it go to <a href="mailto:info@kvn.onl">info@kvn.onl</a>.
-          </p>
+          </Note>
 
           {/* Apart from the rest, because it is the one control here that ends
               the session rather than opening something. */}
-          <div className={styles.accountSignOut}>
-            <Button icon={LogOut} onClick={() => setConfirmingLogout(true)} variant="secondary">
-              Log out
-            </Button>
-          </div>
-        </div>
+          <Button icon={LogOut} onClick={() => setConfirmingLogout(true)} variant="secondary" wide>Log out</Button>
+        </Narrow>
 
         {confirmingLogout ? (
           <ConfirmDialog

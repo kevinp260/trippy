@@ -4,12 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { PublicFooter, PublicHeader, proseLinks } from "../public/public-chrome";
-import { Field, TextInput } from "../forms/field-controls";
+import { EntryDivider, EntryScreen } from "../public/entry-screen";
 import { GoogleSignInButton, googleSignInConfigured } from "./google-sign-in-button";
 import { useAuth } from "../layout/auth-provider";
-import { FormMessage } from "../ui/form-message";
 import { ApiError } from "../../lib/api/client";
+import { Button, CheckField, Field, FormMessage, FormStack, TextInput } from "../kit";
 
 export type AuthMode = "login" | "register";
 
@@ -111,124 +110,90 @@ export function AuthCard({
   const nextQuery = nextPath === "/globe" ? "" : `?next=${encodeURIComponent(nextPath)}`;
 
   return (
-    <main className="auth-screen">
-      <PublicHeader
-        trailing={<Link href={`${isLogin ? "/register" : "/login"}${nextQuery}`}>{isLogin ? "Create account" : "Log in"}</Link>}
-      />
-      <div className="auth-screen-body">
-        {/* Every link here sits inside a sentence — the forgotten password, the
-            consent line, the switch between the two pages. */}
-        <section className={`auth-screen-card ${proseLinks}`}>
-          <h1>{isLogin ? "Log in" : "Create account"}</h1>
-          <p>
-            {isLogin
-              ? "Pick up the timeline where you left it."
-              : "Start with one booking. The timeline fills in as you add the rest."}
-          </p>
+    <EntryScreen
+      footer={isLogin ? (
+        <>Need an account? <Link href={`/register${nextQuery}`}>Create one here</Link>.</>
+      ) : (
+        <>Already registered? <Link href={`/login${nextQuery}`}>Log in here</Link>.</>
+      )}
+      intro={isLogin
+        ? "Pick up your trips where you left them."
+        : "Start with one booking. The plan fills in as you add the rest."}
+      title={isLogin ? "Log in" : "Create account"}
+      trailing={<Link href={`${isLogin ? "/register" : "/login"}${nextQuery}`}>{isLogin ? "Create account" : "Log in"}</Link>}
+    >
+      {googleSignInConfigured ? (
+        <>
+          <GoogleSignInButton next={nextPath} />
+          <EntryDivider />
+        </>
+      ) : null}
 
-          {googleSignInConfigured ? (
-            <div className="auth-screen-social">
-              <GoogleSignInButton next={nextPath} />
-              <p className="auth-screen-divider"><span>or</span></p>
-            </div>
+      {isLogin ? (
+        <FormStack onSubmit={handleLogin}>
+          <Field label="Username or email">
+            <TextInput
+              autoCapitalize="none"
+              autoComplete="username"
+              onChange={(event) => setLoginValue(event.target.value)}
+              value={loginValue}
+            />
+          </Field>
+          <Field label="Password">
+            <TextInput
+              autoComplete="current-password"
+              onChange={(event) => setPassword(event.target.value)}
+              type="password"
+              value={password}
+            />
+          </Field>
+          {notice ? <FormMessage tone="success">{notice}</FormMessage> : null}
+          {error ? <FormMessage>{error}</FormMessage> : null}
+          <Button disabled={submitting} type="submit" wide>{submitting ? "Logging in" : "Log in"}</Button>
+          {verificationLogin ? (
+            <Button onClick={() => void handleResend()} variant="secondary" wide>Send verification email again</Button>
           ) : null}
-
-          {isLogin ? (
-            <form className="auth-form" onSubmit={handleLogin}>
-              <Field label="Username or email">
-                <TextInput
-                  autoComplete="username"
-                  onChange={(event) => setLoginValue(event.target.value)}
-                  value={loginValue}
-                />
-              </Field>
-              <Field label="Password">
-                <TextInput
-                  autoComplete="current-password"
-                  onChange={(event) => setPassword(event.target.value)}
-                  type="password"
-                  value={password}
-                />
-              </Field>
-              <p className="auth-screen-aside">
-                <Link href="/auth/forgot-password">Forgot your password?</Link>
-              </p>
-              {notice ? <FormMessage tone="success">{notice}</FormMessage> : null}
-              {error ? <FormMessage>{error}</FormMessage> : null}
-              <div className="auth-screen-actions">
-                <button className="auth-screen-button" disabled={submitting} type="submit">
-                  {submitting ? "Logging in..." : "Log in"}
-                </button>
-                {verificationLogin ? (
-                  <button
-                    className="auth-screen-button is-quiet"
-                    onClick={() => void handleResend()}
-                    type="button"
-                  >
-                    Send verification email again
-                  </button>
-                ) : null}
-              </div>
-            </form>
-          ) : (
-            <form className="auth-form" onSubmit={handleRegister}>
-              <Field label="Username">
-                <TextInput
-                  autoComplete="username"
-                  onChange={(event) => setRegisterForm((c) => ({ ...c, username: event.target.value }))}
-                  value={registerForm.username}
-                />
-              </Field>
-              <Field label="Email">
-                <TextInput
-                  autoComplete="email"
-                  onChange={(event) => setRegisterForm((c) => ({ ...c, email: event.target.value }))}
-                  type="email"
-                  value={registerForm.email}
-                />
-              </Field>
-              <Field label="Password">
-                <TextInput
-                  autoComplete="new-password"
-                  onChange={(event) => setRegisterForm((c) => ({ ...c, password: event.target.value }))}
-                  type="password"
-                  value={registerForm.password}
-                />
-              </Field>
-              {notice ? <FormMessage tone="success">{notice}</FormMessage> : null}
-              {error ? <FormMessage>{error}</FormMessage> : null}
-              {/* A tick, recorded against the version of the documents in force
-                  at the moment it is made. The button waits for it rather than
-                  the sentence claiming agreement on the reader's behalf. */}
-              <label className="auth-screen-consent">
-                <input
-                  checked={acceptTerms}
-                  onChange={(event) => setAcceptTerms(event.target.checked)}
-                  type="checkbox"
-                />
-                <span>
-                  I agree to the <Link href="/terms">Terms of Service</Link> and have read the{" "}
-                  <Link href="/privacy">Privacy Policy</Link>.
-                </span>
-              </label>
-              <div className="auth-screen-actions">
-                <button className="auth-screen-button" disabled={submitting || !acceptTerms} type="submit">
-                  {submitting ? "Creating account..." : "Create account"}
-                </button>
-              </div>
-            </form>
-          )}
-
-          <p className="auth-screen-footer">
-            {isLogin ? (
-              <>Need an account? <Link href={`/register${nextQuery}`}>Create one here</Link>.</>
-            ) : (
-              <>Already registered? <Link href={`/login${nextQuery}`}>Log in here</Link>.</>
-            )}
-          </p>
-        </section>
-      </div>
-      <PublicFooter />
-    </main>
+          <p><Link href="/auth/forgot-password">Forgot your password?</Link></p>
+        </FormStack>
+      ) : (
+        <FormStack onSubmit={handleRegister}>
+          <Field label="Username">
+            <TextInput
+              autoCapitalize="none"
+              autoComplete="username"
+              onChange={(event) => setRegisterForm((c) => ({ ...c, username: event.target.value }))}
+              value={registerForm.username}
+            />
+          </Field>
+          <Field label="Email">
+            <TextInput
+              autoComplete="email"
+              onChange={(event) => setRegisterForm((c) => ({ ...c, email: event.target.value }))}
+              type="email"
+              value={registerForm.email}
+            />
+          </Field>
+          <Field label="Password">
+            <TextInput
+              autoComplete="new-password"
+              onChange={(event) => setRegisterForm((c) => ({ ...c, password: event.target.value }))}
+              type="password"
+              value={registerForm.password}
+            />
+          </Field>
+          {/* A tick, recorded against the version of the documents in force
+              at the moment it is made. The button waits for it rather than
+              the sentence claiming agreement on the reader's behalf. */}
+          <CheckField
+            checked={acceptTerms}
+            label={<>I agree to the <Link href="/terms">Terms of Service</Link> and have read the <Link href="/privacy">Privacy Policy</Link>.</>}
+            onChange={(event) => setAcceptTerms(event.target.checked)}
+          />
+          {notice ? <FormMessage tone="success">{notice}</FormMessage> : null}
+          {error ? <FormMessage>{error}</FormMessage> : null}
+          <Button disabled={submitting || !acceptTerms} type="submit" wide>{submitting ? "Creating account" : "Create account"}</Button>
+        </FormStack>
+      )}
+    </EntryScreen>
   );
 }

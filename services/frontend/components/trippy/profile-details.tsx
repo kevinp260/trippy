@@ -3,14 +3,12 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 
-import { Field, TextInput } from "../forms/field-controls";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
-import { FormMessage } from "../ui/form-message";
-import { DetailSection } from "./detail-components";
-import styles from "./styles.module.css";
-import { formatRequestError, PageHeading } from "./common";
-import { Button, Shell } from "./ui";
+import { formatRequestError } from "./common";
+import { Button, Field, FormMessage, FormStack, Narrow, Note, TextInput } from "../kit";
+import { Shell } from "../layout/shell";
+import { PageHeading } from "../layout/page-heading";
 
 /** The name shown across Trippy, and the username signed in with. */
 export function ProfileDetails() {
@@ -54,40 +52,34 @@ export function ProfileDetails() {
     <AuthGuard>
       <Shell>
         <PageHeading eyebrow="Account" title="Personal details" />
-        <div className={styles.accountColumn}>
-        <DetailSection>
-          <div className={styles.trippyFormBridge}>
-            <form className={styles.profileForm} onSubmit={save}>
-              <Field label="First name">
-                <TextInput autoComplete="given-name" onChange={(event) => setFirstName(event.target.value)} value={firstName} />
-              </Field>
-              <Field label="Last name">
-                <TextInput autoComplete="family-name" onChange={(event) => setLastName(event.target.value)} value={lastName} />
-              </Field>
-              <Field
-                helpText={usernameChanged ? "You will sign in with the new username from now on." : undefined}
-                label="Username"
-              >
-                <TextInput autoComplete="username" onChange={(event) => setUsername(event.target.value)} value={username} />
-              </Field>
+        <Narrow>
+          <FormStack onSubmit={save}>
+            <Field label="First name">
+              <TextInput autoComplete="given-name" onChange={(event) => setFirstName(event.target.value)} value={firstName} />
+            </Field>
+            <Field label="Last name">
+              <TextInput autoComplete="family-name" onChange={(event) => setLastName(event.target.value)} value={lastName} />
+            </Field>
+            <Field
+              helpText={usernameChanged ? "You will sign in with the new username from now on." : undefined}
+              label="Username"
+            >
+              <TextInput autoComplete="username" onChange={(event) => setUsername(event.target.value)} value={username} />
+            </Field>
 
-              {/* Where the address lives, said next to the fields that can be
-                  changed rather than in a sidebar away from them. */}
-              <p className={styles.mutedCopy}>
-                Signed in as <strong>{user?.email || "no address on file"}</strong>
-                {user?.email_verified ? ", verified." : ", not yet verified."} Email cannot be changed
-                here yet, because a new address has to be verified before it can be used to sign in.
-              </p>
+            {/* Where the address lives, said next to the fields that can be
+                changed rather than in a sidebar away from them. */}
+            <Note>
+              Signed in as <strong>{user?.email || "no address on file"}</strong>
+              {user?.email_verified ? ", verified." : ", not yet verified."} Email cannot be changed
+              here yet, because a new address has to be verified before it can be used to sign in.
+            </Note>
 
-              {saved ? <FormMessage tone="success">Profile updated.</FormMessage> : null}
-              {error ? <FormMessage>{error}</FormMessage> : null}
-              <div className={styles.headingActions}>
-                <Button disabled={saving} type="submit">{saving ? "Saving" : "Save changes"}</Button>
-              </div>
-            </form>
-          </div>
-        </DetailSection>
-        </div>
+            {saved ? <FormMessage tone="success">Profile updated.</FormMessage> : null}
+            {error ? <FormMessage>{error}</FormMessage> : null}
+            <Button disabled={saving} type="submit" wide>{saving ? "Saving" : "Save changes"}</Button>
+          </FormStack>
+        </Narrow>
       </Shell>
     </AuthGuard>
   );

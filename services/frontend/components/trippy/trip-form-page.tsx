@@ -7,10 +7,10 @@ import { TripForm } from "../forms/trip-form";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import type { Trip } from "../../types";
-import { DetailSection } from "./detail-components";
-import styles from "./styles.module.css";
-import { formatRequestError, PageHeading, RequestSurface } from "./common";
-import { Shell } from "./ui";
+import { formatRequestError, RequestSurface } from "./common";
+import { FormMessage, Narrow } from "../kit";
+import { Shell } from "../layout/shell";
+import { PageHeading } from "../layout/page-heading";
 
 export function TripFormPage({ tripId }: { tripId?: string }) {
   const router = useRouter();
@@ -61,16 +61,10 @@ export function TripFormPage({ tripId }: { tripId?: string }) {
         {!loading && error ? <RequestSurface error={error} noun="trip" state="error" /> : null}
         {!loading && !error && (!tripId || trip) ? (
           trip?.access_role === "reader" ? <RequestSurface noun="editable trip" state="empty" /> : (
-            <div className={`${styles.editorWorkspace} ${styles.editorWorkspaceNarrow}`}>
-              {saved ? <p className={styles.editorSaved}>Changes saved.</p> : null}
-              <main>
-                <DetailSection>
-                  <div className={styles.trippyFormBridge}>
-                    <TripForm embedded onSubmit={saveTrip} submitLabel={tripId ? "Save changes" : "Create trip"} trip={trip} />
-                  </div>
-                </DetailSection>
-              </main>
-            </div>
+            <Narrow>
+              {saved ? <FormMessage tone="success">Changes saved.</FormMessage> : null}
+              <TripForm embedded onSubmit={saveTrip} submitLabel={tripId ? "Save changes" : "Create trip"} trip={trip} />
+            </Narrow>
           )
         ) : null}
       </Shell>

@@ -1,0 +1,17 @@
+.toolbar {
+  display: grid;
+  gap: 12px;
+  max-width: 720px;
+  margin-bottom: 14px;
+}
+
+.count {
+  flex: none;
+  color: var(--trippy-muted);
+  font-size: 14px;
+}
+
+.dates {
+  color: var(--trippy-text);
+  font-weight: 500;
+}

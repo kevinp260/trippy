@@ -1,0 +1,38 @@
+.toast {
+  position: fixed;
+  bottom: calc(24px + var(--trippy-tabbar-space));
+  left: 50%;
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 12px 18px;
+  border-radius: 16px;
+  background: #071c2b;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 500;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 20px);
+  transition: opacity var(--trippy-motion-base), transform var(--trippy-motion-base) var(--trippy-ease);
+}
+
+.on {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, 0);
+}
+
+.toast button {
+  min-height: 44px;
+  margin: -10px -8px -10px 0;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: #ffb27f;
+  font: 700 15px/1.2 var(--font-inter), system-ui, sans-serif;
+  cursor: pointer;
+}

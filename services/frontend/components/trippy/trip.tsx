@@ -1,34 +1,11 @@
 "use client";
 
 import {
-  AlertTriangle,
-  ArrowLeft,
-  ArrowRight,
-  CalendarDays,
-  ChevronDown,
-  Download,
-  ExternalLink,
-  ListChecks,
-  Map,
-  MapPin,
-  MoreVertical,
-  MoveRight,
-  Pencil,
-  Plus,
-  Printer,
-  Route,
-  Save,
-  ScanSearch,
-  Search,
-  Share2,
-  Ticket,
-  Trash2,
-  X,
+  AlertTriangle, CalendarDays, ChevronDown, ChevronUp, Download, ImageIcon, ListChecks, Map, Pencil, Plus, Printer, Save, ScanSearch, Share2, Ticket, Trash2,
 } from "lucide-react";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import type { CSSProperties, FormEvent } from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import type { FormEvent } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
 import type { DestinationCandidate, MapsUrlVerification, TimelineItem, TripDestination, TripMapDataResponse, TripOverviewResponse, TripPlace, TripPlaceCategory } from "../../types";
 import { PlaceDialog } from "../forms/place-dialog";
@@ -39,52 +16,24 @@ import { buildTimelineActionRows } from "../../lib/timeline-action-language";
 import type { TimelineActionRow } from "../../lib/timeline-action-language";
 import { normalizeCoordinate, normalizeCoordinatePair } from "../../lib/coordinates";
 import { DISPLAY_LOCALE, zoneAbbreviation } from "../../lib/formatters";
-import { SelectInput, type SelectOption } from "../forms/field-controls";
 import { GoogleTripMap } from "./maps/google-trip-map";
 import { GooglePlaceAutocomplete, type GooglePlaceSelection } from "./maps/google-place-autocomplete";
-import styles from "./styles.module.css";
-import { useDismissOnOutside } from "./use-dismiss-on-outside";
-import { localDateKey, missingDetailKeys, timelineDate, timelineLocation, timelineTime, tripDateRange, tripMapDataToPlaces, tripStatus } from "./data";
+import styles from "./plan-screens.module.css";
+import { localDateKey, missingDetailKeys, timelineLocation, timelineTime, timeStateFor, tripDateRange, tripMapDataToPlaces, tripStatus } from "./data";
 import { NextUpCard } from "./next-up";
-import tripMode from "./trip-mode.module.css";
-import addStyles from "./add-item.module.css";
 import { formatRequestError, MapAction, RequestSurface } from "./common";
-import { ConfirmDialog } from "./confirm-dialog";
-import { PlaceIcon, TravelIcon } from "./travel-components";
-import { backTarget, Badge, Button, LinkButton, PageActionButtons, PageChrome, Shell } from "./ui";
-import type { PageAction } from "./ui";
+import {
+  Badge, Button, Columns, ConfirmDialog, Disclosure, Field, FieldGrid, FormMessage, IconButton, IconLink, Line, Lines, LinkButton, Menu, MissingHint, Note,
+  PlaceTile, PlanDay, PlanGap, PlanList, PlanNow, PlanRow, SearchInput, Section, Segmented, SelectInput, Sheet, StatePanel, TextareaInput, TextInput, TypeTile,
+  type SelectOption,
+} from "../kit";
+import { Shell } from "../layout/shell";
+import { PageHeading } from "../layout/page-heading";
+import type { PageAction } from "../layout/page-chrome";
 
 const compactListLimit = 5;
 
 type DestinationEntryMode = "saved" | "google" | "url" | "manual";
-
-function EntryModeSwitch<T extends string>({
-  label,
-  modes,
-  onChange,
-  value,
-}: {
-  label: string;
-  modes: ReadonlyArray<{ value: T; label: string }>;
-  onChange: (value: T) => void;
-  value: T;
-}) {
-  return (
-    <div aria-label={label} className={styles.entryModeSwitch} role="radiogroup">
-      {modes.map((mode) => (
-        <button
-          aria-checked={value === mode.value}
-          key={mode.value}
-          onClick={() => onChange(mode.value)}
-          role="radio"
-          type="button"
-        >
-          {mode.label}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 const dayHeadingFormatter = new Intl.DateTimeFormat(DISPLAY_LOCALE, {
   weekday: "long",
@@ -98,22 +47,12 @@ const dateKeyFormatter = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
 });
 
-const guideTimeFormatter = new Intl.DateTimeFormat(DISPLAY_LOCALE, {
-  hour: "2-digit",
-  minute: "2-digit",
-});
-
 function timelineAnchor(item: TimelineItem) {
   return item.be_there_at || item.start_at || item.end_at;
 }
 
 function timelineDisplayAnchor(item: TimelineItem) {
   return timelineAnchor(item) || item.display_anchor_at;
-}
-
-function guideSummaryTime(item: { be_there_at: string | null; start_at: string | null; end_at: string | null }) {
-  const value = item.be_there_at || item.start_at || item.end_at;
-  return value ? guideTimeFormatter.format(new Date(value)) : "Time open";
 }
 
 type TimelineDisplayEntry = {
@@ -329,19 +268,13 @@ function timelinePrimaryPlace(
   return single ? { kind: "place", text: single } : null;
 }
 
-/** The trip page's wording for the shared rule in `missingDetailKeys`. */
-function missingDetails(item: TimelineItem) {
-  return missingDetailKeys(item).map((key) => (key === "ticket" ? "ticket/reference" : key));
-}
-
 function missingDetailsForEntry(entry: TimelineDisplayEntry) {
   return Array.from(new Set(entry.secondary
-    ? [...missingDetails(entry.primary), ...missingDetails(entry.secondary)]
-    : missingDetails(entry.primary)));
+    ? [...missingDetailKeys(entry.primary), ...missingDetailKeys(entry.secondary)]
+    : missingDetailKeys(entry.primary)));
 }
 
-/** How long the span lasts. The span above it is already labelled "In transit",
- *  so this is the number alone rather than repeating the words. */
+/** How long a leg takes. */
 function travelDuration(departure: TimelineItem, arrival: TimelineItem | undefined) {
   if (!departure.start_at || !arrival?.start_at) return null;
   const minutes = Math.round((new Date(arrival.start_at).getTime() - new Date(departure.start_at).getTime()) / 60000);
@@ -427,21 +360,6 @@ function gapActionHref(tripId: string, item: TimelineItem, items: readonly Timel
   return `/trips/${tripId}/timeline/new?${params.toString()}`;
 }
 
-/**
- * Names the window two times bound, rather than repeating both their labels.
- *
- * "Departs 10:00" and "Lands 13:00" are one fact — a flight in the air — so the
- * card says so once and lets the two times sit at either end of it.
- */
-function spanLabel(fromLabel: string) {
-  if (/^(departs|leaves)$/i.test(fromLabel)) return "In transit";
-  if (/^check[- ]in/i.test(fromLabel)) return "Check-in window";
-  if (/^table at$/i.test(fromLabel)) return "Table";
-  return "Runs";
-}
-
-/** How many days later the far end of a span falls, so a window crossing
- *  midnight says so the way a timetable does rather than in a sentence. */
 /** The calendar date an instant falls on, in a given zone, as `YYYY-MM-DD`. */
 function calendarDay(value: string, timeZone?: string | null) {
   return new Intl.DateTimeFormat("en-CA", {
@@ -468,7 +386,7 @@ function dayOffset(from: TimelineActionRow, to: TimelineActionRow) {
 }
 
 type TimelineSegment =
-  | { kind: "span"; label: string; from: TimelineActionRow; to: TimelineActionRow }
+  | { kind: "span"; from: TimelineActionRow; to: TimelineActionRow }
   | { kind: "moment"; row: TimelineActionRow };
 
 /**
@@ -519,7 +437,7 @@ function buildTimelineSegments(rows: TimelineActionRow[]) {
       && Date.parse(from.timestamp) < Date.parse(to.timestamp);
 
     if (spans) {
-      segments.push({ kind: "span", label: spanLabel(from.label), from, to });
+      segments.push({ kind: "span", from, to });
       consumedFirst = consumedFirst || index === 0;
       index += 2;
       continue;
@@ -532,141 +450,43 @@ function buildTimelineSegments(rows: TimelineActionRow[]) {
   return { segments, consumedFirst };
 }
 
-/** One span: two times read as a from-to, in whatever zones they happen in. */
-function TimelineSpanRow({ segment }: { segment: Extract<TimelineSegment, { kind: "span" }> }) {
-  const zoneLabels = spanZoneLabels(segment.from, segment.to);
-  const days = dayOffset(segment.from, segment.to);
-
-  return (
-    <div className={styles.timelineSpan}>
-      <span className={styles.timelineSpanLabel}>{segment.label}</span>
-      <span className={styles.timelineSpanTimes}>
-        <strong>
-          {segment.from.value}
-          {zoneLabels ? <span className={styles.timelineSpanZone}>{zoneLabels.from}</span> : null}
-        </strong>
-        <span aria-hidden="true" className={styles.timelineSpanLine} />
-        <span className={styles.visuallyHidden}>to</span>
-        <strong>
-          {segment.to.value}
-          {zoneLabels ? <span className={styles.timelineSpanZone}>{zoneLabels.to}</span> : null}
-          {days > 0 ? (
-            <sup className={styles.timelineSpanNextDay}>
-              +{days}
-              <span className={styles.visuallyHidden}>
-                {days === 1 ? " day later" : " days later"}
-              </span>
-            </sup>
-          ) : null}
-        </strong>
-      </span>
-    </div>
-  );
+/** "Lands 11:45 CET +1": one end of a span, with its zone and day if they differ. */
+function endText(row: TimelineActionRow, zone: string | null, days = 0) {
+  return `${row.label} ${row.value}${zone ? ` ${zone}` : ""}${days ? ` (+${days} day${days === 1 ? "" : "s"})` : ""}`;
 }
 
 /**
- * Every time an item asks something of you, in one shape.
+ * Every time an item asks something of you, as words.
  *
- * The rulebook lives in lib/timeline-action-language.ts: it switches on
- * occurrence_kind, not item type, and tags each row with what kind of moment it
- * is. This renders that tagging and nothing more, so a flight, a stay and a
- * reminder all read the same way:
- *
- *   warning  a deadline you have to beat   Be there, Check-out by, Due
- *   accent   the scheduled start           Departs, Check in, Table at
- *   neutral  an end or an opening          Lands, Ends, Check-in opens
- *
- * The label always names the role, so colour is never the only signal.
+ * The rulebook lives in lib/timeline-action-language.ts and names each moment
+ * by its role ("Departs", "Check in", "Lands"), so the line reads the same for
+ * a flight, a stay and a reminder. The time in the row's own column is left
+ * out here rather than said twice.
  */
-function TimelineTimes({ segments }: { segments: TimelineSegment[] }) {
-  if (segments.length === 0) {
-    return null;
-  }
-
-  return (
-    <div className={styles.timelineTimes}>
-      {segments.map((segment) => (segment.kind === "span" ? (
-        <TimelineSpanRow key={`${segment.from.timestamp}-${segment.to.timestamp}`} segment={segment} />
-      ) : (
-        <div
-          className={styles.timelineTimeRow}
-          data-role={segment.row.tone === "warning" ? "deadline" : segment.row.tone === "accent" ? "start" : "end"}
-          key={`${segment.row.label}-${segment.row.timestamp}`}
-        >
-          <span>{segment.row.label}</span>
-          <strong>{segment.row.value}</strong>
-        </div>
-      )))}
-    </div>
-  );
+function timesText(segments: TimelineSegment[], firstShown: boolean) {
+  return segments.map((segment, index) => {
+    if (segment.kind === "moment") return `${segment.row.label} ${segment.row.value}`;
+    const zones = spanZoneLabels(segment.from, segment.to);
+    const to = endText(segment.to, zones?.to ?? null, dayOffset(segment.from, segment.to));
+    return firstShown && index === 0 ? to : `${endText(segment.from, zones?.from ?? null)}, ${to.charAt(0).toLowerCase()}${to.slice(1)}`;
+  });
 }
 
-function MissingDetailsIndicator({ missing }: { missing: string[] }) {
-  const [open, setOpen] = useState(false);
-  const close = useCallback(() => setOpen(false), []);
-  const containerRef = useDismissOnOutside(open, close);
-
-  if (!missing.length) return null;
-  return (
-    <details className={styles.missingDetailsPopover} onToggle={(event) => setOpen(event.currentTarget.open)} open={open} ref={containerRef}>
-      <summary onClick={(event) => {
-        event.preventDefault();
-        setOpen((current) => !current);
-      }}>
-        <AlertTriangle aria-hidden="true" size={13} />
-        Needs {missing.length}
-      </summary>
-      <div>
-        {missing.map((detail) => (
-          <span key={detail}>Needs {detail}</span>
-        ))}
-      </div>
-    </details>
-  );
-}
-
-function NowMarker({ label }: { label: string }) {
-  return (
-    <div className={styles.timelineNow}>
-      <span className={styles.timelineNowMeta}>
-        <strong>Now</strong>
-        <span>{label}</span>
-      </span>
-      <span aria-hidden="true" className={styles.timelineNowTick} />
-    </div>
-  );
-}
-
-function SavedPlaceMenu({ label, onDelete, onEdit }: { label: string; onDelete: () => void; onEdit: () => void }) {
-  const [open, setOpen] = useState(false);
-  const close = useCallback(() => setOpen(false), []);
-  const containerRef = useDismissOnOutside(open, close);
-
-  return (
-    <details className={styles.savedPlaceMenu} onToggle={(event) => setOpen(event.currentTarget.open)} open={open} ref={containerRef}>
-      <summary aria-label={`Actions for ${label}`} onClick={(event) => {
-        event.preventDefault();
-        setOpen((current) => !current);
-      }}>
-        <MoreVertical aria-hidden="true" size={15} />
-      </summary>
-      <div>
-        <button onClick={() => { close(); onEdit(); }} type="button">
-          <Pencil aria-hidden="true" size={14} />
-          Edit place
-        </button>
-        <button className={styles.savedPlaceMenuDelete} onClick={() => { close(); onDelete(); }} type="button">
-          <Trash2 aria-hidden="true" size={14} />
-          Delete place
-        </button>
-      </div>
-    </details>
+/** True where the page has a second column to put the map in. */
+function useWide() {
+  return useSyncExternalStore(
+    (listener) => {
+      const query = window.matchMedia("(min-width: 1081px)");
+      query.addEventListener("change", listener);
+      return () => query.removeEventListener("change", listener);
+    },
+    () => window.matchMedia("(min-width: 1081px)").matches,
+    () => true,
   );
 }
 
 export function TripPage({ tripId }: { tripId: string }) {
   const router = useRouter();
-  const pathname = usePathname();
   const { authorizedRequest, isAuthenticated, ready } = useAuth();
   const [overview, setOverview] = useState<TripOverviewResponse | null>(null);
   const [mapData, setMapData] = useState<TripMapDataResponse | null>(null);
@@ -700,7 +520,6 @@ export function TripPage({ tripId }: { tripId: string }) {
   const [destinationMapsUrl, setDestinationMapsUrl] = useState("");
   const [destinationLatitude, setDestinationLatitude] = useState("");
   const [destinationLongitude, setDestinationLongitude] = useState("");
-  const [destinationAdvancedOpen, setDestinationAdvancedOpen] = useState(false);
   const [destinationVerification, setDestinationVerification] = useState<MapsUrlVerification | null>(null);
   const [verifyingDestination, setVerifyingDestination] = useState(false);
   const [deletingDestinationId, setDeletingDestinationId] = useState<string | null>(null);
@@ -715,7 +534,7 @@ export function TripPage({ tripId }: { tripId: string }) {
   const [calendarLoading, setCalendarLoading] = useState(false);
   const [calendarError, setCalendarError] = useState<string | null>(null);
   const googleMapsApiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-  const showLegacyTools = process.env.NEXT_PUBLIC_SHOW_LEGACY_TOOLS === "1";
+  const wide = useWide();
 
   const loadTrip = useCallback(async () => {
     setLoading(true);
@@ -822,15 +641,7 @@ export function TripPage({ tripId }: { tripId: string }) {
     [now],
   );
   const missingDetailCount = useMemo(
-    () => (overview?.items ?? []).reduce((sum, item) => sum + missingDetails(item).length, 0),
-    [overview?.items],
-  );
-  const ticketReadyCount = useMemo(
-    () => (overview?.items ?? []).filter((item) => item.primary_ticket_url || item.primary_ticket_attachment || item.reference_code).length,
-    [overview?.items],
-  );
-  const freeTimeCount = useMemo(
-    () => (overview?.items ?? []).filter((item) => item.gap_after?.label === "free_time").length,
+    () => (overview?.items ?? []).reduce((sum, item) => sum + missingDetailKeys(item).length, 0),
     [overview?.items],
   );
   const tightGapCount = overview?.summary.tight_gap_warnings.length ?? 0;
@@ -844,48 +655,6 @@ export function TripPage({ tripId }: { tripId: string }) {
     ? timelineGroups.filter((group) => group.key !== "flexible" && group.key < todayKey).length
     : 0;
 
-  useEffect(() => {
-    // Only the destination dialog now: PlaceDialog brings its own trap, and
-    // two effects managing body overflow and focus left the page unscrollable
-    // after the place dialog closed.
-    if (!destinationDialogOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const frame = window.requestAnimationFrame(() => {
-      const dialog = document.querySelector<HTMLElement>("[data-entry-dialog='open']");
-      dialog?.querySelector<HTMLElement>("button[role='radio'], input, select")?.focus();
-    });
-    function handleKeyDown(event: KeyboardEvent) {
-      const dialog = document.querySelector<HTMLElement>("[data-entry-dialog='open']");
-      if (!dialog) return;
-      if (event.key === "Escape") {
-        event.preventDefault();
-        if (destinationDialogOpen) closeDestinationDialog();
-        return;
-      }
-      if (event.key !== "Tab") return;
-      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
-        "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])",
-      )).filter((element) => !element.hasAttribute("hidden"));
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (!first || !last) return;
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      window.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [destinationDialogOpen]);
-
   function resetDestinationDraft() {
     setDestinationPlaceId("");
     setDestinationLabel("");
@@ -893,7 +662,6 @@ export function TripPage({ tripId }: { tripId: string }) {
     setDestinationMapsUrl("");
     setDestinationLatitude("");
     setDestinationLongitude("");
-    setDestinationAdvancedOpen(false);
     setDestinationVerification(null);
     setDestinationError(null);
   }
@@ -914,7 +682,6 @@ export function TripPage({ tripId }: { tripId: string }) {
   function closeDestinationDialog() {
     if (savingDestination) return;
     setDestinationDialogOpen(false);
-    window.requestAnimationFrame(() => document.getElementById("add-destination-button")?.focus());
   }
 
   function openPlaceDialog() {
@@ -1018,8 +785,7 @@ export function TripPage({ tripId }: { tripId: string }) {
       await loadTrip();
       resetDestinationDraft();
       setDestinationDialogOpen(false);
-      window.requestAnimationFrame(() => document.getElementById("add-destination-button")?.focus());
-    } catch (saveError) {
+      } catch (saveError) {
       setDestinationError(formatRequestError(saveError, "Unable to add this globe destination."));
     } finally {
       setSavingDestination(false);
@@ -1087,8 +853,7 @@ export function TripPage({ tripId }: { tripId: string }) {
       await loadTrip();
       resetDestinationDraft();
       setDestinationDialogOpen(false);
-      window.requestAnimationFrame(() => document.getElementById("add-destination-button")?.focus());
-    } catch (saveError) {
+      } catch (saveError) {
       setDestinationError(formatRequestError(saveError, "Unable to add this globe destination."));
     } finally {
       setSavingDestination(false);
@@ -1132,21 +897,16 @@ export function TripPage({ tripId }: { tripId: string }) {
   }
 
   /**
-   * The trip's actions, declared once and rendered twice: as the button row
-   * under the hero, and as the phone bar's two icons plus its overflow menu.
-   *
-   * The order is the one the desktop row has always had, so that row is
-   * unchanged; the bar picks its two by the `primary` flag rather than by
-   * position and the rest go to its overflow.
+   * The trip's actions, declared once: buttons beside the title, icons in the
+   * phone's bar, and whatever is not marked behind the dots on both.
    */
   const tripActions: PageAction[] = trip ? [
     ...(canEdit ? [{
       id: "add-item",
-      label: "Add item",
+      label: "Add",
       icon: Plus,
       href: `/trips/${trip.id}/timeline/new`,
-      variant: "primary" as const,
-      primary: true,
+      weight: "primary" as const,
     }] : []),
     {
       id: "calendar",
@@ -1161,509 +921,405 @@ export function TripPage({ tripId }: { tripId: string }) {
       label: "Share",
       icon: Share2,
       href: `/trips/${trip.id}/sharing`,
+      weight: "shown" as const,
     }] : []),
-    { id: "memories", label: "Memories", icon: Map, href: `/trips/${trip.id}/memories` },
+    { id: "memories", label: "Memories", icon: ImageIcon, href: `/trips/${trip.id}/memories` },
     ...(canEdit ? [{
       id: "edit-trip",
       label: "Edit trip",
       icon: Pencil,
       href: `/trips/${trip.id}/edit`,
-      primary: true,
     }] : []),
   ] : [];
 
-  // This page keeps its own hero rather than using PageHeading, so it publishes
-  // through <PageChrome> below — a page component sits above the shell's
-  // provider and cannot use the hook directly.
-  const back = backTarget(pathname, trip);
+  /** One row of the plan, the gap after it, and the present moment where it falls. */
+  function renderEntry(entry: TimelineDisplayEntry) {
+    const item = entry.kind === "travel_leg" && entry.primary.status === "completed" && entry.secondary?.status !== "completed"
+      ? entry.secondary ?? entry.primary
+      : entry.primary;
+    // A travel leg is two occurrences, so its rows are both sets in order, and
+    // each is read in its own zone: showing both ends in the viewer's zone is
+    // what made a flight look longer than it is.
+    const actionRows = entry.kind === "travel_leg"
+      ? [
+        ...buildTimelineActionRows(entry.primary, zonedTimeFormatter(entry.primary)),
+        ...(entry.secondary ? buildTimelineActionRows(entry.secondary, zonedTimeFormatter(entry.secondary)) : []),
+      ]
+      : buildTimelineActionRows(item, zonedTimeFormatter(item));
+    const first = actionRows[0] ?? null;
+    const { segments, consumedFirst } = buildTimelineSegments(actionRows);
+    const subtitle = timelineSubtitle(entry, item, placeName);
+    const duration = entry.kind === "travel_leg" ? travelDuration(entry.primary, entry.secondary) : null;
+    const meta = [subtitle?.text, ...timesText(consumedFirst ? segments : segments.slice(1), consumedFirst), duration].filter(Boolean).join(" · ");
+    const state = isCurrent ? timeStateFor(item, now, nextFullItem?.id ?? null) : "later";
+    const missing = state === "past" ? [] : missingDetailsForEntry(entry);
+    const ticketHref = item.primary_ticket_url
+      ?? (item.primary_ticket_attachment ? `/api/proxy/attachments/${item.primary_ticket_attachment.id}/download/` : null);
+    const gap = entry.gapSource.gap_after;
+    const free = gap?.label === "free_time" ? freeGapCopy(entry.gapSource, gap.minutes) : null;
+    const nowInGap = nowPlacement?.kind === "gap" && nowPlacement.entryKey === entry.key ? { fraction: nowPlacement.fraction, label: nowLabel } : undefined;
+
+    return (
+      <Fragment key={entry.key}>
+        <PlanRow
+          href={`/trips/${tripId}/timeline/${item.id}`}
+          meta={meta || undefined}
+          state={state}
+          tile={<TypeTile state={state === "past" ? "past" : state === "now" || state === "next" ? "now" : undefined} type={item.type} />}
+          time={first?.value || timelineTime(item)}
+          // Said only when the time is not simply when it starts.
+          timeNote={first && first.tone === "warning" ? first.label : undefined}
+          title={timelineItemTitle(entry.kind === "travel_leg" ? entry.primary : item)}
+          trailing={ticketHref || item.maps_url || item.directions_url ? (
+            <>
+              {ticketHref ? <LinkButton compact href={ticketHref} icon={Ticket} rel="noreferrer" target="_blank" title="Ticket" variant="secondary">Ticket</LinkButton> : null}
+              <MapAction compact source={item} />
+            </>
+          ) : null}
+        >
+          {missing.length ? missing.map((what) => <MissingHint key={what} what={what} />) : null}
+        </PlanRow>
+        {nowPlacement?.kind === "after" && nowPlacement.entryKey === entry.key && isCurrent ? <PlanNow label={nowLabel} /> : null}
+        {gap ? (
+          <PlanGap
+            action={canEdit && (nowInGap || !free || free.duration) ? (
+              <LinkButton compact href={gapActionHref(tripId, entry.gapSource, overview?.items ?? [])} variant="quiet">
+                {free ? "Add something" : "Plan the way"}
+              </LinkButton>
+            ) : null}
+            kind={free ? (free.duration ? "free" : "overnight") : gap.label === "tight" ? "tight" : "overlap"}
+            now={isCurrent ? nowInGap : undefined}
+          >
+            {free
+              ? [free.duration, free.note].filter(Boolean).join(" ")
+              : gap.label === "tight" ? `Tight: ${gapDurationLabel(gap.minutes)} to connect` : `Overlaps the next one by ${gapDurationLabel(gap.minutes)}`}
+          </PlanGap>
+        ) : null}
+      </Fragment>
+    );
+  }
+
+  const mapBlock = (
+    <div className={styles.map}>
+      {wide || mapExpanded ? (
+        loading ? null : mapPlaces.length ? (
+          <div className={styles.mapFrame}>
+            <GoogleTripMap compact onBack={() => router.push("/globe")} places={mapPlaces} tripId={tripId} />
+          </div>
+        ) : <Note>No located places yet. Confirmed places will appear on a map here.</Note>
+      ) : null}
+      {wide ? null : (
+        <Button icon={Map} onClick={() => setMapExpanded((value) => !value)} variant="secondary" wide>
+          {mapExpanded ? "Hide the map" : "Show the map"}
+        </Button>
+      )}
+    </div>
+  );
 
   return (
     <AuthGuard>
       <Shell busy={loading} currentTrip={trip}>
-        <PageChrome actions={tripActions} subtitle={trip ? tripDateRange(trip) : undefined} title={trip?.title} />
-        {trip && isCurrent && nextFullItem ? (
-          <div className={tripMode.tripLead}>
-            <NextUpCard item={nextFullItem} now={now} tripId={trip.id} />
-          </div>
-        ) : null}
         {trip ? (
-          <section className={styles.tripReferenceHeader}>
-            <div className={styles.tripReferenceCopy}>
-              {/* The hero keeps its own tertiary treatment; only where it goes
-                  and what it is called come from the shared rule. */}
-              {back ? (
-                <span className={styles.wideOnlyBack}>
-                  <LinkButton href={back.href} icon={ArrowLeft} variant="tertiary">{back.label}</LinkButton>
-                </span>
-              ) : null}
-              <span className={styles.eyebrow}>{tripDateRange(trip)}</span>
-              <div className={styles.tripReferenceTitle}>
-                <h1 data-page-heading>{trip.title}</h1>
-                <Badge tone={tripStatus(trip) === "Current" ? "info" : "neutral"}>{tripStatus(trip)}</Badge>
-              </div>
-              <p>{trip.description || mapData?.destinations.map((item) => item.label).join(" · ") || trip.main_location || "Destinations can be added when plans become firm."}</p>
-              {/* Six buttons wrap to three rows on a phone, where the bar
-                  carries them instead. */}
-              <div className={styles.tripReferenceActions}>
-                <PageActionButtons actions={tripActions} />
-              </div>
-              {calendarError ? <span className={styles.formError}>{calendarError}</span> : null}
-
-              {overview && mapData ? (
-                <>
-                </>
-              ) : null}
-            </div>
-            <div
-              className={`${styles.tripReferenceMap} ${isCurrent ? (mapExpanded ? tripMode.mapExpanded : tripMode.mapCollapsed) : ""}`}
-              id="trip-map"
-            >
-              {isCurrent ? (
-                <button aria-controls="trip-map" aria-expanded={mapExpanded} className={tripMode.mapToggle} onClick={() => setMapExpanded((value) => !value)} type="button">
-                  <Map aria-hidden="true" size={16} />{mapExpanded ? "Hide map" : "Show map"}
-                </button>
-              ) : null}
-              {loading ? <div className={styles.tripMapState}>Loading trip map</div> : mapPlaces.length ? (
-                <GoogleTripMap compact onBack={() => router.push("/globe")} places={mapPlaces} tripId={tripId} />
-              ) : (
-                <div className={styles.tripMapState}><MapPin aria-hidden="true" size={22} /><strong>No located places yet</strong><span>Confirmed places will appear here.</span></div>
-              )}
-            </div>
-          </section>
+          <PageHeading
+            copy={trip.description || mapData?.destinations.map((item) => item.label).join(" · ") || trip.main_location || "Destinations can be added when plans become firm."}
+            eyebrow={tripDateRange(trip)}
+            pageActions={tripActions}
+            status={isCurrent ? <Badge tone="now">You are here</Badge> : <Badge>{tripStatus(trip)}</Badge>}
+            subtitle={tripDateRange(trip)}
+            title={trip.title}
+          />
         ) : null}
+        {calendarError ? <FormMessage>{calendarError}</FormMessage> : null}
 
         {!loading && error ? (
           <RequestSurface error={error} noun="trip" onRetry={() => setReloadKey((value) => value + 1)} state="error" />
         ) : null}
 
-        {!loading && !error && overview && mapData ? (
+        {!loading && !error && trip && overview && mapData ? (
           <>
-            <section className={styles.tripWorkspace}>
-              <div className={styles.tripMain}>
-                <section className={styles.tripGuideStrip} aria-label="Trip status">
-                  {/* On a phone during the trip, the Next up card at the top says this. */}
-                  <article className={isCurrent && nextFullItem ? tripMode.wideOnly : ""}>
-                    <span><CalendarDays aria-hidden="true" size={17} />Next</span>
-                    <strong>{nextItem?.title || "No upcoming item"}</strong>
-                    <small>{nextItem ? guideSummaryTime(nextItem) : "Add something with a date."}</small>
-                  </article>
-                  <article className={tightGapCount ? styles.guideWarning : ""}>
-                    <span><AlertTriangle aria-hidden="true" size={17} />Connections</span>
-                    <strong>{tightGapCount ? `${tightGapCount} tight gap${tightGapCount === 1 ? "" : "s"}` : `${freeTimeCount} free window${freeTimeCount === 1 ? "" : "s"}`}</strong>
-                    <small>{tightGapCount ? overview.summary.tight_gap_warnings[0]?.text : "No tight connections."}</small>
-                  </article>
-                  <article className={missingDetailCount ? styles.guideWarning : ""}>
-                    <span><ListChecks aria-hidden="true" size={17} />Details</span>
-                    <strong>{missingDetailCount ? `${missingDetailCount} missing detail${missingDetailCount === 1 ? "" : "s"}` : "Nothing missing"}</strong>
-                    <small>{ticketReadyCount} with a ticket or reference.</small>
-                  </article>
-                </section>
+            <Columns
+              aside={(
+                <>
+                  {wide ? mapBlock : null}
 
-                <div className={styles.realTimeline}>
-                  <div className={styles.sectionHeading}>
-                    <div><h2>Plan</h2></div>
-                    <Badge tone="info">{overview.items.length} item{overview.items.length === 1 ? "" : "s"}</Badge>
-                  </div>
-                  {overview.items.length ? (
-                    <div className={styles.realTimelineItems}>
-                      {nowPlacement?.kind === "before" ? <NowMarker label={nowLabel} /> : null}
-                      {earlierDayCount ? (
-                        <button
-                          aria-expanded={showEarlierDays}
-                          className={`${tripMode.earlierToggle} ${tripMode.phoneOnly}`}
-                          onClick={() => setShowEarlierDays((value) => !value)}
-                          type="button"
-                        >
-                          <ChevronDown aria-hidden="true" size={16} style={showEarlierDays ? { transform: "rotate(180deg)" } : undefined} />
-                          {showEarlierDays ? "Hide earlier days" : `Show ${earlierDayCount} earlier day${earlierDayCount === 1 ? "" : "s"}`}
-                        </button>
-                      ) : null}
-                      {timelineGroups.map((group) => (
-                        <section
-                          className={`${styles.timelineDayGroup} ${isCurrent && !showEarlierDays && group.key !== "flexible" && group.key < todayKey ? tripMode.earlierDay : ""}`}
-                          key={group.key}
-                        >
-                          <div className={styles.timelineDayHeading}>
-                            <CalendarDays aria-hidden="true" size={15} />
-                            <strong>{group.label}</strong>
-                            {/* Adds straight to this day: the form starts on its date. */}
-                            {canEdit && group.key !== "flexible" ? (
-                              <Link
-                                aria-label={`Add an item on ${group.label}`}
-                                className={addStyles.dayAdd}
-                                href={`/trips/${tripId}/timeline/new?date=${group.key}`}
-                                title="Add on this day"
-                              >
-                                <Plus aria-hidden="true" size={14} />
-                              </Link>
-                            ) : null}
-                          </div>
-                          {group.entries.map((entry) => {
-                            const item = entry.kind === "travel_leg" && entry.primary.status === "completed" && entry.secondary?.status !== "completed"
-                              ? entry.secondary ?? entry.primary
-                              : entry.primary;
-                            // A travel leg is two occurrences, so its rows are both sets in
-                            // order: the departure contributes "Be there" and "Departs", the
-                            // arrival "Lands". It used to bypass this entirely and hardcode two
-                            // boxes with a different time formatter.
-                            // Each occurrence is read in its own zone: a leg's two ends can be
-                            // hours apart in local terms, and showing both in the viewer's zone
-                            // is what made a flight look longer than it is.
-                            const actionRows = entry.kind === "travel_leg"
-                              ? [
-                                ...buildTimelineActionRows(entry.primary, zonedTimeFormatter(entry.primary)),
-                                ...(entry.secondary
-                                  ? buildTimelineActionRows(entry.secondary, zonedTimeFormatter(entry.secondary))
-                                  : []),
-                              ]
-                              : buildTimelineActionRows(item, zonedTimeFormatter(item));
-                            const primaryAction = actionRows[0] ?? null;
-                            const { segments, consumedFirst } = buildTimelineSegments(actionRows);
-                            // Row 0 is shown in the gutter, so the detail drops it — unless a span
-                            // has taken it, in which case the span owns both ends.
-                            const detailSegments = consumedFirst ? segments : segments.slice(1);
-                            const subtitle = timelineSubtitle(entry, item, placeName);
-                            const missing = missingDetailsForEntry(entry);
-                            const gap = entry.gapSource.gap_after;
-                            const freeCopy = gap?.label === "free_time" ? freeGapCopy(entry.gapSource, gap.minutes) : null;
-                            const duration = entry.kind === "travel_leg" ? travelDuration(entry.primary, entry.secondary) : null;
-                            return (
-                              <div className={styles.realTimelineEntry} key={entry.key}>
-                                <article className={styles.realTimelineRow}>
-                                  {/* The gutter carries row 0, which is usually the deadline, so
-                                      it takes the same role styling as the list below rather than
-                                      leaving the rulebook half-expressed. */}
-                                  <time
-                                    data-role={primaryAction
-                                      ? primaryAction.tone === "warning" ? "deadline"
-                                        : primaryAction.tone === "accent" ? "start" : "end"
-                                      : undefined}
-                                  >
-                                    <strong>{primaryAction?.value || timelineTime(item)}</strong>
-                                    {consumedFirst ? null : <span>{primaryAction?.label || timelineDate(item)}</span>}
-                                  </time>
-                                  <span className={styles.dayDot} />
-                                  <div className={styles.realTimelineCard}>
-                                    <TravelIcon type={item.type} />
-                                    {/* Only what names the item sits beside the icon. */}
-                                    <div className={styles.realTimelineCopy} data-single-line={subtitle ? undefined : "true"}>
-                                      <strong>{entry.kind === "travel_leg" ? timelineItemTitle(entry.primary) : timelineItemTitle(item)}</strong>
-                                      {subtitle ? (
-                                        subtitle.kind === "route" ? (
-                                          <span className={styles.timelineRoute}>
-                                            <span>{subtitle.origin}</span>
-                                            <MoveRight aria-hidden="true" size={13} />
-                                            {/* The arrow is decoration; the route still has to read aloud. */}
-                                            <span className={styles.srOnly}>to</span>
-                                            <span>{subtitle.destination}</span>
-                                          </span>
-                                        ) : <span>{subtitle.text}</span>
-                                      ) : null}
-                                    </div>
-                                    {detailSegments.length > 0 || duration || missing.length > 0 ? (
-                                      <div className={styles.realTimelineDetail}>
-                                        <TimelineTimes segments={detailSegments} />
-                                        {duration ? <small className={styles.timelineDuration}>{duration}</small> : null}
-                                        <MissingDetailsIndicator missing={missing} />
-                                      </div>
-                                    ) : null}
-                                    <div className={styles.realTimelineActions}>
-                                      <LinkButton compact href={`/trips/${tripId}/timeline/${item.id}`} icon={ArrowRight} title="Details" variant="tertiary">Details</LinkButton>
-                                      {item.primary_ticket_url ? (
-                                        <LinkButton compact href={item.primary_ticket_url} icon={Ticket} rel="noreferrer" target="_blank" title="Ticket" variant="secondary">Ticket</LinkButton>
-                                      ) : item.primary_ticket_attachment ? (
-                                        <LinkButton compact href={`/api/proxy/attachments/${item.primary_ticket_attachment.id}/download/`} icon={Ticket} target="_blank" title="Ticket" variant="secondary">Ticket</LinkButton>
-                                      ) : null}
-                                      <MapAction compact source={item} />
-                                    </div>
-                                  </div>
-                                </article>
-                                {nowPlacement?.kind === "after" && nowPlacement.entryKey === entry.key ? (
-                                  <NowMarker label={nowLabel} />
-                                ) : null}
-                                {gap ? (
-                                  <div
-                                    className={`${styles.timelineGap} ${gap.label === "tight" ? styles.timelineGapTight : gap.label === "overlap" ? styles.timelineGapOverlap : ""} ${nowPlacement?.kind === "gap" && nowPlacement.entryKey === entry.key ? styles.timelineGapNow : ""}`}
-                                  >
-                                    <span aria-hidden="true" className={styles.timelineGapRule} />
-                                    {nowPlacement?.kind === "gap" && nowPlacement.entryKey === entry.key ? (
-                                      <div
-                                        className={styles.timelineNowInGap}
-                                        style={{ "--now-fraction": nowPlacement.fraction } as CSSProperties}
-                                      >
-                                        <NowMarker label={nowLabel} />
-                                      </div>
-                                    ) : null}
-                                    {/* The empty span keeps the desktop grid's time column. */}
-                                    <span className={styles.timelineGapDuration}>{freeCopy ? freeCopy.duration : gapDurationLabel(gap.minutes)}</span>
-                                    <span className={styles.timelineGapNote}>
-                                      {freeCopy ? (
-                                        freeCopy.note
-                                      ) : gap.label === "tight" ? (
-                                        <><b>Tight.</b> Little room to connect.</>
-                                      ) : (
-                                        <><b>Overlaps</b> the next item.</>
-                                      )}
-                                    </span>
-                                    {canEdit ? (
-                                      <LinkButton
-                                        compact
-                                        href={gapActionHref(tripId, entry.gapSource, overview.items)}
-                                        icon={gap.label === "free_time" ? Plus : Route}
-                                        title={gap.label === "free_time" ? "Add activity" : "Plan transfer"}
-                                        variant="tertiary"
-                                      >
-                                        {gap.label === "free_time" ? "Add activity" : "Plan transfer"}
-                                      </LinkButton>
-                                    ) : null}
-                                  </div>
-                                ) : null}
-                              </div>
-                            );
-                          })}
-                        </section>
+                  <Section
+                    actions={canEdit ? <Button compact icon={Plus} onClick={openDestinationDialog} variant="quiet">Add</Button> : null}
+                    note={mapData.destinations.length || undefined}
+                    title="Destinations"
+                  >
+                    {destinationListExpanded ? (
+                      <SearchInput aria-label="Search destinations" onChange={(event) => setDestinationSearch(event.target.value)} placeholder="Search destinations" type="search" value={destinationSearch} />
+                    ) : null}
+                    <Lines>
+                      {visibleDestinations.map((destination) => (
+                        <Line
+                          key={destination.id}
+                          leading={<PlaceTile category="city" />}
+                          meta={destination.country_code || destination.place?.effective_locality_name || undefined}
+                          title={destination.label}
+                          trailing={canEdit ? <IconButton icon={Trash2} label={`Remove ${destination.label}`} onClick={() => setPendingDestinationDelete(destination)} /> : null}
+                        />
                       ))}
-                      {nowPlacement?.kind === "tail" ? <NowMarker label={nowLabel} /> : null}
-                    </div>
-                  ) : <RequestSurface noun="timeline items" state="empty" />}
-                </div>
+                    </Lines>
+                    {!mapData.destinations.length ? <Note>The cities this trip shows on the globe. Add the main one to start.</Note> : null}
+                    {mapData.destinations.length && !visibleDestinations.length ? <Note>No destinations match your search.</Note> : null}
+                    {mapData.destinations.length > compactListLimit ? (
+                      <Button
+                        onClick={() => {
+                          setDestinationListExpanded((current) => !current);
+                          setDestinationSearch("");
+                        }}
+                        variant="secondary"
+                      >
+                        {destinationListExpanded ? "Show fewer" : `Show all ${mapData.destinations.length}`}
+                      </Button>
+                    ) : null}
+                  </Section>
 
-              </div>
+                  <Section
+                    actions={canEdit ? <Button compact icon={Plus} onClick={openPlaceDialog} variant="quiet">Add</Button> : null}
+                    note={mapData.places.length || undefined}
+                    title="Saved places"
+                  >
+                    {placeListExpanded ? (
+                      <SearchInput aria-label="Search saved places" onChange={(event) => setPlaceSearch(event.target.value)} placeholder="Search saved places" type="search" value={placeSearch} />
+                    ) : null}
+                    <Lines>
+                      {visiblePlaces.map((tripPlace) => {
+                        const label = tripPlace.label || tripPlace.place.name;
+                        return (
+                          <Line
+                            href={googleMapsPlaceHref(tripPlace)}
+                            key={tripPlace.id}
+                            leading={<PlaceTile category={tripPlace.category} />}
+                            meta={tripPlace.place.effective_address || tripPlace.place.effective_locality_name || "Address not set"}
+                            title={label}
+                            trailing={canEdit ? (
+                              <Menu
+                                actions={[
+                                  { id: "edit", label: "Edit place", icon: Pencil, onClick: () => openPlaceEdit(tripPlace) },
+                                  {
+                                    id: "delete",
+                                    label: "Delete place",
+                                    icon: Trash2,
+                                    danger: true,
+                                    onClick: () => {
+                                      setPendingPlaceDelete(tripPlace);
+                                      setPlaceManagementError(null);
+                                    },
+                                  },
+                                ]}
+                                label={`Actions for ${label}`}
+                                tone="ghost"
+                              />
+                            ) : null}
+                          />
+                        );
+                      })}
+                    </Lines>
+                    {!mapData.places.length ? <Note>Hotels, stations and restaurants you save here can be picked when you add to the plan.</Note> : null}
+                    {mapData.places.length && !visiblePlaces.length ? <Note>No saved places match your search.</Note> : null}
+                    {mapData.places.length > compactListLimit ? (
+                      <Button
+                        onClick={() => {
+                          setPlaceListExpanded((current) => !current);
+                          setPlaceSearch("");
+                        }}
+                        variant="secondary"
+                      >
+                        {placeListExpanded ? "Show fewer" : `Show all ${mapData.places.length}`}
+                      </Button>
+                    ) : null}
+                  </Section>
+                </>
+              )}
+            >
+              {isCurrent && nextFullItem ? <NextUpCard item={nextFullItem} now={now} tripId={trip.id} /> : null}
+              {wide ? null : mapBlock}
 
-              <aside className={styles.tripAside}>
-                <section className={styles.globeDestinationsPanel}>
-                  <div className={styles.sectionHeading}>
-                    <div><h2>Destinations</h2><p>The cities this trip shows on the globe.</p></div>
-                    <div className={styles.compactPanelActions}>
-                      <Badge>{mapData.destinations.length}</Badge>
-                      {canEdit ? <Button id="add-destination-button" icon={Plus} onClick={openDestinationDialog}>Add</Button> : null}
-                    </div>
-                  </div>
-                  {destinationListExpanded ? (
-                    <label className={styles.compactListSearch}>
-                      <Search aria-hidden="true" size={15} />
-                      <span className={styles.srOnly}>Search destinations</span>
-                      <input onChange={(event) => setDestinationSearch(event.target.value)} placeholder="Search destinations" type="search" value={destinationSearch} />
-                    </label>
-                  ) : null}
-                  <div className={styles.globeDestinationList}>
-                    {visibleDestinations.map((destination) => (
-                      <article key={destination.id}>
-                        <span className={styles.destinationSequence}>{mapData.destinations.findIndex((entry) => entry.id === destination.id) + 1}</span>
-                        <div>
-                          <strong>{destination.label}</strong>
-                          <span>{destination.country_code || destination.place?.effective_locality_name || "General destination"}</span>
-                        </div>
-                        {canEdit ? (
-                          <button
-                            aria-label={`Remove ${destination.label}`}
-                            className={styles.compactDeleteButton}
-                            onClick={() => setPendingDestinationDelete(destination)}
-                            type="button"
-                          ><Trash2 aria-hidden="true" size={14} /></button>
-                        ) : null}
-                      </article>
-                    ))}
-                    {!mapData.destinations.length ? <p className={styles.mutedCopy}>Confirm the main city or region for this trip. Exact places can still be saved through timeline items.</p> : null}
-                    {mapData.destinations.length && !visibleDestinations.length ? <p className={styles.mutedCopy}>No destinations match your search.</p> : null}
-                  </div>
-                  {mapData.destinations.length > compactListLimit ? (
-                    <button className={styles.compactListToggle} onClick={() => {
-                      setDestinationListExpanded((current) => !current);
-                      setDestinationSearch("");
-                    }} type="button">{destinationListExpanded ? "Show less" : `View all ${mapData.destinations.length}`}</button>
-                  ) : null}
-                </section>
+              {tightGapCount || missingDetailCount ? (
+                <Section title="To sort out">
+                  <Lines>
+                    {tightGapCount ? (
+                      <Line
+                        icon={AlertTriangle}
+                        meta={overview.summary.tight_gap_warnings[0]?.text}
+                        title={`${tightGapCount} tight connection${tightGapCount === 1 ? "" : "s"}`}
+                      />
+                    ) : null}
+                    {missingDetailCount ? (
+                      <Line
+                        icon={ListChecks}
+                        meta="Marked on the plan below"
+                        title={`${missingDetailCount} missing detail${missingDetailCount === 1 ? "" : "s"}`}
+                      />
+                    ) : null}
+                  </Lines>
+                </Section>
+              ) : null}
 
-                <section className={styles.savedPlacesPanel}>
-                  <div className={styles.sectionHeading}>
-                    <div><h2>Saved places</h2><p>Pick from these when you add to the plan.</p></div>
-                    <div className={styles.compactPanelActions}>
-                      <Badge>{mapData.places.length}</Badge>
-                      {canEdit ? <Button id="add-place-button" icon={Plus} onClick={openPlaceDialog}>Add</Button> : null}
-                    </div>
-                  </div>
-                  {placeListExpanded ? (
-                    <label className={styles.compactListSearch}>
-                      <Search aria-hidden="true" size={15} />
-                      <span className={styles.srOnly}>Search saved places</span>
-                      <input onChange={(event) => setPlaceSearch(event.target.value)} placeholder="Search saved places" type="search" value={placeSearch} />
-                    </label>
-                  ) : null}
-                  <div className={styles.savedPlaceList}>
-                    {visiblePlaces.map((tripPlace) => {
-                      return (
-                      <article key={tripPlace.id}>
-                        <PlaceIcon category={tripPlace.category} />
-                        <div className={styles.savedPlaceBody}>
-                          <strong>{tripPlace.label || tripPlace.place.name}</strong>
-                          <span>
-                            <span className={styles.savedPlaceCategoryChip}>{tripPlace.category}</span>
-                            {tripPlace.place.effective_address || tripPlace.place.effective_locality_name || "Address not set"}
-                          </span>
-                        </div>
-                        <div className={styles.savedPlaceActions}>
-                          <a aria-label={`Open ${tripPlace.label || tripPlace.place.name} in Google Maps`} href={googleMapsPlaceHref(tripPlace)} rel="noreferrer" target="_blank">
-                            <ExternalLink aria-hidden="true" size={14} />
-                          </a>
-                          {canEdit ? (
-                            <SavedPlaceMenu
-                              label={tripPlace.label || tripPlace.place.name}
-                              onDelete={() => {
-                                setPendingPlaceDelete(tripPlace);
-                                setPlaceManagementError(null);
-                              }}
-                              onEdit={() => openPlaceEdit(tripPlace)}
-                            />
-                          ) : null}
-                        </div>
-                      </article>
-                      );
-                    })}
-                    {!mapData.places.length ? <p className={styles.mutedCopy}>No exact places are saved yet. Add one while creating a timeline item, or save an unassigned place below.</p> : null}
-                    {mapData.places.length && !visiblePlaces.length ? <p className={styles.mutedCopy}>No saved places match your search.</p> : null}
-                  </div>
-                  {mapData.places.length > compactListLimit ? (
-                    <button className={styles.compactListToggle} onClick={() => {
-                      setPlaceListExpanded((current) => !current);
-                      setPlaceSearch("");
-                    }} type="button">{placeListExpanded ? "Show less" : `View all ${mapData.places.length}`}</button>
-                  ) : null}
-                </section>
-
-                {showLegacyTools ? (
-                  <div className={styles.fallbackPanel}>
-                    <div><span className={styles.eyebrow}>Rollback</span><h3>Legacy trip tools</h3></div>
-                    <LinkButton href={`/trips/${tripId}`} icon={ExternalLink} variant="tertiary">Open legacy trip tools</LinkButton>
-                  </div>
+              <div>
+                {nowPlacement?.kind === "before" && isCurrent ? <PlanList><PlanNow label={nowLabel} /></PlanList> : null}
+                {earlierDayCount ? (
+                  <Button
+                    aria-expanded={showEarlierDays}
+                    className={styles.earlier}
+                    icon={showEarlierDays ? ChevronUp : ChevronDown}
+                    onClick={() => setShowEarlierDays((value) => !value)}
+                    variant="quiet"
+                  >
+                    {showEarlierDays ? "Hide earlier days" : `${earlierDayCount} earlier day${earlierDayCount === 1 ? "" : "s"}`}
+                  </Button>
                 ) : null}
-              </aside>
-            </section>
+                {timelineGroups
+                  .filter((group) => !isCurrent || showEarlierDays || group.key === "flexible" || group.key >= todayKey)
+                  .map((group) => (
+                    <PlanDay
+                      action={canEdit && group.key !== "flexible" ? (
+                        /* Adds straight to this day: the form starts on its date. */
+                        <IconLink href={`/trips/${tripId}/timeline/new?date=${group.key}`} icon={Plus} label={`Add on ${group.label}`} tone="ghost" />
+                      ) : null}
+                      key={group.key}
+                      note={group.key === todayKey ? "Today" : undefined}
+                      title={group.label}
+                    >
+                      <PlanList>
+                        {group.entries.map((entry) => renderEntry(entry))}
+                      </PlanList>
+                    </PlanDay>
+                  ))}
+                {!overview.items.length ? (
+                  <StatePanel
+                    action={canEdit ? <LinkButton href={`/trips/${tripId}/timeline/new`} icon={Plus}>Add the first thing</LinkButton> : null}
+                    icon={CalendarDays}
+                    title="Nothing planned yet"
+                  >
+                    Start with what is booked: the flight there, or the first night.
+                  </StatePanel>
+                ) : null}
+              </div>
+            </Columns>
 
             {destinationDialogOpen ? (
-              <div
-                className={`${styles.v2ModalOverlay} ${styles.entryDialogOverlay}`}
-                onMouseDown={(event) => { if (event.target === event.currentTarget) closeDestinationDialog(); }}
+              <Sheet
+                footer={(
+                  <Button
+                    disabled={savingDestination || !destinationLabel.trim() || (
+                      destinationEntryMode === "saved" ? !destinationPlaceId :
+                      destinationEntryMode === "google" ? !destinationLatitude || !destinationLongitude :
+                      destinationEntryMode === "url" ? destinationVerification?.status !== "coordinates" :
+                      !destinationLatitude || !destinationLongitude
+                    )}
+                    icon={savingDestination ? Save : Plus}
+                    type="submit"
+                    wide
+                  >
+                    {savingDestination ? "Saving" : "Add destination"}
+                  </Button>
+                )}
+                onClose={closeDestinationDialog}
+                onSubmit={addDestination}
+                title="Add a destination"
               >
-                <form
-                  aria-label="Add destination"
-                  aria-modal="true"
-                  className={`${styles.v2Modal} ${styles.entryDialog} ${styles.integrationForm}`}
-                  data-entry-dialog="open"
-                  onSubmit={addDestination}
-                  role="dialog"
-                >
-                  <div className={styles.entryDialogHeader}>
-                    <div><h2>Add destination</h2><p>Choose a broad city or region for this trip.</p></div>
-                    <button aria-label="Close add destination" className={styles.dialogCloseButton} onClick={closeDestinationDialog} type="button"><X aria-hidden="true" size={18} /></button>
-                  </div>
-                  <EntryModeSwitch
-                    label="Destination source"
-                    modes={[
-                      { value: "saved", label: "Saved place" },
-                      ...(googleMapsApiKey ? [{ value: "google" as const, label: "Google" }] : []),
-                      { value: "url", label: "Maps URL" },
-                      { value: "manual", label: "Manual" },
-                    ]}
-                    onChange={changeDestinationMode}
-                    value={destinationEntryMode}
-                  />
+                <p>A city or region this trip goes to. It shows on the globe.</p>
+                <Segmented
+                  label="Where the destination comes from"
+                  onChange={changeDestinationMode}
+                  options={[
+                    { value: "saved" as const, label: "Saved" },
+                    ...(googleMapsApiKey ? [{ value: "google" as const, label: "Google" }] : []),
+                    { value: "url" as const, label: "Maps link" },
+                    { value: "manual" as const, label: "By hand" },
+                  ]}
+                  value={destinationEntryMode}
+                />
 
-                  <div className={styles.entryDialogBody}>
-                    {destinationEntryMode === "saved" ? (
-                      <div className={styles.savedDestinationPicker}>
-                        {destinationCandidates.length ? (
-                          <div className={styles.destinationCandidateList} aria-label="Suggested trip destinations">
-                            <span className={styles.eyebrow}>Suggested from your timeline</span>
-                            {destinationCandidates.map((candidate) => (
-                              <div key={`${candidate.label}-${candidate.country_code}`}>
-                                <span><strong>{candidate.label}</strong><small>{candidate.source_place_name}</small></span>
-                                <Button disabled={savingDestination} icon={Plus} onClick={() => void confirmDestination(candidate)} type="button" variant="secondary">Add</Button>
-                              </div>
-                            ))}
-                          </div>
-                        ) : null}
-                        {otherAvailableDestinationPlaces.length ? (
-                          <label>
-                            <span>{destinationCandidates.length ? "Other saved places" : "Saved place"}</span>
-                            <SelectInput
-                              ariaLabel="Saved place"
-                              options={savedDestinationOptions}
-                              placeholder="Choose a located place"
-                              value={destinationPlaceId}
-                              onValueChange={selectDestinationPlace}
+                {destinationEntryMode === "saved" ? (
+                  <>
+                    {destinationCandidates.length ? (
+                      <Section title="From your plan">
+                        <Lines>
+                          {destinationCandidates.map((candidate) => (
+                            <Line
+                              key={`${candidate.label}-${candidate.country_code}`}
+                              leading={<PlaceTile category="city" />}
+                              meta={candidate.source_place_name}
+                              title={candidate.label}
+                              trailing={<Button disabled={savingDestination} onClick={() => void confirmDestination(candidate)} variant="secondary">Add</Button>}
                             />
-                          </label>
-                        ) : null}
-                        {!otherAvailableDestinationPlaces.length && !destinationCandidates.length ? <p className={styles.mutedCopy}>No located saved places are available. Choose Google, Maps URL, or Manual instead.</p> : null}
-                      </div>
+                          ))}
+                        </Lines>
+                      </Section>
                     ) : null}
-
-                    {destinationEntryMode === "google" && googleMapsApiKey ? (
-                      <div className={styles.googlePlaceField}>
-                        <span>Search Google Places</span>
-                        <GooglePlaceAutocomplete apiKey={googleMapsApiKey} onSelect={selectGoogleDestination} />
-                      </div>
+                    {otherAvailableDestinationPlaces.length ? (
+                      <Field label={destinationCandidates.length ? "Other saved places" : "Saved place"}>
+                        <SelectInput
+                          options={savedDestinationOptions}
+                          placeholder="Choose a place"
+                          value={destinationPlaceId}
+                          onValueChange={selectDestinationPlace}
+                        />
+                      </Field>
                     ) : null}
+                    {!otherAvailableDestinationPlaces.length && !destinationCandidates.length ? <Note>No saved place has a location yet. Choose another way above.</Note> : null}
+                  </>
+                ) : null}
 
-                    {destinationEntryMode === "url" ? (
-                      <label>
-                        <span>Maps URL</span>
-                        <div className={styles.mapUrlField}>
-                          <input onChange={(event) => {
-                            setDestinationMapsUrl(event.target.value);
-                            setDestinationVerification(null);
-                            setDestinationLabel("");
-                            setDestinationCountryCode("");
-                            setDestinationLatitude("");
-                            setDestinationLongitude("");
-                          }} placeholder="https://maps.google.com/..." type="url" value={destinationMapsUrl} />
-                          <Button disabled={!destinationMapsUrl || verifyingDestination} icon={ScanSearch} onClick={verifyDestinationMapsUrl} type="button" variant="secondary">
-                            {verifyingDestination ? "Checking" : "Verify"}
-                          </Button>
-                        </div>
-                      </label>
-                    ) : null}
+                {destinationEntryMode === "google" && googleMapsApiKey ? (
+                  <Field group label="Search Google">
+                    <GooglePlaceAutocomplete apiKey={googleMapsApiKey} onSelect={selectGoogleDestination} />
+                  </Field>
+                ) : null}
 
-                    {destinationVerification ? <p className={destinationVerification.status === "coordinates" ? styles.verificationSuccess : styles.verificationNotice}>{destinationVerification.message}</p> : null}
+                {destinationEntryMode === "url" ? (
+                  <>
+                    <Field label="Maps link">
+                      <TextInput
+                        onChange={(event) => {
+                          setDestinationMapsUrl(event.target.value);
+                          setDestinationVerification(null);
+                          setDestinationLabel("");
+                          setDestinationCountryCode("");
+                          setDestinationLatitude("");
+                          setDestinationLongitude("");
+                        }}
+                        placeholder="https://maps.google.com/..."
+                        type="url"
+                        value={destinationMapsUrl}
+                      />
+                    </Field>
+                    <Button disabled={!destinationMapsUrl || verifyingDestination} icon={ScanSearch} onClick={verifyDestinationMapsUrl} variant="secondary">
+                      {verifyingDestination ? "Checking" : "Check the link"}
+                    </Button>
+                  </>
+                ) : null}
 
-                    {(destinationEntryMode === "manual" || destinationPlaceId || destinationLatitude || destinationLongitude) ? (
-                      <div className={styles.entryReviewFields}>
-                        <label><span>Destination name</span><input onChange={(event) => setDestinationLabel(event.target.value)} required value={destinationLabel} /></label>
-                        <label><span>Country code</span><input maxLength={2} onChange={(event) => setDestinationCountryCode(event.target.value.toUpperCase())} placeholder="ES" value={destinationCountryCode} /></label>
-                        {destinationEntryMode === "manual" ? (
-                          <div className={styles.coordinateFields}>
-                            <label><span>Latitude</span><input inputMode="decimal" onChange={(event) => setDestinationLatitude(event.target.value)} required value={destinationLatitude} /></label>
-                            <label><span>Longitude</span><input inputMode="decimal" onChange={(event) => setDestinationLongitude(event.target.value)} required value={destinationLongitude} /></label>
-                          </div>
-                        ) : destinationEntryMode !== "saved" ? (
-                          <details className={styles.advancedPlaceFields} onToggle={(event) => setDestinationAdvancedOpen(event.currentTarget.open)} open={destinationAdvancedOpen}>
-                            <summary>Resolved coordinates</summary>
-                            <div className={styles.coordinateFields}>
-                              <label><span>Latitude</span><input inputMode="decimal" onChange={(event) => setDestinationLatitude(event.target.value)} required value={destinationLatitude} /></label>
-                              <label><span>Longitude</span><input inputMode="decimal" onChange={(event) => setDestinationLongitude(event.target.value)} required value={destinationLongitude} /></label>
-                            </div>
-                          </details>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </div>
-                  {destinationError ? <p className={styles.formError}>{destinationError}</p> : null}
-                  <div className={styles.entryDialogActions}>
-                    <Button disabled={savingDestination} onClick={closeDestinationDialog} type="button" variant="secondary">Cancel</Button>
-                    <Button
-                      disabled={savingDestination || !destinationLabel.trim() || (
-                        destinationEntryMode === "saved" ? !destinationPlaceId :
-                        destinationEntryMode === "google" ? !destinationLatitude || !destinationLongitude :
-                        destinationEntryMode === "url" ? destinationVerification?.status !== "coordinates" :
-                        !destinationLatitude || !destinationLongitude
-                      )}
-                      icon={savingDestination ? Save : Plus}
-                      type="submit"
-                    >{savingDestination ? "Saving" : "Add destination"}</Button>
-                  </div>
-                </form>
-              </div>
+                {destinationVerification ? (
+                  <FormMessage tone={destinationVerification.status === "coordinates" ? "success" : "error"}>{destinationVerification.message}</FormMessage>
+                ) : null}
+
+                {(destinationEntryMode === "manual" || destinationPlaceId || destinationLatitude || destinationLongitude) ? (
+                  <>
+                    <Field label="Name">
+                      <TextInput onChange={(event) => setDestinationLabel(event.target.value)} required value={destinationLabel} />
+                    </Field>
+                    <Field label="Country code">
+                      <TextInput maxLength={2} onChange={(event) => setDestinationCountryCode(event.target.value.toUpperCase())} placeholder="ES" value={destinationCountryCode} />
+                    </Field>
+                    {destinationEntryMode === "saved" ? null : (
+                      <FieldGrid>
+                        <Field label="Latitude">
+                          <TextInput inputMode="decimal" onChange={(event) => setDestinationLatitude(event.target.value)} required value={destinationLatitude} />
+                        </Field>
+                        <Field label="Longitude">
+                          <TextInput inputMode="decimal" onChange={(event) => setDestinationLongitude(event.target.value)} required value={destinationLongitude} />
+                        </Field>
+                      </FieldGrid>
+                    )}
+                  </>
+                ) : null}
+                {destinationError ? <FormMessage>{destinationError}</FormMessage> : null}
+              </Sheet>
             ) : null}
 
             <PlaceDialog
@@ -1684,54 +1340,50 @@ export function TripPage({ tripId }: { tripId: string }) {
             />
 
             {editingPlace ? (
-              <div aria-label={`Edit ${editingPlace.label || editingPlace.place.name}`} aria-modal="true" className={styles.v2ModalOverlay} role="dialog">
-                <form className={`${styles.v2Modal} ${styles.placeEditModal}`} onSubmit={savePlaceEdit}>
-                  <h2>Edit saved place</h2>
-                  <p>Exact place details update everywhere this place is used, including existing timeline items and destinations.</p>
-                  <label>
-                    <span>Place name</span>
-                    <input maxLength={255} onChange={(event) => setEditPlaceName(event.target.value)} required value={editPlaceName} />
-                  </label>
-                  <details className={styles.editLocationDetails}>
-                    <summary>Location details</summary>
-                    <label>
-                      <span>Address</span>
-                      <input onChange={(event) => setEditPlaceAddress(event.target.value)} value={editPlaceAddress} />
-                    </label>
-                    <div className={styles.coordinateFields}>
-                      <label><span>Locality</span><input maxLength={255} onChange={(event) => setEditPlaceLocality(event.target.value)} value={editPlaceLocality} /></label>
-                      <label><span>Country code</span><input maxLength={2} onChange={(event) => setEditPlaceCountryCode(event.target.value.toUpperCase())} placeholder="ES" value={editPlaceCountryCode} /></label>
-                    </div>
-                    <div className={styles.coordinateFields}>
-                      <label><span>Latitude</span><input inputMode="decimal" onChange={(event) => setEditPlaceLatitude(event.target.value)} value={editPlaceLatitude} /></label>
-                      <label><span>Longitude</span><input inputMode="decimal" onChange={(event) => setEditPlaceLongitude(event.target.value)} value={editPlaceLongitude} /></label>
-                    </div>
-                  </details>
-                  <label>
-                    <span>Display name for this trip</span>
-                    <input onChange={(event) => setEditPlaceLabel(event.target.value)} placeholder={editingPlace.place.name} value={editPlaceLabel} />
-                  </label>
-                  <label>
-                    <span>Category</span>
-                    <SelectInput
-                      ariaLabel="Category"
-                      options={categoryOptions}
-                      value={editPlaceCategory}
-                      onValueChange={(value) => setEditPlaceCategory(value as TripPlaceCategory)}
-                    />
-                  </label>
-                  <label>
-                    <span>Notes</span>
-                    <textarea onChange={(event) => setEditPlaceNotes(event.target.value)} rows={4} value={editPlaceNotes} />
-                  </label>
-                  <p>Display name, category, and notes apply only to this trip. Google provider identity stays protected; clearing an overridden location field restores its provider value.</p>
-                  {placeManagementError ? <p className={styles.formError}>{placeManagementError}</p> : null}
-                  <div>
-                    <Button disabled={savingPlaceEdit} onClick={() => setEditingPlace(null)} type="button" variant="secondary">Cancel</Button>
-                    <Button disabled={savingPlaceEdit} icon={Save} type="submit">{savingPlaceEdit ? "Saving" : "Save place"}</Button>
-                  </div>
-                </form>
-              </div>
+              <Sheet
+                footer={<Button disabled={savingPlaceEdit} icon={Save} type="submit" wide>{savingPlaceEdit ? "Saving" : "Save place"}</Button>}
+                onClose={() => setEditingPlace(null)}
+                onSubmit={savePlaceEdit}
+                title="Edit place"
+              >
+                <p>The name and location change everywhere this place is used. The rest is for this trip only.</p>
+                <Field label="Place name">
+                  <TextInput maxLength={255} onChange={(event) => setEditPlaceName(event.target.value)} required value={editPlaceName} />
+                </Field>
+                <Field label="Name on this trip">
+                  <TextInput onChange={(event) => setEditPlaceLabel(event.target.value)} placeholder={editingPlace.place.name} value={editPlaceLabel} />
+                </Field>
+                <Field label="Category">
+                  <SelectInput
+                    options={categoryOptions}
+                    value={editPlaceCategory}
+                    onValueChange={(value) => setEditPlaceCategory(value as TripPlaceCategory)}
+                  />
+                </Field>
+                <Field label="Notes">
+                  <TextareaInput onChange={(event) => setEditPlaceNotes(event.target.value)} rows={4} value={editPlaceNotes} />
+                </Field>
+                <Disclosure summary="Clearing a field brings Google's value back" title="Location">
+                  <Field label="Address">
+                    <TextInput onChange={(event) => setEditPlaceAddress(event.target.value)} value={editPlaceAddress} />
+                  </Field>
+                  <FieldGrid>
+                    <Field label="City or region">
+                      <TextInput maxLength={255} onChange={(event) => setEditPlaceLocality(event.target.value)} value={editPlaceLocality} />
+                    </Field>
+                    <Field label="Country code">
+                      <TextInput maxLength={2} onChange={(event) => setEditPlaceCountryCode(event.target.value.toUpperCase())} placeholder="ES" value={editPlaceCountryCode} />
+                    </Field>
+                    <Field label="Latitude">
+                      <TextInput inputMode="decimal" onChange={(event) => setEditPlaceLatitude(event.target.value)} value={editPlaceLatitude} />
+                    </Field>
+                    <Field label="Longitude">
+                      <TextInput inputMode="decimal" onChange={(event) => setEditPlaceLongitude(event.target.value)} value={editPlaceLongitude} />
+                    </Field>
+                  </FieldGrid>
+                </Disclosure>
+                {placeManagementError ? <FormMessage>{placeManagementError}</FormMessage> : null}
+              </Sheet>
             ) : null}
 
             {pendingDestinationDelete ? (

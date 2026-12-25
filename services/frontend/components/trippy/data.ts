@@ -8,7 +8,7 @@ import type {
   TripPlaceCategory,
 } from "../../types";
 import { DISPLAY_LOCALE } from "../../lib/formatters";
-import type { MissingDetail, TimeState } from "./cues";
+import type { MissingDetail, TimeState } from "../kit";
 import type { MapDestination, MapTrip } from "./maps/map-data";
 
 const dateFormatter = new Intl.DateTimeFormat(DISPLAY_LOCALE, {

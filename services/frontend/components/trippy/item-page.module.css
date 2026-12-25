@@ -1,250 +1,53 @@
-/* The item page (UX 5): the At a glance card and the collapsed Details.
-   Tokens and cues only (docs/DESIGN.md, "Cues"). Phone first. */
-
 .glance {
   display: grid;
   gap: 16px;
-  padding: 16px;
-  border: 1px solid var(--trippy-border);
-  border-radius: 8px;
-  background: var(--trippy-surface);
 }
 
-.glanceHeader {
-  display: grid;
-  grid-template-columns: 42px minmax(0, 1fr);
+.glance > header {
+  display: flex;
   align-items: center;
   gap: 12px;
 }
 
-.chipRow {
+.badges {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
   gap: 6px;
 }
 
-.momentRows {
+.leg {
   display: grid;
-  gap: 12px;
-}
-
-/* Two ends of a leg or a stay side by side, with the length under them. */
-.momentRow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 20px minmax(0, 1fr);
-  align-items: start;
-  gap: 4px 8px;
-}
-
-.momentRow + .momentRow {
-  padding-top: 12px;
-  border-top: 1px solid var(--trippy-border);
-}
-
-.moment {
-  display: grid;
-  gap: 1px;
-  min-width: 0;
-}
-
-.momentLabel {
-  color: var(--trippy-muted-strong);
-  font-size: 11px;
-  font-weight: 800;
-  text-transform: uppercase;
-}
-
-.momentTime {
-  color: var(--trippy-text);
-  font-size: 26px;
-  font-variant-numeric: tabular-nums;
-  font-weight: 800;
-  line-height: 1.15;
-}
-
-.momentOpen {
-  color: var(--trippy-muted);
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.momentDay,
-.momentPlace {
-  color: var(--trippy-muted);
-  font-size: 13px;
-}
-
-.momentPlace {
-  color: var(--trippy-text);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.momentArrow {
-  padding-top: 22px;
-  color: var(--trippy-muted);
-  font-size: 16px;
-  text-align: center;
-}
-
-.momentNote {
-  grid-column: 1 / -1;
-  color: var(--trippy-muted);
-  font-size: 12px;
-}
-
-.glanceEmpty {
-  margin: 0;
-  color: var(--trippy-muted);
-  font-size: 14px;
-}
-
-.glancePlace {
-  display: grid;
-  gap: 2px;
-}
-
-.glancePlace strong {
-  color: var(--trippy-text);
-  font-size: 15px;
-}
-
-.glancePlace span {
-  color: var(--trippy-muted);
-  font-size: 13px;
-}
-
-/* Read out at a counter: large, monospaced, selectable, one tap to copy. */
-.reference {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--trippy-surface-subtle);
-}
-
-.reference > div {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-}
-
-.reference span {
-  color: var(--trippy-muted-strong);
-  font-size: 11px;
-  font-weight: 800;
-  text-transform: uppercase;
-}
-
-.reference strong {
-  color: var(--trippy-text);
-  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  font-size: 24px;
-  font-weight: 700;
-  overflow-wrap: anywhere;
-  user-select: all;
-}
-
-.copyButton {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 12px;
-  border: 1px solid var(--trippy-border);
-  border-radius: 8px;
-  background: var(--trippy-surface);
-  color: var(--trippy-primary-active);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 750;
-  cursor: pointer;
-}
-
-.copyButton:focus-visible {
-  outline: 2px solid var(--trippy-primary);
-  outline-offset: 2px;
-}
-
-.glanceActions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
   gap: 8px;
 }
 
-/* Details: the record's housekeeping, folded at the bottom. */
-.details {
-  border: 1px solid var(--trippy-border);
-  border-radius: 8px;
-  background: var(--trippy-surface);
+.leg + .leg {
+  padding-top: 14px;
+  border-top: 1px solid var(--trippy-line);
 }
 
-.details > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px;
-  cursor: pointer;
-  list-style: none;
-}
-
-.details > summary::-webkit-details-marker {
-  display: none;
-}
-
-.details > summary span {
-  display: grid;
-  gap: 2px;
-}
-
-.details > summary strong {
+.leg strong {
+  display: block;
   color: var(--trippy-text);
+  font-weight: 600;
+}
+
+.where {
+  display: grid;
+  margin: 0;
+}
+
+.where strong {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.where span {
+  color: var(--trippy-muted);
   font-size: 15px;
 }
 
-.details > summary small {
-  color: var(--trippy-muted);
-  font-size: 12px;
-}
-
-.details > summary svg {
-  flex: 0 0 auto;
-  color: var(--trippy-muted);
-  transition: transform var(--trippy-motion-fast) var(--trippy-ease);
-}
-
-.details[open] > summary svg {
-  transform: rotate(180deg);
-}
-
-.details > summary:focus-visible {
-  outline: 2px solid var(--trippy-primary);
-  outline-offset: -2px;
-  border-radius: 8px;
-}
-
-.detailsBody {
-  display: grid;
-  gap: 16px;
-  padding: 0 16px 16px;
-}
-
-.detailsBody h3 {
-  margin: 0;
-  color: var(--trippy-muted-strong);
-  font-size: 11px;
-  font-weight: 800;
-  text-transform: uppercase;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .details > summary svg {
-    transition: none;
-  }
+.subheading {
+  margin: 6px 0 -8px;
+  font-size: 15px;
+  font-weight: 700;
 }

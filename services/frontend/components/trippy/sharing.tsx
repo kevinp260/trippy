@@ -1,26 +1,17 @@
 "use client";
 
-import { Copy, RefreshCcw, Share2, ShieldCheck, Trash2, UserRound } from "lucide-react";
+import { Copy, RefreshCcw, Share2, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import type { Trip, TripCollaboratorsResponse, TripMembership, TripShareLink } from "../../types";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
-import { DetailSection, InlineEmpty, ResourceList, ResourceRow } from "./detail-components";
-import { ConfirmDialog } from "./confirm-dialog";
-import { formatRequestError, PageHeading, RequestSurface } from "./common";
-import { SelectInput, type SelectOption } from "../forms/field-controls";
-import styles from "./styles.module.css";
-import { Badge, Button, IconButton, Shell } from "./ui";
-
-function visibilityTone(visibility: Trip["visibility"]): "neutral" | "warning" {
-  return visibility === "shared" ? "warning" : "neutral";
-}
-
-const SHARE_ROLE_OPTIONS: SelectOption[] = [
-  { value: "reader", label: "Can view the trip" },
-  { value: "editor", label: "Can edit the trip" },
-];
+import { formatRequestError, RequestSurface } from "./common";
+import {
+  Avatar, Badge, Button, ConfirmDialog, Field, FormMessage, IconButton, Line, Lines, Narrow, Note, Section, Segmented,
+} from "../kit";
+import { Shell } from "../layout/shell";
+import { PageHeading } from "../layout/page-heading";
 
 export function Sharing({ tripId }: { tripId: string }) {
   const { authorizedRequest } = useAuth();
@@ -181,80 +172,65 @@ export function Sharing({ tripId }: { tripId: string }) {
 
         {!loading && trip ? (
           trip.is_owner ? (
-            <div className={`${styles.editorWorkspace} ${styles.editorWorkspaceNarrow}`}>
-              <main>
-                <DetailSection
-                  actions={<Badge tone={visibilityTone(trip.visibility)}>{trip.visibility}</Badge>}
-                  title="Invite link"
-                >
-                  <div className={styles.shareBuilder}>
-                    <label>
-                      <span>People who use the link</span>
-                      <SelectInput
-                        ariaLabel="People who use the link"
-                        options={SHARE_ROLE_OPTIONS}
-                        value={shareRole}
-                        onValueChange={(value) => setShareRole(value as "reader" | "editor")}
-                      />
-                    </label>
-                    <Button disabled={submitting} icon={canNativeShare ? Share2 : Copy} onClick={shareInvite}>
-                      {submitting ? "Preparing" : canNativeShare ? "Share invite" : "Copy invite"}
-                    </Button>
-                  </div>
-                  <p className={styles.mutedCopy}>The link works for 24 hours. Only you can change who is on the trip.</p>
-                  {notice ? <p className={styles.formSuccess}>{notice}</p> : null}
-                  {error ? <p className={styles.formError}>{error}</p> : null}
-                </DetailSection>
+            <Narrow>
+              <Section
+                actions={trip.visibility === "private" ? null : <Badge tone="info">Shared</Badge>}
+                title="Invite someone"
+              >
+                <Field group label="People who use the link">
+                  <Segmented
+                    label="People who use the link"
+                    onChange={setShareRole}
+                    options={[{ value: "reader", label: "Can view" }, { value: "editor", label: "Can edit" }]}
+                    value={shareRole}
+                  />
+                </Field>
+                <Button disabled={submitting} icon={canNativeShare ? Share2 : Copy} onClick={shareInvite} wide>
+                  {submitting ? "Preparing" : canNativeShare ? "Share the invite" : "Copy the invite link"}
+                </Button>
+                <Note>The link works for 24 hours. Only you can change who is on the trip.</Note>
+                {notice ? <FormMessage tone="success">{notice}</FormMessage> : null}
+                {error ? <FormMessage>{error}</FormMessage> : null}
+              </Section>
 
-                <DetailSection
-                  actions={<Button disabled={sharingLoading} icon={RefreshCcw} onClick={() => void loadSharing()} variant="secondary">Refresh</Button>}
-                  title="On this trip"
-                >
-                  {!sharingLoading && collaborators ? (
-                    <ResourceList>
-                      <ResourceRow
-                        icon={ShieldCheck}
-                        meta={collaborators.owner.email}
-                        title={collaborators.owner.username}
-                        trailing={<Badge tone="info">owner</Badge>}
+              <Section
+                actions={<IconButton disabled={sharingLoading} icon={RefreshCcw} label="Refresh" onClick={() => void loadSharing()} />}
+                title="On this trip"
+              >
+                {!sharingLoading && collaborators ? (
+                  <Lines>
+                    <Line
+                      leading={<Avatar name={collaborators.owner.username} />}
+                      meta={collaborators.owner.email}
+                      title={collaborators.owner.username}
+                      trailing={<Badge tone="info">Owner</Badge>}
+                    />
+                    {collaborators.memberships.map((membership, index) => (
+                      <Line
+                        key={membership.id}
+                        leading={<Avatar name={membership.user.username} tint={index + 1} />}
+                        meta={membership.user.email}
+                        title={membership.user.username}
+                        trailing={
+                          <>
+                            <Segmented
+                              label={`Role for ${membership.user.username}`}
+                              onChange={(role) => { if (role !== membership.role) void updateMembershipRole(membership, role); }}
+                              options={[{ value: "reader", label: "View" }, { value: "editor", label: "Edit" }]}
+                              value={membership.role === "editor" ? "editor" : "reader"}
+                            />
+                            <IconButton icon={Trash2} label={`Remove ${membership.user.username}`} onClick={() => setPendingRemoval(membership)} />
+                          </>
+                        }
                       />
-                      {collaborators.memberships.map((membership) => (
-                        <ResourceRow
-                          icon={UserRound}
-                          key={membership.id}
-                          meta={membership.user.email}
-                          title={membership.user.username}
-                          trailing={
-                            <div className={styles.shareMemberControls}>
-                              <div aria-label={`Role for ${membership.user.username}`} className={styles.shareRoleSwitch} role="group">
-                                <button
-                                  aria-pressed={membership.role === "reader"}
-                                  onClick={() => membership.role !== "reader" ? void updateMembershipRole(membership, "reader") : undefined}
-                                  type="button"
-                                >
-                                  View
-                                </button>
-                                <button
-                                  aria-pressed={membership.role === "editor"}
-                                  onClick={() => membership.role !== "editor" ? void updateMembershipRole(membership, "editor") : undefined}
-                                  type="button"
-                                >
-                                  Edit
-                                </button>
-                              </div>
-                              <IconButton icon={Trash2} label={`Remove ${membership.user.username}`} onClick={() => setPendingRemoval(membership)} />
-                            </div>
-                          }
-                        />
-                      ))}
-                    </ResourceList>
-                  ) : null}
-                  {!sharingLoading && collaborators && !collaborators.memberships.length ? (
-                    <InlineEmpty>Nobody else has joined yet.</InlineEmpty>
-                  ) : null}
-                </DetailSection>
-              </main>
-            </div>
+                    ))}
+                  </Lines>
+                ) : null}
+                {!sharingLoading && collaborators && !collaborators.memberships.length ? (
+                  <Note>Nobody else has joined yet.</Note>
+                ) : null}
+              </Section>
+            </Narrow>
           ) : (
             <RequestSurface backHref={`/trips/${tripId}`} noun="owner sharing controls" state="empty" />
           )

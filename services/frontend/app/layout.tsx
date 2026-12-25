@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Inter } from "next/font/google";
 
+import "../components/kit/tokens.css";
 import "./globals.css";
 import { Providers } from "./providers";
 
@@ -34,7 +35,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0788b7",
+  themeColor: "#ffffff",
   // Required for env(safe-area-inset-*) to resolve to anything but zero. The
   // phone tab bar needs it to clear the home indicator, and it also switches on
   // the safe-area padding already written for the full-screen dialogs.

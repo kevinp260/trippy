@@ -1,14 +1,14 @@
 "use client";
 
 import Image from "next/image";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Globe2, LocateFixed, MapPin, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Globe2, MapPin, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import type { GeoJSONSource, Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { Badge, IconButton } from "../ui";
 import { arcFeatureCollection, destinationFeatureCollection } from "./map-geometry";
 import { getMapDestination, getMapTrip, mapTrips, type MapDestination, type MapTrip } from "./map-data";
 import styles from "./maps.module.css";
+import { Button, cx } from "../../kit";
 
 type GlobeStatus = "loading" | "ready" | "error";
 
@@ -43,6 +43,8 @@ function dashboardPadding(width: number, zoom = DASHBOARD_FOCUS_CAMERA.zoom) {
     1,
     Math.max(0, (zoom - DASHBOARD_FOCUS_CAMERA.zoom) / (DASHBOARD_LAYOUT_ZOOM - DASHBOARD_FOCUS_CAMERA.zoom)),
   );
+  // The panel over the globe takes the left of a tablet; on a phone it sits under it.
+  if (width > 640 && width < 861) return { top: 24, right: 0, bottom: 24, left: 340 };
   if (width < 861) {
     return { top: 24, right: 24, bottom: 24, left: 24 };
   }
@@ -679,7 +681,7 @@ export function MapLibreGlobe({
 
   return (
     <div
-      className={`${styles.providerFrame} ${dashboardMode ? styles.dashboardGlobeProvider : ""}`}
+      className={cx(styles.providerFrame, dashboardMode && styles.dashboardGlobeProvider)}
       data-dashboard-mode={dashboardMode ? "true" : "false"}
       data-dashboard-latitude-range={dashboardMode ? `${DASHBOARD_MIN_LATITUDE}:${DASHBOARD_MAX_LATITUDE}` : ""}
       data-map-max-zoom={dashboardMode ? DASHBOARD_MAX_ZOOM : 8}
@@ -694,7 +696,7 @@ export function MapLibreGlobe({
       data-selected-trip={selectedTripId}
     >
       <div aria-label="Interactive trip globe. Drag in any direction to orbit, and scroll to zoom." className={styles.maplibreCanvas} ref={containerRef} role="application" />
-      {status === "loading" ? <div className={styles.mapLoading}><Globe2 aria-hidden="true" size={22} /><strong>Loading globe</strong><span>Preparing destinations</span></div> : null}
+      {status === "loading" ? <div className={styles.mapLoading}><Globe2 aria-hidden="true" size={22} /><strong>Loading the globe</strong></div> : null}
       {dashboardMode ? (
         <div className={styles.dashboardMapControls}>
           <div aria-label="Orbit globe" className={styles.globeOrbitPad} role="group">
@@ -709,26 +711,7 @@ export function MapLibreGlobe({
             <button disabled={zoom !== null && zoom <= DASHBOARD_MIN_ZOOM + 0.01} onClick={() => changeZoom(-0.5)} title="Zoom globe out" type="button"><ZoomOut aria-hidden="true" size={18} /><span className={styles.controlLabel}>Zoom globe out</span></button>
           </div>
         </div>
-      ) : (
-        <div className={styles.globeControls}>
-          <IconButton icon={ZoomIn} label="Zoom globe in" onClick={() => changeZoom(1)} />
-          <IconButton icon={ZoomOut} label="Zoom globe out" onClick={() => changeZoom(-1)} />
-          <IconButton icon={RotateCcw} label="Reset globe view" onClick={resetCamera} />
-        </div>
-      )}
-      <div aria-label="Trip destinations" className={styles.destinationChooser} role="group">
-        {getMapTrip(selectedTripId, trips).destinations.filter((destination) => destination.coordinates).map((destination) => (
-          <button
-            aria-pressed={selectedDestinationId === destination.id}
-            key={destination.id}
-            onClick={() => onSelectDestination(destination)}
-            type="button"
-          >
-            <MapPin aria-hidden="true" size={13} />{destination.name}
-          </button>
-        ))}
-      </div>
-      <div className={styles.providerLabel}><Badge tone="success">MapLibre globe</Badge><span>Drag · tilt · zoom</span></div>
+      ) : null}
     </div>
   );
 }
@@ -749,21 +732,14 @@ function GlobeFallback({
   const trip = getMapTrip(selectedTripId, trips);
 
   return (
-    <div className={`${styles.globeFallback} ${dashboardMode ? styles.dashboardGlobeFallback : ""}`} data-map-provider="maplibre-fallback">
+    <div className={cx(styles.globeFallback, dashboardMode && styles.dashboardGlobeFallback)} data-map-provider="maplibre-fallback">
       <Image alt="Satellite overview of Europe" fill sizes="100vw" src="/trippy/globe-europe.png" />
-      <div className={styles.fallbackShade} />
       <div className={styles.fallbackMessage}>
-        <span className={styles.fallbackIcon}><LocateFixed aria-hidden="true" size={20} /></span>
-        <div>
-          <Badge tone={reason === "unlocated" ? "info" : "warning"}>{reason === "unlocated" ? "Location details needed" : "Globe unavailable"}</Badge>
-          <h3>{trip.title}</h3>
-          <p>{reason === "unlocated" ? "Saved trip labels are available. Add coordinates when the exact location is known." : "Choose a destination from the saved trip overview."}</p>
-        </div>
+        <h3>{trip.title}</h3>
+        <p>{reason === "unlocated" ? "These places are not on the map yet. Add their location to see them." : "The globe could not load here. Your places are still below."}</p>
         <div className={styles.fallbackDestinations}>
           {trip.destinations.map((destination) => (
-            <button key={destination.id} onClick={() => onSelectDestination(destination)} type="button">
-              <MapPin aria-hidden="true" size={15} />{destination.name}
-            </button>
+            <Button icon={MapPin} key={destination.id} onClick={() => onSelectDestination(destination)} variant="secondary">{destination.name}</Button>
           ))}
         </div>
       </div>

@@ -1,0 +1,493 @@
+/* The pass ------------------------------------------------------------- */
+
+.pass {
+  position: relative;
+  padding: 16px 18px 0;
+  border-radius: 20px;
+  background: var(--trippy-surface);
+  box-shadow: 0 0 0 1px var(--trippy-line), 0 12px 30px rgba(11, 42, 68, 0.14);
+}
+
+.when {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--trippy-way-text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.dot,
+.nowDot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--trippy-way);
+}
+
+.big {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 0 16px;
+}
+
+.big > strong {
+  flex: none;
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.big > div {
+  min-width: 0;
+}
+
+.big h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.big p {
+  margin: 2px 0 0;
+  color: var(--trippy-muted);
+  font-size: 15px;
+}
+
+.tear {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 -18px;
+  padding: 14px 18px 16px;
+  border-top: 2px dashed var(--trippy-line);
+}
+
+.tear > :not(button) {
+  flex: 1 1 96px;
+}
+
+/* The two bites the tear takes out of the edge. */
+.tear::before,
+.tear::after {
+  content: "";
+  position: absolute;
+  top: -10px;
+  flex: none;
+  width: 9px;
+  height: 18px;
+  background: var(--trippy-bg);
+  box-shadow: inset 0 0 0 1px var(--trippy-line);
+  clip-path: inset(0);
+}
+
+.tear::before {
+  left: -1px;
+  border-radius: 0 9px 9px 0;
+}
+
+.tear::after {
+  right: -1px;
+  border-radius: 9px 0 0 9px;
+}
+
+/* The plan ------------------------------------------------------------- */
+
+.day + .day {
+  margin-top: 14px;
+}
+
+.day > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+}
+
+.day h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.day > header > span {
+  flex: 1;
+  color: var(--trippy-muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.day > header > :last-child:not(h3):not(span) {
+  margin-left: auto;
+}
+
+.list {
+  --line-x: 88.5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 62px 34px minmax(0, 1fr) auto auto;
+  column-gap: 10px;
+  align-items: center;
+  min-height: 64px;
+}
+
+/* The route line: one stroke through every row of the day. */
+.row::before,
+.gap::before,
+.nowRow::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--line-x) - 1.5px);
+  width: 3px;
+  background: var(--trippy-route);
+}
+
+.list > .row:first-child::before {
+  top: 50%;
+}
+
+.list > .row:last-child::before {
+  bottom: 50%;
+}
+
+.list > .row:only-child::before {
+  display: none;
+}
+
+.row > time {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.row > time small {
+  display: block;
+  color: var(--trippy-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.row > span:first-of-type {
+  position: relative;
+  outline: 4px solid var(--trippy-bg);
+}
+
+.what {
+  min-width: 0;
+  padding: 6px 0;
+}
+
+.open {
+  display: grid;
+  align-content: center;
+  min-height: 48px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.open b {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.open span {
+  color: var(--trippy-muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.extra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 4px;
+}
+
+.tag {
+  padding: 3px 10px;
+  border-radius: var(--trippy-pill);
+  background: var(--trippy-way-soft);
+  color: var(--trippy-way-text);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.trailing {
+  display: flex;
+  gap: 6px;
+}
+
+.past > time,
+.past .open b {
+  color: var(--trippy-muted);
+  font-weight: 500;
+}
+
+@media (hover: hover) {
+  .open:hover b {
+    color: var(--trippy-primary);
+  }
+}
+
+.gap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 3px 0 3px 116px;
+  color: var(--trippy-muted);
+  font-size: 14px;
+}
+
+.gap::before {
+  background: repeating-linear-gradient(var(--trippy-route) 0 4px, transparent 4px 9px);
+}
+
+.gapUrgent {
+  color: var(--trippy-danger);
+  font-weight: 600;
+}
+
+.gapUrgent::before {
+  background: repeating-linear-gradient(var(--trippy-danger) 0 4px, transparent 4px 9px);
+}
+
+.gap > svg {
+  flex: none;
+}
+
+.gapNow {
+  min-height: 84px;
+}
+
+.nowInGap {
+  position: absolute;
+  top: calc(12px + (100% - 24px) * var(--now));
+  left: calc(var(--line-x) - 6px);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--trippy-way-text);
+  font-weight: 600;
+  transform: translateY(-50%);
+}
+
+.gapNow > span:first-of-type {
+  align-self: flex-start;
+}
+
+.nowDot {
+  outline: 3px solid var(--trippy-bg);
+}
+
+.nowRow {
+  position: relative;
+  display: grid;
+  grid-template-columns: 62px 34px 1fr;
+  column-gap: 10px;
+  align-items: center;
+  min-height: 34px;
+  color: var(--trippy-way-text);
+  font-size: 14px;
+}
+
+.nowRow > time {
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.nowRow .nowDot {
+  position: relative;
+  justify-self: center;
+}
+
+.nowRow b {
+  font-weight: 600;
+}
+
+.night {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: 4px 0 0 80px;
+  color: var(--trippy-muted);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 50px;
+  padding: 0 16px;
+  border: 2px dashed var(--trippy-line);
+  border-radius: 14px;
+  color: var(--trippy-primary);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* Days ------------------------------------------------------------------ */
+
+.strip {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.strip button {
+  position: relative;
+  display: grid;
+  flex: 1 0 44px;
+  place-content: center;
+  justify-items: center;
+  min-height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.strip small {
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.strip b {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.strip button[aria-pressed="true"] {
+  background: var(--trippy-primary);
+  color: var(--trippy-on-primary);
+}
+
+.strip [data-today]::after {
+  content: "";
+  position: absolute;
+  bottom: 4px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--trippy-way);
+}
+
+/* Two times and what is between them ------------------------------------- */
+
+.legs {
+  display: grid;
+  grid-template-columns: auto minmax(28px, 1fr) auto;
+  gap: 14px;
+  align-items: start;
+}
+
+.legsOne {
+  grid-template-columns: 1fr;
+}
+
+.legs > div {
+  display: grid;
+  min-width: 0;
+  max-width: 34ch;
+}
+
+.legs > div:last-child:not(:first-child) {
+  text-align: right;
+}
+
+.legs small,
+.legs > div span {
+  color: var(--trippy-muted);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.legs b {
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.legs i {
+  position: relative;
+  height: 3px;
+  margin-top: 38px;
+  border-radius: 2px;
+  background: var(--trippy-primary);
+  font-style: normal;
+}
+
+.legs i::after {
+  content: "";
+  position: absolute;
+  top: -5px;
+  right: -3px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--trippy-way);
+}
+
+.legs i span {
+  position: absolute;
+  inset: 9px 0 auto;
+  color: var(--trippy-muted);
+  font-size: 14px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .trailing > :nth-child(n + 2) {
+    display: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .big > strong {
+    font-size: 38px;
+  }
+
+  .legs b {
+    font-size: 30px;
+  }
+}
+
+/* Full-size to touch, without making every gap a full-size row. */
+.gap > a,
+.gap > button {
+  margin-block: -6px;
+}

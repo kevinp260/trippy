@@ -14,7 +14,6 @@ import {
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { SelectInput } from "../forms/field-controls";
 import { ItemReminderSection } from "./item-reminder";
 import { TimelineItemForm } from "../forms/timeline-item-form";
 import { attachTicket } from "../forms/attach-ticket";
@@ -33,21 +32,14 @@ import type {
   TimelineResponse,
   TripPlace,
 } from "../../types";
-import {
-  ChecklistRow,
-  DetailDisclosure,
-  DetailSection,
-  Fact,
-  FactGrid,
-  InlineEmpty,
-  ResourceList,
-  ResourceRow,
-} from "./detail-components";
-import styles from "./styles.module.css";
-import { formatRequestError, PageHeading, RequestSurface } from "./common";
+import styles from "./item-page.module.css";
+import { formatRequestError, RequestSurface } from "./common";
 import { AtAGlance } from "./at-a-glance";
-import { ConfirmDialog } from "./confirm-dialog";
-import { Badge, Button, IconButton, LinkButton, Shell } from "./ui";
+import {
+  Badge, Button, CheckLine, Columns, Composer, ConfirmDialog, Disclosure, Fact, Facts, FileButton, FormMessage, IconButton, Line, Lines, Narrow, Note, Section, SelectInput, TextInput,
+} from "../kit";
+import { Shell } from "../layout/shell";
+import { PageHeading } from "../layout/page-heading";
 
 function bookingSectionTitle(type: TimelineItem["type"]) {
   if (["flight", "train", "bus"].includes(type)) return "Ticket and booking";
@@ -311,11 +303,10 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
         <PageHeading
           pageActions={canEdit && item ? [{
             id: "edit",
-            label: editing ? "View details" : "Edit item",
+            label: editing ? "View details" : "Edit",
             icon: editing ? FileText : Pencil,
             onClick: () => setEditing((current) => !current),
-            variant: editing ? "secondary" : "primary",
-            primary: true,
+            weight: editing ? "shown" as const : "primary" as const,
           }] : undefined}
           title={plan?.display_title ?? item?.display_title ?? "Item details"}
         />
@@ -323,10 +314,7 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
 
         {!loading && !error && item && source ? (
           editing && canEdit ? (
-            <div className={`${styles.editorWorkspace} ${styles.editorWorkspaceNarrow}`}>
-              <main>
-                <DetailSection>
-                  <div className={styles.trippyFormBridge}>
+            <Narrow>
                     {plan ? (
                       <TimelinePlanForm
                         embedded
@@ -351,16 +339,79 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
                         tripTimezone={item.trip_timezone}
                       />
                     )}
-                  </div>
-                </DetailSection>
-              </main>
-            </div>
+            </Narrow>
           ) : (
-            <div className={styles.itemDetailPage}>
-              {saved ? <p className={styles.editorSaved}>Changes saved.</p> : null}
-              {resourceError ? <p className={styles.formError}>{resourceError}</p> : null}
-              <div className={styles.itemDetailLayout}>
-                <main className={styles.itemDetailMain}>
+            <Columns
+              aside={(
+                <>
+                  <Section title="Attachments">
+                    {attachments.length ? (
+                      <Lines>
+                        {attachments.map((attachment) => (
+                          <Line
+                            icon={Download}
+                            key={attachment.id}
+                            meta={`${readable(attachment.attachment_type)} · ${attachmentSize(attachment.size_bytes)}`}
+                            onOpen={() => window.open(`/api/proxy/attachments/${attachment.id}/download/?inline=true`, "_blank", "noopener,noreferrer")}
+                            title={attachment.original_filename}
+                            trailing={canEdit ? <IconButton label={`Delete ${attachment.original_filename}`} icon={Trash2} onClick={() => void deleteAttachment(attachment.id)} /> : null}
+                          />
+                        ))}
+                      </Lines>
+                    ) : <Note>No attachments have been uploaded.</Note>}
+                    {canEdit ? (
+                      <FileButton accept=".pdf,.png,.jpg,.jpeg,.webp" icon={Upload} onChange={uploadAttachment} wide>Add a file</FileButton>
+                    ) : null}
+                  </Section>
+
+                  <Disclosure
+                    summary={[
+                      "Last updated",
+                      plan?.timeline_items.length ? "moments" : null,
+                      "time zone and map data",
+                    ].filter(Boolean).join(", ")}
+                    title="Details"
+                  >
+                    <Lines>
+                      <Line icon={CalendarClock} meta={formatDateTime(source.updated_at)} title="Last updated" />
+                    </Lines>
+                    {plan?.timeline_items.length ? (
+                      <>
+                        <h3 className={styles.subheading}>Moments made from this plan</h3>
+                        <Lines>
+                          {plan.timeline_items.map((occurrence) => (
+                            <Line
+                              key={occurrence.id}
+                              meta={formatDateTime(occurrence.be_there_at || occurrence.start_at || occurrence.end_at)}
+                              title={occurrence.display_title}
+                              trailing={canEdit ? (
+                                <Button compact onClick={() => void updateOccurrenceStatus(occurrence.id, occurrence.status === "completed" ? "planned" : "completed")} variant="secondary">
+                                  {occurrence.status === "completed" ? "Undo done" : "Mark done"}
+                                </Button>
+                              ) : <Badge>{readable(occurrence.status)}</Badge>}
+                            />
+                          ))}
+                        </Lines>
+                      </>
+                    ) : null}
+                    <h3 className={styles.subheading}>Map and time data</h3>
+                    <Facts>
+                      <Fact label="Timezone" value={source.timezone || item.trip_timezone} />
+                      <Fact label="Manual order" value={String(source.manual_order)} />
+                      {item.placement_note ? <Fact label="Timeline placement" value={item.placement_note} wide /> : null}
+                      {coordinateValue ? <Fact label="Coordinates" value={coordinateValue} /> : null}
+                      {source.maps_url ? <Fact label="Map URL" value={source.maps_url} wide /> : null}
+                    </Facts>
+                  </Disclosure>
+
+                  {canEdit ? (
+                    <Button icon={Trash2} onClick={() => setDeleteOpen(true)} variant="danger" wide>Delete item</Button>
+                  ) : null}
+                </>
+              )}
+            >
+              {saved ? <FormMessage tone="success">Changes saved.</FormMessage> : null}
+              {resourceError ? <FormMessage>{resourceError}</FormMessage> : null}
                   <AtAGlance
                     canRemind
                     item={item}
@@ -372,26 +423,26 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
                   {/* What the booking costs and who it is with. Times, places and
                       the reference are on the card above and not repeated here. */}
                   {source.provider_name || money || source.payment_status !== "unknown" || source.description ? (
-                    <DetailSection title={bookingSectionTitle(item.type)}>
-                      <FactGrid>
+                    <Section title={bookingSectionTitle(item.type)}>
+                      <Facts>
                         {source.provider_name ? <Fact label="Provider" value={source.provider_name} /> : null}
                         {money ? <Fact label="Cost" value={money} /> : null}
                         {source.payment_status !== "unknown" ? <Fact label="Payment" value={readable(source.payment_status)} /> : null}
                         {source.description ? <Fact label="Notes" value={source.description} wide /> : null}
-                      </FactGrid>
-                    </DetailSection>
+                      </Facts>
+                    </Section>
                   ) : null}
 
                   <div id="reminder">
                     <ItemReminderSection item={item} />
                   </div>
 
-                  <DetailSection
-                    actions={<Badge tone={item.checklist_open_count ? "warning" : "neutral"}>{item.checklist_open_count} open</Badge>}
+                  <Section
+                    note={item.checklist_open_count ? `${item.checklist_open_count} to do` : undefined}
                     title="Checklist"
                   >
                     {item.checklist_items.length ? item.checklist_items.map((entry) => (
-                      <ChecklistRow
+                      <CheckLine
                         checked={entry.is_done}
                         disabled={!canEdit}
                         key={entry.id}
@@ -399,23 +450,22 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
                         trailing={canEdit ? <IconButton label={`Delete ${entry.text}`} icon={Trash2} onClick={() => void deleteChecklistItem(entry.id)} /> : null}
                       >
                         {entry.text}
-                      </ChecklistRow>
-                    )) : <InlineEmpty>No checklist tasks yet.</InlineEmpty>}
+                      </CheckLine>
+                    )) : <Note>No checklist tasks yet.</Note>}
                     {canEdit ? (
-                      <form className={`${styles.detailComposer} ${styles.detailComposerCompact}`} onSubmit={createChecklistItem}>
-                        <input aria-label="Checklist task" onChange={(event) => setChecklistDraft(event.target.value)} placeholder="Add a task" required value={checklistDraft} />
+                      <Composer onSubmit={createChecklistItem}>
+                        <TextInput aria-label="Checklist task" onChange={(event) => setChecklistDraft(event.target.value)} placeholder="Add a task" required value={checklistDraft} />
                         <Button icon={Plus} type="submit" variant="secondary">Add task</Button>
-                      </form>
+                      </Composer>
                     ) : null}
-                  </DetailSection>
-                  <DetailSection
-                    actions={<Badge>{links.length}</Badge>}
+                  </Section>
+                  <Section
                     title="Links"
                   >
                     {links.length ? (
-                      <ResourceList>
+                      <Lines>
                         {links.map((link) => (
-                          <ResourceRow
+                          <Line
                             href={link.url}
                             icon={link.link_type === "ticket" ? Ticket : Link2}
                             key={link.id}
@@ -424,12 +474,12 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
                             trailing={canEdit ? <IconButton label={`Delete ${link.label}`} icon={Trash2} onClick={() => void deleteLink(link.id)} /> : null}
                           />
                         ))}
-                      </ResourceList>
-                    ) : <InlineEmpty>No links have been added.</InlineEmpty>}
+                      </Lines>
+                    ) : <Note>No links have been added.</Note>}
                     {canEdit ? (
-                      <form className={styles.detailComposer} onSubmit={createLink}>
-                        <input aria-label="Link label" onChange={(event) => setLinkDraft((current) => ({ ...current, label: event.target.value }))} placeholder="Label" required value={linkDraft.label} />
-                        <input aria-label="Link URL" onChange={(event) => setLinkDraft((current) => ({ ...current, url: event.target.value }))} placeholder="https://..." required type="url" value={linkDraft.url} />
+                      <Composer onSubmit={createLink}>
+                        <TextInput aria-label="Link label" onChange={(event) => setLinkDraft((current) => ({ ...current, label: event.target.value }))} placeholder="Label" required value={linkDraft.label} />
+                        <TextInput aria-label="Link URL" onChange={(event) => setLinkDraft((current) => ({ ...current, url: event.target.value }))} placeholder="https://..." required type="url" value={linkDraft.url} />
                         <SelectInput
                           ariaLabel="Link type"
                           options={linkTypes}
@@ -437,91 +487,17 @@ export function TimelineEdit({ tripId, itemId }: { tripId: string; itemId: strin
                           onValueChange={(value) => setLinkDraft((current) => ({ ...current, link_type: value as LinkType }))}
                         />
                         <Button icon={Plus} type="submit" variant="secondary">Add link</Button>
-                      </form>
+                      </Composer>
                     ) : null}
-                  </DetailSection>
-
-                </main>
-
-                <aside className={styles.itemDetailAside}>
-                  <DetailSection actions={<Badge>{attachments.length}</Badge>} title="Attachments">
-                    {attachments.length ? (
-                      <ResourceList>
-                        {attachments.map((attachment) => (
-                          <ResourceRow
-                            icon={Download}
-                            key={attachment.id}
-                            meta={`${readable(attachment.attachment_type)} · ${attachmentSize(attachment.size_bytes)}`}
-                            onOpen={() => window.open(`/api/proxy/attachments/${attachment.id}/download/?inline=true`, "_blank", "noopener,noreferrer")}
-                            title={attachment.original_filename}
-                            trailing={canEdit ? <IconButton label={`Delete ${attachment.original_filename}`} icon={Trash2} onClick={() => void deleteAttachment(attachment.id)} /> : null}
-                          />
-                        ))}
-                      </ResourceList>
-                    ) : <InlineEmpty>No attachments have been uploaded.</InlineEmpty>}
-                    {canEdit ? (
-                      <label className={styles.detailUpload}>
-                        <Upload aria-hidden="true" size={16} />
-                        Add attachment
-                        <input accept=".pdf,.png,.jpg,.jpeg,.webp" onChange={uploadAttachment} type="file" />
-                      </label>
-                    ) : null}
-                  </DetailSection>
-
-                  <DetailDisclosure
-                    summary={[
-                      "Last updated",
-                      plan?.timeline_items.length ? "generated moments" : null,
-                      "time zone and map data",
-                    ].filter(Boolean).join(", ")}
-                    title="Details"
-                  >
-                    <ResourceList>
-                      <ResourceRow icon={CalendarClock} meta={formatDateTime(source.updated_at)} title="Last updated" />
-                    </ResourceList>
-                    {plan?.timeline_items.length ? (
-                      <>
-                        <h3>Generated moments</h3>
-                        <div className={styles.occurrenceList}>
-                          {plan.timeline_items.map((occurrence) => (
-                            <div className={`${styles.occurrenceRow} ${occurrence.id === item.id ? styles.occurrenceCurrent : ""}`} key={occurrence.id}>
-                              <span><strong>{occurrence.display_title}</strong><small>{formatDateTime(occurrence.be_there_at || occurrence.start_at || occurrence.end_at)}</small></span>
-                              {canEdit ? (
-                                <button
-                                  onClick={() => void updateOccurrenceStatus(occurrence.id, occurrence.status === "completed" ? "planned" : "completed")}
-                                  type="button"
-                                >
-                                  {occurrence.status === "completed" ? "Completed" : "Mark done"}
-                                </button>
-                              ) : <Badge>{readable(occurrence.status)}</Badge>}
-                            </div>
-                          ))}
-                        </div>
-                      </>
-                    ) : null}
-                    <h3>Map and time data</h3>
-                    <FactGrid>
-                      <Fact label="Timezone" value={source.timezone || item.trip_timezone} />
-                      <Fact label="Manual order" value={String(source.manual_order)} />
-                      {item.placement_note ? <Fact label="Timeline placement" value={item.placement_note} wide /> : null}
-                      {coordinateValue ? <Fact label="Coordinates" value={coordinateValue} /> : null}
-                      {source.maps_url ? <Fact label="Map URL" value={source.maps_url} wide /> : null}
-                    </FactGrid>
-                  </DetailDisclosure>
-
-                  {canEdit ? (
-                    <Button icon={Trash2} onClick={() => setDeleteOpen(true)} variant="danger">Delete item</Button>
-                  ) : null}
-                </aside>
-              </div>
-            </div>
+                  </Section>
+            </Columns>
           )
         ) : null}
 
         {deleteOpen ? (
           <ConfirmDialog
             body={plan
-              ? "Every timeline moment generated by this plan will be removed."
+              ? "All of it comes off the plan, for everyone on the trip."
               : "This timeline item will be removed."}
             busy={deleting}
             busyLabel="Deleting"

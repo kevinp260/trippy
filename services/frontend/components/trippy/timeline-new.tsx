@@ -11,13 +11,11 @@ import { useAuth } from "../layout/auth-provider";
 import { buildQuickAddPreset, QUICK_ADD_TEMPLATES, type QuickAddGap, type QuickAddTemplate } from "../../lib/quick-add-templates";
 import { buildCanonicalKnownPlaces } from "../../lib/known-places";
 import type { TimelineItemType, TimelinePlan, TripOverviewResponse, TripPlace } from "../../types";
-import addStyles from "./add-item.module.css";
 import { formatDayHeading, localDateKey, timelineAnchor, tripStatus } from "./data";
-import { TravelIcon } from "./travel-components";
-import { DetailSection } from "./detail-components";
-import styles from "./styles.module.css";
-import { formatRequestError, PageHeading, RequestSurface } from "./common";
-import { Button, Shell } from "./ui";
+import { formatRequestError, RequestSurface } from "./common";
+import { Button, KindGrid, Narrow, Section, TypeTile } from "../kit";
+import { Shell } from "../layout/shell";
+import { PageHeading } from "../layout/page-heading";
 
 /** What each kind of item asks for, so the tile says what comes next. */
 const TILE_HINTS: Record<QuickAddTemplate, string> = {
@@ -155,37 +153,27 @@ export function TimelineNew({ tripId }: { tripId: string }) {
         />
         {!loading && error ? <RequestSurface error={error} noun="trip defaults" state="error" /> : null}
         {!loading && !error && overview && paramsRead && selectedTemplate === null ? (
-          <section aria-labelledby="type-heading" className={addStyles.typeStep}>
-            <div className={addStyles.typeStepHeading}>
-              <h2 id="type-heading">What are you adding?</h2>
-              {defaultDate ? <span>For {formatDayHeading(defaultDate)}</span> : null}
-            </div>
-            <div className={addStyles.typeTiles}>
-              {QUICK_ADD_TEMPLATES.map((template) => (
-                <button
-                  className={addStyles.typeTile}
-                  key={template.value}
-                  onClick={() => chooseTemplate(template.value)}
-                  type="button"
-                >
-                  <TravelIcon type={templateType(template.value)} />
-                  <strong>{template.label}</strong>
-                  <span>{TILE_HINTS[template.value]}</span>
-                </button>
-              ))}
-            </div>
-          </section>
+          <Section note={defaultDate ? `For ${formatDayHeading(defaultDate)}` : undefined} title="What are you adding?">
+            <KindGrid
+              label="What are you adding?"
+              onChoose={(value) => chooseTemplate(value as QuickAddTemplate)}
+              options={QUICK_ADD_TEMPLATES.map((template) => ({
+                value: template.value,
+                label: template.label,
+                note: TILE_HINTS[template.value],
+                tile: <TypeTile type={templateType(template.value)} />,
+              }))}
+            />
+          </Section>
         ) : null}
         {!loading && !error && overview && selectedTemplate !== null ? (
-          <div className={`${styles.editorWorkspace} ${styles.editorWorkspaceNarrow}`}>
-            <main>
-              <DetailSection
+          <Narrow>
+              <Section
                 actions={gap ? null : (
-                  <Button icon={ArrowLeft} onClick={() => setSelectedTemplate(null)} variant="tertiary">All types</Button>
+                  <Button icon={ArrowLeft} onClick={() => setSelectedTemplate(null)} variant="quiet">All types</Button>
                 )}
                 title={QUICK_ADD_TEMPLATES.find((template) => template.value === selectedTemplate)?.label}
               >
-                <div className={`${styles.trippyFormBridge} ${styles.createFormBridge}`}>
                   <TimelinePlanForm
                     embedded
                     contextHints={preset.contextHints}
@@ -202,10 +190,8 @@ export function TimelineNew({ tripId }: { tripId: string }) {
                     tripPlaces={tripPlaces}
                     tripTimezone={overview.trip.timezone}
                   />
-                </div>
-              </DetailSection>
-            </main>
-          </div>
+              </Section>
+          </Narrow>
         ) : null}
       </Shell>
     </AuthGuard>

@@ -7,8 +7,9 @@ import { useState } from "react";
 import { useAuth } from "../layout/auth-provider";
 import type { LegalDocumentState } from "../../types";
 import { formatRequestError } from "./common";
-import { Button, Shell } from "./ui";
-import styles from "./styles.module.css";
+import styles from "./account.module.css";
+import { Button, CheckField, FormMessage, StatePanel } from "../kit";
+import { Shell } from "../layout/shell";
 
 /**
  * The screen for a document that using Trippy is conditional on.
@@ -53,47 +54,46 @@ export function LegalGate({ document }: { document: LegalDocumentState }) {
 
   return (
     <Shell>
-      <section className={styles.stateSurface}>
-        <span className={styles.stateIcon}><Scale aria-hidden="true" size={24} /></span>
-        <h2>{document.seen_before ? `The ${document.label} has changed` : `Read the ${document.label}`}</h2>
-        <p>
-          {document.seen_before
-            ? `A new version is in force, so the one you agreed to before no longer applies.`
-            : `Trippy needs your agreement to the ${document.label} before you carry on.`}{" "}
-          Your trips and everything on them are untouched and waiting.
-        </p>
-
-        <label className={styles.legalConsent}>
-          <input checked={agreed} onChange={(event) => setAgreed(event.target.checked)} type="checkbox" />
-          <span>
-            I agree to the <Link href={document.path} target="_blank">{document.label}</Link>
-            {alsoReading.length > 0 ? (
-              <>
-                {" "}and have read the{" "}
-                {alsoReading.map((entry) => (
-                  <Link href={entry.path} key={entry.document} target="_blank">
-                    {entry.label}
-                  </Link>
-                ))}
-              </>
-            ) : null}
-            .
-          </span>
-        </label>
-
-        {error ? <p className={styles.formError}>{error}</p> : null}
-
-        <div className={styles.headingActions}>
-          <Button disabled={!agreed || saving} onClick={() => void accept()}>
-            {saving ? "Saving" : "Agree and continue"}
-          </Button>
-          {/* Leaving has to stay possible. Nobody is trapped by a contract they
-              have decided not to agree to. */}
-          <Button disabled={saving} onClick={() => void logout()} variant="secondary">
-            Sign out
-          </Button>
-        </div>
-      </section>
+      <StatePanel
+        action={(
+          <div className={styles.decide}>
+            <CheckField
+              checked={agreed}
+              label={(
+                <>
+                  I agree to the <Link href={document.path} target="_blank">{document.label}</Link>
+                  {alsoReading.length > 0 ? (
+                    <>
+                      {" "}and have read the{" "}
+                      {alsoReading.map((entry) => (
+                        <Link href={entry.path} key={entry.document} target="_blank">
+                          {entry.label}
+                        </Link>
+                      ))}
+                    </>
+                  ) : null}
+                  .
+                </>
+              )}
+              onChange={(event) => setAgreed(event.target.checked)}
+            />
+            {error ? <FormMessage>{error}</FormMessage> : null}
+            <Button disabled={!agreed || saving} onClick={() => void accept()} wide>
+              {saving ? "Saving" : "Agree and continue"}
+            </Button>
+            {/* Leaving has to stay possible. Nobody is trapped by a contract they
+                have decided not to agree to. */}
+            <Button disabled={saving} onClick={() => void logout()} variant="secondary" wide>Sign out</Button>
+          </div>
+        )}
+        icon={Scale}
+        title={document.seen_before ? `The ${document.label} has changed` : `Read the ${document.label}`}
+      >
+        {document.seen_before
+          ? "A new version is in force, so the one you agreed to before no longer applies."
+          : `Trippy needs your agreement to the ${document.label} before you carry on.`}{" "}
+        Your trips and everything on them are untouched and waiting.
+      </StatePanel>
     </Shell>
   );
 }

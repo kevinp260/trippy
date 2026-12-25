@@ -1,0 +1,23 @@
+/* What Today and the trip page add to the kit: where the map sits. */
+.map {
+  display: grid;
+  gap: 10px;
+}
+
+.mapFrame {
+  position: relative;
+  height: clamp(220px, 34vh, 320px);
+  overflow: hidden;
+  border-radius: 20px;
+}
+
+.hints {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.earlier {
+  justify-content: flex-start;
+}

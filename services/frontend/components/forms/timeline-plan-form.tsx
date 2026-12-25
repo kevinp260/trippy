@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Check, ChevronDown, Paperclip, Plus, Search, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Paperclip, Plus, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { formatDateTime, formatDateTimeInput, parseDateTimeInput, utcToZonedInput, zonedInputToUtc } from "../../lib/formatters";
@@ -29,19 +29,8 @@ import {
   timelinePaymentStatusLabels,
   timelineStatusIcons,
   timelineStatusLabels,
-  timelineTypeIcons,
   timelineTypeLabels,
 } from "../timeline/timeline-meta";
-import { FormMessage } from "../ui/form-message";
-import {
-  DateTimeInput,
-  Field,
-  SearchInput,
-  SelectInput,
-  TextInput,
-  TextareaInput,
-  ValueSuggestions,
-} from "./field-controls";
 import { TimezoneField } from "./timezone-field";
 import {
   draftFromTripPlace,
@@ -50,6 +39,10 @@ import {
   PlaceEndpointField,
   type EndpointPlaceDraft,
 } from "./place-endpoint-field";
+import {
+  Button, cx, DateTimeInput, Disclosure, Field, FieldGrid, FileButton, FormMessage, FormPart, FormStack, IconButton, Line, Lines, Menu, Note, QuickFill, SearchInput, SelectInput, TextareaInput, TextInput, TypeTile, ValueSuggestions,
+} from "../kit";
+import styles from "./forms.module.css";
 
 const ITEM_TYPES: TimelineItemType[] = [
   "flight",
@@ -555,66 +548,44 @@ function PlacementAnchorPicker({
     candidates.find((item) => item.id === value.anchor_item) ?? null;
 
   return (
-    <div className="placement-anchor-picker">
-      <Field
-        label={label}
-        helpText={selectedCandidate ? undefined : "Search within this trip."}
-        fullWidth
-      >
-        {selectedCandidate ? (
-          <div className="placement-selected-anchor">
-            <div>
-              <strong>{selectedCandidate.display_title || selectedCandidate.title}</strong>
-              <span>{buildCandidateMeta(selectedCandidate)}</span>
-            </div>
-            <button
-              className="button button-secondary placement-clear-button"
-              type="button"
-              onClick={() => onChange({ ...value, anchor_item: "", search: "" })}
-            >
-              <X size={14} />
-              Clear
-            </button>
-          </div>
-        ) : (
-          <SearchInput
-            placeholder="Search timeline items"
-            value={value.search}
-            onChange={(event) =>
-              onChange({
-                ...value,
-                search: event.target.value,
-                anchor_item: event.target.value ? value.anchor_item : "",
-              })
-            }
+    <div className={cx(styles.full, styles.stacked)}>
+      {selectedCandidate ? (
+        <Lines>
+          <Line
+            leading={<TypeTile type={selectedCandidate.type} />}
+            meta={buildCandidateMeta(selectedCandidate)}
+            title={selectedCandidate.display_title || selectedCandidate.title}
+            trailing={<IconButton icon={X} label="Clear" onClick={() => onChange({ ...value, anchor_item: "", search: "" })} />}
           />
-        )}
-      </Field>
-      {selectedCandidate ? null : (
-        <div className="placement-anchor-results">
-          {filteredCandidates.map((item) => (
-            <button
-              className={`placement-anchor-option ${value.anchor_item === item.id ? "is-selected" : ""}`}
-              key={item.id}
-              type="button"
-              onClick={() =>
+        </Lines>
+      ) : (
+        <>
+          <Field label={label}>
+            <SearchInput
+              placeholder="Search this trip"
+              value={value.search}
+              onChange={(event) =>
                 onChange({
                   ...value,
-                  anchor_item: item.id,
-                  search: item.display_title || item.title,
+                  search: event.target.value,
+                  anchor_item: event.target.value ? value.anchor_item : "",
                 })
               }
-            >
-              <strong>{item.display_title || item.title}</strong>
-              <span>{buildCandidateMeta(item)}</span>
-            </button>
-          ))}
-          {!filteredCandidates.length ? (
-            <div className="placement-anchor-empty">
-              No matching timeline items yet.
-            </div>
-          ) : null}
-        </div>
+            />
+          </Field>
+          <Lines>
+            {filteredCandidates.map((item) => (
+              <Line
+                key={item.id}
+                leading={<TypeTile type={item.type} />}
+                meta={buildCandidateMeta(item)}
+                onOpen={() => onChange({ ...value, anchor_item: item.id, search: item.display_title || item.title })}
+                title={item.display_title || item.title}
+              />
+            ))}
+          </Lines>
+          {!filteredCandidates.length ? <Note>Nothing on the plan matches yet.</Note> : null}
+        </>
       )}
     </div>
   );
@@ -634,7 +605,7 @@ function PlacementSection({
   candidates: TimelineItem[];
 }) {
   return (
-    <div className="plan-section-subgroup">
+    <div className={styles.stacked}>
       {/* One label, then the control, then the help — the heading and its
           paragraph used to push the select three lines down the page. `Field`
           renders helpText after its children, which is where it belongs. */}
@@ -664,56 +635,6 @@ function PlacementSection({
   );
 }
 
-function PlanFieldGroup({
-  title,
-  description,
-  actions,
-  children,
-}: {
-  title: string;
-  description?: string;
-  actions?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="field-full plan-field-group">
-      <div className="section-heading compact plan-field-group-heading">
-        <div>
-          <h3>{title}</h3>
-          {description ? <p>{description}</p> : null}
-        </div>
-        {actions ? <div className="plan-section-actions">{actions}</div> : null}
-      </div>
-      <div className="form-grid compact-grid">{children}</div>
-    </section>
-  );
-}
-
-function PlanSectionCard({
-  title,
-  description,
-  actions,
-  children,
-}: {
-  title: string;
-  description?: string;
-  actions?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="field-full plan-section-card">
-      <div className="section-heading compact plan-section-heading">
-        <div>
-          <h2>{title}</h2>
-          {description ? <p>{description}</p> : null}
-        </div>
-        {actions ? <div className="plan-section-actions">{actions}</div> : null}
-      </div>
-      <div className="form-grid compact-grid">{children}</div>
-    </section>
-  );
-}
-
 function StayOccurrenceStatusControls({
   item,
   saving,
@@ -728,31 +649,31 @@ function StayOccurrenceStatusControls({
   }
 
   return (
-    <div className="plan-section-status-row field-full">
+    <>
       <Field label="Status">
         <SelectInput
-          ariaLabel={`${item.occurrence_kind} status`}
           options={STATUS_OPTIONS}
           value={item.status}
           onValueChange={(value) => void onChange(value as TimelineStatus)}
         />
       </Field>
-      <button
-        className={`button button-secondary plan-section-status-button ${item.status === "completed" ? "is-complete" : ""}`}
-        disabled={saving}
-        onClick={() => void onChange(item.status === "completed" ? "planned" : "completed")}
-        type="button"
-      >
-        <Check size={16} />
-        {saving
-          ? "Saving..."
-          : item.status === "completed"
-            ? "Mark as open"
-            : item.occurrence_kind === "check_in"
-              ? "Mark check-in done"
-              : "Mark check-out done"}
-      </button>
-    </div>
+      <div className={styles.full}>
+        <Button
+          disabled={saving}
+          icon={Check}
+          onClick={() => void onChange(item.status === "completed" ? "planned" : "completed")}
+          variant="secondary"
+        >
+          {saving
+            ? "Saving"
+            : item.status === "completed"
+              ? "Mark as open"
+              : item.occurrence_kind === "check_in"
+                ? "Mark check-in done"
+                : "Mark check-out done"}
+        </Button>
+      </div>
+    </>
   );
 }
 
@@ -764,29 +685,13 @@ function TimelineTypePicker({
   onChange: (value: TimelineItemType) => void;
 }) {
   return (
-    <section className="field-full timeline-type-picker" aria-label="Timeline item type">
-      <div className="timeline-type-picker-heading">
-        <span className="field-label">Type</span>
-      </div>
-      <div className="timeline-type-picker-options" role="radiogroup" aria-label="Timeline item type">
-        {ITEM_TYPES.map((type) => {
-          const Icon = timelineTypeIcons[type];
-          return (
-            <button
-              aria-checked={value === type}
-              className={`timeline-type-option ${value === type ? "is-active" : ""}`}
-              key={type}
-              onClick={() => onChange(type)}
-              role="radio"
-              type="button"
-            >
-              <Icon size={16} strokeWidth={1.85} />
-              <span>{timelineTypeLabels[type]}</span>
-            </button>
-          );
-        })}
-      </div>
-    </section>
+    <Field label="Type">
+      <SelectInput
+        options={ITEM_TYPES.map((type) => ({ value: type, label: timelineTypeLabels[type], icon: <TypeTile size="small" type={type} /> }))}
+        value={value}
+        onValueChange={(next) => onChange(next as TimelineItemType)}
+      />
+    </Field>
   );
 }
 
@@ -833,26 +738,22 @@ function BeThereDateTimeField({
   onChange: (value: string) => void;
 }) {
   return (
-    <div className="be-there-field">
-      <Field label={label}>
+    <div className={styles.stacked}>
+      <Field group label={label}>
         <DateTimeInput defaultDate={datePart(anchorValue) ?? defaultDate} value={value} onChange={onChange} />
       </Field>
-      <div className="be-there-offset-row" aria-label={`${label} presets`}>
-        <span>{anchorLabel}</span>
-        {BE_THERE_OFFSETS.map((offset) => (
-          <button
-            disabled={!anchorValue}
-            key={offset.minutes}
-            onClick={() => {
-              const nextValue = shiftDateTimeInput(anchorValue, -offset.minutes);
-              if (nextValue) onChange(nextValue);
-            }}
-            type="button"
-          >
-            {offset.label}
-          </button>
-        ))}
-      </div>
+      <QuickFill
+        label={anchorLabel}
+        options={BE_THERE_OFFSETS.map((offset) => ({
+          key: String(offset.minutes),
+          label: offset.label,
+          disabled: !anchorValue,
+          onPress: () => {
+            const nextValue = shiftDateTimeInput(anchorValue, -offset.minutes);
+            if (nextValue) onChange(nextValue);
+          },
+        }))}
+      />
     </div>
   );
 }
@@ -1208,20 +1109,19 @@ export function TimelinePlanForm({
     // new item. A saved placement always shows, so it can be changed.
     if (placement.mode === "auto" && !revealedPlacements[target.key]) {
       return (
-        <div className="field-full" key={target.key}>
-          <button
-            className="plan-reveal-button"
+        <div className={styles.full} key={target.key}>
+          <Button
+            icon={Plus}
             onClick={() => setRevealedPlacements((current) => ({ ...current, [target.key]: true }))}
-            type="button"
+            variant="quiet"
           >
-            <Plus aria-hidden="true" size={14} />
             No time yet? Place it near another item
-          </button>
+          </Button>
         </div>
       );
     }
     return (
-      <div className="field-full" key={target.key}>
+      <div className={styles.full} key={target.key}>
         <PlacementSection
           title={target.title}
           placement={placementForTarget(target)}
@@ -1296,60 +1196,45 @@ export function TimelinePlanForm({
   }
 
   return (
-    <form className={embedded ? "trippy-embedded-form timeline-plan-form" : "surface-card form-card timeline-plan-form"} onSubmit={handleSubmit}>
-      <div className="timeline-plan-sections">
-        <PlanSectionCard title="Type and name">
+    <FormStack onSubmit={handleSubmit}>
+        <FormPart title="Type and name">
           <TimelineTypePicker value={values.type} onChange={(value) => updateField("type", value)} />
           <TitleOverrideControl
             type={values.type}
             value={values.title_override}
             onChange={(value) => updateField("title_override", value)}
           />
-        </PlanSectionCard>
+        </FormPart>
 
         {isTravel ? (
-          <PlanSectionCard
+          <FormPart
             title="Route legs"
             description="Add connected legs that share this booking, reference, payment, and cost. Return trips from a different provider or booking should be a separate item."
           >
             {legs.map((leg, index) => (
-              <PlanFieldGroup
+              <FormPart minor
                 actions={
-                  <div className="plan-field-group-actions">
-                    <button
-                      className="icon-button"
-                      type="button"
-                      aria-label={`Move leg ${index + 1} up`}
-                      disabled={index === 0}
-                      onClick={() => moveLeg(index, "up")}
-                    >
-                      <ArrowUp size={16} />
-                    </button>
-                    <button
-                      className="icon-button"
-                      type="button"
-                      aria-label={`Move leg ${index + 1} down`}
-                      disabled={index === legs.length - 1}
-                      onClick={() => moveLeg(index, "down")}
-                    >
-                      <ArrowDown size={16} />
-                    </button>
-                    {legs.length > 1 ? (
-                      <button
-                        className="icon-button"
-                        type="button"
-                        aria-label={`Delete leg ${index + 1}`}
-                        onClick={() => {
-                          setDirty(true);
-                          setLegs((current) =>
-                            resequenceLegs(current.filter((_, legIndex) => legIndex !== index)),
-                          );
-                        }}
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    ) : null}
-                  </div>
+                  legs.length > 1 ? (
+                    <Menu
+                      actions={[
+                        { id: "up", label: "Move up", icon: ArrowUp, disabled: index === 0, onClick: () => moveLeg(index, "up") },
+                        { id: "down", label: "Move down", icon: ArrowDown, disabled: index === legs.length - 1, onClick: () => moveLeg(index, "down") },
+                        {
+                          id: "delete",
+                          label: "Delete this leg",
+                          icon: Trash2,
+                          danger: true,
+                          onClick: () => {
+                            setDirty(true);
+                            setLegs((current) =>
+                              resequenceLegs(current.filter((_, legIndex) => legIndex !== index)),
+                            );
+                          },
+                        },
+                      ]}
+                      label={`Leg ${index + 1}: move or delete`}
+                    />
+                  ) : null
                 }
                 key={leg.client_id}
                 title={`Leg ${index + 1}`}
@@ -1364,31 +1249,27 @@ export function TimelinePlanForm({
                     value={leg.origin_place}
                   />
                 ) : null}
-                {/* The three times read as one decision, so they share a row
-                    rather than wrapping and leaving a half-empty column. */}
-                <div className="leg-time-row field-full">
-                  <BeThereDateTimeField
-                    anchorLabel="before departure"
-                    anchorValue={leg.depart_at}
+                <BeThereDateTimeField
+                  anchorLabel="before departure"
+                  anchorValue={leg.depart_at}
+                  defaultDate={legDay(index)}
+                  value={leg.be_there_at}
+                  onChange={(value) => updateLeg(index, "be_there_at", value)}
+                />
+                <Field group label="Departs at">
+                  <DateTimeInput
                     defaultDate={legDay(index)}
-                    value={leg.be_there_at}
-                    onChange={(value) => updateLeg(index, "be_there_at", value)}
+                    value={leg.depart_at}
+                    onChange={(value) => updateLeg(index, "depart_at", value)}
                   />
-                  <Field label="Departs at">
-                    <DateTimeInput
-                      defaultDate={legDay(index)}
-                      value={leg.depart_at}
-                      onChange={(value) => updateLeg(index, "depart_at", value)}
-                    />
-                  </Field>
-                  <Field label="Arrives at">
-                    <DateTimeInput
-                      defaultDate={legDay(index)}
-                      value={leg.arrive_at}
-                      onChange={(value) => updateLeg(index, "arrive_at", value)}
-                    />
-                  </Field>
-                </div>
+                </Field>
+                <Field group label="Arrives at">
+                  <DateTimeInput
+                    defaultDate={legDay(index)}
+                    value={leg.arrive_at}
+                    onChange={(value) => updateLeg(index, "arrive_at", value)}
+                  />
+                </Field>
                 {placementTargets
                   .filter((target) => target.sequence === index * 2)
                   .map((target) => renderPlacementTarget(target))}
@@ -1408,61 +1289,55 @@ export function TimelinePlanForm({
                   .map((target) => renderPlacementTarget(target))}
                 {/* Secondary under the brandbook's timeline hierarchy: the
                     route and its timing come first, the ticket identifies it. */}
-                <div className="plan-leg-ticket field-full">
-                  <span className="plan-subgroup-label">Ticket</span>
-                  <div className="field-pair-row">
-                    <div className="plan-field-stack">
-                      <Field label="Provider">
-                        <TextInput
-                          value={leg.provider_name}
-                          onChange={(event) => updateLeg(index, "provider_name", event.target.value)}
-                        />
-                      </Field>
-                      <ValueSuggestions
-                        suggestions={[values.provider_name, ...earlierLegValues(legs, index, "provider_name")]}
-                        value={leg.provider_name}
-                        onSelect={(next) => updateLeg(index, "provider_name", next)}
-                      />
-                    </div>
-                    <div className="plan-field-stack">
-                      <Field label="Reference code">
-                        <TextInput
-                          value={leg.reference_code}
-                          onChange={(event) => updateLeg(index, "reference_code", event.target.value)}
-                        />
-                      </Field>
-                      <ValueSuggestions
-                        suggestions={[values.reference_code, ...earlierLegValues(legs, index, "reference_code")]}
-                        value={leg.reference_code}
-                        onSelect={(next) => updateLeg(index, "reference_code", next)}
-                      />
-                    </div>
-                  </div>
+                <div className={styles.stacked}>
+                  <Field label="Provider">
+                    <TextInput
+                      value={leg.provider_name}
+                      onChange={(event) => updateLeg(index, "provider_name", event.target.value)}
+                    />
+                  </Field>
+                  <ValueSuggestions
+                    suggestions={[values.provider_name, ...earlierLegValues(legs, index, "provider_name")]}
+                    value={leg.provider_name}
+                    onSelect={(next) => updateLeg(index, "provider_name", next)}
+                  />
                 </div>
-              </PlanFieldGroup>
+                <div className={styles.stacked}>
+                  <Field label="Reference code">
+                    <TextInput
+                      value={leg.reference_code}
+                      onChange={(event) => updateLeg(index, "reference_code", event.target.value)}
+                    />
+                  </Field>
+                  <ValueSuggestions
+                    suggestions={[values.reference_code, ...earlierLegValues(legs, index, "reference_code")]}
+                    value={leg.reference_code}
+                    onSelect={(next) => updateLeg(index, "reference_code", next)}
+                  />
+                </div>
+              </FormPart>
             ))}
-            <div className="form-actions inline-actions">
-              <button
-                className="button button-secondary"
-                type="button"
+            <div className={styles.full}>
+              <Button
+                icon={Plus}
                 onClick={() => {
                   setDirty(true);
                   setLegs((current) => resequenceLegs([...current, blankLeg(current.length)]));
                 }}
+                variant="secondary"
               >
-                <Plus size={16} />
-                Add connected leg
-              </button>
+                Add a connecting leg
+              </Button>
             </div>
-          </PlanSectionCard>
+          </FormPart>
         ) : null}
 
         {isStay ? (
-          <PlanSectionCard
+          <FormPart
             title="Stay"
             description="The exact hotel or lodging place is reused by both check-in and check-out moments."
           >
-            <PlanFieldGroup title="Place">
+            <FormPart minor title="Place">
               {tripId ? (
                 <PlaceEndpointField
                   label="Stay location"
@@ -1482,8 +1357,8 @@ export function TimelinePlanForm({
                   value={locationPlace}
                 />
               ) : null}
-            </PlanFieldGroup>
-            <PlanFieldGroup title="Check-in" description="Arrival timing and placement for the start of the stay.">
+            </FormPart>
+            <FormPart minor title="Check-in" description="Arrival timing and placement for the start of the stay.">
               <StayOccurrenceStatusControls
                 item={checkInOccurrence}
                 onChange={async (status) => {
@@ -1494,7 +1369,7 @@ export function TimelinePlanForm({
                 }}
                 saving={statusSavingId === checkInOccurrence?.id}
               />
-              <Field
+              <Field group
                 label="Planned check-in"
                 helpText={
                   values.start_at
@@ -1511,14 +1386,14 @@ export function TimelinePlanForm({
                 value={values.be_there_at}
                 onChange={(value) => updateField("be_there_at", value)}
               />
-              <Field label="Check-in opens at">
+              <Field group label="Check-in opens at">
                 <DateTimeInput
                   defaultDate={startDay}
                   value={values.check_in_opens_at}
                   onChange={(value) => updateField("check_in_opens_at", value)}
                 />
               </Field>
-              <Field label="Check-in until">
+              <Field group label="Check-in until">
                 <DateTimeInput
                   defaultDate={startDay}
                   value={values.check_in_until_at}
@@ -1531,8 +1406,8 @@ export function TimelinePlanForm({
                   contextHints?.checkInPlacement ?? checkInPlacementTarget.helperText,
                 )
                 : null}
-            </PlanFieldGroup>
-            <PlanFieldGroup title="Check-out" description="Departure timing and placement for leaving the stay.">
+            </FormPart>
+            <FormPart minor title="Check-out" description="Departure timing and placement for leaving the stay.">
               <StayOccurrenceStatusControls
                 item={checkOutOccurrence}
                 onChange={async (status) => {
@@ -1543,7 +1418,7 @@ export function TimelinePlanForm({
                 }}
                 saving={statusSavingId === checkOutOccurrence?.id}
               />
-              <Field
+              <Field group
                 label="Planned check-out"
                 helpText={
                   values.end_at
@@ -1553,7 +1428,7 @@ export function TimelinePlanForm({
               >
                 <DateTimeInput defaultDate={stayCheckOutDay} value={values.end_at} onChange={(value) => updateField("end_at", value)} />
               </Field>
-              <Field label="Check-out by">
+              <Field group label="Check-out by">
                 <DateTimeInput
                   defaultDate={stayCheckOutDay}
                   value={values.check_out_by_at}
@@ -1566,18 +1441,15 @@ export function TimelinePlanForm({
                   contextHints?.checkOutPlacement ?? checkOutPlacementTarget.helperText,
                 )
                 : null}
-            </PlanFieldGroup>
+            </FormPart>
             {placementLoading ? (
-              <div className="field-full placement-loading-note">
-                <Search size={14} />
-                Loading trip items for placement...
-              </div>
+              <Note>Loading the plan.</Note>
             ) : null}
-          </PlanSectionCard>
+          </FormPart>
         ) : null}
 
         {isSimple ? (
-          <PlanSectionCard
+          <FormPart
             title={isTransferLike ? "Transfer details" : isReminder ? "Reminder details" : "Place and timing"}
             description={
               isTransferLike
@@ -1603,11 +1475,11 @@ export function TimelinePlanForm({
                     onPlaceCreated={registerPlace} value={destinationPlace} /> : null}
               </>
             ) : null}
-            <Field label={isReminder ? "Due at" : "Start at"}>
+            <Field group label={isReminder ? "Due at" : "Start at"}>
               <DateTimeInput defaultDate={startDay} value={values.start_at} onChange={(value) => updateField("start_at", value)} />
             </Field>
             {!isReminder ? (
-              <Field label="End at">
+              <Field group label="End at">
                 <DateTimeInput defaultDate={startDay} value={values.end_at} onChange={(value) => updateField("end_at", value)} />
               </Field>
             ) : null}
@@ -1635,15 +1507,15 @@ export function TimelinePlanForm({
               /> : null
             ) : null}
             {placementTargets.map((target) => renderPlacementTarget(target))}
-          </PlanSectionCard>
+          </FormPart>
         ) : null}
 
         {/* What identifies the booking, kept in view: provider, reference and
             the ticket itself. Everything else waits under More details. */}
         {!isReminder ? (
-          <PlanSectionCard title="Booking">
+          <FormPart title="Booking">
             {showBookingReference ? (
-              <div className="field-pair-row field-full">
+              <>
                 <Field label="Provider">
                   <TextInput
                     value={values.provider_name}
@@ -1656,25 +1528,23 @@ export function TimelinePlanForm({
                     onChange={(event) => updateField("reference_code", event.target.value)}
                   />
                 </Field>
-              </div>
+              </>
             ) : null}
-            <div className="field-pair-row field-full plan-ticket-row">
-              <Field
+                          <Field
+                group
                 helpText={ticket.file ? `${ticket.file.name} will be attached when you save.` : "PDF or image. Attached when you save."}
                 label="Ticket file"
               >
-                <label className="plan-file-input">
-                  <Paperclip aria-hidden="true" size={16} />
-                  <span>{ticket.file ? ticket.file.name : "Choose a file"}</span>
-                  <input
-                    accept=".pdf,.png,.jpg,.jpeg,.webp"
-                    onChange={(event) => {
-                      setDirty(true);
-                      setTicket((current) => ({ ...current, file: event.target.files?.[0] ?? null }));
-                    }}
-                    type="file"
-                  />
-                </label>
+                <FileButton
+                  accept=".pdf,.png,.jpg,.jpeg,.webp"
+                  icon={Paperclip}
+                  onChange={(event) => {
+                    setDirty(true);
+                    setTicket((current) => ({ ...current, file: event.target.files?.[0] ?? null }));
+                  }}
+                >
+                  {ticket.file ? ticket.file.name : "Choose a file"}
+                </FileButton>
               </Field>
               <Field label="Ticket link">
                 <TextInput
@@ -1688,21 +1558,17 @@ export function TimelinePlanForm({
                   }}
                 />
               </Field>
-            </div>
-          </PlanSectionCard>
+          </FormPart>
         ) : null}
 
-        <details className="plan-more-details" open={moreDetailsHaveValues || undefined}>
-          <summary>
-            <span>
-              <strong>More details</strong>
-              <small>{[showCostDetails ? "Cost" : null, showCostDetails ? "payment" : null, showTimelineStatus ? "status" : null, "notes", "time zone"].filter(Boolean).join(", ")}</small>
-            </span>
-            <ChevronDown aria-hidden="true" size={18} />
-          </summary>
-          <div className="form-grid compact-grid">
+        <Disclosure
+          open={moreDetailsHaveValues || undefined}
+          summary={[showCostDetails ? "Cost" : null, showCostDetails ? "payment" : null, showTimelineStatus ? "status" : null, "notes", "time zone"].filter(Boolean).join(", ")}
+          title="More details"
+        >
+          <FieldGrid>
             {showCostDetails ? (
-              <div className="field-pair-row field-full">
+              <>
                 <Field label="Cost amount">
                   <TextInput
                     inputMode="decimal"
@@ -1716,7 +1582,7 @@ export function TimelinePlanForm({
                     onChange={(event) => updateField("cost_currency", event.target.value.toUpperCase())}
                   />
                 </Field>
-              </div>
+              </>
             ) : null}
             {showCostDetails ? (
               <Field label="Payment status">
@@ -1772,16 +1638,11 @@ export function TimelinePlanForm({
                 placeholder="Auto"
               />
             </Field>
-          </div>
-        </details>
-      </div>
+          </FieldGrid>
+        </Disclosure>
       {error ? <FormMessage>{error}</FormMessage> : null}
-      <div className={`form-actions plan-form-actions ${footerAction ? "with-secondary-action" : ""}`}>
-        {footerAction ? <div className="plan-form-secondary-action">{footerAction}</div> : null}
-        <button className="button button-primary" disabled={submitting} type="submit">
-          {submitting ? "Saving..." : submitLabel}
-        </button>
-      </div>
-    </form>
+      <Button disabled={submitting} type="submit" wide>{submitting ? "Saving" : submitLabel}</Button>
+      {footerAction}
+    </FormStack>
   );
 }

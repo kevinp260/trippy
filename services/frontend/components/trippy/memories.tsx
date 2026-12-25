@@ -1,26 +1,31 @@
 "use client";
 
-import { ArrowRight, Camera, Check, ChevronLeft, CircleAlert, ChevronRight, Clock3, Download, Grid2X2, ImageIcon, List, MapPin, Maximize2, Pencil, Repeat2, Trash2, Undo2, Upload, UserRound, Video, X } from "lucide-react";
+import {
+  Camera, Check, ChevronLeft, ChevronRight, CircleAlert, Download, Grid2X2, ImageIcon, List, MapPin, Pencil, Play, Repeat2, Trash2, Undo2, Upload, Video, X,
+} from "lucide-react";
 import type { ChangeEvent, FormEvent } from "react";
+import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import type { GlobeResponse, GlobeTrip, MediaAsset, PaginatedResponse, StorageQuotaError, TimelineItem, TimelineResponse, Trip, TripMapDataResponse, TripStorage } from "../../types";
+import type { GlobeResponse, GlobeTrip, MediaAsset, PaginatedResponse, TimelineItem, TimelineResponse, Trip, TripMapDataResponse, TripStorage } from "../../types";
 import { formatLocalDateInput, parseDateInputPreservingTime } from "../../lib/formatters";
 import { buildUploadVariants, formatBytes, type CompressionId, type UploadVariant } from "../../lib/media-images";
 import { captureInstant, readCaptureTime } from "../../lib/media-metadata";
-import { DateInput, Field, SelectInput, TextInput, type SelectOption } from "../forms/field-controls";
-import { ApiError } from "../../lib/api/client";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import { useUploadQueue } from "../upload/upload-queue-provider";
-import { ConfirmDialog } from "./confirm-dialog";
-import styles from "./styles.module.css";
+import styles from "./memories.module.css";
 import { tripDateRange, tripStatus } from "./data";
 import { groupByDay, memoryDayLabel, placeSummary, suggestPlace, tripTime } from "./memory-days";
-import { formatRequestError, PageHeading, RequestSurface } from "./common";
-import { Badge, Button, Shell } from "./ui";
-import type { PageAction } from "./ui";
+import { formatRequestError, RequestSurface } from "./common";
+import {
+  Answers, Badge, Button, ButtonRow, Chips, ConfirmDialog, cx, DateInput, Field, FormMessage, IconButton, Line, Lines, Menu, Meter, Note, Notice, Section,
+  Segmented, SelectInput, Sheet, StatePanel, TextInput, Thumb, type SelectOption,
+} from "../kit";
+import { Shell } from "../layout/shell";
+import { PageHeading } from "../layout/page-heading";
+import { type PageAction } from "../layout/page-chrome";
 
 /**
  * How full this trip is, and where the file being added would land.
@@ -32,35 +37,24 @@ import type { PageAction } from "./ui";
  */
 function StorageMeter({ storage, pendingBytes }: { storage: TripStorage; pendingBytes: number }) {
   const { allowance_bytes: allowance, used_bytes: used } = storage.trip;
-  const usedShare = allowance ? Math.min(100, (used / allowance) * 100) : 0;
-  const pendingShare = allowance ? Math.min(100 - usedShare, (pendingBytes / allowance) * 100) : 0;
   // The account ceiling only earns space on screen when it is the binding one:
   // saying "and also 41 GB of 100 GB" is noise until it is the reason.
   const accountBinds = storage.account.remaining_bytes < storage.trip.remaining_bytes;
 
   return (
-    <div className={styles.storageMeter}>
-      <div className={styles.storageMeterHead}>
-        <strong>{`${formatBytes(used)} of ${formatBytes(allowance)}`}</strong>
-        <span>{storage.is_over ? "Over the limit" : `${formatBytes(storage.remaining_bytes)} left`}</span>
-      </div>
-      <div
-        aria-label="Trip storage used"
-        aria-valuemax={allowance}
-        aria-valuenow={used}
-        aria-valuemin={0}
-        className={styles.storageMeterTrack}
-        role="progressbar"
-      >
-        <span className={styles.storageMeterUsed} style={{ width: `${usedShare}%` }} />
-        {pendingShare > 0 ? (
-          <span className={styles.storageMeterPending} style={{ width: `${pendingShare}%` }} />
-        ) : null}
-      </div>
+    <>
+      <Meter
+        label="Trip storage used"
+        note={storage.is_over ? "Over the limit" : `${formatBytes(storage.remaining_bytes)} left`}
+        pending={pendingBytes}
+        title={`${formatBytes(used)} of ${formatBytes(allowance)}`}
+        total={allowance}
+        used={used}
+      />
       {accountBinds ? (
-        <small>{`Across all your trips: ${formatBytes(storage.account.used_bytes)} of ${formatBytes(storage.account.allowance_bytes)}.`}</small>
+        <Note>{`Across all your trips: ${formatBytes(storage.account.used_bytes)} of ${formatBytes(storage.account.allowance_bytes)}.`}</Note>
       ) : null}
-    </div>
+    </>
   );
 }
 
@@ -91,32 +85,21 @@ function CompressionChoice({
   const selected = variants.find((variant) => variant.id === value);
 
   return (
-    <fieldset className={styles.compressionChoice}>
-      <legend>Store this as</legend>
-      <div className={styles.compressionOptions}>
-        {variants.map((variant) => {
+    <Field group helpText={`${selected ? `${selected.detail} ` : ""}Only the version you pick is kept.`} label="Store this as">
+      <Answers
+        options={variants.map((variant) => {
           const fits = remainingBytes === null || variant.bytes <= remainingBytes;
-          return (
-            <label data-fits={fits} key={variant.id}>
-              <input
-                checked={value === variant.id}
-                disabled={!fits}
-                name="compression"
-                onChange={() => onChange(variant.id)}
-                type="radio"
-                value={variant.id}
-              />
-              <strong>{variant.label}</strong>
-              <span>{fits ? formatBytes(variant.bytes) : "Too large"}</span>
-            </label>
-          );
+          return {
+            key: variant.id,
+            label: variant.label,
+            note: fits ? formatBytes(variant.bytes) : "Too large",
+            chosen: value === variant.id,
+            disabled: !fits,
+            onPress: () => onChange(variant.id),
+          };
         })}
-      </div>
-      <p className={styles.compressionNote}>
-        {selected ? `${selected.detail} ` : ""}
-        Only the version you pick is kept.
-      </p>
-    </fieldset>
+      />
+    </Field>
   );
 }
 
@@ -135,129 +118,50 @@ function MediaViewer({
   onMove: (offset: -1 | 1) => void;
   timeZone: string;
 }) {
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const mediaUrl = `/api/proxy/media/${item.id}/download/`;
   const label = memoryLabel(item);
 
-  useEffect(() => {
-    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    closeButtonRef.current?.focus();
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      previouslyFocused?.focus();
-    };
-  }, []);
-
+  // Focus, Escape and the page behind are react-aria's; the arrows are ours.
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onClose();
-        return;
-      }
-      if (event.key === "ArrowLeft" && itemIndex > 0) {
-        event.preventDefault();
-        onMove(-1);
-        return;
-      }
-      if (event.key === "ArrowRight" && itemIndex < itemCount - 1) {
-        event.preventDefault();
-        onMove(1);
-        return;
-      }
-      if (event.key !== "Tab" || !dialogRef.current) return;
-
-      const focusable = Array.from(
-        dialogRef.current.querySelectorAll<HTMLElement>(
-          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), video[controls], [tabindex]:not([tabindex="-1"])',
-        ),
-      );
-      if (!focusable.length) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
+      if (event.key === "ArrowLeft" && itemIndex > 0) onMove(-1);
+      else if (event.key === "ArrowRight" && itemIndex < itemCount - 1) onMove(1);
+      else return;
+      event.preventDefault();
     }
-
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [itemCount, itemIndex, onClose, onMove]);
+  }, [itemCount, itemIndex, onMove]);
 
   return (
-    <div
-      aria-labelledby="memory-viewer-title"
-      aria-modal="true"
-      className={styles.mediaViewerOverlay}
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-      role="dialog"
-    >
-      <div className={styles.mediaViewer} ref={dialogRef}>
-        <header className={styles.mediaViewerHeader}>
-          <div>
-            <h2 id="memory-viewer-title">{label}</h2>
-            <span>{itemIndex + 1} of {itemCount}</span>
-          </div>
-          <div className={styles.mediaViewerActions}>
+    <ModalOverlay className={styles.viewer} isDismissable isOpen onOpenChange={(open) => { if (!open) onClose(); }}>
+      <Modal className={styles.viewerFrame}>
+        <Dialog aria-label={label} className={styles.viewerDialog}>
+          <header>
+            <IconButton icon={X} label="Close" onClick={onClose} tone="ghost" />
+            <p><strong>{label}</strong><span>{itemIndex + 1} of {itemCount}</span></p>
             {/* A plain link, so the browser handles saving. The `download=1`
                 flag reaches the API through the proxy and flips the response
-                to an attachment; without it the same URL renders inline above. */}
-            <a
-              aria-label={`Download ${label}`}
-              className={styles.mediaViewerDownload}
-              href={`${mediaUrl}?download=1`}
-            >
-              <Download aria-hidden="true" size={18} />
-              <span>Download</span>
-            </a>
-            <button aria-label="Close media viewer" onClick={onClose} ref={closeButtonRef} type="button">
-              <X aria-hidden="true" size={20} />
-            </button>
+                to an attachment; without it the same URL renders inline. */}
+            <a aria-label={`Download ${label}`} href={`${mediaUrl}?download=1`} title="Download"><Download aria-hidden="true" size={21} /></a>
+          </header>
+
+          <div className={styles.stage}>
+            {item.media_type === "video" ? (
+              <video aria-label={label} controls key={item.id} playsInline preload="metadata" src={mediaUrl} />
+            ) : (
+              <img alt={label} height={item.height ?? undefined} key={item.id} src={mediaUrl} width={item.width ?? undefined} />
+            )}
           </div>
-        </header>
 
-        <div className={styles.mediaViewerStage}>
-          {item.media_type === "video" ? (
-            <video aria-label={label} controls key={item.id} playsInline preload="metadata" src={mediaUrl} />
-          ) : (
-            <img
-              alt={label}
-              height={item.height ?? undefined}
-              key={item.id}
-              src={mediaUrl}
-              width={item.width ?? undefined}
-            />
-          )}
-          {itemCount > 1 ? (
-            <div className={styles.mediaViewerNavigation}>
-              <button aria-label="Previous media" disabled={itemIndex === 0} onClick={() => onMove(-1)} type="button">
-                <ChevronLeft aria-hidden="true" size={24} />
-              </button>
-              <button aria-label="Next media" disabled={itemIndex === itemCount - 1} onClick={() => onMove(1)} type="button">
-                <ChevronRight aria-hidden="true" size={24} />
-              </button>
-            </div>
-          ) : null}
-        </div>
-
-        <footer className={styles.mediaViewerCaption}>
-          <MapPin aria-hidden="true" size={14} />
-          <span>{item.place_name || "No place"}</span>
-          <span aria-hidden="true">·</span>
-          <MemoryWhen item={item} timeZone={timeZone} withDay />
-        </footer>
-      </div>
-    </div>
+          <footer>
+            <IconButton disabled={itemIndex === 0} icon={ChevronLeft} label="Previous" onClick={() => onMove(-1)} tone="ghost" />
+            <p>{item.place_name || "No place"} · <MemoryWhen item={item} timeZone={timeZone} withDay /></p>
+            <IconButton disabled={itemIndex === itemCount - 1} icon={ChevronRight} label="Next" onClick={() => onMove(1)} tone="ghost" />
+          </footer>
+        </Dialog>
+      </Modal>
+    </ModalOverlay>
   );
 }
 
@@ -445,7 +349,7 @@ export function Memories({ tripId }: { tripId: string }) {
   // The upload form and the edit form offer the same list, so it is built once.
   const placeOptions = useMemo<SelectOption[]>(
     () => [
-      { value: "", label: "Unassigned" },
+      { value: "", label: "No place" },
       ...(mapData?.places ?? []).map((tripPlace) => ({
         value: tripPlace.place.id,
         label: tripPlace.label || tripPlace.place.name,
@@ -551,13 +455,6 @@ export function Memories({ tripId }: { tripId: string }) {
     setUploadError(null);
     setOverflowNote(null);
     clearInputs();
-  }
-
-  /** The server's own sentence when an upload will not fit, or null. */
-  function quotaMessage(error: unknown) {
-    return error instanceof ApiError && error.code === "storage_quota_exceeded"
-      ? error.message
-      : null;
   }
 
   function selectFiles(event: ChangeEvent<HTMLInputElement>) {
@@ -756,7 +653,7 @@ export function Memories({ tripId }: { tripId: string }) {
       icon: Repeat2,
       onClick: () => setTripSwitcherOpen(true),
       disabled: trips.length < 2,
-      primary: true,
+      weight: "shown",
     },
   ];
 
@@ -777,355 +674,290 @@ export function Memories({ tripId }: { tripId: string }) {
         ) : null}
 
         {!loading && !error && trip && mapData ? (
-          <section className={styles.memoryWorkspace}>
-            <aside className={styles.locationRail}>
-              <div className={styles.locationRailHeading}><span className={styles.eyebrow}>Locations</span><Badge>{placesWithMedia.length}</Badge></div>
-              <button className={selectedPlace === "all" ? styles.locationActive : ""} onClick={() => setSelectedPlace("all")} type="button">
-                <span className={`${styles.locationThumb} ${styles.actualLocationThumb}`}><ImageIcon aria-hidden="true" size={18} /></span>
-                <span><strong>All memories</strong><small>{itemCount(media.length)}</small></span>
-              </button>
-              {placesWithMedia.map(({ tripPlace, count }) => {
-                return (
-                  <button className={selectedPlace === tripPlace.place.id ? styles.locationActive : ""} key={tripPlace.id} onClick={() => setSelectedPlace(tripPlace.place.id)} type="button">
-                    <span className={`${styles.locationThumb} ${styles.actualLocationThumb}`}><MapPin aria-hidden="true" size={18} /></span>
-                    <span><strong>{tripPlace.label || tripPlace.place.name}</strong><small>{itemCount(count)}</small></span>
-                  </button>
-                );
-              })}
-            </aside>
+          <div className={styles.page}>
+            {canEdit ? (
+              <>
+                <ButtonRow>
+                  <Button icon={Upload} onClick={() => uploadInput.current?.click()}>Add photos</Button>
+                  <Button icon={Camera} onClick={() => cameraInput.current?.click()} variant="secondary">Take a photo</Button>
+                </ButtonRow>
+                <input accept="image/*" capture="environment" hidden onChange={selectFiles} ref={cameraInput} type="file" />
+                {/* Extensions as well as MIME types: the browser reports
+                    application/octet-stream for plenty of ordinary videos, and
+                    on a type-only accept list those files are greyed out in
+                    the picker before anybody can choose them. */}
+                <input accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm,.jpg,.jpeg,.png,.webp,.mp4,.m4v,.mov,.webm" hidden multiple onChange={selectFiles} ref={uploadInput} type="file" />
+                {staged.length === 0 && uploadError ? <FormMessage>{uploadError}</FormMessage> : null}
+              </>
+            ) : null}
 
-            <div className={styles.memoryMain}>
-              {canEdit ? (
-                <div className={styles.mediaUploadForm}>
-                  <div className={styles.captureActions}>
-                    <button onClick={() => cameraInput.current?.click()} type="button"><span><Camera aria-hidden="true" size={20} /></span><strong>Take photo</strong><small>Use device camera</small><ArrowRight aria-hidden="true" size={17} /></button>
-                    <button onClick={() => uploadInput.current?.click()} type="button"><span><Upload aria-hidden="true" size={20} /></span><strong>Upload media</strong><small>Photos and videos, up to 10</small><ArrowRight aria-hidden="true" size={17} /></button>
-                  </div>
-                  <input accept="image/*" capture="environment" className={styles.hiddenFileInput} onChange={selectFiles} ref={cameraInput} type="file" />
-                  {/* Extensions as well as MIME types: the browser reports
-                      application/octet-stream for plenty of ordinary videos,
-                      and on a type-only accept list those files are greyed out
-                      in the picker before anybody can choose them. */}
-                  <input accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm,.jpg,.jpeg,.png,.webp,.mp4,.m4v,.mov,.webm" className={styles.hiddenFileInput} multiple onChange={selectFiles} ref={uploadInput} type="file" />
-                  {staged.length === 0 && uploadError ? <p className={styles.formError}>{uploadError}</p> : null}
-                </div>
-              ) : null}
+            <div className={styles.filters}>
+              {placesWithMedia.length ? (
+                <Chips
+                  label="Places"
+                  onChange={setSelectedPlace}
+                  options={[
+                    { value: "all", label: "All", note: media.length },
+                    ...placesWithMedia.map(({ tripPlace, count }) => ({
+                      value: tripPlace.place.id,
+                      label: tripPlace.label || tripPlace.place.name,
+                      note: count,
+                    })),
+                  ]}
+                  value={selectedPlace}
+                />
+              ) : <span />}
+              <Segmented
+                iconsOnly
+                label="Gallery view"
+                onChange={setView}
+                options={[{ value: "grid", label: "Grid", icon: Grid2X2 }, { value: "list", label: "List", icon: List }]}
+                value={view}
+              />
+            </div>
 
-              <div className={styles.galleryToolbar}>
-                <div><h2>{selectedPlace === "all" ? "All memories" : mapData.places.find((item) => item.place.id === selectedPlace)?.label || "Saved place"}</h2><span>{itemCount(filteredMedia.length)}</span></div>
-                <div aria-label="Gallery view" className={styles.viewSwitch} role="group">
-                  <button aria-label="Grid view" aria-pressed={view === "grid"} className={view === "grid" ? styles.viewActive : ""} onClick={() => setView("grid")} type="button"><Grid2X2 aria-hidden="true" size={17} /></button>
-                  <button aria-label="List view" aria-pressed={view === "list"} className={view === "list" ? styles.viewActive : ""} onClick={() => setView("list")} type="button"><List aria-hidden="true" size={18} /></button>
-                </div>
-              </div>
-
-              {filteredMedia.length || pendingUploads.length ? (
-                <div className={styles.memoryDays}>
-                {pendingUploads.length ? (
-                <div className={`${styles.gallery} ${view === "list" ? styles.galleryList : ""}`}>
-                  {/* Ahead of the real ones, because they are the newest thing
-                      the person did. These are the whole point of not blocking
-                      the tray: the upload is visibly happening somewhere rather
-                      than holding a dialog open. */}
+            {/* Ahead of the real ones, because they are the newest thing the
+                person did: the upload is visibly happening rather than holding
+                a sheet open. */}
+            {pendingUploads.length ? (
+              <Section title="On their way">
+                <Lines>
                   {pendingUploads.map((item) => (
-                    <article className={`${styles.memoryCard} ${styles.pendingCard}`} key={item.id}>
-                      <div className={`${styles.memoryImage} ${styles.realMediaPreview}`}>
-                        <div className={styles.mediaProcessingState}>
-                          {item.status === "failed" ? (
-                            <>
-                              <CircleAlert aria-hidden="true" size={28} />
-                              <strong>Not uploaded</strong>
-                              <small>{item.error}</small>
-                            </>
-                          ) : (
-                            <>
-                              <Upload aria-hidden="true" size={28} />
-                              <strong>{item.status === "uploading" ? "Uploading" : "Waiting"}</strong>
-                              <small>It will appear here when it lands.</small>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                      <div className={styles.memoryCopy}>
-                        <strong>{item.displayName}</strong>
-                        <span>{formatBytes(item.bytes)}</span>
-                        {item.status === "failed" ? (
-                          <div className={styles.mediaCardActions}>
-                            {/* The browser still holds the File, so this costs
-                                nothing and nobody has to find the photo again. */}
-                            <Button compact icon={Repeat2} onClick={() => retry(item.id)} variant="secondary">Retry</Button>
-                            <Button compact onClick={() => dismiss(item.id)} variant="secondary">Discard</Button>
-                          </div>
-                        ) : null}
-                      </div>
-                    </article>
+                    <Line
+                      icon={item.status === "failed" ? CircleAlert : Upload}
+                      key={item.id}
+                      meta={item.status === "failed" ? item.error : `${formatBytes(item.bytes)} · ${item.status === "uploading" ? "Uploading" : "Waiting"}`}
+                      title={item.displayName}
+                      trailing={item.status === "failed" ? (
+                        /* The browser still holds the file, so trying again
+                           costs nothing and nobody has to find it. */
+                        <>
+                          <Button onClick={() => retry(item.id)} variant="secondary">Try again</Button>
+                          <IconButton icon={X} label="Discard" onClick={() => dismiss(item.id)} />
+                        </>
+                      ) : null}
+                    />
                   ))}
-                </div>
-                ) : null}
-                {mediaDays.map((day) => {
-                  // The day's confirm: memories here with no place whose time
-                  // falls inside something on the timeline.
-                  const assignments = canEdit && day.key
-                    ? day.items.flatMap((item) => {
-                      const place = !item.place && item.captured_at ? suggestPlace(item.captured_at, timeline, tripPlaceIds) : null;
-                      return place ? [{ id: item.id, place }] : [];
-                    })
-                    : [];
-                  const dayKey = day.key ?? "undated";
-                  return (
-                  <section aria-labelledby={`memory-day-${dayKey}`} className={styles.memoryDay} key={dayKey}>
-                    <header className={styles.memoryDayHeading}>
-                      <h3 id={`memory-day-${dayKey}`}>{day.key ? memoryDayLabel(day.key, trip) : "No date"}</h3>
-                      <span>{itemCount(day.items.length)}</span>
-                    </header>
-                    {assignments.length ? (
-                      <p className={styles.memoryDaySuggestion}>
-                        <MapPin aria-hidden="true" size={15} />
-                        <span>From your timeline: <strong>{placeSummary(assignments.map((entry) => entry.place), placeName)}</strong></span>
-                        <Button disabled={taggingDay !== null} icon={Check} onClick={() => void tagDay(dayKey, assignments)} variant="secondary">
+                </Lines>
+              </Section>
+            ) : null}
+
+            <div>{mediaDays.map((day) => {
+              // The day's confirm: memories here with no place whose time
+              // falls inside something on the timeline.
+              const assignments = canEdit && day.key
+                ? day.items.flatMap((item) => {
+                  const place = !item.place && item.captured_at ? suggestPlace(item.captured_at, timeline, tripPlaceIds) : null;
+                  return place ? [{ id: item.id, place }] : [];
+                })
+                : [];
+              const dayKey = day.key ?? "undated";
+              return (
+                <Section key={dayKey} note={itemCount(day.items.length)} title={day.key ? memoryDayLabel(day.key, trip) : "No date"}>
+                  {assignments.length ? (
+                    <Notice
+                      action={(
+                        <Button disabled={taggingDay !== null} icon={Check} onClick={() => void tagDay(dayKey, assignments)} variant="quiet">
                           {taggingDay === dayKey ? "Tagging" : `Tag ${assignments.length}`}
                         </Button>
-                      </p>
-                    ) : null}
-                    {!day.key ? <p className={styles.memoryDayNote}>These files did not say when they were taken. Set a date with the edit button.</p> : null}
-                <div className={`${styles.gallery} ${view === "list" ? styles.galleryList : ""}`}>
-                  {day.items.map((item) => {
-                    const mediaUrl = `/api/proxy/media/${item.id}/download/`;
-                    return (
-                      <article className={styles.memoryCard} key={item.id}>
-                        <div className={`${styles.memoryImage} ${styles.realMediaPreview}`}>
+                      )}
+                      icon={MapPin}
+                    >
+                      From your plan: <strong>{placeSummary(assignments.map((entry) => entry.place), placeName)}</strong>
+                    </Notice>
+                  ) : null}
+                  {!day.key ? <Note>These files did not say when they were taken. Set a date from their menu.</Note> : null}
+                  <div className={cx(styles.gallery, view === "list" && styles.list)}>
+                    {day.items.map((item) => {
+                      const mediaUrl = `/api/proxy/media/${item.id}/download/`;
+                      const label = memoryLabel(item);
+                      return (
+                        <article className={styles.memory} key={item.id}>
                           {item.processing_status !== "ready" ? (
-                            <div className={styles.mediaProcessingState}>
-                              <ImageIcon aria-hidden="true" size={28} />
-                              <strong>{item.processing_status === "failed" ? "Processing failed" : "Optimizing image"}</strong>
-                              <small>{item.processing_status === "failed" ? item.processing_error : "This will appear automatically when ready."}</small>
+                            <div className={styles.waiting}>
+                              <ImageIcon aria-hidden="true" size={26} />
+                              <strong>{item.processing_status === "failed" ? "Could not be prepared" : "Getting ready"}</strong>
+                              {item.processing_status === "failed" ? <small>{item.processing_error}</small> : null}
                             </div>
                           ) : (
-                            <button
-                              aria-haspopup="dialog"
-                              aria-label={`View ${memoryLabel(item)}`}
-                              className={styles.mediaPreviewButton}
-                              onClick={() => setViewerMediaId(item.id)}
-                              type="button"
-                            >
+                            <button aria-haspopup="dialog" aria-label={`View ${label}`} className={styles.picture} onClick={() => setViewerMediaId(item.id)} type="button">
                               {item.media_type === "video" ? (
-                                <video aria-hidden="true" muted playsInline preload="metadata" src={mediaUrl} tabIndex={-1} />
-                              ) : (
-                                <img alt="" loading="lazy" src={mediaUrl} />
-                              )}
-                              <span className={styles.mediaExpandHint}><Maximize2 aria-hidden="true" size={16} /></span>
+                                <>
+                                  <video aria-hidden="true" muted playsInline preload="metadata" src={mediaUrl} tabIndex={-1} />
+                                  <span className={styles.play}><Play aria-hidden="true" size={18} /></span>
+                                </>
+                              ) : <img alt="" loading="lazy" src={mediaUrl} />}
                             </button>
                           )}
-                          <span className={styles.mediaPill}>{item.media_type === "video" ? <Video aria-hidden="true" size={13} /> : <ImageIcon aria-hidden="true" size={13} />}{item.media_type}</span>
-                        </div>
-                        <div className={styles.memoryCopy}>
-                          <strong>{memoryLabel(item)}</strong>
-                          {/* Place and time. The place is the heading when
-                              there is no title, so it is not said twice. */}
-                          <span>
-                            {item.title || !item.place_name ? <><MapPin aria-hidden="true" size={13} />{item.place_name || "No place"}<span aria-hidden="true"> · </span></> : <Clock3 aria-hidden="true" size={13} />}
-                            <MemoryWhen item={item} timeZone={timeZone} />
-                          </span>
-                          {/* Only where it tells anybody something. On a trip
-                              nobody else can see, every memory is yours and the
-                              line would repeat your own name down the page.
-                              Absent, rather than guessed at, on memories that
-                              predate the field. */}
-                          {isShared && item.uploaded_by_name ? (
-                            <span><UserRound aria-hidden="true" size={13} />Added by {item.uploaded_by_name}</span>
-                          ) : null}
-                          {canEdit ? <div className={styles.mediaCardActions}><button aria-label={`Edit ${memoryLabel(item)}`} className={styles.mediaEdit} onClick={() => openEdit(item)} type="button"><Pencil aria-hidden="true" size={15} /></button><button aria-label={`Delete ${memoryLabel(item)}`} className={styles.mediaDelete} onClick={() => setPendingDelete(item)} type="button"><Trash2 aria-hidden="true" size={15} /></button></div> : null}
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-                  </section>
-                  );
-                })}
-                </div>
-              ) : <RequestSurface noun="memories for this place" state="empty" />}
-            </div>
-          </section>
+                          <div className={styles.caption}>
+                            {/* Place and time. The place is the name when there
+                                is no title, so it is not said twice. */}
+                            <p>
+                              <strong>{label}</strong>
+                              <small>
+                                {item.title || !item.place_name ? `${item.place_name || "No place"} · ` : null}
+                                <MemoryWhen item={item} timeZone={timeZone} />
+                                {/* Only on a trip others can see, and absent
+                                    rather than guessed on older memories. */}
+                                {isShared && item.uploaded_by_name ? ` · ${item.uploaded_by_name}` : null}
+                              </small>
+                            </p>
+                            {canEdit ? (
+                              <Menu
+                                actions={[
+                                  { id: "edit", label: "Edit details", icon: Pencil, onClick: () => openEdit(item) },
+                                  { id: "delete", label: "Delete", icon: Trash2, danger: true, onClick: () => setPendingDelete(item) },
+                                ]}
+                                label={`Actions for ${label}`}
+                                tone="ghost"
+                              />
+                            ) : null}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </Section>
+              );
+            })}</div>
+
+            {!filteredMedia.length && !pendingUploads.length ? (
+              <StatePanel icon={ImageIcon} title="No memories yet">
+                {canEdit ? "Add photos and videos from this trip. They are sorted by day for you." : "Photos and videos from this trip will show here."}
+              </StatePanel>
+            ) : null}
+          </div>
         ) : null}
 
         {tripSwitcherOpen && trip ? (
-          <div aria-labelledby="memory-trip-switcher-title" aria-modal="true" className={styles.v2ModalOverlay} role="dialog">
-            <div className={`${styles.v2Modal} ${styles.memoryTripDialog}`}>
-              <div className={styles.memoryTripDialogHeader}>
-                <div>
-                  <span className={styles.eyebrow}>Memories</span>
-                  <h2 id="memory-trip-switcher-title">Change trip</h2>
-                </div>
-                <Button onClick={() => setTripSwitcherOpen(false)} type="button" variant="secondary">Cancel</Button>
-              </div>
-              <div className={styles.memoryTripOptions}>
-                {trips.map((availableTrip) => {
-                  const isCurrentTrip = availableTrip.id === tripId;
-                  return (
-                    <button
-                      aria-current={isCurrentTrip ? "page" : undefined}
-                      className={isCurrentTrip ? styles.memoryTripOptionCurrent : ""}
-                      disabled={isCurrentTrip}
-                      key={availableTrip.id}
-                      onClick={() => switchTrip(availableTrip.id)}
-                      type="button"
-                    >
-                      <span>
-                        <strong>{availableTrip.title}</strong>
-                        <small>{tripDateRange(availableTrip)} · {tripStatus(availableTrip)}</small>
-                      </span>
-                      {isCurrentTrip ? <span className={styles.memoryTripCurrent}><Check aria-hidden="true" size={15} />Selected</span> : <ArrowRight aria-hidden="true" size={17} />}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
+          <Sheet onClose={() => setTripSwitcherOpen(false)} title="Change trip">
+            <Lines>
+              {trips.map((availableTrip) => {
+                const isCurrentTrip = availableTrip.id === tripId;
+                return (
+                  <Line
+                    key={availableTrip.id}
+                    leading={<Thumb image={availableTrip.cover_image} />}
+                    meta={`${tripDateRange(availableTrip)} · ${tripStatus(availableTrip)}`}
+                    onOpen={isCurrentTrip ? undefined : () => switchTrip(availableTrip.id)}
+                    title={availableTrip.title}
+                    trailing={isCurrentTrip ? <Badge icon={Check} tone="info">Open now</Badge> : null}
+                  />
+                );
+              })}
+            </Lines>
+          </Sheet>
         ) : null}
 
         {staged.length > 0 ? (
-          <div aria-label="Add to memories" aria-modal="true" className={styles.v2ModalOverlay} role="dialog">
-            <form className={`${styles.v2Modal} ${styles.mediaUploadModal}`} onSubmit={submitBatch}>
-              <h2>{staged.length === 1 ? "Add to memories" : `Add ${staged.length} to memories`}</h2>
-              {overflowNote ? <p className={styles.uploadPreparing}>{overflowNote}</p> : null}
+          <Sheet
+            footer={(
+              <Button disabled={!stagedReady || wouldNotFit} icon={Upload} type="submit" wide>
+                {staged.length === 1 ? "Add 1 memory" : `Add ${staged.length} memories`}
+              </Button>
+            )}
+            locked
+            onClose={cancelUpload}
+            onSubmit={submitBatch}
+            title="Add to memories"
+          >
+            {overflowNote ? <Note>{overflowNote}</Note> : null}
+            {staged.some((item) => item.capturedAt === undefined) ? <Note>Reading when each one was taken…</Note> : null}
 
-              {staged.some((item) => item.capturedAt === undefined) ? (
-                <p className={styles.uploadPreparing}>Reading when each one was taken…</p>
-              ) : null}
+            {/* By day, because that is how a camera roll is uploaded and how
+                places were planned: one confirm per day takes every suggestion
+                from the plan, and each file can still be set by hand below. */}
+            {groupByDay(staged, (item) => item.capturedAt ?? null, timeZone).map((day) => {
+              const ids = day.items.map((item) => item.id);
+              const suggested = day.items.filter((item) => item.suggestedPlace);
+              const applied = suggested.length > 0 && suggested.every((item) => item.placeFromTimeline || (item.place && item.place !== item.suggestedPlace));
+              const usable = suggested.filter((item) => !item.place || item.placeFromTimeline);
+              return (
+                <Section
+                  key={day.key ?? "undated"}
+                  note={day.items.length === 1 ? "1 file" : `${day.items.length} files`}
+                  title={day.key && trip ? memoryDayLabel(day.key, trip) : "No date in these files"}
+                >
+                  {usable.length ? (
+                    <Notice
+                      action={applied
+                        ? <Button icon={Undo2} onClick={() => applyDayPlaces(ids, false)} variant="quiet">Undo</Button>
+                        : <Button icon={Check} onClick={() => applyDayPlaces(ids, true)} variant="quiet">Use these</Button>}
+                      icon={MapPin}
+                    >
+                      {applied ? "Tagged from your plan: " : "From your plan: "}
+                      <strong>{placeSummary(usable.map((item) => item.suggestedPlace as string), placeName)}</strong>
+                    </Notice>
+                  ) : null}
+                  {day.key === null && day.items.every((item) => item.capturedAt !== undefined) ? <Note>You can set a date after uploading.</Note> : null}
 
-              {/* By day, because that is how a camera roll is uploaded and how
-                  places were planned: one confirm per day takes every
-                  suggestion from the timeline, and each file can still be set
-                  by hand below it. Lists, not divs: `.v2Modal > div` lays out
-                  the button row and would turn these into a sideways row. */}
-              <ol className={styles.uploadDays}>
-                {groupByDay(staged, (item) => item.capturedAt ?? null, timeZone).map((day) => {
-                  const ids = day.items.map((item) => item.id);
-                  const suggested = day.items.filter((item) => item.suggestedPlace);
-                  const applied = suggested.length > 0 && suggested.every((item) => item.placeFromTimeline || (item.place && item.place !== item.suggestedPlace));
-                  const usable = suggested.filter((item) => !item.place || item.placeFromTimeline);
-                  return (
-                    <li className={styles.uploadDay} key={day.key ?? "undated"}>
-                      <div className={styles.uploadDayHeading}>
-                        <strong>{day.key && trip ? memoryDayLabel(day.key, trip) : "No date in these files"}</strong>
-                        <span>{day.items.length === 1 ? "1 file" : `${day.items.length} files`}</span>
+                  {day.items.map((item) => {
+                    const variant = variantFor(item);
+                    return (
+                      <div className={styles.staged} key={item.id}>
+                        <Line
+                          icon={item.file.type.startsWith("video/") ? Video : ImageIcon}
+                          meta={`${item.capturedAt ? `${tripTime(item.capturedAt, timeZone)} · ` : ""}${formatBytes(variant ? variant.bytes : item.file.size)}`}
+                          title={item.file.name}
+                          trailing={<IconButton icon={X} label={`Remove ${item.file.name}`} onClick={() => removeStaged(item.id)} />}
+                        />
+                        <Field label="Title">
+                          <TextInput onChange={(event) => updateStaged(item.id, { title: event.target.value })} placeholder="Optional" value={item.title} />
+                        </Field>
+                        <Field label="Place">
+                          <SelectInput
+                            options={placeOptions}
+                            value={item.place}
+                            onValueChange={(value) => updateStaged(item.id, { place: value, placeFromTimeline: false })}
+                          />
+                        </Field>
+                        {item.variants === null ? <Note>Working out the size options…</Note> : null}
+                        {/* Videos come back with one option, so there is nothing
+                            to choose and the control does not appear. */}
+                        {item.variants && item.variants.length > 1 ? (
+                          <CompressionChoice
+                            onChange={(value) => updateStaged(item.id, { compression: value })}
+                            remainingBytes={remainingBytes}
+                            value={item.compression}
+                            variants={item.variants}
+                          />
+                        ) : null}
                       </div>
-                      {usable.length ? (
-                        <p className={styles.uploadDaySuggestion}>
-                          <MapPin aria-hidden="true" size={15} />
-                          <span>
-                            {applied ? "Tagged from your timeline: " : "From your timeline: "}
-                            <strong>{placeSummary(usable.map((item) => item.suggestedPlace as string), placeName)}</strong>
-                          </span>
-                          {applied ? (
-                            <Button icon={Undo2} onClick={() => applyDayPlaces(ids, false)} variant="secondary">Undo</Button>
-                          ) : (
-                            <Button icon={Check} onClick={() => applyDayPlaces(ids, true)} variant="secondary">Use these places</Button>
-                          )}
-                        </p>
-                      ) : null}
-                      {day.key === null && day.items.every((item) => item.capturedAt !== undefined) ? (
-                        <p className={styles.uploadPreparing}>You can set a date after uploading.</p>
-                      ) : null}
+                    );
+                  })}
+                </Section>
+              );
+            })}
 
-                      <ul className={styles.uploadTray}>
-                        {day.items.map((item) => {
-                          const variant = variantFor(item);
-                          return (
-                            <li className={styles.uploadRow} key={item.id}>
-                              <p className={styles.uploadFileLine}>
-                                <strong>{item.file.name}</strong>
-                                <span>
-                                  {item.capturedAt ? `${tripTime(item.capturedAt, timeZone)} · ` : null}
-                                  {variant ? formatBytes(variant.bytes) : formatBytes(item.file.size)}
-                                </span>
-                              </p>
-
-                              <Field label="Title">
-                                <TextInput
-                                  onChange={(event) => updateStaged(item.id, { title: event.target.value })}
-                                  placeholder="Optional"
-                                  value={item.title}
-                                />
-                              </Field>
-                              <Field label="Place">
-                                <SelectInput
-                                  ariaLabel={`Place for ${item.file.name}`}
-                                  options={placeOptions}
-                                  value={item.place}
-                                  onValueChange={(value) => updateStaged(item.id, { place: value, placeFromTimeline: false })}
-                                />
-                              </Field>
-
-                              {item.variants === null ? (
-                                <p className={styles.uploadPreparing}>Working out the size options…</p>
-                              ) : null}
-                              {/* Videos come back with one option, so there is nothing
-                                  to choose and the control does not appear. */}
-                              {item.variants && item.variants.length > 1 ? (
-                                <CompressionChoice
-                                  onChange={(value) => updateStaged(item.id, { compression: value })}
-                                  remainingBytes={remainingBytes}
-                                  value={item.compression}
-                                  variants={item.variants}
-                                />
-                              ) : null}
-
-                              <button
-                                aria-label={`Remove ${item.file.name}`}
-                                className={styles.uploadRowRemove}
-                                onClick={() => removeStaged(item.id)}
-                                type="button"
-                              >
-                                <X aria-hidden="true" size={15} />
-                              </button>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </li>
-                  );
-                })}
-              </ol>
-
-              {storage ? <StorageMeter storage={storage} pendingBytes={stagedBytes} /> : null}
-
-              {wouldNotFit ? (
-                <p className={styles.formError}>
-                  {`These need ${formatBytes(stagedBytes)} together and only ${formatBytes(remainingBytes ?? 0)} is left. Remove some, pick smaller versions, or raise the limit.`}
-                </p>
-              ) : null}
-              {uploadError ? <p className={styles.formError}>{uploadError}</p> : null}
-
-              <div>
-                <Button onClick={cancelUpload} type="button" variant="secondary">Cancel</Button>
-                <Button disabled={!stagedReady || wouldNotFit} icon={Upload} type="submit">
-                  {staged.length === 1 ? "Add memory" : `Add ${staged.length} memories`}
-                </Button>
-              </div>
-            </form>
-          </div>
+            {storage ? <StorageMeter pendingBytes={stagedBytes} storage={storage} /> : null}
+            {wouldNotFit ? (
+              <FormMessage>
+                {`These need ${formatBytes(stagedBytes)} together and only ${formatBytes(remainingBytes ?? 0)} is left. Remove some, pick smaller versions, or raise the limit.`}
+              </FormMessage>
+            ) : null}
+            {uploadError ? <FormMessage>{uploadError}</FormMessage> : null}
+          </Sheet>
         ) : null}
 
         {editingMedia && mapData ? (
-          <div aria-label={`Edit ${editingMedia.title || editingMedia.original_filename}`} aria-modal="true" className={styles.v2ModalOverlay} role="dialog">
-            <form className={styles.v2Modal} onSubmit={saveMediaDetails}>
-              <h2>Edit media details</h2>
-              <Field label="Title">
-                <TextInput onChange={(event) => setEditTitle(event.target.value)} value={editTitle} />
-              </Field>
-              <Field label="Place">
-                <SelectInput ariaLabel="Place" options={placeOptions} value={editPlace} onValueChange={setEditPlace} />
-              </Field>
-              <Field label="Captured at">
-                <DateInput onChange={setEditCapturedAt} value={editCapturedAt} />
-              </Field>
-              <p>File: {editingMedia.original_filename}. The file cannot be replaced; delete this item and upload a new one if it needs to change.</p>
-              {uploadError ? <p className={styles.formError}>{uploadError}</p> : null}
-              <div><Button disabled={savingEdit} onClick={() => setEditingMedia(null)} type="button" variant="secondary">Cancel</Button><Button disabled={savingEdit} type="submit">{savingEdit ? "Saving" : "Save details"}</Button></div>
-            </form>
-          </div>
+          <Sheet
+            footer={<Button disabled={savingEdit} type="submit" wide>{savingEdit ? "Saving" : "Save"}</Button>}
+            onClose={() => setEditingMedia(null)}
+            onSubmit={saveMediaDetails}
+            title="Edit details"
+          >
+            <Field label="Title">
+              <TextInput onChange={(event) => setEditTitle(event.target.value)} value={editTitle} />
+            </Field>
+            <Field label="Place">
+              <SelectInput options={placeOptions} value={editPlace} onValueChange={setEditPlace} />
+            </Field>
+            <Field group label="Taken on">
+              <DateInput onChange={setEditCapturedAt} value={editCapturedAt} />
+            </Field>
+            <Note>File: {editingMedia.original_filename}. To change the file itself, delete this one and add the new one.</Note>
+            {uploadError ? <FormMessage>{uploadError}</FormMessage> : null}
+          </Sheet>
         ) : null}
 
         {pendingDelete ? (

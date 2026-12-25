@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Luggage, Search } from "lucide-react";
+import { ArrowLeft, Luggage } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
@@ -8,7 +8,7 @@ import { DISPLAY_LOCALE } from "../../lib/formatters";
 import type { TripSearchResponse, TripSearchResult } from "../../types";
 import { useAuth } from "../layout/auth-provider";
 import styles from "./search.module.css";
-import { TravelIcon } from "./travel-components";
+import { IconButton, SearchInput, Thumb, TypeTile } from "../kit";
 
 const MATCH_LABELS: Record<TripSearchResult["matched_field"], string | null> = {
   reference: "Reference",
@@ -51,11 +51,11 @@ export function BookingSearch({ variant = "bar", onClose }: { variant?: "bar" | 
   // -1 until the arrow keys move it: then the highlight sits on the best
   // match, which is what Enter opens.
   const [active, setActive] = useState(-1);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const fieldRef = useRef<HTMLDivElement>(null);
   const listId = useId();
 
   useEffect(() => {
-    if (variant === "sheet") inputRef.current?.focus();
+    if (variant === "sheet") fieldRef.current?.querySelector("input")?.focus();
   }, [variant]);
 
   useEffect(() => {
@@ -124,21 +124,17 @@ export function BookingSearch({ variant = "bar", onClose }: { variant?: "bar" | 
       className={variant === "sheet" ? styles.sheet : styles.bar}
       onBlur={variant === "bar" ? () => window.setTimeout(() => setOpen(false), 120) : undefined}
     >
-      <div className={styles.field}>
+      <div className={styles.field} ref={fieldRef}>
         {variant === "sheet" ? (
-          <button aria-label="Close search" className={styles.close} onClick={onClose} type="button">
-            <ArrowLeft aria-hidden="true" size={20} />
-          </button>
+          <IconButton icon={ArrowLeft} label="Close search" onClick={() => onClose?.()} tone="ghost" />
         ) : null}
-        <label className={styles.label}>
-          <Search aria-hidden="true" size={18} />
-          <span className={styles.visuallyHidden}>Search trips and bookings</span>
-          <input
+        <div className={styles.input}>
+          <SearchInput
+            aria-label="Search trips and bookings"
             aria-activedescendant={showResults && activeIndex >= 0 ? optionId(activeIndex) : undefined}
             aria-autocomplete="list"
             aria-controls={listId}
             aria-expanded={showResults}
-            className={styles.input}
             enterKeyHint="search"
             onChange={(event) => {
               setQuery(event.target.value);
@@ -165,12 +161,11 @@ export function BookingSearch({ variant = "bar", onClose }: { variant?: "bar" | 
               }
             }}
             placeholder="Search trips, references, places"
-            ref={inputRef}
             role="combobox"
             type="search"
             value={query}
           />
-        </label>
+        </div>
       </div>
 
       {showResults ? (
@@ -186,14 +181,14 @@ export function BookingSearch({ variant = "bar", onClose }: { variant?: "bar" | 
               <div className={styles.group} key={group.trip.id} role="group" aria-label={group.trip.title}>
                 <button
                   aria-selected={activeIndex === tripIndex}
-                  className={`${styles.option} ${styles.tripOption}`}
+                  className={styles.option}
                   id={optionId(tripIndex)}
                   onClick={() => go(options[tripIndex])}
                   onMouseDown={(event) => event.preventDefault()}
                   role="option"
                   type="button"
                 >
-                  <span className={styles.tripIcon}><Luggage aria-hidden="true" size={16} /></span>
+                  <Thumb icon={Luggage} />
                   <span className={styles.text}>
                     <strong>{group.trip.title}</strong>
                     <small>{[group.trip.main_location, tripDates(group.trip.start_date, group.trip.end_date)].filter(Boolean).join(" · ")}</small>
@@ -214,7 +209,7 @@ export function BookingSearch({ variant = "bar", onClose }: { variant?: "bar" | 
                       role="option"
                       type="button"
                     >
-                      <TravelIcon size="compact" type={result.type} />
+                      <TypeTile size="small" type={result.type} />
                       <span className={styles.text}>
                         <strong>{result.title}</strong>
                         <small>

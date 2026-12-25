@@ -5,6 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { PublicFooter, PublicHeader } from "../public/public-chrome";
+import { cx, LinkButton } from "../kit";
+import styles from "./auth-landing.module.css";
 import globeEurope from "../../public/trippy/globe-europe.png";
 
 // One real Friday. Gap heights on the rail are driven by `minutes`, so the
@@ -33,28 +35,24 @@ const RAIL: RailEntry[] = [
  */
 export function AuthLanding() {
   return (
-    <main className="landing">
-      <div className="landing-shell">
+    <main className={styles.landing}>
+      <div className={styles.shell}>
         <PublicHeader trailing={<Link href="/login">Log in</Link>} />
 
-        <section className="landing-hero">
-          <div className="landing-hero-copy">
-            <p className="landing-kicker">Personal trip timelines</p>
-            <h1 className="landing-headline">Everything you booked, and the time in between.</h1>
-            <p className="landing-lead">
+        <section className={styles.hero}>
+          <div className={styles.heroCopy}>
+            <h1 className={styles.headline}>Everything you booked, and the time in between.</h1>
+            <p className={styles.lead}>
               Trippy lays your flights, stays, transfers and tickets on one timeline, then shows you
               the gaps you would otherwise discover at the gate.
             </p>
-            <Link className="landing-button landing-button-primary landing-hero-cta" href="/register">
-              Get started
-              <ArrowRight aria-hidden="true" size={18} />
-            </Link>
+            <LinkButton href="/register" icon={ArrowRight}>Get started</LinkButton>
           </div>
 
-          <div className="landing-hero-visual">
+          <div className={styles.visual}>
             <Image
               alt="Western Europe seen from orbit, with the route from Paris to Barcelona marked."
-              className="landing-hero-image"
+              className={styles.image}
               placeholder="blur"
               priority
               sizes="(max-width: 860px) 100vw, 520px"
@@ -63,46 +61,46 @@ export function AuthLanding() {
             {/* Same viewBox and fit as the photo, so the route stays locked to the geography. */}
             <svg
               aria-hidden="true"
-              className="landing-hero-route"
+              className={styles.route}
               preserveAspectRatio="xMidYMid slice"
               viewBox="0 0 1568 980"
             >
-              <path className="landing-route-arc" d="M 951 350 Q 968 500 830 645" />
-              <circle className="landing-route-pin" cx="951" cy="350" r="9" />
-              <circle className="landing-route-pin" cx="830" cy="645" r="9" />
+              <path className={styles.arc} d="M 951 350 Q 968 500 830 645" />
+              <circle className={styles.pin} cx="951" cy="350" r="9" />
+              <circle className={styles.pin} cx="830" cy="645" r="9" />
             </svg>
           </div>
         </section>
 
-        <section className="landing-day" aria-labelledby="landing-day-heading">
-          <h2 className="landing-day-heading" id="landing-day-heading">
+        <section className={styles.day} aria-labelledby="landing-day-heading">
+          <h2 className={styles.dayHeading} id="landing-day-heading">
             One Friday, Paris to Barcelona
           </h2>
-          <p className="landing-day-note">
+          <p className={styles.dayNote}>
             Spacing below is to scale. A longer gap takes up more of the page, because it takes up more
             of your day.
           </p>
 
-          <ol className="rail">
+          <ol className={styles.rail}>
             {RAIL.map((entry, index) =>
               entry.kind === "stop" ? (
-                <li className="rail-stop" key={entry.time} style={{ "--i": index } as React.CSSProperties}>
-                  <span className="rail-dot" aria-hidden="true" />
-                  <time className="rail-time">{entry.time}</time>
-                  <div className="rail-detail">
+                <li className={styles.stop} key={entry.time} style={{ "--i": index } as React.CSSProperties}>
+                  <span className={styles.dot} aria-hidden="true" />
+                  <time className={styles.time}>{entry.time}</time>
+                  <div className={styles.detail}>
                     <strong>{entry.title}</strong>
                     <span>{entry.meta}</span>
                   </div>
                 </li>
               ) : (
                 <li
-                  className={`rail-gap ${entry.tight ? "is-tight" : ""}`}
+                  className={cx(styles.gap, entry.tight && styles.tight)}
                   key={`${entry.label}-${index}`}
                   style={{ "--minutes": entry.minutes, "--i": index } as React.CSSProperties}
                 >
-                  <span className="rail-gap-rule" aria-hidden="true" />
-                  <span className="rail-gap-duration">{entry.label}</span>
-                  <span className="rail-gap-note">
+                  <span className={styles.rule} aria-hidden="true" />
+                  <span className={styles.duration}>{entry.label}</span>
+                  <span className={styles.gapNote}>
                     {entry.tight ? <b>Tight. </b> : null}
                     {entry.tight ? entry.note.replace("Tight. ", "") : entry.note}
                   </span>

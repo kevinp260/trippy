@@ -17,8 +17,8 @@
      text it was supposed to line up with. The landing and the auth screens
      have always padded the parent; this now matches them. */
   padding: 0 var(--public-gutter);
-  background: var(--trippy-bg, #f7f9fc);
-  color: var(--trippy-text, #15294b);
+  background: var(--trippy-bg);
+  color: var(--trippy-text);
   font-family: var(--font-inter), Inter, system-ui, sans-serif;
 }
 
@@ -41,7 +41,7 @@
 
 .dates {
   margin: 0 0 8px;
-  color: var(--trippy-muted-strong, #626f87);
+  color: var(--trippy-muted);
   font-size: 13px;
 }
 
@@ -57,7 +57,7 @@
 .document h3 {
   margin: 26px 0 8px;
   font-size: 16px;
-  font-weight: 750;
+  font-weight: 700;
   scroll-margin-top: 20px;
 }
 
@@ -78,7 +78,7 @@
 .document code {
   padding: 1px 5px;
   border-radius: 4px;
-  background: var(--trippy-surface-subtle, #f1f5f9);
+  background: var(--trippy-fill);
   font-size: 13px;
 }
 
@@ -86,20 +86,20 @@
    without a way to reach the section you actually came for. */
 .contents {
   padding: 14px 18px;
-  border: 1px solid var(--trippy-border, #dbe3ed);
+  border: 1px solid var(--trippy-line);
   border-radius: 8px;
   margin: 22px 0 30px;
-  background: var(--trippy-surface, #ffffff);
+  background: var(--trippy-surface);
 }
 
 .contents h2 {
   margin: 0 0 8px;
   font-family: var(--font-inter), Inter, system-ui, sans-serif;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 850;
   letter-spacing: 0;
   text-transform: uppercase;
-  color: var(--trippy-primary-active, #086f9c);
+  color: var(--trippy-primary);
 }
 
 .contents ol {
@@ -115,10 +115,10 @@
 
 .tableScroll {
   overflow-x: auto;
-  border: 1px solid var(--trippy-border, #dbe3ed);
+  border: 1px solid var(--trippy-line);
   border-radius: 8px;
   margin: 0 0 18px;
-  background: var(--trippy-surface, #ffffff);
+  background: var(--trippy-surface);
 }
 
 .tableScroll table {
@@ -130,14 +130,14 @@
 .tableScroll th,
 .tableScroll td {
   padding: 10px 12px;
-  border-bottom: 1px solid var(--trippy-border, #dbe3ed);
+  border-bottom: 1px solid var(--trippy-line);
   text-align: left;
   vertical-align: top;
 }
 
 .tableScroll th {
-  color: var(--trippy-muted-strong, #626f87);
-  font-size: 11px;
+  color: var(--trippy-muted);
+  font-size: 13px;
   font-weight: 850;
   text-transform: uppercase;
   white-space: nowrap;

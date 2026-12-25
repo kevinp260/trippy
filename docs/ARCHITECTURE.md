@@ -167,9 +167,12 @@ plain React state; there is no form library.
 | Path | Holds |
 |---|---|
 | `app/` | Routes (below), `api/auth/*` and `api/proxy/*` route handlers, `globals.css` |
-| `components/trippy/` | Page components (`trip.tsx`, `memories.tsx`, `today.tsx`, `trips.tsx`, `profile-*.tsx`, …), the shared UI kit (`ui.tsx` with `ui.module.css`, which holds the colour tokens and the `.themeDark` palette; page styles in `styles.module.css`), the visual cues (`cues.tsx`, see `docs/DESIGN.md` "Cues") and trip mode (`next-up.tsx` and `trip-mode.module.css`, shared by Today, the trip page and the globe) |
+| `components/kit/` | The component library, imported from `index.ts`: the tokens (`tokens.css`, light and dark), buttons, badges, fields, dates, selects, sheets, menus, toasts, rows, tiles, cues and the plan's parts. `catalog.tsx` is the `/design-system` page. See `docs/DESIGN.md` "The library" |
+| `components/layout/` | The frame: `shell.tsx` (rail, phone bars, notices), `page-chrome.tsx` (a page's title and actions, declared once), `page-heading.tsx`, sign-in state |
+| `components/trippy/` | Page components (`trip.tsx`, `memories.tsx`, `today.tsx`, `trips.tsx`, `profile-*.tsx`, …), each with a small stylesheet that only places kit parts, and `next-up.tsx`, shared by Today and the trip page |
+| `components/public/`, `components/auth/` | Signed-out pages: header and footer, `EntryScreen` (log-in, invites, passwords) and the landing |
 | `components/trippy/maps/` | MapLibre globe and Google trip map adapters, each loaded on demand |
-| `components/forms/` | Trip form, plan form (type, booking with ticket, "More details"), place dialog, place endpoint field, timezone field, field controls (`DateTimeInput` is a date part and a time part), `attach-ticket.ts` (saves a form's ticket to a plan) |
+| `components/forms/` | Trip form, plan form (type, booking with ticket, "More details"), place dialog, place endpoint field, timezone field, `attach-ticket.ts` (saves a form's ticket to a plan) |
 | `components/upload/` | Background upload queue for Memories |
 | `lib/` | API client (`api/client.ts`), server-side proxy and cookies (`server/`), formatters (on-screen dates use `DISPLAY_LOCALE`, the browser's locale), timezones, push (`push.ts` via kvn-notify-web), offline copies (`offline.ts`: cache names, clearing, "shown from the device") |
 | `components/pwa/` | Service worker registration and the offline sync (`offline-sync.tsx`) |
@@ -219,8 +222,8 @@ plain React state; there is no form library.
 - `/profile` and `/profile/{details,password,notifications,data}`: account,
   reminders, export and deletion.
 - `/privacy`, `/terms`: public, no sign-in.
-- `/design-system`: component catalog, development only. Its Cues section
-  shows every cue on the light and the dark palette.
+- `/design-system`: the component library on one page, development only,
+  on the light and the dark palette.
 
 ### Offline
 

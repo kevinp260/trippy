@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, CalendarDays, ImageIcon, Map, MapPinned, Plane, Plus } from "lucide-react";
+import { ArrowLeft, ArrowRight, Map, MapPinOff, Plus } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -10,19 +10,13 @@ import { useAuth } from "../layout/auth-provider";
 import { GoogleTripMap } from "./maps/google-trip-map";
 import { MapLibreGlobe } from "./maps/maplibre-globe";
 import type { MapDestination } from "./maps/map-data";
-import styles from "./styles.module.css";
-import { globeTripFallback, globeTripsToMapTrips, tripDateRange, tripMapDataToPlaces, tripStatus } from "./data";
+import styles from "./globe.module.css";
+import { globeTripFallback, globeTripsToMapTrips, timelineAnchor, tripDateRange, tripMapDataToPlaces, tripStatus } from "./data";
 import { formatRequestError, RequestSurface } from "./common";
-import { NowBarText } from "./next-up";
-import { MetricCard } from "./travel-components";
-import tripMode from "./trip-mode.module.css";
-import { Badge, LinkButton, Shell } from "./ui";
-
-function statusTone(status: string): "neutral" | "info" | "success" {
-  if (status === "Current") return "info";
-  if (status === "Upcoming") return "success";
-  return "neutral";
-}
+import { clock } from "./next-up";
+import { statusTone } from "./trips";
+import { Badge, Button, ButtonRow, Line, Lines, LinkButton, Note, Section, Stat, StatePanel, Stats, Thumb } from "../kit";
+import { Shell } from "../layout/shell";
 
 export function Dashboard() {
   const { authorizedRequest, isAuthenticated, ready } = useAuth();
@@ -35,8 +29,7 @@ export function Dashboard() {
   const [mapMode, setMapMode] = useState<"globe" | "trip">("globe");
   const [mapData, setMapData] = useState<TripMapDataResponse | null>(null);
   const [mapLoading, setMapLoading] = useState(false);
-  // During a trip, a slim bar over the globe on phones: where you are and
-  // what is next, opening Today. The globe itself is unchanged.
+  // During a trip: where you are and what is next, opening Today.
   const [nowBar, setNowBar] = useState<Pick<TripDashboardResponse, "current_city" | "next_item"> | null>(null);
 
   const mapTrips = useMemo(() => globeTripsToMapTrips(trips), [trips]);
@@ -133,6 +126,9 @@ export function Dashboard() {
   const destinationCount = trips.reduce((count, trip) => count + trip.destinations.length, 0);
   const memoryCount = trips.reduce((count, trip) => count + (trip.media_count ?? 0), 0);
   const hasTrips = trips.length > 0;
+  const otherTrips = trips.filter((trip) => trip.id !== selectedTrip?.id);
+  const nextItem = nowBar?.next_item ?? null;
+  const nextAt = nextItem ? timelineAnchor(nextItem) : null;
   return (
     <AuthGuard>
       <Shell busy={loading || mapLoading} currentTrip={selectedTrip} fullBleed>
@@ -140,117 +136,103 @@ export function Dashboard() {
           <RequestSurface error={error} noun="trips" onRetry={() => setReloadKey((value) => value + 1)} state="error" />
         ) : null}
         {!loading && !error ? (
-          <>
-            <section className={`${styles.globeSection} ${styles.dashboardGlobeSection}`} id="globe">
-              <div className={`${styles.globeStage} ${styles.dashboardGlobeStage}`}>
-                <header className={styles.dashboardHeroCopy}>
-                  <h1>Your travel world</h1>
-                  {hasTrips ? (
-                    <p>See everywhere you&apos;ve been,<br />and where to next.</p>
-                  ) : (
-                    <p>The globe fills in as you add trips.<br />Start with one.</p>
-                  )}
+          <div className={styles.stage} id="globe">
+            <div className={styles.globe}>
+              {mapMode === "globe" ? (
+                <MapLibreGlobe
+                  dashboardMode
+                  fallbackReason="provider"
+                  onSelectDestination={selectDestination}
+                  selectedDestinationId={selectedDestinationId}
+                  selectedTripId={selectedTripId}
+                  trips={visibleGlobeTrips}
+                />
+              ) : mapLoading ? null : detailedPlaces.length ? (
+                <GoogleTripMap
+                  onBack={() => setMapMode("globe")}
+                  places={detailedPlaces}
+                  tripId={selectedTripId}
+                />
+              ) : (
+                <StatePanel
+                  action={<Button icon={ArrowLeft} onClick={() => setMapMode("globe")} variant="secondary">Back to the globe</Button>}
+                  icon={MapPinOff}
+                  title="Nothing on the map yet"
+                >
+                  Places show here once they have a location.
+                </StatePanel>
+              )}
+            </div>
+
+            {mapMode === "globe" ? (
+              <div className={styles.panel}>
+                <header>
+                  <h1 data-page-heading>Your travel world</h1>
+                  {hasTrips ? null : <p>The globe fills in as you add trips.</p>}
                 </header>
 
-                <div className={`${styles.dashboardMapViewport} ${mapMode === "globe" && currentTrip && nowBar ? tripMode.nowBarHost : ""}`}>
-                  {mapMode === "globe" ? (
-                    <MapLibreGlobe
-                      dashboardMode
-                      fallbackReason="provider"
-                      onSelectDestination={selectDestination}
-                      selectedDestinationId={selectedDestinationId}
-                      selectedTripId={selectedTripId}
-                      trips={visibleGlobeTrips}
-                    />
-                  ) : mapLoading ? null : detailedPlaces.length ? (
-                    <GoogleTripMap
-                      onBack={() => setMapMode("globe")}
-                      places={detailedPlaces}
-                      tripId={selectedTripId}
-                    />
-                  ) : (
-                    <RequestSurface backHref={`/trips/${selectedTripId}`} noun="located trip places" state="empty" />
-                  )}
-                  {mapMode === "globe" && currentTrip && nowBar ? (
-                    <Link aria-label={`Open Today for ${currentTrip.title}`} className={tripMode.nowBar} href="/today">
-                      <NowBarText city={nowBar.current_city || currentTrip.main_location} item={nowBar.next_item} />
-                      <ArrowRight aria-hidden="true" size={16} />
-                    </Link>
-                  ) : null}
-                </div>
-
-                <section aria-label="Travel summary" className={styles.dashboardGlobeStats}>
-                  <MetricCard href={hasTrips ? "/trips" : null} icon={Plane} label="Total trips" tone="blue" value={hasTrips ? trips.length : "\u2014"} />
-                  <MetricCard href={hasTrips ? (selectedTrip ? `/trips/${selectedTrip.id}` : "/trips") : null} icon={MapPinned} label="Destinations" tone="teal" value={hasTrips ? destinationCount : "\u2014"} />
-                  <MetricCard href={hasTrips ? (selectedTrip ? `/trips/${selectedTrip.id}/memories` : "/trips") : null} icon={ImageIcon} label="Memories" tone="orange" value={hasTrips ? memoryCount : "\u2014"} />
-                </section>
-
-                {mapMode === "globe" && selectedTrip ? (
-                  <article className={styles.globeSelection}>
-                    <span className={styles.dashboardSelectionEyebrow}>{tripStatus(selectedTrip)} trip</span>
-                    <div className={styles.dashboardSelectionBody}>
-                      <div>
-                        <h2>{selectedTrip.title}</h2>
-                        <p className={styles.dashboardSelectionDate}><CalendarDays aria-hidden="true" size={14} />{tripDateRange(selectedTrip)}</p>
-                      </div>
-                      <span
-                        aria-hidden="true"
-                        className={styles.dashboardTripPreview}
-                        style={selectedTrip.cover_image ? { backgroundImage: `url(${encodeURI(selectedTrip.cover_image)})` } : undefined}
-                      />
-                    </div>
-                    <div className={styles.globeSelectionActions}>
-                      <Link className={styles.dashboardOpenTrip} href={`/trips/${selectedTrip.id}`}>
-                        Open trip <ArrowRight aria-hidden="true" size={16} />
-                      </Link>
-                      <button aria-label={`Explore ${selectedTrip.title} map`} className={styles.dashboardMapButton} onClick={() => setMapMode("trip")} title="Explore trip map" type="button"><Map aria-hidden="true" size={17} /></button>
-                    </div>
-                  </article>
-                ) : mapMode === "globe" ? (
-                  <article className={`${styles.globeSelection} ${styles.globeSelectionEmpty}`}>
-                    <h2>Add your first trip</h2>
-                    <p>
-                      You don&apos;t need the whole itinerary. A city and rough dates are enough, and
-                      flights, stays and tickets can follow later.
-                    </p>
-                    <div className={styles.globeSelectionActions}>
-                      <LinkButton href="/trips/new" icon={Plus}>New trip</LinkButton>
-                    </div>
-                  </article>
+                {currentTrip && nowBar ? (
+                  <Link aria-label={`Open Today for ${currentTrip.title}`} className={styles.now} href="/today">
+                    <span className={styles.nowDot} aria-hidden="true" />
+                    <span>
+                      <strong>{nowBar.current_city || currentTrip.main_location ? `In ${nowBar.current_city || currentTrip.main_location}` : "On your trip"}</strong>
+                      <small>{nextItem ? `Next: ${nextItem.display_title}${nextAt ? ` ${clock(nextAt)}` : ""}` : "Nothing else planned"}</small>
+                    </span>
+                    <ArrowRight aria-hidden="true" size={20} />
+                  </Link>
                 ) : null}
 
-                {trips.length ? (
-                  <section className={styles.dashboardTripLibrary} aria-label="Your trips">
-                    <header>
-                      <div><span>Trip library</span><strong>Your trips</strong></div>
-                      <Link href="/trips">View all</Link>
-                    </header>
+                {selectedTrip ? (
+                  <article aria-label={selectedTrip.title} className={styles.chosen}>
                     <div>
-                      {trips.slice(0, 4).map((trip) => (
-                        <button
-                          aria-pressed={selectedTripId === trip.id}
-                          key={trip.id}
-                          onClick={() => selectTrip(trip.id)}
-                          type="button"
-                        >
-                          <span
-                            aria-hidden="true"
-                            className={`${styles.dashboardTripThumb} ${styles[`dashboardTripThumb${(trips.indexOf(trip) % 4) + 1}`]}`}
-                            style={trip.cover_image ? { backgroundImage: `url(${encodeURI(trip.cover_image)})` } : undefined}
-                          />
-                          <span><strong>{trip.title}</strong><small>{tripDateRange(trip)}</small></span>
-                          <Badge tone={statusTone(tripStatus(trip))}>{tripStatus(trip)}</Badge>
-                        </button>
-                      ))}
+                      <h2>{selectedTrip.title}</h2>
+                      <p>{tripDateRange(selectedTrip)}</p>
                     </div>
-                    <Link className={styles.dashboardTripAdd} href="/trips/new">
-                      <Plus aria-hidden="true" size={15} /> Add new trip
-                    </Link>
-                  </section>
+                    <Badge tone={statusTone(selectedTrip)}>{tripStatus(selectedTrip)}</Badge>
+                    <ButtonRow>
+                      <LinkButton href={`/trips/${selectedTrip.id}`} icon={ArrowRight}>Open trip</LinkButton>
+                      <Button icon={Map} onClick={() => setMapMode("trip")} variant="secondary">Map</Button>
+                    </ButtonRow>
+                  </article>
+                ) : (
+                  <article className={styles.chosen}>
+                    <div>
+                      <h2>Add your first trip</h2>
+                      <p>A city and rough dates are enough. Flights, stays and tickets can follow later.</p>
+                    </div>
+                    <LinkButton href="/trips/new" icon={Plus}>New trip</LinkButton>
+                  </article>
+                )}
+
+                {hasTrips ? (
+                  <Stats>
+                    <Stat href="/trips" label={trips.length === 1 ? "Trip" : "Trips"} value={trips.length} />
+                    <Stat label={destinationCount === 1 ? "Place" : "Places"} value={destinationCount} />
+                    <Stat href="/memories" label={memoryCount === 1 ? "Memory" : "Memories"} value={memoryCount} />
+                  </Stats>
                 ) : null}
+
+                {/* The chosen trip is above, so these are the others: a tap
+                    turns the globe to one. */}
+                {otherTrips.length ? (
+                  <Section actions={<LinkButton href="/trips" variant="quiet">All trips</LinkButton>} title="Other trips">
+                    <Lines>
+                      {otherTrips.slice(0, 4).map((trip) => (
+                        <Line
+                          key={trip.id}
+                          leading={<Thumb image={trip.cover_image} />}
+                          meta={tripDateRange(trip)}
+                          onOpen={() => selectTrip(trip.id)}
+                          title={trip.title}
+                          trailing={<Badge tone={statusTone(trip)}>{tripStatus(trip)}</Badge>}
+                        />
+                      ))}
+                    </Lines>
+                  </Section>
+                ) : hasTrips ? <Note>Every trip you add shows here and on the globe.</Note> : null}
               </div>
-            </section>
-          </>
+            ) : null}
+          </div>
         ) : null}
       </Shell>
     </AuthGuard>

@@ -1,0 +1,49 @@
+.tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--tile);
+  color: var(--trippy-on-type);
+}
+
+.small { width: 28px; height: 28px; }
+.medium { width: 34px; height: 34px; }
+.large { width: 48px; height: 48px; }
+
+.flight { --tile: var(--trippy-type-flight); }
+.train { --tile: var(--trippy-type-train); }
+.stay { --tile: var(--trippy-type-stay); }
+.meal { --tile: var(--trippy-type-meal); }
+.event { --tile: var(--trippy-type-event); }
+.ride { --tile: var(--trippy-type-ride); }
+.note { --tile: var(--trippy-type-note); }
+
+/* Behind you: still there, no longer calling. */
+.past {
+  background: color-mix(in srgb, var(--trippy-muted) 55%, var(--trippy-bg));
+}
+
+/* Where you are, or what is next. */
+.now {
+  background: var(--trippy-way);
+  box-shadow: 0 0 0 3px var(--trippy-bg), 0 0 0 6px var(--trippy-way);
+}
+
+/* Not booked: an outline until it is. */
+.idea {
+  background: var(--trippy-bg);
+  color: var(--tile);
+  box-shadow: inset 0 0 0 2px var(--tile);
+}
+
+.thumb {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: var(--trippy-primary-soft) center / cover;
+  color: var(--trippy-primary);
+}

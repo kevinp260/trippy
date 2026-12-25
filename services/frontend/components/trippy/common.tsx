@@ -3,12 +3,9 @@
 import { ArrowLeft, CircleAlert, MapPin, Navigation, Plus, RotateCcw } from "lucide-react";
 import type { ReactNode } from "react";
 
-import type { PageAction } from "./ui";
-
 import type { TimelineItem, TimelinePlan } from "../../types";
 import { buildExternalMapUrl } from "./maps/map-data";
-import styles from "./styles.module.css";
-import { Button, LinkButton, PageActionButtons, useBackTarget, usePageChrome } from "./ui";
+import { Button, LinkButton, StatePanel } from "../kit";
 
 /**
  * The one map action an item gets.
@@ -82,90 +79,11 @@ export function MapAction({
   );
 }
 
-export function PageHeading({
-  title,
-  eyebrow,
-  subtitle,
-  copy,
-  actions,
-  pageActions,
-  status,
-  eyebrowAction,
-  className,
-}: {
-  title: string;
-  /** Only when it says something the title does not: the trip a page belongs to, say. */
-  eyebrow?: string;
-  /**
-   * The second line of the phone bar. Not taken from `eyebrow`: Trips' eyebrow
-   * is "Trip library" and Today's is the trip name, and neither belongs under
-   * the page's own title.
-   */
-  subtitle?: string;
-  /** Optional: a page whose count is already stated below should not repeat it. */
-  copy?: string;
-  /** Bespoke heading content that is not a list of actions. */
-  actions?: ReactNode;
-  /**
-   * The page's actions, declared once. Rendered as buttons here and handed to
-   * the phone bar, which has no room for words and needs to know which of them
-   * matter most.
-   */
-  pageActions?: PageAction[];
-  /** Reads out a condition rather than offering an action — the weather, say. */
-  status?: ReactNode;
-  /** Sits on the eyebrow line, for an action that belongs to it rather than to the page. */
-  eyebrowAction?: ReactNode;
-  /** Lets one page rearrange its own heading without affecting the other nine. */
-  className?: string;
-}) {
-  // Publishing the title is what lets the phone bar take it over once this
-  // heading scrolls away; the ref is how the bar knows when that happens.
-  usePageChrome({ title, subtitle, actions: pageActions });
-  const back = useBackTarget();
-  const trailing = actions ?? (pageActions ? (
-    <PageActionButtons actions={pageActions} wideOnlyClassName={styles.wideOnlyPageAction} />
-  ) : null);
-
-  return (
-    <header className={`${styles.pageHeading} ${className ?? ""}`}>
-      <div>
-        {eyebrow || eyebrowAction ? (
-          <div className={styles.pageHeadingEyebrowRow}>
-            {eyebrow ? <span className={styles.eyebrow}>{eyebrow}</span> : null}
-            {eyebrowAction}
-          </div>
-        ) : null}
-        <h1 data-page-heading>{title}</h1>
-        {copy ? <p>{copy}</p> : null}
-      </div>
-      {back || trailing || status ? (
-        // Back links and page actions are both carried by the phone bar, so on
-        // a phone this row is an empty box — and `.pageHeading`'s 24px gap is a
-        // row gap at that width, which put 24px of nothing above it. The row
-        // goes only when it has nothing else in it: Today's weather sits here
-        // and has to stay.
-        <div className={`${styles.headingActions} ${actions || status ? "" : styles.headingActionsWideOnly}`}>
-          {/* One derived link instead of the five each page used to write, and
-              dropped on phones, where the bar carries it instead. */}
-          {back ? (
-            <span className={styles.wideOnlyBack}>
-              <LinkButton href={back.href} icon={ArrowLeft} variant="secondary">{back.label}</LinkButton>
-            </span>
-          ) : null}
-          {status}
-          {trailing}
-        </div>
-      ) : null}
-    </header>
-  );
-}
-
 /**
  * A panel for the two states that have somewhere to go: nothing here yet, and
  * it did not load. Waiting is deliberately not one of them — it used to share
- * this shell, which made every load look like a status report, and it is now
- * the top-edge line in `Shell` instead.
+ * this panel, which made every load look like a status report, and it is now
+ * the line along the top edge in `Shell` instead.
  */
 /** What to call a destination this panel offers, since it offers five. */
 function destinationLabel(href: string) {
@@ -214,13 +132,9 @@ export function RequestSurface({
   );
 
   return (
-    <section className={styles.stateSurface}>
-      <span className={styles.stateIcon}><Icon aria-hidden="true" size={24} /></span>
-      <h2>{heading}</h2>
-      {copy ? <p>{copy}</p> : null}
-      {!copy && state === "error" ? <p>{error || "Your saved data is unchanged."}</p> : null}
-      {action ?? fallback}
-    </section>
+    <StatePanel action={action ?? fallback} icon={Icon} title={heading} tone={state === "error" ? "danger" : undefined}>
+      {copy ?? (state === "error" ? error || "Your saved data is unchanged." : null)}
+    </StatePanel>
   );
 }
 

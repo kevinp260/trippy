@@ -12,23 +12,16 @@ import { formatDate, formatDateTime, formatMoney } from "../../lib/formatters";
 import type { TimelineItem, Trip, TripOverviewResponse, TripSummary } from "../../types";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
-import { DetailSection, Fact, FactGrid } from "./detail-components";
-import { formatRequestError, PageHeading, RequestSurface } from "./common";
-import styles from "./styles.module.css";
-import { Badge, Shell } from "./ui";
-import { TravelIcon } from "./travel-components";
+import { formatRequestError, RequestSurface } from "./common";
+import styles from "./print.module.css";
+import { BookingStatus, Fact, Facts, Section, TypeTile } from "../kit";
+import { Shell } from "../layout/shell";
+import { PageHeading } from "../layout/page-heading";
 
 function buildDateRange(trip: Trip) {
   if (!trip.start_date && !trip.end_date) return "Open dates";
   if (trip.start_date && trip.end_date) return `${formatDate(trip.start_date)} to ${formatDate(trip.end_date)}`;
   return formatDate(trip.start_date ?? trip.end_date);
-}
-
-function statusTone(status: TimelineItem["status"]): "neutral" | "info" | "success" | "warning" | "danger" {
-  if (status === "completed") return "success";
-  if (status === "cancelled") return "danger";
-  if (status === "booked") return "info";
-  return "neutral";
 }
 
 export function Print({ tripId }: { tripId: string }) {
@@ -71,8 +64,7 @@ export function Print({ tripId }: { tripId: string }) {
             label: "Print",
             icon: Printer,
             onClick: () => window.print(),
-            variant: "primary",
-            primary: true,
+            weight: "primary",
           }]}
           copy={trip?.description || "A clean print-friendly itinerary with the useful timings, locations, booking facts, and notes."}
           eyebrow="Trip itinerary"
@@ -82,66 +74,63 @@ export function Print({ tripId }: { tripId: string }) {
         {!loading && error ? <RequestSurface error={error} noun="itinerary" onRetry={() => void loadPrintData()} state="error" /> : null}
 
         {!loading && !error && trip ? (
-          <article className={styles.v2PrintLayout}>
-            <DetailSection eyebrow="Summary" title="Trip frame">
-              <FactGrid>
+          <article className={styles.layout}>
+            <Section title="The trip">
+              <Facts>
                 <Fact label="Dates" value={buildDateRange(trip)} />
                 <Fact label="Timeline items" value={summary?.totals.items ?? timeline.length} />
                 <Fact label="Location" value={trip.main_location || "Flexible"} />
                 <Fact label="Timezone" value={trip.timezone} />
-              </FactGrid>
-            </DetailSection>
+              </Facts>
+            </Section>
 
             {summary?.next_upcoming_item ? (
-              <section className={styles.v2PrintCallout}>
-                <span className={styles.eyebrow}>Next up</span>
+              <section className={styles.next}>
+                <span>Next up</span>
                 <h2>{summary.next_upcoming_item.title}</h2>
                 {nextAction ? <p>{nextAction.label} {nextAction.value}</p> : null}
               </section>
             ) : null}
 
-            <section className={styles.v2PrintTimeline} aria-label="Printable timeline">
+            <section className={styles.items} aria-label="Printable timeline">
               {timeline.map((item) => {
                 const actionRows = buildTimelineActionRows(item, formatDateTime);
                 const hotelWindowNote = buildTimelineWindowNote(item, formatDateTime);
                 const cost = formatMoney(item.cost_amount, item.cost_currency);
 
                 return (
-                  <article className={styles.v2PrintItem} key={item.id}>
-                    <header className={styles.v2PrintItemHeader}>
-                      <div className={styles.v2PrintTitleRow}>
-                        <TravelIcon type={item.type} />
+                  <article className={styles.item} key={item.id}>
+                    <header className={styles.head}>
+                      <div className={styles.title}>
+                        <TypeTile type={item.type} />
                         <div>
                           {actionRows.length ? (
-                            <div className={styles.v2PrintActionStack}>
+                            <div className={styles.times}>
                               {actionRows.map((action) => (
-                                <p className={styles.v2PrintActionRow} key={`${item.id}-${action.label}`}>
+                                <p className={styles.time} key={`${item.id}-${action.label}`}>
                                   <span>{action.label}</span>
                                   <strong>{action.value}</strong>
                                 </p>
                               ))}
                             </div>
                           ) : (
-                            <p className={styles.mutedCopy}>Time TBD</p>
+                            <p className={styles.quiet}>Time TBD</p>
                           )}
                           <h2>{item.display_title || item.title}</h2>
-                          {hotelWindowNote ? <p className={styles.v2PrintWindowNote}>{hotelWindowNote}</p> : null}
+                          {hotelWindowNote ? <p className={styles.quiet}>{hotelWindowNote}</p> : null}
                         </div>
                       </div>
-                      <div className={styles.detailBadges}>
-                        <Badge>{item.type}</Badge>
-                        <Badge tone={statusTone(item.status)}>{item.status}</Badge>
-                      </div>
+                      <BookingStatus status={item.status} />
                     </header>
 
-                    <div className={styles.v2PrintMetaGrid}>
+                    <div className={styles.facts}>
                       {item.location_name ? <span><MapPin aria-hidden="true" size={14} /><strong>{item.location_name}</strong></span> : null}
                       {item.provider_name ? <span><CalendarDays aria-hidden="true" size={14} /><strong>{item.provider_name}</strong></span> : null}
                       {item.reference_code ? <span><Clock3 aria-hidden="true" size={14} /><strong>{item.reference_code}</strong></span> : null}
                       {cost ? <span><WalletCards aria-hidden="true" size={14} /><strong>{cost}</strong></span> : null}
                     </div>
 
-                    {item.description ? <p className={styles.v2PrintNotes}>{item.description}</p> : null}
+                    {item.description ? <p className={styles.notes}>{item.description}</p> : null}
                   </article>
                 );
               })}

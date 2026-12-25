@@ -3,9 +3,8 @@
 import { useEffect, useState } from "react";
 
 import type { Trip } from "../../types";
-import { FormMessage } from "../ui/form-message";
-import { DateInput, Field, TextInput, TextareaInput } from "./field-controls";
 import { TimezoneField } from "./timezone-field";
+import { Button, DateInput, Field, FieldGrid, FormMessage, FormStack, TextareaInput, TextInput } from "../kit";
 
 type TripPayload = {
   title: string;
@@ -79,18 +78,18 @@ export function TripForm({
   }
 
   return (
-    <form className={embedded ? "trippy-embedded-form" : "surface-card form-card"} onSubmit={handleSubmit}>
-      <div className="form-grid">
+    <FormStack onSubmit={handleSubmit}>
+      <FieldGrid>
         <Field label="Title">
           <TextInput required value={values.title} onChange={(event) => updateField("title", event.target.value)} />
         </Field>
         <Field label="Main location">
           <TextInput value={values.main_location} onChange={(event) => updateField("main_location", event.target.value)} />
         </Field>
-        <Field label="Start date">
+        <Field group label="Start date">
           <DateInput value={values.start_date} onChange={(value) => updateField("start_date", value)} />
         </Field>
-        <Field label="End date">
+        <Field group label="End date">
           <DateInput value={values.end_date} onChange={(value) => updateField("end_date", value)} />
         </Field>
         <TimezoneField
@@ -104,13 +103,9 @@ export function TripForm({
         <Field fullWidth label="Description">
           <TextareaInput rows={4} value={values.description} onChange={(event) => updateField("description", event.target.value)} />
         </Field>
-      </div>
+      </FieldGrid>
       {error ? <FormMessage>{error}</FormMessage> : null}
-      <div className="form-actions">
-        <button className="button button-primary" disabled={submitting} type="submit">
-          {submitting ? "Saving..." : submitLabel}
-        </button>
-      </div>
-    </form>
+      <Button disabled={submitting} type="submit" wide>{submitting ? "Saving" : submitLabel}</Button>
+    </FormStack>
   );
 }

@@ -1,12 +1,13 @@
 "use client";
 
-import { ChevronDown, MapPin, Plus, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { normalizeCoordinatePair } from "../../lib/coordinates";
 import type { TripPlace, TripPlaceCategory } from "../../types";
-import { Field, SearchInput } from "./field-controls";
 import { PlaceDialog } from "./place-dialog";
+import { Button, FormPart, IconButton, Line, Lines, PlaceTile, SearchInput } from "../kit";
+import styles from "./forms.module.css";
 
 export type EndpointPlaceDraft = {
   placeId: string;
@@ -118,7 +119,6 @@ export function PlaceEndpointField({
 }) {
   const [savedQuery, setSavedQuery] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [detailsOpen, setDetailsOpen] = useState(false);
 
   // The list stays shut until something is typed: open, it pushed every
   // field below it down the page for each endpoint on the form.
@@ -154,123 +154,60 @@ export function PlaceEndpointField({
   const hasSelection = Boolean(selectedTripPlace || unsavedName);
 
   function clearSelection() {
-    setDetailsOpen(false);
     onChange(emptyEndpointDraft());
   }
 
   function selectTripPlace(tripPlace: TripPlace) {
     setSavedQuery("");
-    setDetailsOpen(false);
     onChange(draftFromTripPlace(tripPlace));
   }
 
   const place = selectedTripPlace?.place;
-  const detailRows = place
-    ? ([
-        ["Category", selectedTripPlace?.category],
-        ["City or region", place.effective_locality_name],
-        ["Country", place.effective_country_code],
-        ["Coordinates",
-          place.effective_latitude && place.effective_longitude
-            ? `${place.effective_latitude}, ${place.effective_longitude}`
-            : null],
-      ] as const).filter(([, detail]) => Boolean(detail))
-    : [];
-
   return (
-    <section aria-label={label} className="place-endpoint field-full">
-      <h3><MapPin aria-hidden="true" size={16} />{label}</h3>
-
+    <FormPart
+      actions={hasSelection ? null : <Button compact icon={Plus} onClick={() => setDialogOpen(true)} variant="quiet">New place</Button>}
+      minor
+      title={label}
+    >
       {hasSelection ? (
         /* Once a place is chosen the search, the results and the add button all
            go. A finished endpoint used to look exactly like an unfinished one. */
-        <div className="place-endpoint-card">
-          <div className="place-endpoint-card-main">
-            <span className="place-endpoint-card-text">
-              <strong>{selectedTripPlace ? selectedTripPlace.label || place?.name : unsavedName}</strong>
-              <small>
-                {selectedTripPlace
-                  ? place?.effective_address || place?.effective_locality_name || selectedTripPlace.category
-                  : "Not saved to this trip"}
-              </small>
-            </span>
-            <div className="place-endpoint-card-actions">
-              {detailRows.length > 0 ? (
-                <button
-                  aria-expanded={detailsOpen}
-                  aria-label={detailsOpen ? "Hide place details" : "Show place details"}
-                  className="place-endpoint-card-toggle"
-                  data-open={detailsOpen ? "true" : "false"}
-                  type="button"
-                  onClick={() => setDetailsOpen((current) => !current)}
-                >
-                  <ChevronDown aria-hidden="true" size={16} />
-                </button>
-              ) : null}
-              <button
-                aria-label={`Clear ${label.toLowerCase()} place`}
-                className="place-endpoint-card-clear"
-                type="button"
-                onClick={clearSelection}
-              >
-                <X aria-hidden="true" size={16} />
-              </button>
-            </div>
-          </div>
-          {detailsOpen && detailRows.length > 0 ? (
-            <dl className="place-endpoint-card-details">
-              {detailRows.map(([term, detail]) => (
-                <div key={term}>
-                  <dt>{term}</dt>
-                  <dd>{detail}</dd>
-                </div>
-              ))}
-            </dl>
-          ) : null}
+        <div className={styles.full}>
+          <Lines>
+            <Line
+              leading={<PlaceTile category={selectedTripPlace?.category ?? "other"} />}
+              meta={selectedTripPlace
+                ? place?.effective_address || place?.effective_locality_name || selectedTripPlace.category
+                : "Not saved to this trip"}
+              title={selectedTripPlace ? selectedTripPlace.label || place?.name : unsavedName}
+              trailing={<IconButton icon={X} label={`Clear ${label.toLowerCase()} place`} onClick={clearSelection} />}
+            />
+          </Lines>
         </div>
       ) : (
-        <div className="place-endpoint-saved">
-          <div className="place-endpoint-search-row">
-            <Field
-              fullWidth
-              helpText={tripPlaces.length
-                ? `Type to search ${tripPlaces.length} place${tripPlaces.length === 1 ? "" : "s"} saved on this trip, or add a new one.`
-                : "No places saved on this trip yet. Add one to use it here and on other items."}
-              label="Saved trip places"
-            >
-              <SearchInput
-                placeholder="Search saved places"
-                value={savedQuery}
-                onChange={(event) => setSavedQuery(event.target.value)}
-              />
-            </Field>
-            <button
-              className="button button-secondary place-endpoint-add"
-              type="button"
-              onClick={() => setDialogOpen(true)}
-            >
-              <Plus aria-hidden="true" size={16} />
-              Add a place
-            </button>
-          </div>
-          {searching ? <div className="place-endpoint-results">
-            {filteredTripPlaces.length === 0 ? (
-              <p className="place-endpoint-empty">
-                No saved places match. Add one to use it here and on other items.
-              </p>
-            ) : (
-              filteredTripPlaces.map((tripPlace) => (
-                <button key={tripPlace.id} type="button" onClick={() => selectTripPlace(tripPlace)}>
-                  <strong>{tripPlace.label || tripPlace.place.name}</strong>
-                  <span>
-                    {tripPlace.place.effective_address
-                      || tripPlace.place.effective_locality_name
-                      || tripPlace.category}
-                  </span>
-                </button>
-              ))
-            )}
-          </div> : null}
+        <div className={styles.full}>
+          <SearchInput
+            aria-label={`${label}: search saved places`}
+            onChange={(event) => setSavedQuery(event.target.value)}
+            placeholder={tripPlaces.length ? `Search ${tripPlaces.length} saved place${tripPlaces.length === 1 ? "" : "s"}` : "No places saved yet"}
+            value={savedQuery}
+          />
+          {searching ? (
+            <Lines>
+              {filteredTripPlaces.map((tripPlace) => (
+                <Line
+                  key={tripPlace.id}
+                  leading={<PlaceTile category={tripPlace.category} />}
+                  meta={tripPlace.place.effective_address || tripPlace.place.effective_locality_name || tripPlace.category}
+                  onOpen={() => selectTripPlace(tripPlace)}
+                  title={tripPlace.label || tripPlace.place.name}
+                />
+              ))}
+              {filteredTripPlaces.length === 0 ? (
+                <Line icon={Plus} meta="You can use it here and on other items" onOpen={() => setDialogOpen(true)} title="Not saved yet. Add a new place" />
+              ) : null}
+            </Lines>
+          ) : null}
         </div>
       )}
 
@@ -284,6 +221,6 @@ export function PlaceEndpointField({
           selectTripPlace(created);
         }}
       />
-    </section>
+    </FormPart>
   );
 }

@@ -3,10 +3,10 @@
 import { ArrowLeft, Building2, CloudOff, ExternalLink, LocateFixed, MapPin, Navigation, TrainFront } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { Badge, Button, IconButton } from "../ui";
 import { buildExternalMapUrl, getMapTrip, tripMapPlaces, type MapDestination } from "./map-data";
 import { loadGoogleMapLibraries } from "./google-loader";
 import styles from "./maps.module.css";
+import { Button, Line, Lines, Section, Switch } from "../../kit";
 
 type GoogleStatus = "loading" | "ready" | "fallback";
 
@@ -136,13 +136,10 @@ export function GoogleTripMap({
   return (
     <div className={`${styles.providerFrame} ${compact ? styles.compactGoogleMap : ""}`} data-map-provider="google">
       <div aria-label="Detailed trip map" className={styles.googleCanvas} ref={containerRef} role="application" />
-      {status === "loading" ? <div className={styles.mapLoading}><LocateFixed aria-hidden="true" size={22} /><strong>Loading trip map</strong><span>Requesting Google Maps</span></div> : null}
+      {status === "loading" ? <div className={styles.mapLoading}><LocateFixed aria-hidden="true" size={22} /><strong>Loading the map</strong></div> : null}
       <div className={styles.mapTopControls}>
-        <Button icon={ArrowLeft} onClick={onBack} variant="secondary">Back to globe</Button>
-        <label className={styles.trafficToggle}>
-          <input checked={trafficEnabled} onChange={(event) => setTrafficEnabled(event.target.checked)} type="checkbox" />
-          <span>Traffic</span>
-        </label>
+        <Button icon={ArrowLeft} onClick={onBack}>Back to the globe</Button>
+        <div className={styles.traffic}><span aria-hidden="true">Traffic</span><Switch checked={trafficEnabled} label="Traffic" onChange={setTrafficEnabled} /></div>
       </div>
       <div className={styles.livePlaceRail}>
         {places.map((place, index) => {
@@ -156,7 +153,6 @@ export function GoogleTripMap({
           );
         })}
       </div>
-      <div className={styles.providerLabel}><Badge tone="info">Google map</Badge><span>{places.length} trip places</span></div>
     </div>
   );
 }
@@ -188,36 +184,25 @@ function GoogleMapFallback({
         <div className={styles.fallbackNotice}>
           {hasLocatedPlaces ? <CloudOff aria-hidden="true" size={18} /> : <LocateFixed aria-hidden="true" size={18} />}
           <span>
-            <strong>{hasLocatedPlaces ? "Google map unavailable" : "Map points need coordinates"}</strong>
-            <small>{hasLocatedPlaces ? "Saved places remain accessible" : "Saved location names remain accessible"}</small>
+            <strong>{hasLocatedPlaces ? "The map could not load" : "Not on the map yet"}</strong>
+            <small>{hasLocatedPlaces ? "Your places are saved" : "Add a location to a place to see it here"}</small>
           </span>
         </div>
       </div>
       {!compact ? <div className={styles.placeFallbackPanel}>
-        <div className={styles.placeFallbackHeader}>
-          <div><Badge tone="warning">Provider off</Badge><h3>Trip places</h3></div>
-          <IconButton icon={ArrowLeft} label="Back to globe" onClick={onBack} />
-        </div>
-        <div className={styles.fallbackPlaceList}>
-          {places.map((place, index) => {
-            const Icon = placeIcon(place.kind);
-            const externalUrl = externalUrls.get(place.id);
-            return (
-              <article key={place.id}>
-                <span className={styles.placeNumber}>{index + 1}</span>
-                <div>
-                  <strong>{place.name}</strong>
-                  <span>{place.address === place.name ? "Timeline location" : place.address}</span>
-                </div>
-                {externalUrl ? <a aria-label={`Open ${place.name} in Google Maps`} href={externalUrl} rel="noreferrer" target="_blank"><Icon aria-hidden="true" size={16} /><ExternalLink aria-hidden="true" size={13} /></a> : null}
-                <details className={styles.fallbackAdvancedDetails}>
-                  <summary>Advanced map/data details</summary>
-                  <span>{place.coordinates ? `${place.coordinates[1].toFixed(4)}, ${place.coordinates[0].toFixed(4)}` : "Coordinates not set"}</span>
-                </details>
-              </article>
-            );
-          })}
-        </div>
+        <Section actions={<Button icon={ArrowLeft} onClick={onBack} variant="quiet">Globe</Button>} title="Trip places">
+          <Lines>
+            {places.map((place) => (
+              <Line
+                href={externalUrls.get(place.id) ?? undefined}
+                icon={placeIcon(place.kind)}
+                key={place.id}
+                meta={place.address === place.name ? "On the plan" : place.address}
+                title={place.name}
+              />
+            ))}
+          </Lines>
+        </Section>
       </div> : null}
     </div>
   );

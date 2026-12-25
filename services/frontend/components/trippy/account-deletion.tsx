@@ -1,17 +1,12 @@
 "use client";
 
-import { ChevronRight, Download, Package, Trash2, TriangleAlert } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Download, Package, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 
-import { Field, TextInput } from "../forms/field-controls";
 import { useAuth } from "../layout/auth-provider";
-import { FormMessage } from "../ui/form-message";
 import type { AccountDeletionState, AccountExportState } from "../../types";
 import { formatRequestError } from "./common";
-import { ConfirmDialog } from "./confirm-dialog";
-import { DetailSection } from "./detail-components";
-import { Button } from "./ui";
-import styles from "./styles.module.css";
+import { Button, ButtonRow, ConfirmDialog, Disclosure, Field, FormMessage, Note, Section, TextInput } from "../kit";
 
 function formatBytes(value: number) {
   if (value < 1024) return `${value} B`;
@@ -115,15 +110,15 @@ export function AccountDeletionSection() {
 
   return (
     <>
-      {/* Two cards, not two buttons in a row. Taking a copy of your work and
+      {/* Two sections, not two buttons in a row. Taking a copy of your work and
           destroying it are not options of equal weight, and a shared button row
           said they were. */}
-      <DetailSection title="Export your data">
-        <p className={styles.mutedCopy}>
+      <Section title="Export your data">
+        <Note>
           A zip of everything you have stored: your trips and timelines, and every photo,
           ticket and document on them. Ready to download for {exportTtlCopy}.
-        </p>
-        <div className={styles.headingActions}>
+        </Note>
+        <ButtonRow>
           <Button disabled={busy || building} icon={Package} onClick={() => void startExport()} variant="secondary">
             {building ? "Preparing your archive" : "Export data"}
           </Button>
@@ -137,25 +132,25 @@ export function AccountDeletionSection() {
               Download {exportState.size_bytes ? formatBytes(exportState.size_bytes) : "archive"}
             </Button>
           ) : null}
-        </div>
-      </DetailSection>
+        </ButtonRow>
+      </Section>
 
-      <DetailSection title="Delete your account" tone="danger">
-        <p className={styles.mutedCopy}>
+      <Section title="Delete your account" tone="danger">
+        <Note>
           Scheduled 30 days ahead. Signing in during that time cancels it, and nothing is
           destroyed until it runs.
-        </p>
+        </Note>
         {/* No trip names here. This section used to list every trip that would
             be destroyed and every editor yours would pass to, permanently, to
             somebody who had not asked to delete anything. The detail belongs to
             the moment it is acted on, which is the dialog. */}
         {!confirming && error ? <FormMessage>{error}</FormMessage> : null}
-        <div className={styles.headingActions}>
+        <ButtonRow>
           <Button icon={Trash2} onClick={() => setConfirming(true)} variant="danger">
             Delete account
           </Button>
-        </div>
-      </DetailSection>
+        </ButtonRow>
+      </Section>
 
       {confirming ? (
         <ConfirmDialog
@@ -181,38 +176,31 @@ export function AccountDeletionSection() {
           {/* The counts above are what nobody may miss. Which trips, and who
               they pass to, is what somebody checks once they have decided to
               look — so it is here, closed, rather than in the page behind. */}
-          <details className={styles.deletionImpact}>
-            <summary>
-              <ChevronRight aria-hidden="true" size={14} />
-              What happens to each trip
-            </summary>
-            <div>
-              {deleted.length ? (
-                <p className={styles.formError}>
-                  <TriangleAlert aria-hidden="true" size={15} />{" "}
-                  Deleted: {deleted.map((trip) => (
-                    trip.shared_with ? `${trip.title} (shared with ${trip.shared_with})` : trip.title
-                  )).join(", ")}.
-                </p>
-              ) : null}
-              {transferred.length ? (
-                <p className={styles.mutedCopy}>
-                  {transferred.length === 1 ? "Passes" : "Pass"} to another editor, keeping every
-                  memory: {transferred.map((trip) => `${trip.title} → ${trip.successor}`).join(", ")}.
-                </p>
-              ) : null}
-              {kept ? (
-                <p className={styles.mutedCopy}>
-                  {kept === 1 ? "One photo you added" : `${kept} photos you added`} to other
-                  people&apos;s trips {kept === 1 ? "stays" : "stay"} with those trips, without your
-                  name on {kept === 1 ? "it" : "them"}.
-                </p>
-              ) : null}
-              {!deleted.length && !transferred.length && !kept ? (
-                <p className={styles.mutedCopy}>You have no trips, so there is nothing to pass on.</p>
-              ) : null}
-            </div>
-          </details>
+          <Disclosure title="What happens to each trip">
+            {deleted.length ? (
+              <FormMessage>
+                Deleted: {deleted.map((trip) => (
+                  trip.shared_with ? `${trip.title} (shared with ${trip.shared_with})` : trip.title
+                )).join(", ")}.
+              </FormMessage>
+            ) : null}
+            {transferred.length ? (
+              <Note>
+                {transferred.length === 1 ? "Passes" : "Pass"} to another editor, keeping every
+                memory: {transferred.map((trip) => `${trip.title} → ${trip.successor}`).join(", ")}.
+              </Note>
+            ) : null}
+            {kept ? (
+              <Note>
+                {kept === 1 ? "One photo you added" : `${kept} photos you added`} to other
+                people&apos;s trips {kept === 1 ? "stays" : "stay"} with those trips, without your
+                name on {kept === 1 ? "it" : "them"}.
+              </Note>
+            ) : null}
+            {!deleted.length && !transferred.length && !kept ? (
+              <Note>You have no trips, so there is nothing to pass on.</Note>
+            ) : null}
+          </Disclosure>
 
           <Field label={user?.email ? `Confirm with the password for ${user.email}` : "Confirm with your password"}>
             {/* Deliberately not `current-password`: the browser autofills that

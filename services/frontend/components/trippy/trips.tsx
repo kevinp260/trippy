@@ -1,16 +1,17 @@
 "use client";
 
-import { ArrowRight, MapPin, Plus, Search, X } from "lucide-react";
-import Link from "next/link";
+import { Plus, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type { GlobeResponse, GlobeTrip } from "../../types";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
-import styles from "./styles.module.css";
+import styles from "./trips.module.css";
 import { chooseCurrentTrip, tripDateRange, tripLocationSummary, tripStatus } from "./data";
-import { formatRequestError, PageHeading, RequestSurface } from "./common";
-import { Badge, Button, LinkButton, Shell } from "./ui";
+import { formatRequestError, RequestSurface } from "./common";
+import { Badge, Button, Chips, Line, Lines, LinkButton, SearchInput, Thumb, type BadgeTone } from "../kit";
+import { Shell } from "../layout/shell";
+import { PageHeading } from "../layout/page-heading";
 
 // "Draft" is what tripStatus() calls a trip with neither date, and it renders
 // as a badge. A mobile-layout commit dropped the chip and left the badge, so
@@ -29,20 +30,15 @@ function matchesTrip(trip: GlobeTrip, query: string) {
   return searchText.includes(query);
 }
 
-function countLabel(count: number, noun: string) {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
-}
-
 function isOpenTrip(trip: GlobeTrip) {
   return tripStatus(trip) !== "Completed";
 }
 
-/** The same tones the globe's trip list uses. */
-function statusTone(trip: GlobeTrip): "neutral" | "info" | "success" {
+/** The trip you are on is the one marked in orange: it is where you are. */
+export function statusTone(trip: GlobeTrip): BadgeTone {
   const status = tripStatus(trip);
-  if (status === "Current") return "info";
-  if (status === "Upcoming") return "success";
-  return "neutral";
+  if (status === "Current") return "now";
+  return status === "Upcoming" ? "info" : "neutral";
 }
 
 export function Trips() {
@@ -101,7 +97,7 @@ export function Trips() {
           one rather than sending the reader through /memories to fetch them again. */}
       <Shell busy={loading} navTripId={chooseCurrentTrip(trips)?.id}>
         <PageHeading
-          pageActions={[{ id: "new-trip", label: "New trip", icon: Plus, href: "/trips/new", variant: "primary", primary: true }]}
+          pageActions={[{ id: "new-trip", label: "New trip", icon: Plus, href: "/trips/new", weight: "primary" }]}
           copy="Everywhere you're going, and everywhere you've been."
           title="Trips"
         />
@@ -109,70 +105,37 @@ export function Trips() {
         {!loading && error ? <RequestSurface error={error} noun="trips" onRetry={loadTrips} state="error" /> : null}
         {!loading && !error ? (
           <>
-            <section className={styles.libraryToolbar} aria-label="Trip library filters">
-              {/* `display: contents` at wide sizes, so the toolbar still lays
-                  out as search on the left and filters on the right. On a phone
-                  it becomes the positioning context for the count. */}
-              <div className={styles.librarySearchRow}>
-                <label className={styles.librarySearch}>
-                  <Search aria-hidden="true" size={17} />
-                  {/* Filters this list only. Searching inside bookings is the
-                      top bar's job (the header's search button on a phone). */}
-                  <span className={styles.visuallyHidden}>Filter trips</span>
-                  <input
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Filter trips by name or destination"
-                    value={query}
-                  />
-                </label>
-                {/* Beside the field rather than inside the label: inside, it
-                    would join the input's accessible name. Five chips need the
-                    whole of the row below, which is why it lives here. */}
-                <span aria-live="polite" className={styles.libraryCount}>
-                  {filteredTrips.length} of {trips.length}
-                </span>
-              </div>
-              <div className={styles.libraryFilters} role="group" aria-label="Trip status">
-                {statusOptions.map((option) => (
-                  <button
-                    aria-pressed={status === option}
-                    key={option}
-                    onClick={() => setStatus(option)}
-                    type="button"
-                  >
-                    {option}
-                  </button>
-                ))}
-              </div>
-            </section>
+            <div className={styles.toolbar}>
+              {/* Filters this list only. Searching inside bookings is the job
+                  of the search at the top. */}
+              <SearchInput
+                aria-label="Filter trips"
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Filter by name or place"
+                trailing={<span aria-live="polite" className={styles.count}>{filteredTrips.length} of {trips.length}</span>}
+                value={query}
+              />
+              <Chips label="Trip status" onChange={setStatus} options={statusOptions.map((option) => ({ value: option, label: option }))} value={status} />
+            </div>
 
-            <section className={styles.contentSection}>
-              <div className={styles.sectionHeading}>
-                <div><h2>Your journeys</h2></div>
-                <span>{filteredTrips.length} of {trips.length}</span>
-              </div>
               {filteredTrips.length ? (
-                <div className={styles.tripList}>
+                <Lines>
                   {filteredTrips.map((trip) => (
-                    <Link className={`${styles.tripRow} ${styles.libraryTripRow}`} href={`/trips/${trip.id}`} key={trip.id}>
-                      <span className={styles.tripIcon}><MapPin aria-hidden="true" size={18} /></span>
-                      <span className={styles.tripRowCopy}>
-                        <strong>{trip.title}</strong>
-                        <span>{tripLocationSummary(trip)}</span>
-                      </span>
-                      <span className={styles.tripRowMeta}>
-                        <strong>{tripDateRange(trip)}</strong>
-                        <span>{countLabel(trip.destinations.length, "destination")} · {countLabel(trip.items_count ?? 0, "item")}</span>
-                      </span>
-                      {/* A phone has room for one badge, so it keeps the two that
-                          help you pick a trip and drops "Completed". */}
-                      <span className={styles.libraryRowEnd} data-quiet={isOpenTrip(trip) ? undefined : "true"}>
-                        <Badge tone={statusTone(trip)}>{tripStatus(trip)}</Badge>
-                        <ArrowRight aria-hidden="true" size={18} />
-                      </span>
-                    </Link>
+                    <Line
+                      key={trip.id}
+                      leading={<Thumb image={trip.cover_image} />}
+                      meta={(
+                        <>
+                          <span className={styles.dates}>{tripDateRange(trip)}</span>
+                          {" · "}{tripLocationSummary(trip)}
+                        </>
+                      )}
+                      title={trip.title}
+                      to={`/trips/${trip.id}`}
+                      trailing={isOpenTrip(trip) ? <Badge tone={statusTone(trip)}>{tripStatus(trip)}</Badge> : null}
+                    />
                   ))}
-                </div>
+                </Lines>
               ) : (
                 /* Two different empty pages that used to share one answer.
                    A filter that matched nothing offered "Back to trips" from
@@ -203,7 +166,6 @@ export function Trips() {
                   />
                 )
               )}
-            </section>
           </>
         ) : null}
       </Shell>

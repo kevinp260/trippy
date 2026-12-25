@@ -1,0 +1,148 @@
+/* The globe and the one panel over it. On a phone the panel is the page and the
+   globe is its first picture. */
+.stage {
+  position: relative;
+  height: 100%;
+  background: #e9f6fb;
+}
+
+.globe {
+  position: absolute;
+  inset: 0;
+}
+
+.panel {
+  position: absolute;
+  top: 88px;
+  bottom: 24px;
+  left: 24px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 380px;
+  height: fit-content;
+  max-height: calc(100% - 112px);
+  overflow-y: auto;
+  padding: 24px;
+  border-radius: var(--trippy-radius-l);
+  background: var(--trippy-surface);
+  box-shadow: var(--trippy-shadow-float);
+}
+
+.panel > * {
+  flex: none;
+}
+
+.panel h1 {
+  margin: 0;
+  font: 700 28px/1.15 var(--font-fraunces), Georgia, serif;
+}
+
+.panel p {
+  margin: 4px 0 0;
+  color: var(--trippy-muted);
+  font-size: 15px;
+}
+
+.now {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 14px;
+  border-radius: var(--trippy-radius);
+  background: var(--trippy-way-soft);
+  color: var(--trippy-text);
+  text-decoration: none;
+}
+
+.now > span:nth-child(2) {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.now strong,
+.now small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.now strong {
+  font-size: 16px;
+}
+
+.now small {
+  color: var(--trippy-way-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.now svg {
+  flex: none;
+  color: var(--trippy-way-text);
+}
+
+.nowDot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--trippy-way);
+}
+
+.chosen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px 12px;
+  align-items: start;
+  padding: 18px;
+  border-radius: 22px;
+  background: var(--trippy-fill);
+}
+
+.chosen > :last-child {
+  grid-column: 1 / -1;
+}
+
+.chosen h2 {
+  margin: 0;
+  font: 700 22px/1.2 var(--font-fraunces), Georgia, serif;
+}
+
+@media (max-width: 860px) {
+  .panel {
+    top: 72px;
+    left: 16px;
+    width: 330px;
+    max-height: calc(100% - 88px);
+  }
+}
+
+@media (max-width: 640px) {
+  .stage {
+    height: auto;
+    background: none;
+  }
+
+  .globe {
+    position: relative;
+    inset: auto;
+    height: 40svh;
+    min-height: 260px;
+  }
+
+  .panel {
+    position: relative;
+    inset: auto;
+    z-index: 6;
+    width: auto;
+    max-height: none;
+    margin-top: -26px;
+    padding: 22px 16px 0;
+    border-radius: var(--trippy-radius-l) var(--trippy-radius-l) 0 0;
+    box-shadow: none;
+  }
+}

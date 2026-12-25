@@ -35,10 +35,11 @@ booking reference, Tonight, Today, Tomorrow and today's places; on a phone,
 the trip page opening on Next up and a "now" bar on the globe), a countdown
 on Today before a trip starts, dates and times in the browser's locale, a
 fixed vocabulary of visual cues (item type, time, gaps, booking state, missing
-details; `docs/DESIGN.md` "Cues") shown on `/design-system` in light and dark,
+details; `docs/DESIGN.md` "Cues"), one component library that every screen is
+built from (`components/kit/`, shown on `/design-system` in light and dark),
 an add form that starts from the type and fills the date, currency and gap
 ends in (with the ticket file and link attached on save), an item page that
-opens on one "At a glance" card (times in their own zones, the reference with
+opens on the facts at a glance (times in their own zones, the reference with
 copy, Ticket / Map / Directions / Remind me), search across trips and the
 bookings inside them (references, providers, places) from the top bar or the
 phone header, print, calendar export, sharing
@@ -61,13 +62,11 @@ Known gaps:
 - No "duplicate trip". No parsing of booking emails or PDFs.
 - No in-app list of reminders, so the top bar has no notifications button
   until there is one (UX 11).
-- The cue components (`components/trippy/cues.tsx`) are used by Today, the
-  trip page's Next up card and the item page's At a glance card only; the
-  other pages adopt them in their UX issues (#19 to #21). The trip page's
-  guide strip still shows a bare count of missing details.
-- A dark palette is defined for every token but the app does not switch to it.
-  Rules that hard-code `white` or `rgba(...)` need tokens first.
-- White text on the primary fill measures 4.0:1, under AA for small text.
+- A dark palette is defined for every token but the app does not switch to it
+  (`docs/DESIGN.md` "Dark" lists what to look at first).
+- The UI is being reworked in batches after the December 2026 review. The parts
+  are done (`docs/decisions/0028-one-component-library.md`); what each screen
+  holds and the navigation come next.
 - Storage plans have prices in settings, but no billing exists.
 - No Redis is deployed, so the weather cache is per-process memory.
 - Frontend has no lint or test script; `npm run build` is the only check.
@@ -78,10 +77,6 @@ Known gaps:
   their stored files, and have no capture date. Ticket and document
   attachments are not stripped
   (`docs/decisions/0026-memories-dates-places-no-location.md`).
-- Unused frontend components are still in the tree:
-  `components/trips/sharing-panel.tsx`, `components/backend-status.tsx`,
-  `components/ui/info-row.tsx`, `components/ui/empty-state.tsx`,
-  `components/ui/status-badge.tsx`.
 - The Terms still have two bracketed fields for a lawyer (§20 liability cap,
   §21 courts). See `docs/legal/README.md`.
 
@@ -107,8 +102,8 @@ Known gaps:
   `/dashboard` only redirects there.
 - No secrets, domains, ports, API URLs or credentials in code; use env vars.
 - Prefer simple, readable code over abstractions.
-- UI follows `docs/DESIGN.md`: calm, compact, 8px radius, semantic tokens,
-  shared components rather than page-local copies.
+- UI follows `docs/DESIGN.md`. Build screens from `components/kit`; a part or a
+  state that is missing goes into the kit first, never into a page.
 
 ## Data safety
 
@@ -132,12 +127,8 @@ line range you need:
 
 | File | Lines | Holds |
 |---|---|---|
-| `services/frontend/components/trippy/styles.module.css` | ~5,000 | page styles |
-| `services/frontend/app/globals.css` | ~3,700 | global styles and tokens |
-| `services/frontend/components/trippy/ui.module.css` | ~2,500 | shared component styles |
-| `services/frontend/components/trippy/trip.tsx` | ~1,700 | trip page and timeline |
+| `services/frontend/components/trippy/trip.tsx` | ~1,400 | trip page and timeline |
 | `services/frontend/components/forms/timeline-plan-form.tsx` | ~1,600 | booking/plan form |
-| `services/frontend/components/trippy/ui.tsx` | ~1,400 | shell, navigation, shared UI |
 | `services/backend/apps/timeline/serializers.py` | ~1,200 | timeline API |
 | `services/frontend/components/trippy/memories.tsx` | ~1,000 | Memories |
 

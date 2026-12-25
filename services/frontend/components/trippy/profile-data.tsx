@@ -2,9 +2,9 @@
 
 import { AuthGuard } from "../layout/auth-guard";
 import { AccountDeletionSection } from "./account-deletion";
-import styles from "./styles.module.css";
-import { PageHeading } from "./common";
-import { Shell } from "./ui";
+import { Narrow } from "../kit";
+import { Shell } from "../layout/shell";
+import { PageHeading } from "../layout/page-heading";
 
 /**
  * Everything that is about the data rather than the settings: taking a copy of
@@ -15,9 +15,9 @@ export function ProfileData() {
     <AuthGuard>
       <Shell>
         <PageHeading copy="Take a copy, or close your account." eyebrow="Account" title="Your data" />
-        <div className={`${styles.accountColumn} ${styles.trippyFormBridge}`}>
+        <Narrow>
           <AccountDeletionSection />
-        </div>
+        </Narrow>
       </Shell>
     </AuthGuard>
   );

@@ -1,7 +1,6 @@
 "use client";
 
-import { ArrowRight, ExternalLink, Plus } from "lucide-react";
-import Link from "next/link";
+import { ArrowRight, CircleDashed, Plus } from "lucide-react";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 
 import type { GlobeResponse, GlobeTrip, TimelineItem, TripDashboardResponse, TripMapDataResponse, TripWeatherResponse } from "../../types";
@@ -9,7 +8,7 @@ import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import { GoogleTripMap } from "./maps/google-trip-map";
 import { buildExternalMapUrl } from "./maps/map-data";
-import styles from "./trip-mode.module.css";
+import styles from "./plan-screens.module.css";
 import {
   chooseCurrentTrip,
   daysUntil,
@@ -24,11 +23,13 @@ import {
   tripStatus,
 } from "./data";
 import { DISPLAY_LOCALE } from "../../lib/formatters";
-import { formatRequestError, MapAction, PageHeading, RequestSurface, resolveMapSource } from "./common";
-import { GapCue, MissingHint, TimeTag, timeCueClass } from "./cues";
+import { formatRequestError, MapAction, RequestSurface, resolveMapSource } from "./common";
 import { NextUpCard } from "./next-up";
-import { PlaceIcon, TravelIcon } from "./travel-components";
-import { Badge, LinkButton, Shell } from "./ui";
+import {
+  Badge, Columns, Disclosure, Fact, Facts, Line, Lines, LinkButton, MissingHint, Note, PlaceTile, PlanDay, PlanGap, PlanList, PlanRow, Section, TypeTile,
+} from "../kit";
+import { Shell } from "../layout/shell";
+import { PageHeading } from "../layout/page-heading";
 
 function weatherLabel(code: number | null | undefined) {
   if (code === 0) return "Clear";
@@ -85,17 +86,10 @@ function placeIdsOf(items: readonly (TimelineItem | null)[]) {
 }
 
 /**
- * One day's moments as rows, with the time cue on each, named hints for what
- * is missing, and a tight gap drawn where one follows. These used to sit in a
- * separate Alerts panel, away from the moment they were about.
+ * One day's moments, with the time cue on each, named hints for what is
+ * missing, and a tight gap drawn where one follows it.
  */
-function MomentList({
-  items,
-  tripId,
-  now,
-  nextId,
-  tightGaps,
-}: {
+function MomentList({ items, tripId, now, nextId, tightGaps }: {
   items: TimelineItem[];
   tripId: string;
   now: number;
@@ -103,7 +97,7 @@ function MomentList({
   tightGaps: ReadonlyMap<string, number>;
 }) {
   return (
-    <ol className={styles.moments}>
+    <PlanList>
       {items.map((item, index) => {
         const state = timeStateFor(item, now, nextId);
         const missing = missingDetailKeys(item);
@@ -113,25 +107,25 @@ function MomentList({
         const gap = gapAhead ? tightGaps.get(item.id) : undefined;
         return (
           <Fragment key={item.id}>
-            <li>
-              <Link className={`${styles.moment} ${timeCueClass(state)}`} href={`/trips/${tripId}/timeline/${item.id}`}>
-                <time>{timelineTime(item)}</time>
-                <TravelIcon size="compact" type={item.type} />
-                <span className={styles.momentBody}>
-                  <strong>{item.display_title}</strong>
-                  <span>{timelineLocation(item)}</span>
-                  {missing.length && state !== "past" ? (
-                    <span className={styles.hintRow}>{missing.map((what) => <MissingHint key={what} what={what} />)}</span>
-                  ) : null}
-                </span>
-                <span className={styles.momentTag}><TimeTag state={state} /></span>
-              </Link>
-            </li>
-            {gap !== undefined ? <li className={styles.gapRow}><GapCue kind={gap < 0 ? "overlap" : "tight"} minutes={gap} /></li> : null}
+            <PlanRow
+              href={`/trips/${tripId}/timeline/${item.id}`}
+              meta={timelineLocation(item)}
+              state={state}
+              tile={<TypeTile state={state === "past" ? "past" : state === "now" || state === "next" ? "now" : undefined} type={item.type} />}
+              time={timelineTime(item)}
+              title={item.display_title}
+            >
+              {missing.length && state !== "past" ? missing.map((what) => <MissingHint key={what} what={what} />) : null}
+            </PlanRow>
+            {gap !== undefined ? (
+              <PlanGap kind={gap < 0 ? "overlap" : "tight"}>
+                {gap < 0 ? `Overlaps the next one by ${Math.abs(gap)} min` : `Tight: ${gap} min to connect`}
+              </PlanGap>
+            ) : null}
           </Fragment>
         );
       })}
-    </ol>
+    </PlanList>
   );
 }
 
@@ -253,128 +247,108 @@ export function Today() {
         ) : null}
 
         {!loading && !error && trip && dashboard ? (
-          <div className={styles.todayLayout}>
-            <div className={styles.todayMain}>
-              {nextItem ? (
-                <NextUpCard eyebrow={upcoming ? "First up" : "Next up"} item={nextItem} now={now} tripId={trip.id} />
-              ) : (
-                <p className={styles.empty}>
-                  {upcoming ? "Nothing is planned for the first day yet. Add the journey there or the first night's stay from the trip." : "Nothing else is planned on this trip."}
-                </p>
-              )}
-
-              <section className={styles.block} aria-labelledby="tonight-heading">
-                <div className={styles.blockHeading}><h2 id="tonight-heading">{upcoming ? "First night" : "Tonight"}</h2></div>
-                {lodging ? (
-                  <article className={styles.stay}>
-                    <TravelIcon type="hotel" />
-                    <div>
-                      <strong>{lodging.location_name || lodging.plan_title || lodging.display_title}</strong>
-                      <p>{lodging.address || timelineLocation(lodging)}</p>
-                      {dashboard.current_lodging_check_out_at ? <p>Check-out {checkOutLabel(dashboard.current_lodging_check_out_at)}</p> : null}
-                    </div>
-                    <div className={styles.stayActions}>
-                      <MapAction compact source={resolveMapSource(lodging)} />
-                      <LinkButton href={`/trips/${trip.id}/timeline/${lodging.id}`} variant="tertiary">Stay details <ArrowRight aria-hidden="true" size={15} /></LinkButton>
-                    </div>
-                  </article>
-                ) : (
-                  <p className={styles.empty}>{upcoming ? "No stay starts on the first day." : "No stay covers tonight."}</p>
-                )}
-              </section>
-
-              <section className={styles.block} aria-labelledby="today-heading">
-                <div className={styles.blockHeading}>
-                  <h2 id="today-heading">{upcoming ? "First day" : "Today"}</h2>
-                  <span>{plural(dashboard.today_items.length, "moment")}</span>
-                </div>
-                {dashboard.today_items.length ? (
-                  <MomentList items={dashboard.today_items} nextId={nextItem?.id ?? null} now={now} tightGaps={tightGaps} tripId={trip.id} />
-                ) : (
-                  <p className={styles.empty}>{upcoming ? "Nothing dated on the first day yet." : "Nothing else is dated today."}</p>
-                )}
-              </section>
-
-              {!upcoming ? (
-                <section className={styles.block} aria-labelledby="tomorrow-heading">
-                  <div className={styles.blockHeading}>
-                    <h2 id="tomorrow-heading">Tomorrow</h2>
-                    <Link href={`/trips/${trip.id}`}>{tomorrow.hidden ? `${plural(tomorrow.hidden, "more")} on the trip` : "Full timeline"}</Link>
-                  </div>
-                  {tomorrow.shown.length ? (
-                    <MomentList items={tomorrow.shown} nextId={nextItem?.id ?? null} now={now} tightGaps={tightGaps} tripId={trip.id} />
-                  ) : (
-                    <p className={styles.empty}>Nothing dated tomorrow.</p>
-                  )}
-                </section>
-              ) : null}
-            </div>
-
-            <aside className={styles.todayAside}>
-              {upcoming ? (
-                <section className={styles.block} aria-labelledby="missing-heading">
-                  <div className={styles.blockHeading}>
-                    <h2 id="missing-heading">Still missing</h2>
-                    <span>Before you go</span>
-                  </div>
-                  {tripMissing.length ? (
-                    <ul className={styles.missingList}>
-                      {shownTripMissing.map((text) => <li key={text}>{text}</li>)}
-                    </ul>
-                  ) : <p className={styles.empty}>Every plan has a time and a place.</p>}
-                  {tripMissing.length > shownTripMissing.length ? (
-                    <LinkButton href={`/trips/${trip.id}`} variant="tertiary">{plural(tripMissing.length - shownTripMissing.length, "more detail")} on the trip <ArrowRight aria-hidden="true" size={15} /></LinkButton>
-                  ) : null}
-                </section>
-              ) : null}
-
-              <section className={styles.block} aria-labelledby="places-heading">
-                <div className={styles.blockHeading}>
-                  <h2 id="places-heading">{upcoming ? "First day's places" : "Today's places"}</h2>
-                  <span>{plural(todayPlaces.length, "place")}</span>
-                </div>
-                {todayPlaces.length ? (
-                  <>
-                    <div className={styles.mapFrame}>
-                      <GoogleTripMap compact onBack={() => undefined} places={todayPlaces} tripId={trip.id} />
-                    </div>
-                    <ul className={styles.placeList}>
-                      {todayPlaces.map((place) => {
-                        const href = buildExternalMapUrl(process.env.NEXT_PUBLIC_GOOGLE_MAPS_EXTERNAL_URL, place);
-                        return (
-                          <li key={place.id}>
-                            <PlaceIcon category={place.kind} size="compact" />
-                            <span><strong>{place.name}</strong><small>{place.address}</small></span>
-                            {href ? <a aria-label={`Open ${place.name} in Google Maps`} href={href} rel="noreferrer" target="_blank"><ExternalLink aria-hidden="true" size={16} /></a> : null}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                    {/* Provider state and coordinates: there when wanted, folded
-                        away otherwise. Moved from the map's own side panel. */}
-                    <details className={styles.mapDetails}>
-                      <summary>Map details</summary>
-                      <dl>
-                        <dt>Google map</dt>
-                        <dd>{mapProviderOn ? "On" : "Off: places open in Google Maps from the list"}</dd>
-                        {todayPlaces.map((place) => (
-                          <Fragment key={place.id}>
-                            <dt>{place.name}</dt>
-                            <dd>{place.coordinates ? `${place.coordinates[1].toFixed(4)}, ${place.coordinates[0].toFixed(4)}` : "Coordinates not set"}</dd>
-                          </Fragment>
-                        ))}
-                      </dl>
-                    </details>
-                  </>
-                ) : (
-                  <p className={styles.empty}>No located places {upcoming ? "on the first day" : "today"}.</p>
-                )}
-                {weather?.status === "ready" ? (
-                  <p className={styles.attribution}>Weather updated {weather.fetched_at ? new Date(weather.fetched_at).toLocaleTimeString(DISPLAY_LOCALE, { hour: "2-digit", minute: "2-digit" }) : "recently"} · {weather.attribution.url ? <a href={weather.attribution.url} rel="noreferrer" target="_blank">{weather.attribution.name}</a> : weather.attribution.name}</p>
+          <Columns
+            aside={(
+              <>
+                {upcoming ? (
+                  <Section note="Before you go" title="Still missing">
+                    {tripMissing.length ? (
+                      <Lines>{shownTripMissing.map((text) => <Line icon={CircleDashed} key={text} title={text} />)}</Lines>
+                    ) : <Note>Every plan has a time and a place.</Note>}
+                    {tripMissing.length > shownTripMissing.length ? (
+                      <LinkButton href={`/trips/${trip.id}`} icon={ArrowRight} variant="quiet">{plural(tripMissing.length - shownTripMissing.length, "more detail")} on the trip</LinkButton>
+                    ) : null}
+                  </Section>
                 ) : null}
-              </section>
-            </aside>
-          </div>
+
+                <Section note={plural(todayPlaces.length, "place")} title={upcoming ? "First day's places" : "Today's places"}>
+                  {todayPlaces.length ? (
+                    <>
+                      <div className={styles.mapFrame}>
+                        <GoogleTripMap compact onBack={() => undefined} places={todayPlaces} tripId={trip.id} />
+                      </div>
+                      <Lines>
+                        {todayPlaces.map((place) => (
+                          <Line
+                            href={buildExternalMapUrl(process.env.NEXT_PUBLIC_GOOGLE_MAPS_EXTERNAL_URL, place) ?? undefined}
+                            key={place.id}
+                            leading={<PlaceTile category={place.kind} />}
+                            meta={place.address}
+                            title={place.name}
+                          />
+                        ))}
+                      </Lines>
+                      {/* Provider state and coordinates: there when wanted. */}
+                      <Disclosure title="Map details">
+                        <Facts>
+                          <Fact label="Google map" value={mapProviderOn ? "On" : "Off: places open in Google Maps from the list"} wide />
+                          {todayPlaces.map((place) => (
+                            <Fact
+                              key={place.id}
+                              label={place.name}
+                              value={place.coordinates ? `${place.coordinates[1].toFixed(4)}, ${place.coordinates[0].toFixed(4)}` : "Coordinates not set"}
+                              wide
+                            />
+                          ))}
+                        </Facts>
+                      </Disclosure>
+                    </>
+                  ) : <Note>No located places {upcoming ? "on the first day" : "today"}.</Note>}
+                  {weather?.status === "ready" ? (
+                    <Note>
+                      Weather updated {weather.fetched_at ? new Date(weather.fetched_at).toLocaleTimeString(DISPLAY_LOCALE, { hour: "2-digit", minute: "2-digit" }) : "recently"}
+                      {" · "}
+                      {weather.attribution.url ? <a href={weather.attribution.url} rel="noreferrer" target="_blank">{weather.attribution.name}</a> : weather.attribution.name}
+                    </Note>
+                  ) : null}
+                </Section>
+              </>
+            )}
+          >
+            {nextItem ? (
+              <NextUpCard eyebrow={upcoming ? "First up" : "Next up"} item={nextItem} now={now} tripId={trip.id} />
+            ) : (
+              <Note>
+                {upcoming ? "Nothing is planned for the first day yet. Add the journey there or the first night's stay from the trip." : "Nothing else is planned on this trip."}
+              </Note>
+            )}
+
+            <PlanDay note={plural(dashboard.today_items.length, "moment")} title={upcoming ? "First day" : "Today"}>
+              {dashboard.today_items.length ? (
+                <MomentList items={dashboard.today_items} nextId={nextItem?.id ?? null} now={now} tightGaps={tightGaps} tripId={trip.id} />
+              ) : <Note>{upcoming ? "Nothing dated on the first day yet." : "Nothing else is dated today."}</Note>}
+            </PlanDay>
+
+            <Section title={upcoming ? "First night" : "Tonight"}>
+              {lodging ? (
+                <Lines>
+                  <Line
+                    leading={<TypeTile type="hotel" />}
+                    meta={(
+                      <>
+                        {lodging.address || timelineLocation(lodging)}
+                        {dashboard.current_lodging_check_out_at ? ` · Check-out ${checkOutLabel(dashboard.current_lodging_check_out_at)}` : ""}
+                      </>
+                    )}
+                    title={lodging.location_name || lodging.plan_title || lodging.display_title}
+                    to={`/trips/${trip.id}/timeline/${lodging.id}`}
+                    trailing={<MapAction compact source={resolveMapSource(lodging)} />}
+                  />
+                </Lines>
+              ) : <Note>{upcoming ? "No stay starts on the first day." : "No stay covers tonight."}</Note>}
+            </Section>
+
+            {!upcoming ? (
+              <PlanDay
+                action={<LinkButton href={`/trips/${trip.id}`} variant="quiet">{tomorrow.hidden ? `${plural(tomorrow.hidden, "more")} on the trip` : "Whole plan"}</LinkButton>}
+                title="Tomorrow"
+              >
+                {tomorrow.shown.length ? (
+                  <MomentList items={tomorrow.shown} nextId={nextItem?.id ?? null} now={now} tightGaps={tightGaps} tripId={trip.id} />
+                ) : <Note>Nothing dated tomorrow.</Note>}
+              </PlanDay>
+            ) : null}
+          </Columns>
         ) : null}
       </Shell>
     </AuthGuard>

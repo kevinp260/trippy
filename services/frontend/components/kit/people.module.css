@@ -1,0 +1,41 @@
+.avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: #d8eef7;
+  color: #0b4f71;
+  font-weight: 700;
+}
+
+.avatar[data-tint="1"] {
+  background: #ffd9bf;
+  color: #7a3204;
+}
+
+.avatar[data-tint="2"] {
+  background: #e4dcf8;
+  color: #43308a;
+}
+
+.small {
+  width: 32px;
+  height: 32px;
+  font-size: 13px;
+}
+
+.medium {
+  width: 44px;
+  height: 44px;
+  font-size: 15px;
+}
+
+.people {
+  display: inline-flex;
+  padding-left: 8px;
+}
+
+.people > * {
+  margin-left: -8px;
+  box-shadow: 0 0 0 2px var(--trippy-bg);
+}
