@@ -11,13 +11,27 @@
  */
 
 import { DISPLAY_LOCALE } from "../../lib/formatters";
+import { recentAnswer } from "../../lib/recent-answers";
 import type { MediaAsset, PaginatedResponse, TimelineItem } from "../../types";
+
+const memoriesPath = (tripId: string, page: number) => `/trips/${tripId}/media/?page_size=100${page > 1 ? `&page=${page}` : ""}`;
 
 /** Everything a trip holds. The API gives a hundred at a time. */
 export async function loadMemories(request: <T>(path: string) => Promise<T>, tripId: string) {
   const all: MediaAsset[] = [];
   for (let page = 1; ; page += 1) {
-    const response = await request<PaginatedResponse<MediaAsset>>(`/trips/${tripId}/media/?page_size=100${page > 1 ? `&page=${page}` : ""}`);
+    const response = await request<PaginatedResponse<MediaAsset>>(memoriesPath(tripId, page));
+    all.push(...response.results);
+    if (!response.next || !response.results.length) return all;
+  }
+}
+
+/** The same from a moment ago, or null when any of it is no longer known. */
+export function recentMemories(tripId: string) {
+  const all: MediaAsset[] = [];
+  for (let page = 1; ; page += 1) {
+    const response = recentAnswer<PaginatedResponse<MediaAsset>>(memoriesPath(tripId, page));
+    if (!response) return null;
     all.push(...response.results);
     if (!response.next || !response.results.length) return all;
   }

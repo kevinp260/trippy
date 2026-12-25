@@ -14,7 +14,11 @@ import { Shell } from "./shell";
  * wait, and it is a short one, so it shows the app frame with the top-edge
  * line rather than a panel. The other two are leaving, so they render nothing.
  */
-export function AuthGuard({ children }: { children: React.ReactNode }) {
+export function AuthGuard({ children, waiting }: {
+  children: React.ReactNode;
+  /** What the page looks like on its way, in its own shell. */
+  waiting?: React.ReactNode;
+}) {
   const { ready, isAuthenticated, user, verificationRequired, sessionExpired } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
@@ -44,7 +48,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   // Still checking. The chrome does not depend on the answer, so it paints now
   // and `Shell` runs the progress line off `ready`.
   if (!ready) {
-    return <Shell>{null}</Shell>;
+    return waiting ?? <Shell>{null}</Shell>;
   }
 
   // On the way out. Nothing is loading, so nothing says it is.

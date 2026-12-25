@@ -5,9 +5,9 @@ import { useState } from "react";
 
 import {
   ActionGrid, ActionTile, Answers, Avatar, Badge, Band, BandDays, BandTail, BookingStatus, Button, ButtonRow, CheckField, CheckLine, Chips, ConfirmDialog, CopyReference, Count,
-  DateInput, DateTimeInput, DayStrip, Disclosure, Fact, Facts, Field, FieldGrid, FormMessage, IconButton, KindGrid, Legs, Line, Lines, Menu, Meter,
+  DateInput, DateTimeInput, DayStrip, Disclosure, Fact, Facts, Field, FieldGrid, FormMessage, IconButton, KindGrid, Legs, Line, Lines, LoadingBar, Menu, Meter, Mosaic,
   MissingHint, Note, Notice, Pass, PaymentStatus, People, PictureLine, PlaceTile, PlanAdd, PlanDay, PlanGap, PlanList, PlanNight, PlanNow, PlanRow, QuickFill,
-  SearchInput, Section, Segmented, SelectInput, Sheet, StatePanel, Stat, Stats, Switch, TextareaInput, TextInput, Thumb, MapThumb, TypeTile, useToast,
+  SearchInput, Section, Segmented, SelectInput, Sheet, Skeleton, SkeletonBand, SkeletonChips, SkeletonList, SkeletonMosaic, StatePanel, Stat, Stats, Switch, TextareaInput, TextInput, Thumb, MapThumb, TypeTile, useToast,
 } from "./index";
 import styles from "./catalog.module.css";
 
@@ -173,6 +173,22 @@ function Panel() {
         <CheckField helpText="Only people on this trip." label="Share my notes" />
         <FormMessage>Add a name first.</FormMessage>
         <FormMessage tone="success">Saved.</FormMessage>
+      </Section>
+
+      <Section title="On its way">
+        <LoadingBar label="Something whose size is not known" />
+        <LoadingBar label="Something that says how far it is" value={0.4} />
+        <Mosaic
+          items={[
+            { id: "coming", label: "A photo on its way", src: "/api/nothing-yet" },
+            { id: "processing", label: "A photo being prepared", children: "Getting ready" },
+          ]}
+        />
+        <SkeletonBand />
+        <SkeletonChips />
+        <SkeletonList groups={1} rows={2} />
+        <SkeletonMosaic days={1} />
+        <Skeleton width="60%" />
       </Section>
 
       <Section title="Sheets">

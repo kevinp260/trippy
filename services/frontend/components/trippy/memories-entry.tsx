@@ -9,6 +9,7 @@ import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import { chooseCurrentTrip } from "./data";
 import { formatRequestError, RequestSurface } from "./common";
+import { MemoriesLoading } from "./loading";
 import { openSheet } from "../../lib/sheet-url";
 import { Button, StatePanel } from "../kit";
 import { Shell } from "../layout/shell";
@@ -49,8 +50,10 @@ export function MemoriesEntry() {
     void resolveTrip();
   }, [resolveTrip]);
 
+  if (loading) return <AuthGuard waiting={<MemoriesLoading />}><MemoriesLoading /></AuthGuard>;
+
   return (
-    <AuthGuard>
+    <AuthGuard waiting={<MemoriesLoading />}>
       <Shell busy={loading}>
         {!loading && error ? (
           <RequestSurface error={error} noun="memories" onRetry={() => void resolveTrip()} state="error" />
