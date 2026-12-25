@@ -71,6 +71,7 @@ ones. A state or a part that is missing goes into the kit first. See
 | `Countdown` | Days to go, on the band |
 | `Mosaic` | A day's pictures edge to edge. `limit` ends it in how many more there are |
 | `PictureLine` | A trip in a list: picture, name, where, and the one thing to know |
+| `MapThumb` | That picture: the trip's cover, or a small map of the coast it went to |
 | `Pass` | The next thing, as a ticket. One per page |
 | `PlanDay`, `PlanList`, `PlanRow`, `PlanGap`, `PlanNow`, `PlanNight`, `PlanAdd`, `DayStrip` | A plan by day, joined by the route line |
 | `ActionGrid`, `ActionTile` | Two or three things to do with what is open |
@@ -110,6 +111,9 @@ danger-soft         #fdeee9    #3a2029
 success             #1b6b52    #6fd0ab   settled
 success-soft        #e2f3ec    #12342b
 route               #bcd8e5    #2b4a66   the line through a plan
+sea                 #a9d5e8    #17506f   the small map of a trip
+land                #f4eed9    #8fae9b
+shore               #c9bf9a    #5f8272
 ```
 
 White on primary is 5.8:1 and muted on the page 5.4:1. A soft fill carries its
@@ -119,6 +123,10 @@ text on `fill-strong` is right at 4.5:1, so keep it to the lighter fill.
 Every button is 48px tall (`--trippy-control`), with words or with an icon
 alone, so any two sit level beside each other and beside a field. `compact` only
 makes one narrower.
+
+A page starts 16px from the sides of a phone, and its title is `PageHeading`,
+also over the globe. Its own buttons are icons there (`compact`), and go under
+the title before they touch it.
 
 Shape: 12px small, 16px controls and rows, 20 to 26px cards and sheets, a full
 pill for chips and badges. Shadows only lift what floats: the Pass, a sheet, a
@@ -208,7 +216,7 @@ One curve, three lengths, no hard-coded ones. Everything that moves stops under
 - **Now, Trips, Add, Memories, Find.** Four places and one action, in that
   order on every screen.
 - **Phones (≤640px)**: a bar along the bottom, over the home indicator, with
-  Add as a filled button in the middle, inside the bar like the rest. There is no bar at the top: a page has its own
+  Add as a filled square in the middle, inside the bar like the rest. There is no bar at the top: a page has its own
   heading, and the account is a face in its corner.
 - **Above 640px**: a rail with an icon and a word for each place, Add first,
   the account at its foot.

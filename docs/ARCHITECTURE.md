@@ -170,7 +170,7 @@ plain React state; there is no form library.
 | Path | Holds |
 |---|---|
 | `app/` | Routes (below), `api/auth/*` and `api/proxy/*` route handlers, `globals.css` |
-| `components/kit/` | The component library, imported from `index.ts`: the tokens (`tokens.css`, light and dark), buttons, badges, fields, dates, selects, sheets, menus, toasts, rows, tiles, cues and the plan's parts. `catalog.tsx` is the `/design-system` page. See `docs/DESIGN.md` "The library" |
+| `components/kit/` | The component library, imported from `index.ts`: the tokens (`tokens.css`, light and dark), buttons, badges, fields, dates, selects, sheets, menus, toasts, rows, tiles, cues and the plan's parts. `land.json` is the world's outlines for the small maps of trips, made by `scripts/make-land.mjs`. `catalog.tsx` is the `/design-system` page. See `docs/DESIGN.md` "The library" |
 | `components/layout/` | The frame: `shell.tsx` (rail, phone tabs, notices, the Add sheet), `page-heading.tsx` (a page's title, way back and actions), `split.tsx` (a column with a map beside it), `sheet-params.tsx`, sign-in state |
 | `components/trippy/` | Page components (`trip.tsx`, `memories.tsx`, `today.tsx`, `trips.tsx`, `profile-*.tsx`, …), each with a small stylesheet that only places kit parts, and `next-up.tsx`, the card for the next thing |
 | `components/public/`, `components/auth/` | Signed-out pages: header and footer, `EntryScreen` (log-in, invites, passwords) and the landing |
@@ -190,6 +190,8 @@ plain React state; there is no form library.
 - `/today`: Now, the home. The trip under way, or the next to start, on the
   same screen as `/trips/[tripId]`.
 - `/trips`: the globe, then every trip: now and next, without dates, by year.
+  `?open=globe` lays the globe over the whole screen (`trips-globe.tsx`,
+  `docs/decisions/0038-each-trip-shows-its-own-coast.md`).
 - `/find`: search across trips and the bookings inside them
   (`GET /trips/search/`). A booking opens over its trip. Before anything is
   typed it lists coming tickets and references (`coming-tickets.tsx`), also

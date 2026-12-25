@@ -16,6 +16,7 @@ export { CheckField, Composer, Control, Field, FieldGrid, FormMessage, FormPart,
 export {
   ActionGrid, ActionTile, CheckLine, Columns, Disclosure, Fact, Facts, Line, Lines, Meter, Narrow, Note, Notice, PictureLine, Section, StatePanel, Stat, Stats,
 } from "./lines";
+export { MapThumb } from "./map-thumb";
 export { Menu, type MenuAction } from "./menu";
 export { Avatar, People } from "./people";
 export {

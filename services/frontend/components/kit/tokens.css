@@ -47,6 +47,11 @@
   /* The route line through a plan */
   --trippy-route: #bcd8e5;
 
+  /* The little map of where a trip went. */
+  --trippy-sea: #a9d5e8;
+  --trippy-land: #f4eed9;
+  --trippy-shore: #c9bf9a;
+
   /* One colour per kind of thing, behind a white icon and nowhere else. */
   --trippy-type-flight: #1678d2;
   --trippy-type-train: #c2571a;
@@ -117,6 +122,10 @@
     --trippy-success-soft: #12342b;
 
     --trippy-route: #2b4a66;
+
+    --trippy-sea: #17506f;
+    --trippy-land: #8fae9b;
+    --trippy-shore: #5f8272;
 
     --trippy-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
     --trippy-shadow-float: 0 8px 24px rgba(0, 0, 0, 0.5);

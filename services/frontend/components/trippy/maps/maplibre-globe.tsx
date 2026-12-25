@@ -5,7 +5,7 @@ import { Globe2, MapPin, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import type { GeoJSONSource, Map as MapLibreMap, StyleSpecification } from "maplibre-gl";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { arcFeatureCollection, destinationFeatureCollection } from "./map-geometry";
+import { arcFeatureCollection, destinationFeatureCollection, facing } from "./map-geometry";
 import { getMapDestination, getMapTrip, type MapDestination, type MapTrip } from "./map-data";
 import styles from "./maps.module.css";
 import { Button, cx } from "../../kit";
@@ -14,11 +14,11 @@ type GlobeStatus = "loading" | "ready" | "error";
 
 const EUROPE_CAMERA = { center: [11, 45] as [number, number], zoom: 1.8, pitch: 12, bearing: 0 };
 const COMPACT_EUROPE_CAMERA = { center: [11, 34] as [number, number], zoom: 2.35, pitch: 8, bearing: 0 };
-/** Where the globe faces when it opens. */
+/** Where the globe faces when no trip has a place yet. Zoom is told as it looks from this latitude. */
 const DASHBOARD_CENTER: [number, number] = [9, 40];
-const DASHBOARD_MIN_ZOOM = 0.85;
+const DASHBOARD_MIN_ZOOM = 0.4;
 const DASHBOARD_MAX_ZOOM = 8;
-const DASHBOARD_MIN_MAP_ZOOM = 0.3;
+const DASHBOARD_MIN_MAP_ZOOM = -1;
 const DASHBOARD_MAX_MAP_ZOOM = 8.6;
 const DASHBOARD_MIN_LATITUDE = -55;
 const DASHBOARD_MAX_LATITUDE = 72;
@@ -28,21 +28,40 @@ function defaultCamera(width: number) {
   return width < 640 ? COMPACT_EUROPE_CAMERA : EUROPE_CAMERA;
 }
 
-/** A header of a page rather than a side of it: the globe rises from its foot. */
-const isHeader = (element: HTMLElement) => element.clientHeight < 520;
-
 /**
- * The whole globe, sized to where it is: rising from the foot of a header, all
- * of it in view beside a list.
+ * The zoom at which the globe looks this many pixels across. MapLibre's camera
+ * hangs one and a half screens above the ground, so a ball looks smaller than it
+ * is, and more so in a low header.
  */
-function dashboardCamera(element: HTMLElement) {
-  const { clientWidth: width, clientHeight: height } = element;
-  const diameter = isHeader(element) ? Math.min(width * 1.2, height * 1.7) : Math.min(width, height) * 0.9;
-  return { center: DASHBOARD_CENTER, zoom: clampDashboardZoom(Math.log2((diameter * Math.PI) / 512)), pitch: 0, bearing: 0 };
+function zoomForDiameter(diameter: number, height: number) {
+  const seen = diameter / 2;
+  const camera = Math.max(1, height) * 1.5;
+  const radius = (seen * (seen + Math.hypot(seen, camera))) / camera;
+  return Math.log2((radius * 2 * Math.PI * Math.cos(DASHBOARD_CENTER[1] * Math.PI / 180)) / 512);
 }
 
-function dashboardPadding(element: HTMLElement) {
-  return { top: isHeader(element) ? Math.round(element.clientHeight * 0.66) : 0, right: 0, bottom: 0, left: 0 };
+/**
+ * How wide the globe is, by where it is: rising from the foot of a header under
+ * its words, filling a phone held upright, all of it in view beside a list.
+ */
+function globeDiameter({ clientWidth: width, clientHeight: height }: HTMLElement, headroom: number) {
+  if (headroom) return Math.min(width * 1.04, (height - headroom) * 1.75);
+  if (height < 520) return Math.min(width * 1.05, height * 1.25);
+  return width < height ? Math.min(width * 1.25, height * 0.8) : height * 0.9;
+}
+
+/** `headroom` is what a header's words need above the globe. */
+function dashboardCamera(element: HTMLElement, home: [number, number], headroom: number) {
+  const zoom = clampDashboardZoom(zoomForDiameter(globeDiameter(element, headroom), element.clientHeight));
+  // Only the upper half of a rising globe shows, so what matters goes above its middle.
+  const latitude = clampDashboardLatitude(home[1] - (headroom ? 26 : 0));
+  return { center: [home[0], latitude] as [number, number], zoom: dashboardMapZoom(zoom, latitude), pitch: 0, bearing: 0 };
+}
+
+function dashboardPadding(element: HTMLElement, headroom: number) {
+  const height = element.clientHeight;
+  const top = headroom ? headroom * 2 + globeDiameter(element, headroom) - height : height < 520 ? height * 0.66 : 0;
+  return { top: Math.max(0, Math.round(top)), right: 0, bottom: 0, left: 0 };
 }
 
 function clampDashboardLatitude(latitude: number) {
@@ -119,6 +138,7 @@ export function MapLibreGlobe({
   fallbackReason = "provider",
   dashboardMode = false,
   still = false,
+  headroom = 0,
   onSelectDestination,
 }: {
   selectedTripId: string;
@@ -129,11 +149,15 @@ export function MapLibreGlobe({
   dashboardMode?: boolean;
   /** A picture behind a trip's name: it cannot be turned, and it says nothing when it fails. */
   still?: boolean;
+  /** For a globe that rises under a page's title: how far down it starts. Changing it moves the camera. */
+  headroom?: number;
   onSelectDestination: (destination: MapDestination) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const onSelectRef = useRef(onSelectDestination);
+  const headroomRef = useRef(headroom);
+  const home = useMemo(() => facing(trips) ?? DASHBOARD_CENTER, [trips]);
   const [status, setStatus] = useState<GlobeStatus>("loading");
   const [zoom, setZoom] = useState<number | null>(null);
   const [cameraState, setCameraState] = useState({ center: "", pitch: "0.00", bearing: "0.00" });
@@ -169,8 +193,8 @@ export function MapLibreGlobe({
         return;
       }
 
-      const initialCamera = dashboardMode ? dashboardCamera(containerRef.current) : defaultCamera(containerRef.current.clientWidth);
-      const initialPadding = dashboardMode ? dashboardPadding(containerRef.current) : undefined;
+      const initialCamera = dashboardMode ? dashboardCamera(containerRef.current, home, headroomRef.current) : defaultCamera(containerRef.current.clientWidth);
+      const initialPadding = dashboardMode ? dashboardPadding(containerRef.current, headroomRef.current) : undefined;
       const map = new maplibre.Map({
         container: containerRef.current,
         style: mapStyle,
@@ -213,7 +237,12 @@ export function MapLibreGlobe({
       if (dashboardMode) {
         const resizeTarget = containerRef.current;
         dashboardResizeObserver = new ResizeObserver(() => {
-          map.setPadding(dashboardPadding(resizeTarget));
+          // On its way somewhere, it takes the new padding along itself.
+          if (map.isEasing()) return;
+          const padding = dashboardPadding(resizeTarget, headroomRef.current);
+          // Nobody has turned the one in a header, so it can simply fit again.
+          if (headroomRef.current) map.jumpTo({ ...dashboardCamera(resizeTarget, home, headroomRef.current), padding });
+          else map.setPadding(padding);
         });
         dashboardResizeObserver.observe(resizeTarget);
       }
@@ -324,8 +353,15 @@ export function MapLibreGlobe({
           },
         });
 
-        map.on("click", "trippy-destination-points", (event) => {
-          const id = event.features?.[0]?.properties?.id;
+        map.on("click", (event) => {
+          // A dot is small and a finger is not: the nearest one it touched.
+          const { x, y } = event.point;
+          const away = (feature: { geometry: GeoJSON.Geometry }) => {
+            const at = map.project((feature.geometry as GeoJSON.Point).coordinates as [number, number]);
+            return Math.hypot(at.x - x, at.y - y);
+          };
+          const touched = map.queryRenderedFeatures([[x - 18, y - 18], [x + 18, y + 18]], { layers: ["trippy-destination-points"] });
+          const id = touched.sort((a, b) => away(a) - away(b))[0]?.properties?.id;
           if (typeof id !== "string") return;
           const destination = getMapDestination(id, trips);
           if (destination) onSelectRef.current(destination);
@@ -376,7 +412,7 @@ export function MapLibreGlobe({
             dashboardWheelTargetZoom = constrainedZoom;
             const camera = {
               zoom: dashboardMapZoom(constrainedZoom, center.lat),
-              padding: dashboardPadding(map.getContainer()),
+              padding: dashboardPadding(map.getContainer(), headroomRef.current),
             };
             if (supportsReducedMotion() || duration <= 0) map.jumpTo(camera);
             else map.easeTo({ ...camera, duration, essential: false });
@@ -515,7 +551,7 @@ export function MapLibreGlobe({
             map.jumpTo({ zoom: dashboardMapZoom(constrainedZoom, center.lat) });
             return;
           }
-          map.setPadding(dashboardPadding(map.getContainer()));
+          map.setPadding(dashboardPadding(map.getContainer(), headroomRef.current));
         });
         updateCameraState();
         map.on("moveend", () => {
@@ -540,7 +576,19 @@ export function MapLibreGlobe({
       mapRef.current?.remove();
       mapRef.current = null;
     };
-  }, [dashboardMode, forceFallback, mapStyle, trips]);
+  }, [dashboardMode, forceFallback, home, mapStyle, trips]);
+
+  // From a page's header to the whole screen, or back: the same globe, seen anew.
+  useEffect(() => {
+    if (headroomRef.current === headroom) return;
+    headroomRef.current = headroom;
+    const map = mapRef.current;
+    if (!map) return;
+    map.resize();
+    const camera = { ...dashboardCamera(map.getContainer(), home, headroom), padding: dashboardPadding(map.getContainer(), headroom) };
+    if (supportsReducedMotion()) map.jumpTo(camera);
+    else map.easeTo({ ...camera, duration: 700, essential: false });
+  }, [headroom, home]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -569,7 +617,7 @@ export function MapLibreGlobe({
       ? dashboardApparentZoom(map.getZoom(), map.getCenter().lat)
       : map.getZoom();
     // Close enough to tell the city's neighbours apart, never further out.
-    const destinationApparentZoom = Math.min(DASHBOARD_MAX_ZOOM, Math.max(currentApparentZoom, dashboardMode ? dashboardCamera(map.getContainer()).zoom + 0.7 : 0));
+    const destinationApparentZoom = Math.min(DASHBOARD_MAX_ZOOM, Math.max(currentApparentZoom, dashboardMode ? zoomForDiameter(globeDiameter(map.getContainer(), headroomRef.current), map.getContainer().clientHeight) + 0.7 : 0));
     const camera = dashboardMode
       ? (() => {
           const focusCenter: [number, number] = [destination.coordinates[0], clampDashboardLatitude(destination.coordinates[1])];
@@ -578,7 +626,7 @@ export function MapLibreGlobe({
             zoom: dashboardMapZoom(destinationApparentZoom, focusCenter[1]),
             pitch: map.getPitch(),
             bearing: map.getBearing(),
-            padding: dashboardPadding(map.getContainer()),
+            padding: dashboardPadding(map.getContainer(), headroomRef.current),
           };
         })()
       : { center: Array.from(destination.coordinates) as [number, number], zoom: 4.4, pitch: 20, bearing: 0 };
@@ -591,8 +639,8 @@ export function MapLibreGlobe({
     if (!map) return;
     const camera = dashboardMode
       ? {
-          ...dashboardCamera(map.getContainer()),
-          padding: dashboardPadding(map.getContainer()),
+          ...dashboardCamera(map.getContainer(), home, headroom),
+          padding: dashboardPadding(map.getContainer(), headroom),
         }
       : defaultCamera(map.getContainer().clientWidth);
     if (supportsReducedMotion()) map.jumpTo(camera);
@@ -612,7 +660,7 @@ export function MapLibreGlobe({
     const target = Math.min(DASHBOARD_MAX_ZOOM, Math.max(DASHBOARD_MIN_ZOOM, currentApparentZoom + delta));
     map.easeTo({
       zoom: dashboardMapZoom(target, center.lat),
-      padding: dashboardPadding(map.getContainer()),
+      padding: dashboardPadding(map.getContainer(), headroom),
       duration: supportsReducedMotion() ? 0 : 360,
       essential: false,
     });
