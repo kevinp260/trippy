@@ -2,6 +2,7 @@
  * How a trip's items become the rows of its plan: which belong together, what
  * each row says about time and place, and how the rows fall into days.
  */
+import type { SheetParams } from "../../lib/sheet-url";
 import type { TimelineItem } from "../../types";
 import { DISPLAY_LOCALE, zoneAbbreviation } from "../../lib/formatters";
 import type { TimelineActionRow } from "../../lib/timeline-action-language";
@@ -204,19 +205,15 @@ export function timelineItemTitle(item: TimelineItem) {
 }
 
 /**
- * Opens the plan form for a gap, carrying the two items either side of it.
- *
- * The form reads the gap's start time and both items' places from them (see
- * `buildQuickAddPreset`); with only a template it opened blank. `items` is the
- * list the backend measured the gap over, so the next one is the gap's end.
+ * What fills a gap: Add, on the kind it calls for, with the two items either
+ * side of it (see `buildQuickAddPreset`). `items` is the list the backend
+ * measured the gap over, so the next one is the gap's end.
  */
-export function gapActionHref(tripId: string, item: TimelineItem, items: readonly TimelineItem[]) {
-  const template = item.gap_after?.label === "free_time" ? "activity" : "transport";
-  const params = new URLSearchParams({ template, after: item.id });
+export function gapSheet(item: TimelineItem, items: readonly TimelineItem[]): SheetParams {
   const index = items.findIndex((candidate) => candidate.id === item.id);
-  const next = index >= 0 ? items[index + 1] : undefined;
-  if (next) params.set("before", next.id);
-  return `/trips/${tripId}/timeline/new?${params.toString()}`;
+  const free = item.gap_after?.label === "free_time";
+  // Free time could be anything, so it starts on the line that takes anything.
+  return { open: "add", kind: free ? undefined : "transport", after: item.id, before: index >= 0 ? items[index + 1]?.id : undefined };
 }
 
 /** The calendar date an instant falls on, in a given zone, as `YYYY-MM-DD`. */

@@ -2,15 +2,16 @@
 
 import { Plus, Save, ScanSearch } from "lucide-react";
 import type { FormEvent } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { normalizeCoordinate, normalizeCoordinatePair } from "../../lib/coordinates";
 import { categoryForGoogleTypes, placeCategories } from "../../lib/place-categories";
 import type { MapsUrlVerification, TripPlace, TripPlaceCategory } from "../../types";
 import { useAuth } from "../layout/auth-provider";
 import { formatRequestError } from "../trippy/common";
-import type { GooglePlaceSelection } from "../trippy/maps/google-place-autocomplete";
-import { GooglePlaceAutocomplete } from "../trippy/maps/google-place-autocomplete";
+import { GOOGLE_KEY, type GooglePlaceSelection } from "../trippy/maps/google-places";
+import { GoogleSearch } from "./google-search";
+import { googlePlaceInput } from "./save-place";
 import {
   Button, Disclosure, Field, FieldGrid, FormMessage, Segmented, SelectInput, Sheet, TextInput, type SelectOption,
 } from "../kit";
@@ -33,6 +34,7 @@ export function PlaceDialog({
   open,
   tripId,
   sequence,
+  initialName = "",
   onClose,
   onCreated,
 }: {
@@ -40,13 +42,14 @@ export function PlaceDialog({
   tripId: string;
   /** Where the new place lands in the trip's own ordering. */
   sequence: number;
+  /** What was typed before this opened. */
+  initialName?: string;
   onClose: () => void;
   onCreated: (place: TripPlace) => void;
 }) {
   const { authorizedRequest } = useAuth();
-  const googleMapsApiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
 
-  const [mode, setMode] = useState<PlaceEntryMode>(googleMapsApiKey ? "google" : "url");
+  const [mode, setMode] = useState<PlaceEntryMode>(GOOGLE_KEY ? "google" : "url");
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
   const [mapsUrl, setMapsUrl] = useState("");
@@ -58,8 +61,6 @@ export function PlaceDialog({
   const [verifying, setVerifying] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const formRef = useRef<HTMLFormElement | null>(null);
 
   const resetDraft = useCallback(() => {
     setName("");
@@ -78,74 +79,14 @@ export function PlaceDialog({
   useEffect(() => {
     if (!open) return;
     resetDraft();
-    setMode(googleMapsApiKey ? "google" : "url");
-  }, [googleMapsApiKey, open, resetDraft]);
+    setName(initialName);
+    setMode(GOOGLE_KEY ? "google" : "url");
+  }, [initialName, open, resetDraft]);
 
   const close = useCallback(() => {
     if (saving) return;
     onClose();
   }, [onClose, saving]);
-
-  // Callers pass an inline arrow for onClose, so `close` is a new function on
-  // every render. The trap below must not list it as a dependency: the effect
-  // would tear down and rebuild each render, and its cleanup — which restores
-  // focus to whatever was focused before — would fight the focus it just set.
-  const closeRef = useRef(close);
-  closeRef.current = close;
-
-  // The dialog owns its focus trap. On the trip page one shared effect served
-  // both dialogs, but this one also opens from the timeline forms, where no
-  // such effect exists.
-  useEffect(() => {
-    if (!open) return undefined;
-
-    const previouslyFocused = document.activeElement as HTMLElement | null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    function focusable() {
-      if (!formRef.current) return [] as HTMLElement[];
-      return Array.from(
-        formRef.current.querySelectorAll<HTMLElement>(
-          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])',
-        ),
-      ).filter((element) => element.offsetParent !== null);
-    }
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeRef.current();
-        return;
-      }
-      if (event.key !== "Tab") return;
-
-      const elements = focusable();
-      if (elements.length === 0) return;
-      const first = elements[0];
-      const last = elements[elements.length - 1];
-
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    }
-
-    document.addEventListener("keydown", handleKeyDown);
-    // Directly, not in a rAF: the dialog is already committed by the time an
-    // effect runs, and deferring a frame let the focus be lost to whatever the
-    // reset effect's re-render did next.
-    focusable()[0]?.focus();
-
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = previousOverflow;
-      previouslyFocused?.focus();
-    };
-  }, [open]);
 
   const selectGooglePlace = useCallback((selection: GooglePlaceSelection) => {
     setGooglePlace(selection);
@@ -193,15 +134,9 @@ export function PlaceDialog({
       const coordinates = normalizeCoordinatePair(latitude, longitude);
       const placeInput: Record<string, string | string[]> = googlePlace
         ? {
+            ...googlePlaceInput(googlePlace),
             name,
-            provider: "google",
-            provider_place_id: googlePlace.id,
-            provider_formatted_address: googlePlace.address,
-            provider_locality_name: googlePlace.locality,
-            provider_country_code: googlePlace.countryCode.toUpperCase(),
-            provider_latitude: coordinates?.latitude ?? normalizeCoordinate(googlePlace.latitude, "latitude"),
-            provider_longitude: coordinates?.longitude ?? normalizeCoordinate(googlePlace.longitude, "longitude"),
-            provider_types: googlePlace.types,
+            ...(coordinates ? { provider_latitude: coordinates.latitude, provider_longitude: coordinates.longitude } : {}),
           }
         : { name, provider: "custom" };
 
@@ -260,17 +195,15 @@ export function PlaceDialog({
         label="Where the place comes from"
         onChange={changeMode}
         options={[
-          ...(googleMapsApiKey ? [{ value: "google" as const, label: "Google" }] : []),
+          ...(GOOGLE_KEY ? [{ value: "google" as const, label: "Google" }] : []),
           { value: "url" as const, label: "Maps link" },
           { value: "manual" as const, label: "By hand" },
         ]}
         value={mode}
       />
 
-      {mode === "google" && googleMapsApiKey ? (
-        <Field group label="Search Google">
-          <GooglePlaceAutocomplete apiKey={googleMapsApiKey} onSelect={selectGooglePlace} />
-        </Field>
+      {mode === "google" ? (
+        <GoogleSearch initial={initialName} label="Search Google" onPick={selectGooglePlace} placeholder="Airport, hotel, restaurant" />
       ) : null}
 
       {mode === "url" ? (

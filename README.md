@@ -89,7 +89,7 @@ keys to your own domains in Google Cloud.
 ## Checks
 
 - Backend: `make dev-test`, or `pytest` in `services/backend`.
-- Web app: `npm run build` in `services/frontend`.
+- Web app: `npm test` and `npm run build` in `services/frontend`.
 
 ## Documentation
 

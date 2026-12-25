@@ -7,7 +7,8 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type React
 
 import type { DestinationCandidate, TripCollaboratorsResponse, TripDashboardResponse, TripMapDataResponse, TripOverviewResponse, TripWeatherResponse, TimelineItem } from "../../types";
 import { DISPLAY_LOCALE } from "../../lib/formatters";
-import { backFromSheet, closeSheet, openSheet, sheetHref } from "../../lib/sheet-url";
+import { onPlanChange } from "../../lib/plan-changed";
+import { backFromSheet, closeSheet, openSheet, sheetHref, type SheetParams as SheetKeys } from "../../lib/sheet-url";
 import { buildTimelineActionRows } from "../../lib/timeline-action-language";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
@@ -15,7 +16,7 @@ import { SheetParams } from "../layout/sheet-params";
 import { Shell } from "../layout/shell";
 import { Split, useWide } from "../layout/split";
 import {
-  Band, BandDays, BandTail, Button, DayStrip, IconButton, IconLink, Line, Lines, LinkButton, MissingHint, missingWords, Note, Notice, People, PlanAdd, PlanDay, PlanGap, PlanList,
+  Band, BandDays, BandTail, Button, DayStrip, IconButton, IconLink, Line, Lines, MissingHint, missingWords, Note, Notice, People, PlanAdd, PlanDay, PlanGap, PlanList,
   PlanNight, PlanNow, PlanRow, Sheet, StatePanel, TypeTile, useToast,
 } from "../kit";
 import { formatRequestError, RequestSurface } from "./common";
@@ -24,7 +25,7 @@ import { ItemSheet } from "./item-sheet";
 import { GoogleTripMap, type MapPin as Pin } from "./maps/google-trip-map";
 import { clock, NextUpCard } from "./next-up";
 import {
-  buildTimelineSegments, calendarDay, dayCities, entriesBegun, gapActionHref, gapDurationLabel, gapEndsAt, gapWorthShowing, missingDetailsForEntry, nextOnPlan, planDays, planNights,
+  buildTimelineSegments, calendarDay, dayCities, entriesBegun, gapSheet, gapDurationLabel, gapEndsAt, gapWorthShowing, missingDetailsForEntry, nextOnPlan, planDays, planNights,
   planStretches, stretchLabel, timelineItemTitle, timelineSubtitle, timesText, travelDuration, zonedTimeFormatter, type PlanDayGroup, type TimelineDisplayEntry,
 } from "./plan-data";
 import styles from "./plan-screens.module.css";
@@ -259,6 +260,21 @@ export function TripPage({ tripId }: { tripId: string }) {
     goTo(key, holder?.kind === "empty" ? holder.days[0].key : key);
   }
 
+  // Something was added from the sheet: show the plan with it, at its day.
+  const arrived = useRef<string | null>(null);
+  useEffect(() => onPlanChange((change) => {
+    if (change.tripId !== tripId) return;
+    arrived.current = change.day;
+    void loadTrip();
+  }), [loadTrip, tripId]);
+  useEffect(() => {
+    const day = arrived.current;
+    if (!day || !days.some((entry) => entry.key === day)) return;
+    arrived.current = null;
+    openDay(day);
+  // Once per change, when the plan that holds it is here.
+  }, [days]);
+
   /** What still needs somebody: only what is ahead, and each with a way to settle it. */
   const toSort = useMemo(() => {
     const byId = new Map(items.map((item) => [item.id, item]));
@@ -330,6 +346,9 @@ export function TripPage({ tripId }: { tripId: string }) {
 
   const itemHref = (id: string) => sheetHref(`/trips/${tripId}`, { item: id });
   const openItem = (id: string) => openSheet({ item: id });
+  type Start = Pick<SheetKeys, "kind" | "date">;
+  const addHref = (from: Start) => sheetHref(`/trips/${tripId}`, { open: "add", ...from });
+  const openAdd = (from: Start) => openSheet({ open: "add", ...from });
 
   /** One row of the plan, the gap after it, and the present moment where it falls. */
   function renderEntry(entry: TimelineDisplayEntry, nowFallsAfter: boolean) {
@@ -390,7 +409,7 @@ export function TripPage({ tripId }: { tripId: string }) {
         {gap ? (
           <PlanGap
             action={canEdit ? (
-              <LinkButton compact href={gapActionHref(tripId, entry.gapSource, items)} variant="quiet">{free ? "Add something" : "Plan the way"}</LinkButton>
+              <Button compact onClick={() => openSheet(gapSheet(entry.gapSource, items))} variant="quiet">{free ? "Add something" : "Plan the way"}</Button>
             ) : null}
             kind={free ? "free" : gap.label === "tight" ? "tight" : "overlap"}
           >
@@ -418,7 +437,7 @@ export function TripPage({ tripId }: { tripId: string }) {
     });
     // Only once a trip has a stay at all: before that it is all still open.
     if (!nights.size || lastDay || travelling || !canEdit || (isCurrent && day.key < todayKey)) return null;
-    return <PlanNight href={`/trips/${tripId}/timeline/new?template=hotel&date=${day.key}`}>No stay for this night. Add one</PlanNight>;
+    return <PlanNight href={addHref({ kind: "hotel", date: day.key })} onOpen={() => openAdd({ kind: "hotel", date: day.key })}>No stay for this night. Add one</PlanNight>;
   }
 
   function renderDay(day: PlanDayGroup) {
@@ -427,8 +446,8 @@ export function TripPage({ tripId }: { tripId: string }) {
     return (
       <PlanDay
         action={canEdit ? (
-          /* Adds straight to this day: the form starts on its date. */
-          <IconLink href={`/trips/${tripId}/timeline/new?date=${day.key}`} icon={Plus} label={`Add on ${day.label}`} tone="ghost" />
+          /* Adds straight to this day. */
+          <IconButton icon={Plus} label={`Add on ${day.label}`} onClick={() => openAdd({ date: day.key })} tone="ghost" />
         ) : null}
         id={dayId(day.key)}
         key={day.key}
@@ -441,7 +460,7 @@ export function TripPage({ tripId }: { tripId: string }) {
             {day.entries.map((entry, index) => renderEntry(entry, index + 1 === begun))}
           </PlanList>
         ) : canEdit ? (
-          <PlanAdd href={`/trips/${tripId}/timeline/new?date=${day.key}`} icon={Plus}>{isToday ? "Nothing planned today" : "Nothing planned"}</PlanAdd>
+          <PlanAdd href={addHref({ date: day.key })} onOpen={() => openAdd({ date: day.key })} icon={Plus}>{isToday ? "Nothing planned today" : "Nothing planned"}</PlanAdd>
         ) : <Note>Nothing planned.</Note>}
         {renderNight(day)}
       </PlanDay>
@@ -552,7 +571,7 @@ export function TripPage({ tripId }: { tripId: string }) {
                       title={stretchLabel(stretch.days)}
                     >
                       {canEdit ? (
-                        <PlanAdd href={`/trips/${tripId}/timeline/new?date=${stretch.days[0].key}`} icon={Plus}>Nothing planned</PlanAdd>
+                        <PlanAdd href={addHref({ date: stretch.days[0].key })} onOpen={() => openAdd({ date: stretch.days[0].key })} icon={Plus}>Nothing planned</PlanAdd>
                       ) : <Note>Nothing planned.</Note>}
                     </PlanDay>
                   ))}
@@ -564,7 +583,7 @@ export function TripPage({ tripId }: { tripId: string }) {
                 </div>
               ) : (
                 <StatePanel
-                  action={canEdit ? <LinkButton href={`/trips/${tripId}/timeline/new`} icon={Plus}>Add the first thing</LinkButton> : null}
+                  action={canEdit ? <Button icon={Plus} onClick={() => openAdd({})}>Add the first thing</Button> : null}
                   icon={CalendarDays}
                   title="Nothing planned yet"
                 >
@@ -647,11 +666,12 @@ export function TripPage({ tripId }: { tripId: string }) {
                   <Lines>
                     {toSort.tight.map(({ from, to, minutes }) => (
                       <Line
+                        deeper
                         icon={TriangleAlert}
                         key={from.id}
                         meta={minutes < 0 ? `Overlap by ${gapDurationLabel(minutes)}` : `Only ${gapDurationLabel(minutes)} between them`}
+                        onOpen={() => (canEdit ? openSheet(gapSheet(from, items)) : openItem(to.id))}
                         title={`${timelineItemTitle(from)}, then ${timelineItemTitle(to)}`}
-                        to={canEdit ? gapActionHref(tripId, from, items) : itemHref(to.id)}
                       />
                     ))}
                     {toSort.missing.map(({ entry, what }) => (

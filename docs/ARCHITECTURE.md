@@ -87,7 +87,7 @@ Validation errors come back as `{"detail": "Validation failed.", "errors": {...}
   - reuses a custom place only on a high-confidence name/coordinate match
 - Users create places mostly inline while editing a plan, from four sources:
   - an existing place
-  - Google Places autocomplete
+  - Google Places, only once somebody asks for it
   - a pasted map link (parsed without a network call by
     `apps/timeline/services/maps.py`)
   - manual entry
@@ -172,9 +172,9 @@ plain React state; there is no form library.
 | `components/trippy/` | Page components (`trip.tsx`, `memories.tsx`, `today.tsx`, `trips.tsx`, `profile-*.tsx`, …), each with a small stylesheet that only places kit parts, and `next-up.tsx`, the card for the next thing |
 | `components/public/`, `components/auth/` | Signed-out pages: header and footer, `EntryScreen` (log-in, invites, passwords) and the landing |
 | `components/trippy/maps/` | MapLibre globe and Google trip map adapters, each loaded on demand |
-| `components/forms/` | Trip form, plan form (type, booking with ticket, "More details"), place dialog, place endpoint field, timezone field, `attach-ticket.ts` (saves a form's ticket to a plan) |
+| `components/forms/` | Plan form (`plan-form.tsx`) and what it reads and sends (`plan-values.ts`), a new trip, trip settings, the place field with Google search, place dialog, time zone field, `attach-ticket.ts` (saves a form's ticket to a plan) |
 | `components/upload/` | Background upload queue for Memories |
-| `lib/` | API client (`api/client.ts`), server-side proxy and cookies (`server/`), formatters (on-screen dates use `DISPLAY_LOCALE`, the browser's locale), timezones, push (`push.ts` via kvn-notify-web), offline copies (`offline.ts`: cache names, clearing, "shown from the device") |
+| `lib/` | `read-plan.ts` (a typed line as a plan, tested in `read-plan.test.mjs`), API client (`api/client.ts`), server-side proxy and cookies (`server/`), formatters (on-screen dates use `DISPLAY_LOCALE`, the browser's locale), timezones, push (`push.ts` via kvn-notify-web), offline copies (`offline.ts`: cache names, clearing, "shown from the device") |
 | `components/pwa/` | Service worker registration and the offline sync (`offline-sync.tsx`) |
 | `content/legal/` | Privacy Policy and Terms, rendered at `/privacy` and `/terms` |
 | `public/sw.js` | Service worker: shell and static caching, offline copies of the current and next trip, push display |
@@ -191,7 +191,7 @@ plain React state; there is no form library.
   (`GET /trips/search/`). A booking opens over its trip.
 - `/globe` and `/dashboard` only redirect
   (`docs/decisions/0031-now-trips-add-memories-find.md`).
-- `/trips/new`, `/trips/[tripId]/edit`: trip settings.
+- `/trips/[tripId]/edit`: trip settings.
 - `/trips/[tripId]`: the plan (`docs/decisions/0029-one-plan-screen.md`). A row
   with every day of the trip, the next thing, what is still to sort, then the
   days with their gaps, the present and where you sleep. While the trip is on
@@ -200,11 +200,11 @@ plain React state; there is no form library.
   the plan. `?open=trip` holds everything else about the trip. `trip.tsx` is the
   screen, `plan-data.ts` turns items into
   days, nights and gaps, `trip-places.tsx` holds destinations and places.
-- `/trips/[tripId]/timeline/new`: create a plan. It opens on type tiles
-  unless `?template=` names the type. `?date=` (from a day heading's "+")
-  sets the day the time fields start on. A gap row adds `after` and `before`
-  (the items either side), and the form starts at the gap's day and time with
-  its two ends filled in. See `docs/decisions/0021-add-form-type-first-date-without-time.md`.
+- `?open=add` on any page: Add, a sheet of the shell (`add-sheet.tsx`,
+  `docs/decisions/0032-add-in-one-line.md`). `kind` opens a form, or `trip` a
+  new trip; `date` is the day it was opened on; `after` and `before` are the
+  items either side of a gap. `/trips/new` and
+  `/trips/[tripId]/timeline/new` only redirect to it.
 - `/trips/[tripId]/timeline/[itemId]`: leads to the trip with the item open.
   An item is a sheet over the plan (`item-sheet.tsx`, `at-a-glance.tsx`),
   opened by `?item=<id>` on the trip or Today

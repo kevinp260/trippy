@@ -5,7 +5,7 @@ import { useCallback, useMemo } from "react";
 import { formatTimezoneLabel, getCurrentTimezone, getSupportedTimezones } from "../../lib/timezones";
 import { Field, SearchSelect } from "../kit";
 
-export function TimezoneField({ value, onChange, helpText, placeholder = "Select timezone" }: {
+export function TimezoneField({ value, onChange, helpText, placeholder = "Choose a time zone" }: {
   value: string;
   onChange: (value: string) => void;
   helpText?: string;
@@ -25,14 +25,14 @@ export function TimezoneField({ value, onChange, helpText, placeholder = "Select
   const here = currentTimezone ? `You are in ${formatTimezoneLabel(currentTimezone)}.` : null;
 
   return (
-    <Field group helpText={[helpText, here].filter(Boolean).join(" ") || undefined} label="Timezone">
+    <Field group helpText={[helpText, here].filter(Boolean).join(" ") || undefined} label="Time zone">
       <SearchSelect
-        clearLabel="Clear timezone"
-        emptyText="No timezone matches."
+        clearLabel="Clear time zone"
+        emptyText="No time zone matches."
         onValueChange={onChange}
         placeholder={placeholder}
         search={search}
-        searchLabel="Search timezones"
+        searchLabel="Search time zones"
         value={value}
         valueLabel={value ? timezones.find((timezone) => timezone.value === value)?.label : null}
       />

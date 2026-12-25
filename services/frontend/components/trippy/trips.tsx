@@ -4,7 +4,8 @@ import { Luggage, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type { GlobeResponse, GlobeTrip } from "../../types";
-import { LinkButton, PictureLine, Section, StatePanel, Thumb } from "../kit";
+import { openSheet } from "../../lib/sheet-url";
+import { Button, PictureLine, Section, StatePanel, Thumb } from "../kit";
 import { AccountLink } from "../layout/account-link";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
@@ -132,7 +133,7 @@ export function Trips() {
           <div className={styles.list}>
             {!loading && error ? <RequestSurface error={error} noun="trips" onRetry={load} state="error" /> : null}
             {!loading && !error && !trips.length ? (
-              <StatePanel action={<LinkButton href="/trips/new" icon={Plus}>New trip</LinkButton>} icon={Luggage} title="Where to first?">
+              <StatePanel action={<Button icon={Plus} onClick={() => openSheet({ open: "add", kind: "trip" })}>New trip</Button>} icon={Luggage} title="Where to first?">
                 Add where you are going and when. The globe fills in as you travel.
               </StatePanel>
             ) : null}
@@ -155,7 +156,7 @@ export function Trips() {
                 </div>
               </Section>
             ))}
-            {trips.length ? <LinkButton href="/trips/new" icon={Plus} variant="secondary" wide>New trip</LinkButton> : null}
+            {trips.length ? <Button icon={Plus} variant="secondary" wide onClick={() => openSheet({ open: "add", kind: "trip" })}>New trip</Button> : null}
           </div>
         </Split>
       </Shell>

@@ -8,7 +8,8 @@ import { formatMoney } from "../../lib/formatters";
 import type { ChecklistItem, LinkType, TimelineAttachment, TimelineItem, TimelineLink, TimelinePlan, TripPlace } from "../../types";
 import { attachTicket } from "../forms/attach-ticket";
 import { TimelineItemForm } from "../forms/timeline-item-form";
-import { TimelinePlanForm, type TicketDraft } from "../forms/timeline-plan-form";
+import { PlanForm } from "../forms/plan-form";
+import { startDraft, type TicketDraft } from "../forms/plan-values";
 import {
   ActionTile, Button, CheckLine, Composer, ConfirmDialog, FileButton, FormMessage, IconButton, Line, Lines, Note, SelectInput, Sheet, TextInput, TypeTile, useToast,
 } from "../kit";
@@ -18,6 +19,8 @@ import { formatRequestError, RequestSurface } from "./common";
 import { ItemReminderSection } from "./item-reminder";
 import styles from "./item-sheet.module.css";
 
+/** Ties the save button in the foot to the form above it. */
+const FORM = "edit-plan";
 const FILE_TYPES = ".pdf,.png,.jpg,.jpeg,.webp";
 
 const linkTypes: Array<{ value: LinkType; label: string }> = [
@@ -307,18 +310,19 @@ export function ItemSheet({
     if (step === "edit") {
       const remove = <Button icon={Trash2} onClick={() => setDeleteOpen(true)} variant="danger">Delete</Button>;
       return plan ? (
-        <TimelinePlanForm
-          embedded
-          footerAction={remove}
-          knownPlaces={knownPlaces}
+        <PlanForm
+          id={FORM}
+          onBusyChange={setBusy}
           onOccurrenceStatusChange={updateOccurrenceStatus}
           onSubmit={savePlan}
           plan={plan}
-          submitLabel="Save"
+          start={startDraft({ plan, tripPlaces })}
           tripId={tripId}
           tripPlaces={tripPlaces}
           tripTimezone={plan.trip_timezone}
-        />
+        >
+          <div>{remove}</div>
+        </PlanForm>
       ) : (
         <>
           <TimelineItemForm embedded item={item} knownPlaces={knownPlaces} onSubmit={saveItem} submitLabel="Save" tripPlaces={tripPlaces} tripTimezone={item.trip_timezone} />
@@ -357,6 +361,7 @@ export function ItemSheet({
   return (
     <>
       <Sheet
+        footer={step === "edit" && plan ? <Button disabled={busy} form={FORM} type="submit" wide>{busy ? "Saving" : "Save"}</Button> : undefined}
         leading={step === "main" && source ? <TypeTile size="large" type={source.type} /> : undefined}
         locked={step === "edit"}
         onBack={step === "main" ? undefined : () => { setProblem(null); setStep("main"); }}

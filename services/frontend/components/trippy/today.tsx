@@ -4,7 +4,8 @@ import { Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import type { GlobeResponse } from "../../types";
-import { LinkButton } from "../kit";
+import { openSheet } from "../../lib/sheet-url";
+import { Button } from "../kit";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import { Shell } from "../layout/shell";
@@ -45,7 +46,7 @@ export function Today() {
         {error ? <RequestSurface error={error} noun="trips" onRetry={() => void load()} state="error" /> : null}
         {!error && tripId === null ? (
           <RequestSurface
-            action={<LinkButton href="/trips/new" icon={Plus}>Create a trip</LinkButton>}
+            action={<Button icon={Plus} onClick={() => openSheet({ open: "add", kind: "trip" })}>Create a trip</Button>}
             copy="Add where you are going and when. During the trip, this shows what is next."
             noun="trips"
             state="empty"

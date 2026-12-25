@@ -157,7 +157,11 @@ export function DateInput({
   disabled,
   name,
   id,
-}: DatePickerProps) {
+  near,
+}: DatePickerProps & {
+  /** A day the calendar opens around while this one is empty. */
+  near?: string;
+}) {
   const labelId = useFieldLabel();
   // Guarded the same way as `DateTimeInput` below: `parseDate` throws on
   // anything malformed, and this is a controlled field, so one bad value from a
@@ -181,6 +185,7 @@ export function DateInput({
       id={id}
       isDisabled={disabled}
       name={name}
+      placeholderValue={safeParseDate(near) ?? undefined}
       value={parsed}
       onChange={(nextValue) => onChange(nextValue?.toString() ?? "")}
     >

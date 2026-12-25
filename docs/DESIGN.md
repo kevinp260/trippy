@@ -219,11 +219,17 @@ One curve, three lengths, no hard-coded ones. Everything that moves stops under
   (`onBack`), not a sheet on a sheet. What is open is in the address
   (`lib/sheet-url.ts`), so back closes it.
 - A confirmation says what will be gone, and its button names the act.
-- A form starts from what kind of thing is being added, then asks only for that
-  type's fields. What identifies a booking (times, places, reference, ticket)
-  stays in view; the rest waits under "More details".
-- A date and time is two parts, date then time. A date can be filled in ahead
-  of the time from where the form was opened; it is never saved without one.
+- Adding starts with one line that takes what is typed or pasted. What was
+  understood shows as the thing itself, and one button confirms it. Rules that
+  are not sure take nothing.
+- A form asks for where, when, the reference and the ticket. Everything else is
+  one More, open by itself only when a saved plan has something in it. Words
+  are the kind's own: Departs, Check in, Pick-up.
+- The way on is in the foot of the sheet, in view however far one scrolls.
+- A date fills in from where the form was opened; a time never does, and a date
+  without a time is not saved.
+- A place is one field: type, pick one of the trip's own, or ask Google. What
+  was typed counts as it is.
 - Generated timeline item types should not show title override controls;
   custom and reminder items can have direct titles.
 - Something that worked says so in a toast. Something that failed says so where

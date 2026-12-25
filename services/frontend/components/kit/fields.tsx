@@ -144,8 +144,13 @@ export function Composer({ children, onSubmit }: { children: ReactNode; onSubmit
 }
 
 /** A form's fields one under the other, with room between them. */
-export function FormStack({ children, onSubmit }: { children: ReactNode; onSubmit: (event: FormEvent<HTMLFormElement>) => void }) {
-  return <form className={styles.stack} onSubmit={onSubmit}>{children}</form>;
+export function FormStack({ children, id, onSubmit }: {
+  children: ReactNode;
+  /** For a button that sits outside it, in the foot of a sheet. */
+  id?: string;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+}) {
+  return <form className={styles.stack} id={id} onSubmit={onSubmit}>{children}</form>;
 }
 
 /** A titled part of a form. `minor` sits inside another part: one leg of a journey. */
@@ -172,12 +177,12 @@ export function FormPart({ title, description, actions, minor = false, children 
 /** Values one tap away from the field above them. */
 export function QuickFill({ label, options }: {
   label?: string;
-  options: Array<{ key: string; label: string; onPress: () => void; disabled?: boolean }>;
+  options: Array<{ key: string; label: string; onPress: () => void; disabled?: boolean; chosen?: boolean }>;
 }) {
   return (
     <div className={styles.suggestions}>
-      {options.map(({ key, label: text, onPress, disabled }) => (
-        <button disabled={disabled} key={key} onClick={onPress} type="button">{text}</button>
+      {options.map(({ key, label: text, onPress, disabled, chosen }) => (
+        <button aria-pressed={chosen} disabled={disabled} key={key} onClick={onPress} type="button">{text}</button>
       ))}
       {label ? <span>{label}</span> : null}
     </div>

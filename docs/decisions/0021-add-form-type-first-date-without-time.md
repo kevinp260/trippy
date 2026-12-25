@@ -1,6 +1,6 @@
 # 0021 — The add form starts from the type, and a date can come without a time
 
-- **Status:** Accepted
+- **Status:** Accepted; the type page and form layout are superseded by 0032
 - **Date:** 2026-11-06
 
 ## Context

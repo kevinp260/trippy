@@ -14,7 +14,8 @@ import {
   timelineTypeLabels,
 } from "../timeline/timeline-meta";
 import { TimezoneField } from "./timezone-field";
-import { emptyEndpointDraft, endpointReference, PlaceEndpointField, type EndpointPlaceDraft } from "./place-endpoint-field";
+import { emptyEndpointDraft, endpointReference, type EndpointPlaceDraft } from "./place-draft";
+import { PlaceField } from "./place-field";
 import {
   Button, DateTimeInput, Field, FieldGrid, FormMessage, FormPart, FormStack, SelectInput, TextareaInput, TextInput,
 } from "../kit";
@@ -201,11 +202,11 @@ export function TimelineItemForm({
         </Field>
         {isRouteLike ? (
           <>
-            {item?.trip ? <PlaceEndpointField label="From" onChange={(value) => { setOriginPlace(value); updateField("origin_name", value.localityName || value.name); }} tripId={item.trip} tripPlaces={tripPlaces} value={originPlace} /> : null}
-            {item?.trip ? <PlaceEndpointField label="To" onChange={(value) => { setDestinationPlace(value); updateField("destination_name", value.localityName || value.name); }} tripId={item.trip} tripPlaces={tripPlaces} value={destinationPlace} /> : null}
+            {item?.trip ? <PlaceField label="From" onChange={(value) => { setOriginPlace(value); updateField("origin_name", value.localityName || value.name); }} tripId={item.trip} tripPlaces={tripPlaces} value={originPlace} /> : null}
+            {item?.trip ? <PlaceField label="To" onChange={(value) => { setDestinationPlace(value); updateField("destination_name", value.localityName || value.name); }} tripId={item.trip} tripPlaces={tripPlaces} value={destinationPlace} /> : null}
           </>
         ) : null}
-        {!isRouteLike && item?.trip ? <PlaceEndpointField label="Location" onChange={(value) => {
+        {!isRouteLike && item?.trip ? <PlaceField label="Location" onChange={(value) => {
           setLocationPlace(value);
           setValues((current) => ({ ...current, location_name: value.name, address: value.address, maps_url: value.mapsUrl }));
         }} tripId={item.trip} tripPlaces={tripPlaces} value={locationPlace} /> : null}

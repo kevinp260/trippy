@@ -1,4 +1,4 @@
-import { formatDateTime, formatDateTimeInput } from "./formatters";
+import { utcToZonedInput } from "./formatters";
 import type {
   TimelineItem,
   TimelineItemType,
@@ -51,13 +51,6 @@ export type TimelinePlanFormInitialPlacements = {
   checkOut?: TimelinePlanFormInitialPlacementValue;
 };
 
-export type TimelinePlanFormContextHints = {
-  transportFrom?: string;
-  transportTo?: string;
-  checkInPlacement?: string;
-  checkOutPlacement?: string;
-};
-
 type TemplateContext = {
   previousItem: TimelineItem | null;
   nextItem: TimelineItem | null;
@@ -71,14 +64,14 @@ export const QUICK_ADD_TEMPLATES: Array<{
 }> = [
   { value: "flight", label: "Flight" },
   { value: "train", label: "Train" },
-  { value: "bus", label: "Bus" },
   { value: "hotel", label: "Stay" },
-  { value: "transport", label: "Transfer" },
-  { value: "activity", label: "Activity" },
   { value: "restaurant", label: "Meal" },
   { value: "event", label: "Event" },
+  { value: "activity", label: "Activity" },
+  { value: "transport", label: "Ride" },
+  { value: "bus", label: "Bus" },
   { value: "reminder", label: "Reminder" },
-  { value: "scratch", label: "Custom" },
+  { value: "scratch", label: "Other" },
 ];
 
 function displayTitle(item: TimelineItem) {
@@ -205,7 +198,7 @@ function gapStart(item: TimelineItem) {
  * time the gap opens. Neither is pinned: the form stays fully editable.
  */
 function buildGapPreset(
-  template: "transport" | "activity",
+  template: "transport" | "activity" | "flight" | "train" | "bus",
   overview: TripOverviewResponse | null,
   gap: QuickAddGap,
 ): ReturnType<typeof buildQuickAddPreset> | null {
@@ -214,7 +207,8 @@ function buildGapPreset(
   if (!after) return null;
   const before = gap.beforeId ? items.find((item) => item.id === gap.beforeId) ?? null : null;
   const start = gapStart(after);
-  const startValue = start ? formatDateTimeInput(start) : undefined;
+  // On the clock where the earlier thing ends, which is what the form reads.
+  const startValue = start ? utcToZonedInput(start, after.timezone || overview?.trip.timezone) : undefined;
 
   if (template === "activity") {
     return {
@@ -226,7 +220,7 @@ function buildGapPreset(
   const toValue = before ? bestLocation(before) ?? "" : "";
   return {
     initialValues: {
-      type: "transport",
+      type: template,
       start_at: startValue,
       origin_name: fromValue,
       destination_name: toValue,
@@ -248,9 +242,8 @@ export function buildQuickAddPreset(
   initialValues: TimelinePlanFormInitialValues;
   initialPlacements?: TimelinePlanFormInitialPlacements;
   initialPlaces?: TimelinePlanFormInitialPlaces;
-  contextHints?: TimelinePlanFormContextHints;
 } {
-  if (gap && (template === "transport" || template === "activity")) {
+  if (gap && (template === "transport" || template === "activity" || template === "flight" || template === "train" || template === "bus")) {
     const preset = buildGapPreset(template, overview, gap);
     if (preset) return preset;
   }
@@ -275,14 +268,6 @@ export function buildQuickAddPreset(
         checkIn: placementValueFor(context.previousItem),
         checkOut: placementValueBefore(context.nextItem),
       },
-      contextHints: {
-        checkInPlacement: context.previousItem
-          ? `Pinned after ${displayTitle(context.previousItem)}`
-          : undefined,
-        checkOutPlacement: context.nextItem
-          ? `Pinned before ${displayTitle(context.nextItem)}`
-          : undefined,
-      },
     };
   }
 
@@ -296,28 +281,10 @@ export function buildQuickAddPreset(
         origin_name: fromValue,
         destination_name: toValue,
       },
-      contextHints: {
-        transportFrom: fromValue ? `Suggested from nearby timeline items.` : undefined,
-        transportTo: toValue ? `Suggested from nearby timeline items.` : undefined,
-      },
     };
   }
 
   return {
     initialValues: {},
-  };
-}
-
-export function buildQuickAddSummary(overview: TripOverviewResponse | null) {
-  const nextItem = overview?.summary?.next_upcoming_item;
-  if (!nextItem) {
-    return null;
-  }
-
-  return {
-    label: nextItem.title,
-    detail: nextItem.be_there_at || nextItem.start_at || nextItem.end_at
-      ? formatDateTime(nextItem.be_there_at || nextItem.start_at || nextItem.end_at)
-      : "Time still open",
   };
 }

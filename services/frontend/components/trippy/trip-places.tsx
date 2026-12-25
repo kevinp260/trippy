@@ -9,7 +9,8 @@ import { PlaceDialog } from "../forms/place-dialog";
 import { placeCategories as categories } from "../../lib/place-categories";
 import { useAuth } from "../layout/auth-provider";
 import { normalizeCoordinate, normalizeCoordinatePair } from "../../lib/coordinates";
-import { GooglePlaceAutocomplete, type GooglePlaceSelection } from "./maps/google-place-autocomplete";
+import { GoogleSearch } from "../forms/google-search";
+import type { GooglePlaceSelection } from "./maps/google-places";
 import { formatRequestError } from "./common";
 import {
   Button, ConfirmDialog, Disclosure, Field, FieldGrid, FormMessage, IconButton, Line, Lines, Menu, Note, PlaceTile, SearchInput, Section, Segmented,
@@ -510,9 +511,7 @@ export function TripPlaces({ tripId, canEdit, mapData, setMapData, destinationCa
           ) : null}
 
           {destinationEntryMode === "google" && googleMapsApiKey ? (
-            <Field group label="Search Google">
-              <GooglePlaceAutocomplete apiKey={googleMapsApiKey} onSelect={selectGoogleDestination} />
-            </Field>
+            <GoogleSearch cities label="Search Google" onPick={selectGoogleDestination} placeholder="City or region" />
           ) : null}
 
           {destinationEntryMode === "url" ? (

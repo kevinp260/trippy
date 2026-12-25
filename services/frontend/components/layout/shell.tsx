@@ -10,7 +10,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { DISPLAY_LOCALE } from "../../lib/formatters";
 import { getFromDevice, resetFromDevice, subscribeFromDevice } from "../../lib/offline";
 import type { LegalDocumentState } from "../../types";
-import { closeSheet, openSheet } from "../../lib/sheet-url";
+import { openSheet } from "../../lib/sheet-url";
 import { Avatar, Button, cx, Notice } from "../kit";
 import { AddSheet } from "../trippy/add-sheet";
 import { useUploadQueue } from "../upload/upload-queue-provider";
@@ -284,7 +284,9 @@ export function Shell({
         </main>
 
         <SheetParams>
-          {(params) => (params.get("open") === "add" ? <AddSheet date={params.get("date")} onClose={closeSheet} tripId={tripId} /> : null)}
+          {(params) => (params.get("open") === "add" ? (
+            <AddSheet after={params.get("after")} before={params.get("before")} date={params.get("date")} kind={params.get("kind")} tripId={tripId} />
+          ) : null)}
         </SheetParams>
       </div>
     </BackContext.Provider>

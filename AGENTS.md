@@ -37,8 +37,9 @@ times in the browser's locale and in the zone they happen in, a
 fixed vocabulary of visual cues (item type, time, gaps, booking state, missing
 details; `docs/DESIGN.md` "Cues"), one component library that every screen is
 built from (`components/kit/`, shown on `/design-system` in light and dark),
-an add form that starts from the type and fills the date, currency and gap
-ends in (with the ticket file and link attached on save), items that
+Add from anywhere as one sheet (a typed or pasted line read by rules in the
+browser and confirmed, short forms by kind with the ticket attached on save, a
+trip from where and when), items that
 open over the plan on the facts at a glance (times in their own zones, the
 reference with copy, Ticket / Directions / Remind me), search across trips and the
 bookings inside them (references, providers, places) on `/find`, print, calendar export, sharing
@@ -56,19 +57,20 @@ Known gaps:
 
 - The API supports manual timeline reorder (`POST /trips/{id}/timeline/reorder/`)
   and timeline filters (`q`, `type`, `status`, `has_*`), but the frontend uses
-  neither. Manual order is a number field under the plan form's "More
-  details".
-- No "duplicate trip". No parsing of booking emails or PDFs.
+  neither. Manual order is a number field under the plan form's "More".
+- No "duplicate trip". No reading of booking emails or PDFs beyond a
+  pasted line.
 - No in-app list of reminders (UX 11).
 - A dark palette is defined for every token but the app does not switch to it
   (`docs/DESIGN.md` "Dark" lists what to look at first).
 - The UI is being reworked in batches after the December 2026 review. The parts
   and the plan screen are done (`docs/decisions/0028-one-component-library.md`,
   `0029-one-plan-screen.md`), items open over it (`0030`) and the navigation is
-  Now, Trips, Add, Memories, Find (`0031`); shorter add forms come next.
+  Now, Trips, Add, Memories, Find (`0031`). Adding is one sheet (`0032`); Find comes next.
 - Storage plans have prices in settings, but no billing exists.
 - No Redis is deployed, so the weather cache is per-process memory.
-- Frontend has no lint or test script; `npm run build` is the only check.
+- Frontend has no lint script and no component tests. `npm test` covers the
+  plain functions in `lib/`; `npm run build` checks the rest.
 - Offline: edits are not queued, Memories are not kept, and Today read offline
   on a later day is the day it was synced. Offline pages cannot be tried on
   localhost (`docs/decisions/0024-offline-current-and-next-trip.md`).
@@ -127,7 +129,7 @@ line range you need:
 | File | Lines | Holds |
 |---|---|---|
 | `services/frontend/components/trippy/trip.tsx` | ~600 | the plan screen |
-| `services/frontend/components/forms/timeline-plan-form.tsx` | ~1,600 | booking/plan form |
+| `services/frontend/components/forms/plan-form.tsx` | ~560 | plan form; what it sends is in `plan-values.ts` |
 | `services/backend/apps/timeline/serializers.py` | ~1,200 | timeline API |
 | `services/frontend/components/trippy/memories.tsx` | ~1,000 | Memories |
 
@@ -135,7 +137,8 @@ line range you need:
 
 - Backend behaviour and permissions work where they apply, with tests:
   `make dev-test`, or `pytest` in `services/backend`.
-- The frontend builds: `npm run build` in `services/frontend`.
+- The frontend builds and its tests pass: `npm run build` and `npm test` in
+  `services/frontend`.
 - The frontend reaches the API only through the auth/proxy layer.
 - Docker dev still starts.
 - In the same PR, update:

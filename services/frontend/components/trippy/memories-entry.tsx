@@ -9,7 +9,8 @@ import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import { chooseCurrentTrip } from "./data";
 import { formatRequestError, RequestSurface } from "./common";
-import { LinkButton, StatePanel } from "../kit";
+import { openSheet } from "../../lib/sheet-url";
+import { Button, StatePanel } from "../kit";
 import { Shell } from "../layout/shell";
 
 /**
@@ -56,7 +57,7 @@ export function MemoriesEntry() {
         ) : null}
         {!loading && !error && !hasTrips ? (
           <StatePanel
-            action={<LinkButton href="/trips/new" icon={Plus}>Create a trip</LinkButton>}
+            action={<Button icon={Plus} onClick={() => openSheet({ open: "add", kind: "trip" })}>Create a trip</Button>}
             icon={ImageIcon}
             title="No memories yet"
           >
