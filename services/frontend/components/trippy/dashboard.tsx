@@ -224,7 +224,7 @@ export function Dashboard() {
                           meta={tripDateRange(trip)}
                           onOpen={() => selectTrip(trip.id)}
                           title={trip.title}
-                          trailing={<Badge tone={statusTone(trip)}>{tripStatus(trip)}</Badge>}
+                          trailing={tripStatus(trip) === "Completed" ? null : <Badge tone={statusTone(trip)}>{tripStatus(trip)}</Badge>}
                         />
                       ))}
                     </Lines>
