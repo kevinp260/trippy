@@ -1,5 +1,8 @@
-import { TripFormPage } from "../../../components/trippy/trip-form-page";
+import { redirect } from "next/navigation";
 
+import { sheetHref } from "../../../lib/sheet-url";
+
+/** A trip is created in Add, over the list of trips. */
 export default function NewTripPage() {
-  return <TripFormPage />;
+  redirect(sheetHref("/trips", { open: "add", kind: "trip" }));
 }

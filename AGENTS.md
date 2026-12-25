@@ -30,47 +30,54 @@ Working: email/password and Google sign-in, email verification, trips and
 the trip library, timeline plans with travel legs and generated
 occurrences, gaps and missing-detail hints, gap actions that open the plan
 form filled in from the gap, saved places and destinations, Google trip maps,
-the MapLibre globe home (`/globe`), trip mode (Today as Next up with the
-booking reference, Tonight, Today, Tomorrow and today's places; on a phone,
-the trip page opening on Next up and a "now" bar on the globe), a countdown
-on Today before a trip starts, dates and times in the browser's locale, a
+a home that opens on the trip that matters now (`/today`), one plan screen for
+a trip, with the map beside it on a wide screen (a row with every day, the next thing with its booking reference,
+what is still to sort, the days from today on and where you sleep), dates and
+times in the browser's locale and in the zone they happen in, a
 fixed vocabulary of visual cues (item type, time, gaps, booking state, missing
-details; `docs/DESIGN.md` "Cues") shown on `/design-system` in light and dark,
-an add form that starts from the type and fills the date, currency and gap
-ends in (with the ticket file and link attached on save), an item page that
-opens on one "At a glance" card (times in their own zones, the reference with
-copy, Ticket / Map / Directions / Remind me), search across trips and the
-bookings inside them (references, providers, places) from the top bar or the
-phone header, print, calendar export, sharing
+details; `docs/DESIGN.md` "Cues"), one component library that every screen is
+built from (`components/kit/`, shown on `/design-system` in light and dark),
+Add from anywhere as one sheet (a typed or pasted line read by rules in the
+browser and confirmed, short forms by kind with the ticket attached on save, a
+trip from where and when), items that
+open over the plan on the facts at a glance (times in their own zones, the
+reference with copy, Ticket / Directions / Remind me), search across trips and the
+bookings inside them (references, providers, places) on `/find`, which starts with the coming
+tickets and references, print, calendar export, sharing
 by invite link, item reminders as Web Push through kvn-notify 1.0, the trip
 in progress and the next one offline (timeline, items, Today and ticket files
 kept on the device, with a notice saying when the copy was saved, cleared on
-sign-out), and Memories with background upload, compression chosen in the
-browser, per-plan storage quotas, capture dates read from the files, places
+sign-out), and Memories with background upload, a photo size asked once
+and kept on the device, per-plan storage quotas, capture dates read from the files, places
 suggested from the timeline and confirmed once per day, a grid by trip day, and
 location removed from photos and videos as they are uploaded.
 Also working: Terms acceptance, account data export, account deletion with
 shared-trip transfer, and opt-in sign-out of other devices on password change.
+For development, `make dev-seed` creates a demo user with a trip in progress and
+one coming up.
 
 Known gaps:
 
 - The API supports manual timeline reorder (`POST /trips/{id}/timeline/reorder/`)
   and timeline filters (`q`, `type`, `status`, `has_*`), but the frontend uses
-  neither. Manual order is a number field under the plan form's "More
-  details".
-- No "duplicate trip". No parsing of booking emails or PDFs.
-- No in-app list of reminders, so the top bar has no notifications button
-  until there is one (UX 11).
-- The cue components (`components/trippy/cues.tsx`) are used by Today, the
-  trip page's Next up card and the item page's At a glance card only; the
-  other pages adopt them in their UX issues (#19 to #21). The trip page's
-  guide strip still shows a bare count of missing details.
-- A dark palette is defined for every token but the app does not switch to it.
-  Rules that hard-code `white` or `rgba(...)` need tokens first.
-- White text on the primary fill measures 4.0:1, under AA for small text.
+  neither. Manual order is a number field under the plan form's "More".
+- No "duplicate trip". No reading of booking emails or PDFs beyond a
+  pasted line.
+- No in-app list of reminders (UX 11).
+- The UI was reworked in batches after the December 2026 review: one component
+  library (`docs/decisions/0028-one-component-library.md`), one plan screen
+  (`0029`) with items open over it (`0030`), Now, Trips, Add, Memories, Find
+  (`0031`), adding from one sheet (`0032`), Find with the coming tickets
+  (`0033`), a trip's own look before and after it (`0034`), Memories as photos
+  by day (`0035`), settings, people and the account as sheets (`0036`) and a
+  dark theme that follows the device (`0037`). What still differs from the
+  mock-up: the globe is a satellite picture, not a drawing, and an item from
+  before plans existed is edited in its own long form
+  (`forms/timeline-item-form.tsx`).
 - Storage plans have prices in settings, but no billing exists.
 - No Redis is deployed, so the weather cache is per-process memory.
-- Frontend has no lint or test script; `npm run build` is the only check.
+- Frontend has no lint script and no component tests. `npm test` covers the
+  plain functions in `lib/`; `npm run build` checks the rest.
 - Offline: edits are not queued, Memories are not kept, and Today read offline
   on a later day is the day it was synced. Offline pages cannot be tried on
   localhost (`docs/decisions/0024-offline-current-and-next-trip.md`).
@@ -78,10 +85,6 @@ Known gaps:
   their stored files, and have no capture date. Ticket and document
   attachments are not stripped
   (`docs/decisions/0026-memories-dates-places-no-location.md`).
-- Unused frontend components are still in the tree:
-  `components/trips/sharing-panel.tsx`, `components/backend-status.tsx`,
-  `components/ui/info-row.tsx`, `components/ui/empty-state.tsx`,
-  `components/ui/status-badge.tsx`.
 - The Terms still have two bracketed fields for a lawyer (§20 liability cap,
   §21 courts). See `docs/legal/README.md`.
 
@@ -103,12 +106,12 @@ Known gaps:
 - Keep `/api/v1/` unless a breaking change is explicitly agreed.
 - The main app is the Next.js frontend. Django templates are used only for
   emails, and Django admin is for internal use only.
-- Do not add versioned route trees (`/v2`). `/globe` is the authenticated home;
-  `/dashboard` only redirects there.
+- Do not add versioned route trees (`/v2`). `/today` is the authenticated home;
+  `/globe` and `/dashboard` only redirect.
 - No secrets, domains, ports, API URLs or credentials in code; use env vars.
 - Prefer simple, readable code over abstractions.
-- UI follows `docs/DESIGN.md`: calm, compact, 8px radius, semantic tokens,
-  shared components rather than page-local copies.
+- UI follows `docs/DESIGN.md`. Build screens from `components/kit`; a part or a
+  state that is missing goes into the kit first, never into a page.
 
 ## Data safety
 
@@ -132,20 +135,17 @@ line range you need:
 
 | File | Lines | Holds |
 |---|---|---|
-| `services/frontend/components/trippy/styles.module.css` | ~5,000 | page styles |
-| `services/frontend/app/globals.css` | ~3,700 | global styles and tokens |
-| `services/frontend/components/trippy/ui.module.css` | ~2,500 | shared component styles |
-| `services/frontend/components/trippy/trip.tsx` | ~1,700 | trip page and timeline |
-| `services/frontend/components/forms/timeline-plan-form.tsx` | ~1,600 | booking/plan form |
-| `services/frontend/components/trippy/ui.tsx` | ~1,400 | shell, navigation, shared UI |
+| `services/frontend/components/trippy/trip.tsx` | ~600 | the plan screen |
+| `services/frontend/components/forms/plan-form.tsx` | ~560 | plan form; what it sends is in `plan-values.ts` |
 | `services/backend/apps/timeline/serializers.py` | ~1,200 | timeline API |
-| `services/frontend/components/trippy/memories.tsx` | ~1,000 | Memories |
+| `services/frontend/components/trippy/memories.tsx` | ~550 | Memories |
 
 ## Definition of done
 
 - Backend behaviour and permissions work where they apply, with tests:
   `make dev-test`, or `pytest` in `services/backend`.
-- The frontend builds: `npm run build` in `services/frontend`.
+- The frontend builds and its tests pass: `npm run build` and `npm test` in
+  `services/frontend`.
 - The frontend reaches the API only through the auth/proxy layer.
 - Docker dev still starts.
 - In the same PR, update:

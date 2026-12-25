@@ -8,7 +8,7 @@ import type {
   TripPlaceCategory,
 } from "../../types";
 import { DISPLAY_LOCALE } from "../../lib/formatters";
-import type { MissingDetail, TimeState } from "./cues";
+import type { MissingDetail, TimeState } from "../kit";
 import type { MapDestination, MapTrip } from "./maps/map-data";
 
 const dateFormatter = new Intl.DateTimeFormat(DISPLAY_LOCALE, {
@@ -104,7 +104,7 @@ export function offlineTrips(trips: readonly GlobeTrip[]) {
  * which has to store the response under exactly this URL for Today to find it.
  * Before a trip starts, today has nothing on it, so it asks for the first day.
  */
-export function todayDashboardPath(trip: GlobeTrip) {
+export function todayDashboardPath(trip: Trip) {
   const query = new URLSearchParams({ timezone: trip.timezone });
   if (tripStatus(trip) === "Upcoming" && trip.start_date) {
     query.set("date", trip.start_date);
@@ -115,7 +115,13 @@ export function todayDashboardPath(trip: GlobeTrip) {
 export function tripDateRange(trip: Trip) {
   if (!trip.start_date && !trip.end_date) return "Open dates";
   if (trip.start_date && trip.end_date) {
-    return `${dateFormatter.format(new Date(`${trip.start_date}T12:00:00`))} – ${dateFormatter.format(new Date(`${trip.end_date}T12:00:00`))}`;
+    const start = new Date(`${trip.start_date}T12:00:00`);
+    const end = new Date(`${trip.end_date}T12:00:00`);
+    // "22–29 Dec 2026", in the reader's own order: the month and year are said
+    // once when both ends share them. A range that runs backwards would throw.
+    return start <= end
+      ? dateFormatter.formatRange(start, end)
+      : `${dateFormatter.format(start)} – ${dateFormatter.format(end)}`;
   }
   return dateFormatter.format(new Date(`${trip.start_date ?? trip.end_date}T12:00:00`));
 }
@@ -177,6 +183,7 @@ export function globeTripsToMapTrips(trips: readonly GlobeTrip[]): MapTrip[] {
     .map((trip) => ({
       id: trip.id,
       title: trip.title,
+      here: tripStatus(trip) === "Current",
       destinations: trip.destinations.flatMap<MapDestination>((destination) => {
         const coordinates = coordinate(
           destination.effective_longitude,
@@ -271,5 +278,5 @@ export function globeTripFallback(trip: GlobeTrip): MapTrip {
 
 export function tripLocationSummary(trip: GlobeTrip) {
   const labels = trip.destinations.map((destination) => destination.label);
-  return labels.length ? labels.join(" · ") : trip.main_location || "Destinations not set";
+  return labels.length ? labels.join(", ") : trip.main_location || "No place yet";
 }

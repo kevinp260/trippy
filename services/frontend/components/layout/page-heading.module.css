@@ -1,0 +1,70 @@
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-bottom: 18px;
+}
+
+.heading > a:first-child {
+  margin-left: -12px;
+}
+
+.copy {
+  flex: 1;
+  min-width: min(180px, 50%);
+}
+
+/* Its own buttons stay beside the title, on a phone too. */
+.copy:has(+ .own) {
+  min-width: 0;
+}
+
+.heading h1 {
+  margin: 0;
+  font: 700 30px/1.15 var(--font-fraunces), Georgia, serif;
+  text-wrap: balance;
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--trippy-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.about {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--trippy-muted);
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+.account {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .account {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    margin-right: -6px;
+  }
+}
+
+@media print {
+  .heading {
+    display: block;
+  }
+
+  .heading > a,
+  .actions {
+    display: none;
+  }
+}

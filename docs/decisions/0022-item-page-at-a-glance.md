@@ -1,6 +1,6 @@
 # 0022 — The item page leads with one "At a glance" card
 
-- **Status:** Accepted
+- **Status:** Accepted; the page is now a sheet, see 0030
 - **Date:** 2026-11-06
 
 ## Context

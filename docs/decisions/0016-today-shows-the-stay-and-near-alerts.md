@@ -1,6 +1,6 @@
 # 0016 — Today shows the stay you are in and only near alerts
 
-- **Status:** Accepted
+- **Status:** Accepted; the page layout is superseded by 0029
 - **Date:** 2026-11-03
 
 ## Context

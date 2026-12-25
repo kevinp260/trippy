@@ -1,0 +1,43 @@
+.full {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.stacked {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+/* The place that was picked sits in the field's own box. */
+.chosen {
+  min-height: 58px;
+  padding: 0 4px 0 10px;
+}
+
+.chosenName {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.chosenName strong,
+.chosenName small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chosenName strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.chosenName small {
+  color: var(--trippy-muted);
+  font-size: 14px;
+}
+
+.found {
+  padding: 4px 0 6px;
+}

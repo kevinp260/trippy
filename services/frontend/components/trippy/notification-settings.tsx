@@ -1,6 +1,6 @@
 "use client";
 
-import { Monitor, Trash2 } from "lucide-react";
+import { BellRing, Monitor, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { formatDateTime } from "../../lib/formatters";
@@ -12,12 +12,9 @@ import {
   type PushPermission,
 } from "../../lib/push";
 import { useAuth } from "../layout/auth-provider";
-import { FormMessage } from "../ui/form-message";
 import type { NotificationSettings } from "../../types";
 import { formatRequestError } from "./common";
-import { ResourceList, ResourceRow } from "./detail-components";
-import { Button, IconButton } from "./ui";
-import styles from "./styles.module.css";
+import { Button, FormMessage, IconButton, Line, Lines, Note, Section, Switch } from "../kit";
 
 /**
  * This browser's name, before the server has heard of it.
@@ -178,7 +175,6 @@ export function NotificationSettingsSection() {
 
   const hereName = here?.name
     ?? (typeof navigator === "undefined" ? "This device" : deviceName(navigator.userAgent));
-  // Short by necessity: .resourceCopy small truncates rather than wraps.
   const hereMeta = {
     ready: "This device · reminders arrive here",
     "not-set-up": "This device · not set up yet",
@@ -198,39 +194,27 @@ export function NotificationSettingsSection() {
 
   return (
     <>
-      <div className={styles.notificationToggleRow}>
-        <span>
-          <strong>Send reminders</strong>
-          <small>
-            Turning this off stops delivery to every device. The reminders on your trips stay
-            as they are, but any that come due while it is off do not arrive later.
-          </small>
-        </span>
-        <label className={styles.notificationSwitch}>
-          <input
-            checked={settings.reminders_enabled}
-            disabled={busy}
-            onChange={(event) => void toggle(event.target.checked)}
-            type="checkbox"
-          />
-          <span>{settings.reminders_enabled ? "On" : "Off"}</span>
-        </label>
-      </div>
+      <Lines>
+        <Line
+          icon={BellRing}
+          meta="Off stops them on every device. Any that come due meanwhile do not arrive later."
+          title="Send reminders"
+          trailing={<Switch checked={settings.reminders_enabled} disabled={busy} label="Send reminders" onChange={(checked) => void toggle(checked)} />}
+        />
+      </Lines>
 
       {!settings.push_configured ? (
         <FormMessage>Push is not configured on this server, so nothing will be delivered.</FormMessage>
       ) : null}
 
-      {/* The list had no name and no explanation, so the switch above it and
-          the delete button inside it looked like two ways to do one thing. */}
-      <p className={styles.settingGroupLabel}>Devices</p>
-      <p className={styles.settingGroupCopy}>
+      <Section title="Devices">
+      <Note>
         Reminders arrive on the devices listed here. Removing one stops it receiving them, and
         changes nothing for the others.
-      </p>
+      </Note>
 
-      <ResourceList>
-        <ResourceRow
+      <Lines>
+        <Line
           icon={Monitor}
           meta={hereMeta}
           title={hereName}
@@ -247,7 +231,7 @@ export function NotificationSettingsSection() {
           ) : null}
         />
         {others.map((device) => (
-          <ResourceRow
+          <Line
             icon={Monitor}
             key={device.id}
             meta={!device.active
@@ -265,14 +249,16 @@ export function NotificationSettingsSection() {
             )}
           />
         ))}
-      </ResourceList>
+      </Lines>
 
-      {hereExplainer ? <p className={styles.settingGroupCopy}>{hereExplainer}</p> : null}
+      {hereExplainer ? <Note>{hereExplainer}</Note> : null}
       {!settings.reminders_enabled ? (
-        <p className={styles.settingGroupCopy}>
+        <Note>
           Reminders are switched off, so nothing is being delivered to any of these devices.
-        </p>
+        </Note>
       ) : null}
+
+      </Section>
 
       {error ? <FormMessage>{error}</FormMessage> : null}
     </>

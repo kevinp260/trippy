@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Inter } from "next/font/google";
 
+import "../components/kit/tokens.css";
 import "./globals.css";
 import { Providers } from "./providers";
 
@@ -12,7 +13,7 @@ const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces", dis
 
 export const metadata: Metadata = {
   title: "Trippy",
-  description: "Timeline-first travel planning for your personal trips.",
+  description: "Your trips, their plans and their photos.",
   applicationName: "Trippy",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
@@ -34,7 +35,11 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0788b7",
+  // The deep band a trip and the globe open with runs under the status bar.
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#0b4f71" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a3650" },
+  ],
   // Required for env(safe-area-inset-*) to resolve to anything but zero. The
   // phone tab bar needs it to clear the home indicator, and it also switches on
   // the safe-area padding already written for the full-screen dialogs.

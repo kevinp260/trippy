@@ -1,11 +1,11 @@
-// v5: offline trips. `activate` now keeps the per-trip offline caches, and
-// navigations refresh the shell copies of /, /today and /trips instead of
-// keeping whatever the first install fetched.
-const CACHE_NAME = "trippy-shell-v5";
+// v6: a plan item opens over its trip, so its own address leads there offline
+// too, and only the trip's page is kept on the device.
+const CACHE_NAME = "trippy-shell-v6";
 const APP_SHELL = [
   "/",
   "/today",
   "/trips",
+  "/find",
   "/manifest.webmanifest",
   "/pwa/trippy-mark.svg",
   "/pwa/trippy-maskable.svg",
@@ -15,7 +15,7 @@ const APP_SHELL = [
   "/pwa/maskable-512.png",
   "/pwa/apple-touch-icon.png",
 ];
-const SHELL_PAGES = new Set(["/", "/today", "/trips"]);
+const SHELL_PAGES = new Set(["/", "/today", "/trips", "/find"]);
 
 /**
  * Development serves a different file from the same URL on every rebuild, so
@@ -55,6 +55,7 @@ const OFFLINE_API = [
   /^\/api\/proxy\/notifications\/settings\/$/,
 ];
 const TRIP_SCOPED = /^\/api\/proxy\/trips\/([^/]+)\/(overview|map-data|destination-candidates|timeline|places|weather|dashboard)\/$/;
+const ITEM_PAGE = /^\/trips\/([^/]+)\/timeline\/([^/]+)$/;
 const ATTACHMENT = /^\/api\/proxy\/attachments\/[^/]+\/download\/$/;
 
 function isOfflineApi(pathname) {
@@ -158,6 +159,9 @@ async function handleNavigation(event) {
     }
     return response;
   } catch (error) {
+    // What a reminder opens. The server would send it on to the trip.
+    const item = ITEM_PAGE.exec(new URL(request.url).pathname);
+    if (item && item[2] !== "new") return Response.redirect(`/trips/${item[1]}?item=${item[2]}`);
     return (await findOnDevice(request, true))
       || (await caches.match(request, { ignoreSearch: true, ignoreVary: true, cacheName: CACHE_NAME }))
       || (await caches.match("/trips", { cacheName: CACHE_NAME }))

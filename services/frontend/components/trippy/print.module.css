@@ -1,0 +1,71 @@
+/* The plan on paper. Rows, not cards, so a day stays together on a sheet. */
+.paper {
+  max-width: 760px;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 92px auto minmax(0, 1fr);
+  gap: 4px 14px;
+  align-items: start;
+  padding: 12px 0;
+  border-top: 1px solid var(--trippy-line);
+  break-inside: avoid;
+}
+
+.times,
+.what {
+  display: grid;
+  gap: 2px;
+}
+
+.times p,
+.what p,
+.what h3 {
+  margin: 0;
+}
+
+.times p {
+  display: grid;
+}
+
+.times strong {
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.times span,
+.what p {
+  color: var(--trippy-muted);
+  font-size: 14px;
+}
+
+.what h3 {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.what p strong {
+  color: var(--trippy-text);
+  font-weight: 600;
+}
+
+@media print {
+  .paper {
+    max-width: none;
+  }
+
+  .paper section {
+    break-inside: auto;
+  }
+
+  .paper section > header {
+    break-after: avoid;
+  }
+
+  .times span,
+  .what p {
+    color: #333;
+  }
+}

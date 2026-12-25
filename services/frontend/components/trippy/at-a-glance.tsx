@@ -1,17 +1,15 @@
 "use client";
 
-import { BellRing, Check, Copy, Download, Navigation, Ticket } from "lucide-react";
-import { useState } from "react";
+import { MapPin, Navigation, Ticket } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { DISPLAY_LOCALE, zoneAbbreviation } from "../../lib/formatters";
 import type { TimelineItem, TimelinePlan } from "../../types";
-import { MapAction, resolveMapSource } from "./common";
-import { BookingStatus, MissingHint, PaymentStatus } from "./cues";
+import { resolveMapSource } from "./common";
 import { missingDetailKeys } from "./data";
 import { buildExternalDirectionsUrl } from "./maps/map-data";
-import { TravelIcon } from "./travel-components";
-import styles from "./item-page.module.css";
-import { LinkButton } from "./ui";
+import styles from "./item-sheet.module.css";
+import { ActionGrid, ActionTile, BookingStatus, CopyReference, Legs, MissingHint, Note, PaymentStatus } from "../kit";
 
 /** One time on the card, read in the zone where it happens. */
 type Moment = { label: string; value: string; timeZone: string | null; place?: string | null };
@@ -110,71 +108,38 @@ function buildRows(item: TimelineItem, plan: TimelinePlan | null, placeName: (id
   return rows;
 }
 
-function MomentCell({ moment }: { moment: Moment }) {
-  if (!moment.value) {
-    return (
-      <div className={styles.moment}>
-        <span className={styles.momentLabel}>{moment.label}</span>
-        <strong className={styles.momentOpen}>Time open</strong>
-        {moment.place ? <span className={styles.momentPlace}>{moment.place}</span> : null}
-      </div>
-    );
-  }
-  const zone = zoneAbbreviation(moment.value, moment.timeZone);
-  return (
-    <div className={styles.moment}>
-      <span className={styles.momentLabel}>{moment.label}</span>
-      <strong className={styles.momentTime}>{clock(moment.value, moment.timeZone)}</strong>
-      <span className={styles.momentDay}>{day(moment.value, moment.timeZone)}{zone ? ` · ${zone}` : ""}</span>
-      {moment.place ? <span className={styles.momentPlace}>{moment.place}</span> : null}
-    </div>
-  );
-}
-
-/** Copies the reference, falling back to selecting it where the clipboard is refused. */
-function CopyReference({ value }: { value: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <button
-      aria-label={copied ? "Reference copied" : `Copy reference ${value}`}
-      className={styles.copyButton}
-      onClick={async (event) => {
-        try {
-          await navigator.clipboard.writeText(value);
-          setCopied(true);
-          window.setTimeout(() => setCopied(false), 2000);
-        } catch {
-          const target = (event.currentTarget.parentElement?.querySelector("strong") ?? null) as HTMLElement | null;
-          if (target) window.getSelection()?.selectAllChildren(target);
-        }
-      }}
-      type="button"
-    >
-      {copied ? <Check aria-hidden="true" size={16} /> : <Copy aria-hidden="true" size={16} />}
-      {copied ? "Copied" : "Copy"}
-    </button>
-  );
+/** One end of a row, in the words and the zone of where it happens. */
+function legEnd(moment: Moment) {
+  const zone = moment.value ? zoneAbbreviation(moment.value, moment.timeZone) : null;
+  return {
+    label: moment.label,
+    time: moment.value ? clock(moment.value, moment.timeZone) : "Open",
+    detail: (
+      <>
+        {moment.value ? <>{day(moment.value, moment.timeZone)}{zone ? ` · ${zone}` : ""}</> : null}
+        {moment.place ? <strong>{moment.place}</strong> : null}
+      </>
+    ),
+  };
 }
 
 /**
- * The item page's first card: everything needed to use this booking, once.
- *
- * Replaces Quick access, the timing card, the travel legs card and the
- * "Open quickly" side card, which between them showed the same times up to
- * three times and a flight's arrival only further down the page.
+ * The top of an item's sheet: everything needed to use this booking, once.
+ * Its times, where it is, the reference, and what to do with it.
  */
 export function AtAGlance({
   item,
   plan,
   placeName,
   ticketUrl,
-  canRemind,
+  actions,
 }: {
   item: TimelineItem;
   plan: TimelinePlan | null;
   placeName: (id: string | null | undefined) => string | null;
   ticketUrl: string | null;
-  canRemind: boolean;
+  /** Tiles after the ones this knows itself. */
+  actions?: ReactNode;
 }) {
   const source = plan ?? item;
   const rows = buildRows(item, plan, placeName);
@@ -188,73 +153,52 @@ export function AtAGlance({
   const address = !isTravel && source.address && source.address !== place ? source.address : null;
   const mapSource = resolveMapSource(plan, item);
   const hasCoordinates = item.latitude !== null && item.longitude !== null && Number.isFinite(Number(item.latitude)) && Number.isFinite(Number(item.longitude));
-  const directionsUrl = source.type !== "transport" && hasCoordinates
+  // One way there: directions to the place, else whatever map link is saved.
+  const directionsUrl = mapSource?.directions_url || (source.type !== "transport" && hasCoordinates
     ? buildExternalDirectionsUrl(process.env.NEXT_PUBLIC_GOOGLE_MAPS_EXTERNAL_URL, [Number(item.longitude), Number(item.latitude)])
-    : null;
+    : null);
   const missing = missingDetailKeys(item);
   // One accent per card (docs/DESIGN.md "Cues"): an unsettled payment is the
   // thing to act on, so it keeps its colour and the booking state goes quiet.
   const paymentNeedsAction = source.payment_status === "unpaid" || source.payment_status === "partial";
+  const settled = item.status !== "planned" || source.payment_status !== "unknown";
+
+  const ticketHref = ticketUrl
+    ?? (item.primary_ticket_attachment ? `/api/proxy/attachments/${item.primary_ticket_attachment.id}/download/?inline=true` : null);
 
   return (
     <section aria-label="At a glance" className={styles.glance}>
-      <header className={styles.glanceHeader}>
-        <TravelIcon type={source.type} />
-        <div className={styles.chipRow}>
-          <BookingStatus quiet={paymentNeedsAction} status={item.status} />
+      {rows.length ? rows.map((row, index) => (
+        <div className={styles.leg} key={`${row.from.label}-${index}`}>
+          {/* A length fits on the line between two times; a sentence goes under it. */}
+          <Legs from={legEnd(row.from)} note={row.note && row.note.length < 12 ? row.note : null} to={row.to ? legEnd(row.to) : undefined} />
+          {row.note && row.note.length >= 12 ? <Note>{row.note}</Note> : null}
+        </div>
+      )) : <Note>No time set yet.</Note>}
+
+      {place || address ? (
+        <p className={styles.where}>
+          {place ? <strong>{place}</strong> : null}
+          {address ? <span>{address}</span> : null}
+        </p>
+      ) : null}
+
+      {settled || missing.length ? (
+        <div className={styles.badges}>
+          {item.status !== "planned" ? <BookingStatus quiet={paymentNeedsAction} status={item.status} /> : null}
           <PaymentStatus status={source.payment_status} />
           {missing.map((what) => <MissingHint key={what} what={what} />)}
         </div>
-      </header>
-
-      {rows.length ? (
-        <div className={styles.momentRows}>
-          {rows.map((row, index) => (
-            <div className={styles.momentRow} key={`${row.from.label}-${index}`}>
-              <MomentCell moment={row.from} />
-              {row.to ? (
-                <>
-                  <span aria-hidden="true" className={styles.momentArrow}>→</span>
-                  <MomentCell moment={row.to} />
-                </>
-              ) : null}
-              {row.note ? <span className={styles.momentNote}>{row.note}</span> : null}
-            </div>
-          ))}
-        </div>
-      ) : (
-        <p className={styles.glanceEmpty}>No time set yet.</p>
-      )}
-
-      {place || address ? (
-        <div className={styles.glancePlace}>
-          {place ? <strong>{place}</strong> : null}
-          {address ? <span>{address}</span> : null}
-        </div>
       ) : null}
 
-      {reference ? (
-        <div className={styles.reference}>
-          <div>
-            <span>Booking reference</span>
-            <strong>{reference}</strong>
-          </div>
-          <CopyReference value={reference} />
-        </div>
-      ) : null}
+      {reference ? <CopyReference value={reference} /> : null}
 
-      <div className={styles.glanceActions}>
-        {ticketUrl ? (
-          <LinkButton href={ticketUrl} icon={Ticket} rel="noreferrer" target="_blank">Ticket</LinkButton>
-        ) : item.primary_ticket_attachment ? (
-          <LinkButton href={`/api/proxy/attachments/${item.primary_ticket_attachment.id}/download/?inline=true`} icon={Download} target="_blank">Ticket</LinkButton>
-        ) : null}
-        <MapAction source={mapSource} />
-        {directionsUrl ? (
-          <LinkButton href={directionsUrl} icon={Navigation} rel="noreferrer" target="_blank" variant="secondary">Directions</LinkButton>
-        ) : null}
-        {canRemind ? <LinkButton href="#reminder" icon={BellRing} variant="tertiary">Remind me</LinkButton> : null}
-      </div>
+      <ActionGrid>
+        {ticketHref ? <ActionTile href={ticketHref} icon={Ticket} newTab primary>Ticket</ActionTile> : null}
+        {directionsUrl ? <ActionTile href={directionsUrl} icon={Navigation}>Directions</ActionTile>
+          : mapSource?.maps_url ? <ActionTile href={mapSource.maps_url} icon={MapPin}>Map</ActionTile> : null}
+        {actions}
+      </ActionGrid>
     </section>
   );
 }

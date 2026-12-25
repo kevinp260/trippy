@@ -1,5 +1,6 @@
-import { ProfileNotifications } from "../../../components/trippy/profile-notifications";
+import { redirect } from "next/navigation";
 
-export default function ProfileNotificationsPage() {
-  return <ProfileNotifications />;
+/** Where older links point. It is a sheet over the account now. */
+export default function Page() {
+  redirect("/profile?open=reminders");
 }

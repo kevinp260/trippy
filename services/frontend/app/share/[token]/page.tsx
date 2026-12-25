@@ -1,13 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { useAuth } from "../../../components/layout/auth-provider";
-import { FormMessage } from "../../../components/ui/form-message";
-import { LoadingCard } from "../../../components/ui/loading-card";
+import { EntryScreen } from "../../../components/public/entry-screen";
 import type { Trip, TripMembership } from "../../../types";
+import { FormMessage, LinkButton } from "../../../components/kit";
 
 type JoinResponse = {
   detail: string;
@@ -49,46 +48,31 @@ export default function ShareJoinPage() {
     };
   }, [authorizedRequest, isAuthenticated, params.token, ready, router]);
 
-  if (!ready) {
+  const nextQuery = `?next=${encodeURIComponent(`/share/${params.token}`)}`;
+  const signedOut = ready && !isAuthenticated;
+
+  // Both ways in carry the way back here. An invited person is often new, and
+  // without it a new account landed on an empty globe.
+  if (signedOut) {
     return (
-      <main className="page-shell auth-page">
-        <LoadingCard message="Preparing your invite..." />
-      </main>
+      <EntryScreen
+        intro="Log in or create an account and the trip opens straight away. The invite works for 24 hours."
+        title="You are invited to a trip"
+      >
+        <LinkButton href={`/register${nextQuery}`} wide>Create account</LinkButton>
+        <LinkButton href={`/login${nextQuery}`} variant="secondary" wide>Log in</LinkButton>
+      </EntryScreen>
     );
   }
 
-  if (!isAuthenticated) {
-    const nextPath = `/share/${params.token}`;
-
+  if (error) {
     return (
-      <main className="page-shell auth-page">
-        <section className="auth-card surface-card">
-          <span className="eyebrow">Trippy</span>
-          <h1>Sign in to join this trip</h1>
-          <p className="muted-copy">
-            Trip invites attach to your account, so sign in first and we&apos;ll finish the join step right after.
-          </p>
-          <div className="hero-actions">
-            <Link className="button button-primary" href={`/login?next=${encodeURIComponent(nextPath)}`}>
-              Log in
-            </Link>
-            <Link className="button button-secondary" href="/register">
-              Create account
-            </Link>
-          </div>
-        </section>
-      </main>
+      <EntryScreen intro="Ask the person who sent it for a new link." title="This invite did not work">
+        <FormMessage>{error}</FormMessage>
+        <LinkButton href="/trips" variant="secondary" wide>Go to your trips</LinkButton>
+      </EntryScreen>
     );
   }
 
-  return (
-    <main className="page-shell auth-page">
-      <section className="auth-card surface-card">
-        <span className="eyebrow">Trippy</span>
-        <h1>Joining trip</h1>
-        <p className="muted-copy">Bringing this shared trip into your workspace now.</p>
-        {error ? <FormMessage>{error}</FormMessage> : <LoadingCard message="Applying your invite..." />}
-      </section>
-    </main>
-  );
+  return <EntryScreen intro="One moment." status title="Opening your trip" />;
 }

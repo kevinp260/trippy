@@ -39,7 +39,7 @@ class SignedOut extends Error {}
 /** The network went away mid-sync: stop, keep what is already there. */
 class Unreachable extends Error {}
 
-const ACCOUNT_PAGES = ["/globe", "/today", "/trips"];
+const ACCOUNT_PAGES = ["/today", "/trips", "/find"];
 
 const absolute = (path: string) => new URL(path, window.location.origin).href;
 const api = (path: string) => `/api/proxy${path}`;
@@ -134,9 +134,7 @@ async function syncTrip(trip: GlobeTrip, pages: Set<string>) {
   for (const item of items) {
     tasks.push(() => keep(cache, kept, api(`/timeline-items/${item.id}/`)));
     tasks.push(() => keep(cache, kept, api(`/timeline-items/${item.id}/reminder/`)));
-    tasks.push(() => keep(cache, kept, `/trips/${trip.id}/timeline/${item.id}`, "text/html"));
   }
-  if (items[0]) pages.add(`/trips/${trip.id}/timeline/${items[0].id}`);
   for (const planId of planIds) {
     tasks.push(() => keep(cache, kept, api(`/timeline-plans/${planId}/`)));
   }
@@ -192,7 +190,7 @@ async function runSync(userId: number) {
     if (!globeResponse) return;
     const { trips } = (await globeResponse.json()) as GlobeResponse;
     await keep(account, accountKept, api("/notifications/settings/"));
-    // The installed app opens on /globe, and Today is what you want at the
+    // The installed app opens on /today, which is what you want at the
     // airport. Their own data is in the trip caches below.
     for (const page of ACCOUNT_PAGES) {
       await keep(account, accountKept, page, "text/html");

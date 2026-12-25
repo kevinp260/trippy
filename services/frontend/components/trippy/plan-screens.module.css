@@ -1,0 +1,78 @@
+/* What a trip's page adds to the kit: where its parts sit. */
+.plan {
+  display: grid;
+  gap: 18px;
+  padding: 0 18px 40px;
+}
+
+.plan > :first-child:not(:has(> .next)) {
+  margin-top: 16px;
+}
+
+/* The card is part of the band above it, so it goes to the column's edges. */
+.plan > :has(> .next) {
+  margin: 0 -18px;
+}
+
+.next {
+  padding: 8px 14px 0;
+}
+
+.people {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  color: inherit;
+}
+
+.earlier {
+  justify-content: flex-start;
+}
+
+.hints {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Over the page, under the tabs. */
+.mapButton {
+  position: fixed;
+  right: 16px;
+  bottom: calc(24px + var(--trippy-tabbar-space));
+  z-index: 38;
+}
+
+.mapLayer {
+  position: fixed;
+  inset: 0 0 var(--trippy-tabbar-space) 96px;
+  z-index: 36;
+  display: flex;
+  flex-direction: column;
+  background: var(--trippy-deep);
+}
+
+.mapLayer > :first-child:not(.map) {
+  padding-top: calc(12px + env(safe-area-inset-top));
+}
+
+.map {
+  position: relative;
+  flex: 1;
+}
+
+@media (max-width: 640px) {
+  .mapLayer {
+    left: 0;
+  }
+}
+
+/* Pictures go to the edges of the screen, past the page's own margin. */
+.edge {
+  margin-inline: -15px;
+}

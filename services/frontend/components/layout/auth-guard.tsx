@@ -5,8 +5,8 @@ import { useEffect } from "react";
 
 import { AccountScheduled } from "../trippy/account-scheduled";
 import { LegalGate } from "../trippy/legal-acceptance";
-import { Shell } from "../trippy/ui";
 import { useAuth } from "./auth-provider";
+import { Shell } from "./shell";
 
 /**
  * Three different situations used to share one screen: still checking, signed

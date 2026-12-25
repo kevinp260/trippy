@@ -1,116 +1,92 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, type FormEvent } from "react";
 
 import type { Trip } from "../../types";
-import { FormMessage } from "../ui/form-message";
-import { DateInput, Field, TextInput, TextareaInput } from "./field-controls";
+import { Button, DateInput, Disclosure, Field, FieldGrid, FormMessage, Sheet, TextareaInput, TextInput, useToast } from "../kit";
+import { useAuth } from "../layout/auth-provider";
+import { formatRequestError } from "../trippy/common";
 import { TimezoneField } from "./timezone-field";
 
-type TripPayload = {
-  title: string;
-  description: string | null;
-  start_date: string | null;
-  end_date: string | null;
-  main_location: string | null;
-  timezone: string;
-  currency: string;
-};
-
-export function TripForm({
-  trip,
-  submitLabel,
-  embedded = false,
-  onSubmit,
-}: {
-  trip?: Trip | null;
-  submitLabel: string;
-  embedded?: boolean;
-  onSubmit: (payload: TripPayload) => Promise<void>;
-}) {
+/** A trip's name and dates, with the rest of what it was given behind one line. */
+export function TripFormSheet({ trip, onBack, onClose, onSaved }: { trip: Trip; onBack: () => void; onClose: () => void; onSaved: () => void }) {
+  const { authorizedRequest } = useAuth();
+  const toast = useToast();
   const [values, setValues] = useState({
-    title: trip?.title ?? "",
-    description: trip?.description ?? "",
-    start_date: trip?.start_date ?? "",
-    end_date: trip?.end_date ?? "",
-    main_location: trip?.main_location ?? "",
-    timezone: trip?.timezone ?? "Europe/Tirane",
-    currency: trip?.currency ?? "EUR",
+    title: trip.title,
+    start_date: trip.start_date ?? "",
+    end_date: trip.end_date ?? "",
+    main_location: trip.main_location ?? "",
+    timezone: trip.timezone,
+    currency: trip.currency,
+    description: trip.description ?? "",
   });
-  const [submitting, setSubmitting] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const set = (patch: Partial<typeof values>) => setValues((current) => ({ ...current, ...patch }));
 
-  useEffect(() => {
-    setValues({
-      title: trip?.title ?? "",
-      description: trip?.description ?? "",
-      start_date: trip?.start_date ?? "",
-      end_date: trip?.end_date ?? "",
-      main_location: trip?.main_location ?? "",
-      timezone: trip?.timezone ?? "Europe/Tirane",
-      currency: trip?.currency ?? "EUR",
-    });
-  }, [trip]);
-
-  function updateField(key: string, value: string) {
-    setValues((current) => ({ ...current, [key]: value }));
-  }
-
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSubmitting(true);
+    if (values.start_date && values.end_date && values.end_date < values.start_date) {
+      setError("The trip ends before it starts.");
+      return;
+    }
+    setSaving(true);
     setError(null);
-
     try {
-      await onSubmit({
-        title: values.title,
-        description: values.description || null,
-        start_date: values.start_date || null,
-        end_date: values.end_date || null,
-        main_location: values.main_location || null,
-        timezone: values.timezone,
-        currency: values.currency,
+      await authorizedRequest<Trip>(`/trips/${trip.id}/`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          ...values,
+          title: values.title.trim(),
+          start_date: values.start_date || null,
+          end_date: values.end_date || null,
+          main_location: values.main_location.trim() || null,
+          description: values.description.trim() || null,
+        }),
       });
-    } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Unable to save this trip.");
-    } finally {
-      setSubmitting(false);
+      toast("Saved");
+      onSaved();
+      onClose();
+    } catch (saveError) {
+      setError(formatRequestError(saveError, "Unable to save this trip."));
+      setSaving(false);
     }
   }
 
   return (
-    <form className={embedded ? "trippy-embedded-form" : "surface-card form-card"} onSubmit={handleSubmit}>
-      <div className="form-grid">
-        <Field label="Title">
-          <TextInput required value={values.title} onChange={(event) => updateField("title", event.target.value)} />
+    <Sheet
+      footer={<Button disabled={saving || !values.title.trim()} type="submit" wide>{saving ? "Saving" : "Save"}</Button>}
+      locked
+      onBack={onBack}
+      onClose={onClose}
+      onSubmit={save}
+      title="Name and dates"
+    >
+      <Field label="Name">
+        <TextInput maxLength={255} onChange={(event) => set({ title: event.target.value })} required value={values.title} />
+      </Field>
+      <FieldGrid>
+        <Field group label="From">
+          <DateInput onChange={(value) => set({ start_date: value, ...(value && values.end_date && values.end_date < value ? { end_date: value } : {}) })} value={values.start_date} />
         </Field>
-        <Field label="Main location">
-          <TextInput value={values.main_location} onChange={(event) => updateField("main_location", event.target.value)} />
+        <Field group label="To">
+          <DateInput near={values.start_date || undefined} onChange={(value) => set({ end_date: value })} value={values.end_date} />
         </Field>
-        <Field label="Start date">
-          <DateInput value={values.start_date} onChange={(value) => updateField("start_date", value)} />
-        </Field>
-        <Field label="End date">
-          <DateInput value={values.end_date} onChange={(value) => updateField("end_date", value)} />
-        </Field>
-        <TimezoneField
-          value={values.timezone}
-          onChange={(value) => updateField("timezone", value)}
-          helpText="Default timezone for this trip."
-        />
+      </FieldGrid>
+      <Disclosure title="Time zone, currency and notes">
+        <TimezoneField helpText="New things on the plan start in this one." onChange={(value) => set({ timezone: value })} value={values.timezone} />
         <Field label="Currency">
-          <TextInput value={values.currency} onChange={(event) => updateField("currency", event.target.value.toUpperCase())} />
+          <TextInput autoCapitalize="characters" maxLength={3} onChange={(event) => set({ currency: event.target.value.toUpperCase() })} value={values.currency} />
         </Field>
-        <Field fullWidth label="Description">
-          <TextareaInput rows={4} value={values.description} onChange={(event) => updateField("description", event.target.value)} />
+        <Field helpText="Shown until the trip has places on the globe." label="Main place">
+          <TextInput onChange={(event) => set({ main_location: event.target.value })} value={values.main_location} />
         </Field>
-      </div>
+        <Field label="Notes">
+          <TextareaInput onChange={(event) => set({ description: event.target.value })} rows={4} value={values.description} />
+        </Field>
+      </Disclosure>
       {error ? <FormMessage>{error}</FormMessage> : null}
-      <div className="form-actions">
-        <button className="button button-primary" disabled={submitting} type="submit">
-          {submitting ? "Saving..." : submitLabel}
-        </button>
-      </div>
-    </form>
+    </Sheet>
   );
 }

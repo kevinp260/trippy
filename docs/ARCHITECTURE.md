@@ -87,7 +87,7 @@ Validation errors come back as `{"detail": "Validation failed.", "errors": {...}
   - reuses a custom place only on a high-confidence name/coordinate match
 - Users create places mostly inline while editing a plan, from four sources:
   - an existing place
-  - Google Places autocomplete
+  - Google Places, only once somebody asks for it
   - a pasted map link (parsed without a network call by
     `apps/timeline/services/maps.py`)
   - manual entry
@@ -123,8 +123,11 @@ Validation errors come back as `{"detail": "Validation failed.", "errors": {...}
 - The Memories page (`components/trippy/memories.tsx`, helpers in
   `memory-days.ts`) groups by trip day in the trip's time zone, suggests each
   photo's place from the timeline item running when it was taken, and asks for
-  one confirm per day, in the upload tray or on the grid.
-- See `docs/decisions/0026-memories-dates-places-no-location.md`.
+  one confirm per day, on the day itself. Files go to the queue as they are
+  picked; the size photos are kept at is asked once and stays on the device
+  (`photo-size.tsx`).
+- See `docs/decisions/0026-memories-dates-places-no-location.md` and
+  `0035-memories-are-photos-first.md`.
 - Storage is limited per trip and per account by the plan in
   `settings.STORAGE_PLANS`, with optional per-user and per-trip overrides.
 
@@ -167,58 +170,67 @@ plain React state; there is no form library.
 | Path | Holds |
 |---|---|
 | `app/` | Routes (below), `api/auth/*` and `api/proxy/*` route handlers, `globals.css` |
-| `components/trippy/` | Page components (`trip.tsx`, `memories.tsx`, `today.tsx`, `trips.tsx`, `profile-*.tsx`, …), the shared UI kit (`ui.tsx` with `ui.module.css`, which holds the colour tokens and the `.themeDark` palette; page styles in `styles.module.css`), the visual cues (`cues.tsx`, see `docs/DESIGN.md` "Cues") and trip mode (`next-up.tsx` and `trip-mode.module.css`, shared by Today, the trip page and the globe) |
+| `components/kit/` | The component library, imported from `index.ts`: the tokens (`tokens.css`, light and dark), buttons, badges, fields, dates, selects, sheets, menus, toasts, rows, tiles, cues and the plan's parts. `catalog.tsx` is the `/design-system` page. See `docs/DESIGN.md` "The library" |
+| `components/layout/` | The frame: `shell.tsx` (rail, phone tabs, notices, the Add sheet), `page-heading.tsx` (a page's title, way back and actions), `split.tsx` (a column with a map beside it), `sheet-params.tsx`, sign-in state |
+| `components/trippy/` | Page components (`trip.tsx`, `memories.tsx`, `today.tsx`, `trips.tsx`, `profile-*.tsx`, …), each with a small stylesheet that only places kit parts, and `next-up.tsx`, the card for the next thing |
+| `components/public/`, `components/auth/` | Signed-out pages: header and footer, `EntryScreen` (log-in, invites, passwords) and the landing |
 | `components/trippy/maps/` | MapLibre globe and Google trip map adapters, each loaded on demand |
-| `components/forms/` | Trip form, plan form (type, booking with ticket, "More details"), place dialog, place endpoint field, timezone field, field controls (`DateTimeInput` is a date part and a time part), `attach-ticket.ts` (saves a form's ticket to a plan) |
+| `components/forms/` | Plan form (`plan-form.tsx`) and what it reads and sends (`plan-values.ts`), a new trip, trip settings, the place field with Google search, place dialog, time zone field, `attach-ticket.ts` (saves a form's ticket to a plan) |
 | `components/upload/` | Background upload queue for Memories |
-| `lib/` | API client (`api/client.ts`), server-side proxy and cookies (`server/`), formatters (on-screen dates use `DISPLAY_LOCALE`, the browser's locale), timezones, push (`push.ts` via kvn-notify-web), offline copies (`offline.ts`: cache names, clearing, "shown from the device") |
+| `lib/` | `read-plan.ts` (a typed line as a plan, tested in `read-plan.test.mjs`), API client (`api/client.ts`), server-side proxy and cookies (`server/`), formatters (on-screen dates use `DISPLAY_LOCALE`, the browser's locale), timezones, push (`push.ts` via kvn-notify-web), offline copies (`offline.ts`: cache names, clearing, "shown from the device") |
 | `components/pwa/` | Service worker registration and the offline sync (`offline-sync.tsx`) |
 | `content/legal/` | Privacy Policy and Terms, rendered at `/privacy` and `/terms` |
 | `public/sw.js` | Service worker: shell and static caching, offline copies of the current and next trip, push display |
 
 ### Routes
 
-- `/`: sign-in/register landing. Signed-in users go to `/globe`.
+- `/`: sign-in/register landing. Signed-in users go to `/today`.
 - `/login`, `/register`, `/auth/forgot-password`, `/auth/reset-password/[key]`,
   `/auth/verify-email/[key]`, `/verify-email-required`: account entry.
-- `/globe`: authenticated home. A globe of all trips, with trip, destination
-  and memory counts. On a phone during a trip, a slim bar over the globe says
-  where you are and what is next, and opens Today.
-- `/dashboard`: redirects to `/globe`.
-- `/today`: trip mode. Next up (time, countdown, place, booking reference,
-  Ticket / Map / Directions), Tonight, Today, Tomorrow, then today's places.
-  Before a trip starts: a countdown, the first day's plan and what is still
-  missing.
-- `/trips`: searchable trip library (current, upcoming, completed).
-- `/trips/new`, `/trips/[tripId]/edit`: trip settings.
-- `/trips/[tripId]`: the trip guide. It shows:
-  - the timeline grouped by day, with gaps and a "now" marker
-  - the saved-place library
-  - destinations
-  - the map
-
-  On a phone during the trip it opens with the Next up card, folds the map to
-  a strip and folds the days before today.
-- `/trips/[tripId]/timeline/new`: create a plan. It opens on type tiles
-  unless `?template=` names the type. `?date=` (from a day heading's "+")
-  sets the day the time fields start on. A gap row adds `after` and `before`
-  (the items either side), and the form starts at the gap's day and time with
-  its two ends filled in. See `docs/decisions/0021-add-form-type-first-date-without-time.md`.
-- `/trips/[tripId]/timeline/[itemId]`: item details, read-first, with an edit
-  mode. It opens on one "At a glance" card (state, times in their own zones,
-  place, reference with copy, Ticket / Map / Directions / Remind me), then the
-  booking, reminder, checklist, links and attachments, with housekeeping in a
-  collapsed "Details" (`docs/decisions/0022-item-page-at-a-glance.md`).
-- `/trips/[tripId]/memories`, `/memories`: trip media, by day, with a rail of
-  the places that have memories. `/memories` opens the current trip.
+- `/today`: Now, the home. The trip under way, or the next to start, on the
+  same screen as `/trips/[tripId]`.
+- `/trips`: the globe, then every trip: now and next, without dates, by year.
+- `/find`: search across trips and the bookings inside them
+  (`GET /trips/search/`). A booking opens over its trip. Before anything is
+  typed it lists coming tickets and references (`coming-tickets.tsx`), also
+  offline.
+- `/globe` and `/dashboard` only redirect
+  (`docs/decisions/0031-now-trips-add-memories-find.md`).
+- `/trips/[tripId]/edit`: leads to `?open=details` over the trip.
+- `/trips/[tripId]`: the plan (`docs/decisions/0029-one-plan-screen.md`). A row
+  with every day of the trip, the next thing, what is still to sort, then the
+  days with their gaps, the present and where you sleep. While the trip is on
+  it opens at today with earlier days folded. Above 1080 px the map stands
+  beside it and shows the day being read; below that `?open=map` lays it over
+  the plan. `?open=trip` holds everything else about the trip. `trip.tsx` is the
+  screen, `plan-data.ts` turns items into
+  days, nights and gaps, `trip-places.tsx` holds destinations and places, `to-sort.ts`
+  works out what a coming trip still needs, and `trip-after.tsx` shows a
+  finished one in pictures.
+- `?open=add` on any page: Add, a sheet of the shell (`add-sheet.tsx`,
+  `docs/decisions/0032-add-in-one-line.md`). `kind` opens a form, or `trip` a
+  new trip; `date` is the day it was opened on; `after` and `before` are the
+  items either side of a gap. `/trips/new` and
+  `/trips/[tripId]/timeline/new` only redirect to it.
+- `/trips/[tripId]/timeline/[itemId]`: leads to the trip with the item open.
+  An item is a sheet over the plan (`item-sheet.tsx`, `at-a-glance.tsx`),
+  opened by `?item=<id>` on the trip or Today
+  (`docs/decisions/0030-items-open-over-the-trip.md`). `lib/sheet-url.ts`
+  opens and closes sheets through the address, `SheetParams` reads it.
+- `/trips/[tripId]/memories`, `/memories`: trip media, by day, with the trips as
+  chips and places as a filter. `/memories` opens the current trip.
 - `/trips/[tripId]/print`: printable itinerary.
-- `/trips/[tripId]/sharing`: invite links and members (owner).
-- `/share/[token]`: accept an invite.
-- `/profile` and `/profile/{details,password,notifications,data}`: account,
-  reminders, export and deletion.
+- `/trips/[tripId]/sharing`: leads to `?open=people`, invite links and members
+  (owner).
+- `/share/[token]`: accept an invite. Signed out, it sends people to log in or
+  register with `next` set, and the two forms keep `next` when you switch
+  between them.
+- `/profile`: account. Each part is a sheet
+  (`?open=name|password|reminders|photos|data`), which
+  `/profile/{details,password,notifications,data}` lead to.
 - `/privacy`, `/terms`: public, no sign-in.
-- `/design-system`: component catalog, development only. Its Cues section
-  shows every cue on the light and the dark palette.
+- `/design-system`: the component library on one page, development only,
+  on the palette the device is set to.
 
 ### Offline
 
@@ -228,8 +240,8 @@ The trip in progress and the next one open without a connection
 - `components/pwa/offline-sync.tsx` copies them into Cache Storage: one
   `trippy-offline-trip-<id>` cache per trip (trip page data, Today's
   dashboard, every item, plan and reminder, ticket and booking files, the trip
-  and item pages) and `trippy-offline-account` (trip list, notification
-  settings, `/globe`, `/today`, `/trips`). Each copy carries
+  page) and `trippy-offline-account` (trip list, notification
+  settings, `/today`, `/trips`, `/find`). Each copy carries
   `X-Trippy-Synced-At`. It runs after start-up, on reconnect and when the app
   comes to the front, at most every 30 minutes, and fetches the pages' static
   files so the worker caches them.
@@ -249,11 +261,10 @@ The trip in progress and the next one open without a connection
 
 ### Navigation and layout
 
-- Desktop and tablet use a sidebar, which becomes a drawer below 860px.
-- Phones (≤640px) use a floating bottom tab bar.
-- Search across trips and bookings is in the top bar; below 860px, where the
-  top bar is hidden, the header's search button opens it over the page
-  (`components/trippy/search.tsx`).
+- Phones (≤640px) have a tab bar along the bottom, everything wider a rail:
+  Now, Trips, Add, Memories, Find.
+- Above 1080 px a trip and the list of trips have a map or the globe beside
+  them (`Split`).
 - The details are in `docs/DESIGN.md`.
 
 ## Deployment

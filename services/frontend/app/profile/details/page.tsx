@@ -1,5 +1,6 @@
-import { ProfileDetails } from "../../../components/trippy/profile-details";
+import { redirect } from "next/navigation";
 
-export default function ProfileDetailsPage() {
-  return <ProfileDetails />;
+/** Where older links point. It is a sheet over the account now. */
+export default function Page() {
+  redirect("/profile?open=name");
 }

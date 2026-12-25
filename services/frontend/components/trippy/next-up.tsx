@@ -1,16 +1,15 @@
 "use client";
 
-import { ArrowRight, Download, Navigation, Ticket } from "lucide-react";
+import { ArrowRight, MapPin, Navigation, Ticket } from "lucide-react";
 
 import { DISPLAY_LOCALE } from "../../lib/formatters";
 import type { TimelineItem } from "../../types";
-import { MapAction, resolveMapSource } from "./common";
-import { CountdownChip, MissingHint } from "./cues";
+import { resolveMapSource } from "./common";
 import { localDateKey, missingDetailKeys, timelineAnchor, timelineLocation } from "./data";
 import { buildExternalDirectionsUrl } from "./maps/map-data";
-import { TravelIcon } from "./travel-components";
-import styles from "./trip-mode.module.css";
-import { LinkButton } from "./ui";
+import { calendarDay } from "./plan-data";
+import styles from "./plan-screens.module.css";
+import { Button, CopyReference, countdownText, LinkButton, MissingHint, Pass } from "../kit";
 
 /** What the big time on the card means, in the traveller's words. */
 function anchorLabel(item: TimelineItem) {
@@ -23,17 +22,18 @@ function anchorLabel(item: TimelineItem) {
 }
 
 /** "Today", "Tomorrow", or "Sat 8 Nov" for anything further out. */
-function dayLabel(value: string, now: number) {
-  const key = localDateKey(new Date(value));
+function dayLabel(value: string, now: number, timeZone: string | null) {
+  const key = calendarDay(value, timeZone);
   const today = localDateKey(new Date(now));
   const tomorrow = localDateKey(new Date(now + 86_400_000));
   if (key === today) return "Today";
   if (key === tomorrow) return "Tomorrow";
-  return new Intl.DateTimeFormat(DISPLAY_LOCALE, { weekday: "short", day: "numeric", month: "short" }).format(new Date(value));
+  return new Intl.DateTimeFormat(DISPLAY_LOCALE, { weekday: "short", day: "numeric", month: "short", timeZone: timeZone || undefined }).format(new Date(value));
 }
 
-function clock(value: string) {
-  return new Intl.DateTimeFormat(DISPLAY_LOCALE, { hour: "2-digit", minute: "2-digit" }).format(new Date(value));
+/** A time as it reads where it happens; without a zone, where the reader is. */
+export function clock(value: string, timeZone?: string | null) {
+  return new Intl.DateTimeFormat(DISPLAY_LOCALE, { hour: "2-digit", minute: "2-digit", timeZone: timeZone || undefined }).format(new Date(value));
 }
 
 /**
@@ -45,13 +45,13 @@ function clock(value: string) {
  */
 export function NextUpCard({
   item,
-  tripId,
   now,
-  eyebrow = "Next up",
+  onOpen,
+  eyebrow = "Next",
 }: {
   item: TimelineItem;
-  tripId: string;
   now: number;
+  onOpen: () => void;
   eyebrow?: string;
 }) {
   const anchor = timelineAnchor(item);
@@ -65,68 +65,36 @@ export function NextUpCard({
     ? buildExternalDirectionsUrl(process.env.NEXT_PUBLIC_GOOGLE_MAPS_EXTERNAL_URL, coordinates)
     : null;
   const missing = missingDetailKeys(item);
+  const countdown = anchor ? countdownText(new Date(anchor).getTime(), now) : null;
+  const ticketHref = item.primary_ticket_url
+    ?? (item.primary_ticket_attachment ? `/api/proxy/attachments/${item.primary_ticket_attachment.id}/download/?inline=true` : null);
+
+  const wayThere = directionsUrl ?? mapSource?.directions_url ?? mapSource?.maps_url ?? null;
+  const starts = anchorLabel(item);
 
   return (
-    <article aria-label={`${eyebrow}: ${item.display_title}`} className={styles.nextUp}>
-      <header className={styles.nextUpHeader}>
-        <span className={styles.eyebrow}>{eyebrow}</span>
-        {anchor ? <CountdownChip now={now} target={anchor} /> : null}
-      </header>
-
-      {anchor ? (
-        <div className={styles.nextUpTime}>
-          <strong>{clock(anchor)}</strong>
-          <span>{anchorLabel(item)} · {dayLabel(anchor, now)}</span>
-        </div>
+    <Pass
+      label={`${eyebrow}: ${item.display_title}`}
+      onOpen={onOpen}
+      place={missing.includes("place") ? undefined : timelineLocation(item)}
+      time={anchor ? clock(anchor, item.timezone) : null}
+      title={item.display_title}
+      when={(
+        <>
+          <span>{eyebrow}{countdown ? <>, <time dateTime={anchor ?? undefined}>{countdown}</time></> : null}</span>
+          {anchor ? <small>{[starts === "Starts" ? null : starts, dayLabel(anchor, now, item.timezone)].filter(Boolean).join(" · ")}</small> : null}
+        </>
+      )}
+    >
+      {missing.length ? <div className={styles.hints}>{missing.map((what) => <MissingHint key={what} what={what} />)}</div> : null}
+      {wayThere ? (
+        <LinkButton href={wayThere} icon={directionsUrl || mapSource?.directions_url ? Navigation : MapPin} rel="noreferrer" target="_blank">
+          {directionsUrl || mapSource?.directions_url ? "Directions" : "Map"}
+        </LinkButton>
       ) : null}
-
-      <div className={styles.nextUpWhat}>
-        <TravelIcon type={item.type} />
-        <div>
-          <h2>{item.display_title}</h2>
-          <p>{timelineLocation(item)}</p>
-        </div>
-      </div>
-
-      {item.reference_code ? (
-        <div className={styles.nextUpReference}>
-          <span>Booking reference</span>
-          <strong>{item.reference_code}</strong>
-        </div>
-      ) : null}
-
-      {missing.length ? (
-        <div className={styles.hintRow}>
-          {missing.map((what) => <MissingHint key={what} what={what} />)}
-        </div>
-      ) : null}
-
-      <div className={styles.nextUpActions}>
-        {item.primary_ticket_url ? (
-          <LinkButton href={item.primary_ticket_url} icon={Ticket} rel="noreferrer" target="_blank">Ticket</LinkButton>
-        ) : item.primary_ticket_attachment ? (
-          <LinkButton href={`/api/proxy/attachments/${item.primary_ticket_attachment.id}/download/?inline=true`} icon={Download} target="_blank">Ticket</LinkButton>
-        ) : null}
-        <MapAction source={mapSource} />
-        {directionsUrl ? (
-          <LinkButton href={directionsUrl} icon={Navigation} rel="noreferrer" target="_blank" variant="secondary">Directions</LinkButton>
-        ) : null}
-        <LinkButton href={`/trips/${tripId}/timeline/${item.id}`} variant="tertiary">Details <ArrowRight aria-hidden="true" size={15} /></LinkButton>
-      </div>
-    </article>
-  );
-}
-
-/** The slim form for the globe: where you are, and what is next, in one line. */
-export function NowBarText({ city, item }: { city: string | null; item: TimelineItem | null }) {
-  const anchor = item ? timelineAnchor(item) : null;
-  return (
-    <>
-      {city ? <strong>In {city}</strong> : <strong>On your trip</strong>}
-      <span aria-hidden="true">·</span>
-      <span className={styles.nowBarNext}>
-        {item ? <>Next: {item.display_title}{anchor ? ` ${clock(anchor)}` : ""}</> : "Nothing else planned"}
-      </span>
-    </>
+      {ticketHref ? <LinkButton href={ticketHref} icon={Ticket} rel="noreferrer" target="_blank" variant={wayThere ? "secondary" : "primary"}>Ticket</LinkButton> : null}
+      {item.reference_code && !ticketHref ? <CopyReference compact value={item.reference_code} /> : null}
+      {!wayThere && !ticketHref && !item.reference_code ? <Button icon={ArrowRight} onClick={onOpen} variant="secondary">Details</Button> : null}
+    </Pass>
   );
 }

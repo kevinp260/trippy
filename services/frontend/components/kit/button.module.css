@@ -1,0 +1,174 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--trippy-primary);
+  color: var(--trippy-on-primary);
+  font: 600 15px/1.25 var(--font-inter), system-ui, sans-serif;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background var(--trippy-motion-fast) var(--trippy-ease),
+    transform var(--trippy-motion-fast) var(--trippy-ease);
+}
+
+.button svg {
+  flex: none;
+}
+
+.secondary {
+  background: var(--trippy-fill);
+  color: var(--trippy-text);
+}
+
+.quiet {
+  padding: 0 10px;
+  background: transparent;
+  color: var(--trippy-primary);
+}
+
+.danger {
+  /* A danger part of a page is tinted already, so it lends a plain ground. */
+  background: var(--kit-danger-ground, var(--trippy-danger-soft));
+  color: var(--trippy-danger);
+}
+
+.float {
+  border-radius: var(--trippy-pill);
+  background: var(--trippy-text);
+  color: var(--trippy-bg);
+  box-shadow: var(--trippy-shadow-float);
+}
+
+.wide {
+  width: 100%;
+  min-height: 52px;
+  border-radius: 16px;
+  font-size: 16px;
+}
+
+.compact {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+
+.compact.secondary svg {
+  color: var(--trippy-primary);
+}
+
+.icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: var(--trippy-fill);
+  color: var(--trippy-primary);
+  cursor: pointer;
+  transition: background var(--trippy-motion-fast) var(--trippy-ease);
+}
+
+.ghost {
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+}
+
+.icon.danger {
+  background: var(--trippy-danger-soft);
+}
+
+@media (hover: hover) {
+  .button:hover:not(:disabled) {
+    background: var(--trippy-primary-strong);
+  }
+
+  .button.secondary:hover:not(:disabled),
+  .icon:hover:not(:disabled) {
+    background: var(--trippy-fill-strong);
+  }
+
+  .button.quiet:hover:not(:disabled),
+  .icon.ghost:hover:not(:disabled) {
+    background: var(--trippy-fill);
+  }
+
+  .button.danger:hover:not(:disabled),
+  .icon.danger:hover:not(:disabled) {
+    background: var(--trippy-danger);
+    color: var(--trippy-on-danger);
+  }
+}
+
+.button:active:not(:disabled),
+.icon:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.button:disabled,
+.icon:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .compact:has(.label) {
+    flex: none;
+    width: 44px;
+    padding: 0;
+  }
+
+  .compact .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+.file {
+  position: relative;
+}
+
+.file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.file input::file-selector-button {
+  cursor: pointer;
+}
+
+.file:focus-within {
+  outline: 3px solid var(--trippy-way);
+  outline-offset: 2px;
+}
+
+.file[data-disabled] {
+  opacity: 0.5;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .row > * {
+    flex: 1 1 140px;
+  }
+}

@@ -1,4 +1,4 @@
-import type { TicketDraft } from "./timeline-plan-form";
+import type { TicketDraft } from "./plan-values";
 
 type Request = <T>(path: string, options?: RequestInit) => Promise<T>;
 

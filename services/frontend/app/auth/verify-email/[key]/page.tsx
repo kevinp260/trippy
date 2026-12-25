@@ -1,14 +1,13 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 
 import { apiBaseUrl } from "../../../../lib/api/client";
-import { PublicFooter, PublicHeader, proseLinks } from "../../../../components/public/public-chrome";
+import { EntryScreen } from "../../../../components/public/entry-screen";
 
 export default function VerifyEmailPage() {
   const params = useParams<{ key: string }>();
-  const [message, setMessage] = useState("Verifying your email...");
 
   useEffect(() => {
     let active = true;
@@ -25,16 +24,5 @@ export default function VerifyEmailPage() {
     };
   }, [params.key]);
 
-  return (
-    <main className="auth-screen">
-      <PublicHeader />
-      <div className="auth-screen-body">
-      <section className={`auth-screen-card ${proseLinks}`}>
-        <h1>Verify email</h1>
-        <p>{message}</p>
-      </section>
-      </div>
-      <PublicFooter />
-    </main>
-  );
+  return <EntryScreen intro="One moment." status title="Verifying your email" />;
 }

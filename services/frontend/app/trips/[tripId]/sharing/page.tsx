@@ -1,10 +1,9 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { useParams } from "next/navigation";
+import { sheetHref } from "../../../../lib/sheet-url";
 
-import { Sharing } from "../../../../components/trippy/sharing";
-
-export default function TripSharingPage() {
-  const { tripId } = useParams<{ tripId: string }>();
-  return <Sharing tripId={tripId} />;
+/** Where older links point. It is a sheet over the trip now. */
+export default async function TripSharingPage({ params }: { params: Promise<{ tripId: string }> }) {
+  const { tripId } = await params;
+  redirect(sheetHref(`/trips/${tripId}`, { open: "people" }));
 }

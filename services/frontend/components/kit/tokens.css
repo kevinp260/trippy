@@ -1,0 +1,128 @@
+/*
+ * Trippy's design tokens. The only place they are defined: light first,
+ * then dark for a device that is set to it. See docs/DESIGN.md.
+ *
+ * Use a token by what it means, never by how it looks. The one rule to keep in
+ * mind: the waypoint orange says "here" or "next", and nothing else.
+ */
+:root {
+  color-scheme: light;
+
+  /* Ground and ink */
+  --trippy-bg: #ffffff;
+  --trippy-surface: #ffffff;
+  /* A ticket on the band, lifted off the ground. */
+  --trippy-card: #ffffff;
+  --trippy-fill: #f0f5f8;
+  --trippy-fill-strong: #e2ebf1;
+  --trippy-text: #15294b;
+  --trippy-muted: #5b6b85;
+  --trippy-line: #dfe7ee;
+  /* The edge of something you type into. 3:1 on the ground, unlike a line. */
+  --trippy-control-line: #7b8ea2;
+
+  /* Acting */
+  --trippy-primary: #0c6d97;
+  --trippy-primary-strong: #0b4f71;
+  --trippy-primary-soft: #e1f0f7;
+  --trippy-on-primary: #ffffff;
+
+  /* The deep band: trip headers, tickets */
+  --trippy-deep: #0b4f71;
+  --trippy-deep-text: #ffffff;
+  --trippy-deep-muted: #cfe6f1;
+
+  /* Here and next */
+  --trippy-way: #f07a2b;
+  --trippy-way-text: #b14d0c;
+  --trippy-way-soft: #fff0e5;
+
+  /* What needs care, and what is settled */
+  --trippy-danger: #a93a2c;
+  --trippy-danger-soft: #fdeee9;
+  --trippy-on-danger: #ffffff;
+  --trippy-success: #1b6b52;
+  --trippy-success-soft: #e2f3ec;
+
+  /* The route line through a plan */
+  --trippy-route: #bcd8e5;
+
+  /* One colour per kind of thing, behind a white icon and nowhere else. */
+  --trippy-type-flight: #1678d2;
+  --trippy-type-train: #c2571a;
+  --trippy-type-stay: #6b4fc4;
+  --trippy-type-meal: #c8452f;
+  --trippy-type-event: #b5307a;
+  --trippy-type-ride: #1b7a68;
+  --trippy-type-note: #66758e;
+  --trippy-on-type: #ffffff;
+
+  /* Shape */
+  --trippy-radius-s: 12px;
+  --trippy-radius: 16px;
+  --trippy-radius-l: 26px;
+  --trippy-pill: 999px;
+  --trippy-shadow: 0 1px 0 var(--trippy-line), 0 12px 30px rgba(11, 42, 68, 0.16);
+  --trippy-shadow-float: 0 8px 24px rgba(11, 42, 68, 0.22);
+  --trippy-scrim: rgba(11, 42, 68, 0.5);
+
+  /* Motion: one curve, three lengths. */
+  --trippy-ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+  --trippy-motion-fast: 140ms;
+  --trippy-motion-base: 220ms;
+  --trippy-motion-slow: 280ms;
+
+  /* What the phone tab bar covers. Zero until a phone turns the bar on, so a
+     layout can add it without asking. */
+  --trippy-tabbar-space: 0px;
+
+  /* The signed-out frame: one width for its header and footer. */
+  --public-shell: 1040px;
+  --public-gutter: clamp(16px, 4vw, 32px);
+}
+
+/* As the device is set. Paper stays white. */
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --trippy-bg: #0e1a2c;
+    --trippy-surface: #0e1a2c;
+    --trippy-card: #1a2b45;
+    --trippy-fill: #182840;
+    --trippy-fill-strong: #223653;
+    --trippy-text: #e8eff7;
+    --trippy-muted: #a3b3c8;
+    --trippy-line: #26384f;
+    --trippy-control-line: #667c98;
+
+    --trippy-primary: #5fc2e8;
+    --trippy-primary-strong: #8bd6f3;
+    --trippy-primary-soft: #113a50;
+    --trippy-on-primary: #062130;
+
+    --trippy-deep: #0a3650;
+
+    --trippy-way: #ff9148;
+    --trippy-way-text: #ffae78;
+    --trippy-way-soft: #3a2616;
+
+    --trippy-danger: #ff9d8c;
+    --trippy-danger-soft: #3a2029;
+    --trippy-on-danger: #3a0d06;
+    --trippy-success: #6fd0ab;
+    --trippy-success-soft: #12342b;
+
+    --trippy-route: #2b4a66;
+
+    --trippy-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+    --trippy-shadow-float: 0 8px 24px rgba(0, 0, 0, 0.5);
+    --trippy-scrim: rgba(2, 8, 18, 0.62);
+  }
+}
+
+@media (max-width: 640px) {
+  :root {
+    --trippy-tabbar-space: calc(68px + env(safe-area-inset-bottom));
+  }
+}

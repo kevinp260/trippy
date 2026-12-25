@@ -90,9 +90,9 @@ export const timelineTypeLabels: Record<TimelineItemType, string> = {
   event: "Event",
   activity: "Activity",
   restaurant: "Meal",
-  transport: "Transfer",
+  transport: "Ride",
   reminder: "Reminder",
-  custom: "Custom",
+  custom: "Other",
 };
 
 export const timelineStatusIcons: Record<TimelineStatus, LucideIcon> = {

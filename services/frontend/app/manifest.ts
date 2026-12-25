@@ -4,13 +4,15 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Trippy",
     short_name: "Trippy",
-    description: "Timeline-first travel planning for your personal trips.",
-    start_url: "/globe",
+    description: "Your trips, their plans and their photos.",
+    // An app installed before this opened on the globe; the id keeps it the same app.
+    id: "/globe",
+    start_url: "/today",
     scope: "/",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#f7f9fc",
-    theme_color: "#0788b7",
+    background_color: "#0b4f71",
+    theme_color: "#0b4f71",
     categories: ["travel", "productivity"],
     icons: [
       {
@@ -52,24 +54,24 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       {
-        name: "Globe",
-        short_name: "Globe",
-        description: "Open your travel globe.",
-        url: "/globe",
-        icons: [{ src: "/pwa/trippy-mark.svg", sizes: "any", type: "image/svg+xml" }],
-      },
-      {
-        name: "Today",
-        short_name: "Today",
-        description: "Open today’s timeline.",
+        name: "Now",
+        short_name: "Now",
+        description: "Open the trip that matters now.",
         url: "/today",
         icons: [{ src: "/pwa/trippy-mark.svg", sizes: "any", type: "image/svg+xml" }],
       },
       {
         name: "Trips",
         short_name: "Trips",
-        description: "Open your trips.",
+        description: "Open your trips and the globe.",
         url: "/trips",
+        icons: [{ src: "/pwa/trippy-mark.svg", sizes: "any", type: "image/svg+xml" }],
+      },
+      {
+        name: "Add",
+        short_name: "Add",
+        description: "Add to the trip that matters now.",
+        url: "/today?open=add",
         icons: [{ src: "/pwa/trippy-mark.svg", sizes: "any", type: "image/svg+xml" }],
       },
     ],

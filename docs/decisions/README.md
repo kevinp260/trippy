@@ -37,6 +37,16 @@ decision was made.
 | 0024 | [The trip in progress and the next one work offline](0024-offline-current-and-next-trip.md) | 2026-11-06 |
 | 0025 | [Page titles are set at weight 700](0025-page-titles-at-700.md) | 2026-11-06 |
 | 0026 | [Memories are dated from the file, placed from the timeline, and stored without location](0026-memories-dates-places-no-location.md) | 2026-11-07 |
+| 0028 | [One component library, and the old one is gone](0028-one-component-library.md) | 2026-12-25 |
+| 0029 | [Today and the trip are one plan screen](0029-one-plan-screen.md) | 2026-12-25 |
+| 0030 | [A plan item opens over its trip](0030-items-open-over-the-trip.md) | 2026-12-25 |
+| 0031 | [Now, Trips, Add, Memories, Find](0031-now-trips-add-memories-find.md) | 2026-12-25 |
+| 0032 | [Adding is one sheet, and starts with a line](0032-add-in-one-line.md) | 2026-12-25 |
+| 0033 | [Find starts with the coming tickets](0033-find-starts-with-tickets.md) | 2026-12-25 |
+| 0034 | [A trip looks different before and after it](0034-before-and-after-a-trip.md) | 2026-12-25 |
+| 0035 | [Memories shows photos, and uploads without asking](0035-memories-are-photos-first.md) | 2026-12-25 |
+| 0036 | [Trip settings, people and the account open as sheets](0036-settings-are-sheets.md) | 2026-12-25 |
+| 0037 | [The dark theme follows the device](0037-dark-follows-the-device.md) | 2026-12-25 |
 
 ## Template
 

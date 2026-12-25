@@ -26,21 +26,23 @@ The Trippy mark is a route shaped like a **T**, ending at an orange destination 
 
 ## Product Navigation
 
-The authenticated home is **Globe** at `/globe`. The route list lives in
+The authenticated home is **Now** at `/today`. The route list lives in
 `docs/ARCHITECTURE.md`.
 
 ## Visual Principles
 
-1. The globe, map, trip, or next action is the page’s visual focus.
-2. Primary information receives high contrast and space.
-3. Secondary metadata is quieter and compact.
-4. Use one dominant action per page or region.
-5. Prefer spacing and grouping over excessive borders and nested cards.
-6. Use one standard card/control radius: 8px unless a component has a specific functional reason.
-7. Use status colors only to communicate meaning.
-8. Restrict glass effects to map/globe overlays.
-9. The interface remains useful when maps, images, or providers fail.
-10. Avoid decorative filler without a functional or orienting purpose.
+1. What is next is the page's focus: the trip, the map or the next thing to do.
+2. The page is plain. Things are grouped by space and a title, not by boxes.
+   A filled shape means "this can be pressed or typed in", or it is the one
+   card the page is about.
+3. One main button per page or sheet. It is blue and says what it does.
+4. **Orange means here or next, and nothing else.** Not a warning, not an
+   accent, not a hover.
+5. Big enough for a thumb: 16px text, nothing under 13px (tab labels 12px),
+   every target at least 44px.
+6. Status colours only carry meaning, always with a word or an icon.
+7. The page stays useful when a map, an image or a provider fails.
+8. Nothing decorative without a purpose.
 
 ## Voice
 
@@ -49,235 +51,194 @@ The authenticated home is **Globe** at `/globe`. The route list lives in
 - Explain uncertainty with labels like “Estimated”, “User-set buffer”, or “Open Google Maps for live directions”.
 - Do not imply live routing, live traffic, or operational data when the app does not have a reliable source.
 
+## The library
+
+Everything a screen is made of comes from `services/frontend/components/kit/`,
+imported from its `index.ts`. `/design-system` (development only) shows all of
+it. A page's own stylesheet places parts; it does not draw new
+ones. A state or a part that is missing goes into the kit first. See
+`docs/decisions/0028-one-component-library.md`.
+
+| Part | For |
+|---|---|
+| `Button`, `LinkButton`, `IconButton`, `IconLink`, `FileButton`, `ButtonRow` | Acting. `primary` once per page, `secondary` beside it, `quiet` for a way elsewhere, `danger` to destroy |
+| `Badge`, `Count` | A short state. `hint` (dashed outline) for something not filled in |
+| `BookingStatus`, `PaymentStatus`, `MissingHint` | The fixed words for booking, payment and missing details |
+| `TypeTile`, `PlaceTile`, `Thumb`, `Avatar`, `People` | What or who a row is about |
+| `Section`, `Lines`, `Line` | A titled part of a page and its rows. `to` goes deeper, `href` leaves Trippy, `onOpen` acts here |
+| `Facts`, `CopyReference`, `Stats`, `Meter`, `Legs` | Values: labels, a booking reference, counts, storage, a journey's two ends |
+| `Band`, `BandDays`, `BandTail` | The deep head of a trip, the days that stay on screen, and the card that overlaps it. Inside it the tokens change meaning, so its parts read light on dark by themselves |
+| `Countdown` | Days to go, on the band |
+| `Mosaic` | A day's pictures edge to edge. `limit` ends it in how many more there are |
+| `PictureLine` | A trip in a list: picture, name, where, and the one thing to know |
+| `Pass` | The next thing, as a ticket. One per page |
+| `PlanDay`, `PlanList`, `PlanRow`, `PlanGap`, `PlanNow`, `PlanNight`, `PlanAdd`, `DayStrip` | A plan by day, joined by the route line |
+| `ActionGrid`, `ActionTile` | Two or three things to do with what is open |
+| `Segmented`, `Chips`, `Switch`, `KindGrid`, `Answers` | Two to four views; a filter; on or off; what kind of thing; a question with its answers |
+| `Field`, `TextInput`, `SelectInput`, `SearchSelect`, `DateInput`, `DateTimeInput`, `CheckField`, … | Forms, with `FormStack`, `FieldGrid` and `FormPart` to lay them out |
+| `Sheet`, `ConfirmDialog` | Anything over the page |
+| `Menu` | What does not deserve a button |
+| `StatePanel`, `Notice`, `Note`, toast | Nothing here; something true right now; a quiet sentence; it worked |
+| `Disclosure` | Detail most people never open |
+
+`Shell`, `PageHeading` and `Split` (`components/layout/`) are the frame.
+
 ## Core Tokens
 
-Use semantic roles rather than page-local raw colors. The tokens are defined on
-`.root` in `components/trippy/ui.module.css` and mirrored on `:root` in
-`app/globals.css`; keep the two lists in step.
+Defined once, on `:root` in `components/kit/tokens.css`. Use a token by what
+it means. No raw colour in a component.
 
 ```txt
-                   Light      Dark
-Background:        #f7f9fc    #0d1626
-Surface:           #ffffff    #142035
-Surface Subtle:    #f1f5f9    #1a2840
-Surface Strong:    #e6eef5    #22324d
-Text:              #15294b    #e5ecf6
-Muted Text:        #66758e    #94a3b8
-Muted Strong:      #626f87    #a7b4c8
-Border:            #dbe3ed    #2a3a54
-Primary:           #0788b7    #3db4e2
-Primary Active:    #086f9c    #74cdef
-Primary Soft:      #e6f5fa    #0f3348
-On Primary:        #ffffff    #062130
-Info:              #1678d2    #6aaff3
-Success:           #1b907b    #45c7a8
-Warning:           #d97820    #f0a24f
-Danger:            #b94747    #f08585
+                    Light      Dark
+bg, surface         #ffffff    #0e1a2c   the page, and what lies over it
+fill                #f0f5f8    #182840   controls and quiet cards
+fill-strong         #e2ebf1    #223653
+text                #15294b    #e8eff7
+muted               #5b6b85    #a3b3c8
+line                #dfe7ee    #26384f   between rows
+control-line        #7b8ea2    #667c98   where an edge has to be seen
+primary             #0c6d97    #5fc2e8   acting, and what is chosen
+primary-strong      #0b4f71    #8bd6f3
+primary-soft        #e1f0f7    #113a50
+on-primary          #ffffff    #062130
+deep                #0b4f71    #0a3650
+way                 #f07a2b    #ff9148   here and next
+way-text            #b14d0c    #ffae78
+way-soft            #fff0e5    #3a2616
+danger              #a93a2c    #ff9d8c   destroys, or needs care now
+danger-soft         #fdeee9    #3a2029
+success             #1b6b52    #6fd0ab   settled
+success-soft        #e2f3ec    #12342b
+route               #bcd8e5    #2b4a66   the line through a plan
 ```
 
-Each status colour has a `-soft` fill and, for small text on that fill, a
-`-text` value (`--trippy-info-text`, `--trippy-success-text`,
-`--trippy-warning-text`, `--trippy-danger-text`). The base colours measure
-2.9–4.4:1 on their soft fill, under the 4.5:1 small text needs, so badges and
-cue chips use the `-text` value. Icons and fills keep the base colour.
+White on primary is 5.8:1 and muted on the page 5.4:1. A soft fill carries its
+own strong colour as text (`way-text` on `way-soft`), all above 4.5:1. Muted
+text on `fill-strong` is right at 4.5:1, so keep it to the lighter fill.
 
-Text on a primary fill uses `--trippy-on-primary`, not `white`.
+Shape: 12px small, 16px controls and rows, 20 to 26px cards and sheets, a full
+pill for chips and badges. Shadows only lift what floats: the Pass, a sheet, a
+menu, a panel over a map.
 
-### Dark palette
+### Dark
 
-Every token above has a dark value, defined on `.themeDark` in
-`ui.module.css`. Nothing in the app turns it on yet: it exists so the cues are
-designed for both grounds, and `/design-system` previews it on a panel.
-Before the app can switch to dark, the rules that still hard-code `white` or an
-`rgba(...)` over the light ground need tokens (the next-action card's
-secondary buttons, map markers, the timeline rail and dots, among others).
+Dark follows the device, through `@media (prefers-color-scheme: dark)` in
+`tokens.css`. There is no switch in the app. Paper is always white. A colour
+that is not a token needs its own look in the dark: the globe is the same map
+turned down, the Google map is asked to follow the device, the toast swaps its
+ground and its words, and the Google button stays white by Google's rules.
+`--trippy-card` is the Pass, which in the dark is lighter than the page.
+`/design-system` shows the palette the device is set to.
 
 ## Cues
 
-Trippy guides with visual cues: colour, small icons and short words that say
-what kind of thing an item is, where it sits in time, and whether anything
-needs doing. The vocabulary is fixed here and built once in
-`components/trippy/cues.tsx`; pages use those components rather than
-colouring things themselves. `/design-system` shows every cue in light and
-dark. See `docs/decisions/0019-visual-cues-fixed-vocabulary.md`.
+The words and states are fixed (`docs/decisions/0019-visual-cues-fixed-vocabulary.md`);
+the kit draws them.
 
-### Item type
+**Type.** One colour per kind of thing, on the round tile only, behind a white
+icon: flight and airport blue, train brown-orange, bus and transfer green, stay
+violet, meal red, event and activity pink, reminder and other slate.
 
-One tint per kind of thing, used on the icon tile only (`TravelIcon`,
-`PlaceIcon`). The tints are `--trippy-tint-*` tokens, each clearing 3:1 on its
-tile.
+**Time.**
 
-```txt
-Flight, airport          blue
-Train, station           orange
-Bus                      green
-Transfer, city           teal
-Stay, hotel              violet
-Meal, restaurant         coral
-Event, activity, venue   pink
-Reminder                 orange
-Custom, other            slate
-```
+- Past: muted text and a grey tile. Never faded with opacity.
+- Now and next: the tile turns orange with a ring. The Now marker stands on the
+  line and the card on top names the next one, so the row needs no badge.
+  At most two rows in a plan have it: what is on, and what follows.
+- An idea with no time yet: an outlined tile.
+- A countdown reads "in 25 min", "in 3h 20m", "tomorrow", "in 12 days". It goes
+  when the moment has passed and never says you are late, because the app does
+  not know.
 
-A tint never colours text, a border or a background outside the tile, so it
-cannot be read as a status. Train and reminder share orange, a known overlap
-to settle when the add form is reworked (UX 4).
+**Gaps**, on the line between two rows: free time inside a day is quiet;
+tight (under 1 h) and overlapping are a dotted red line with an icon and
+words. A gap is one line, not drawn to scale. Between days there is no gap:
+the day ends with where you sleep.
 
-### Time
+**Booking and payment.** Booked and paid are green, cancelled, unpaid and part
+paid red, planned and done neutral. Payment "unknown" shows nothing.
 
-- **Past** (`timeCueClass("past")`): text in muted, the icon tile
-  desaturated. Never faded with opacity on the whole row, which takes text
-  under AA. Screen readers get "Earlier".
-- **Now**: a 3px primary bar on the leading edge and a filled "Now" tag.
-- **Next**: the same bar on a primary-soft row, and an outlined "Next" tag.
-  Only one row in a list is now or next.
-- **Later**: plain.
-- **Countdown** (`CountdownChip`): "in 25 min", "in 3h 20m", "tomorrow",
-  "in 12 days". Neutral; primary inside the last hour. It never turns warning,
-  because the app does not know if you are late. Once the moment passes the
-  chip disappears rather than counting up.
+**Missing details.** `MissingHint` names each one: "No time", "No ticket". It
+is an outline, because it is not an error. A count always leads to where they
+are named.
 
-### Gaps
-
-`GapCue`, between two items:
-
-- **Free time**: a quiet dashed line, "Free time 3h 20m".
-- **Overnight**: a quiet solid line and a moon, "Overnight". No duration.
-- **Tight** (under 1 h): a solid warning line, a warning icon, "Tight 30m".
-- **Overlap**: a solid danger line, "Overlaps by 15m".
-
-Only tight and overlap are coloured: they are the gaps to act on.
-
-### Booking state
-
-`BookingStatus` and `PaymentStatus`, each an icon and a word:
-
-```txt
-Planned     dashed circle   neutral
-Booked      check circle    success
-Done        double check    neutral
-Cancelled   ban             danger
-
-Unpaid      wallet          warning
-Part paid   wallet          warning
-Paid        wallet          success
-Unknown     (nothing shown)
-```
-
-Payment "unknown" shows nothing: most plans never say, and a chip for it is
-noise.
-
-### Missing details
-
-`MissingHint` names what is missing, one hint each: "No time", "No date",
-"No place", "No address", "No ticket", "No reference", "No check-out". A hint
-is not an error: it is outlined with a dashed border and has no fill. Never
-show a bare count ("3 missing") where the details can be named; a summary
-that has to count links to where they are named.
-
-### Restraint
-
-- Semantic tokens only. No raw hex or rgba colour in a component; a new
-  colour is a new token, added here first.
-- Colour is never the only signal. Every cue has a word or an icon too.
-- At most one accent per card. When a card has several states, the most urgent
-  keeps its colour and the others render `quiet` (icon and word, neutral).
-  Order: danger, warning, now/next (primary), success, info.
-- Type tints are not accents: they stay on the icon tile.
-- No new colours outside the token set, and no cue invented on a page. A
-  state this section does not cover is added here, then to `cues.tsx`.
+Colour is never the only signal. On one card the most urgent state keeps its
+colour and the others are `quiet`.
 
 ## Typography
 
-Both faces are loaded and self-hosted through `next/font/google` in
-`app/layout.tsx`. They are not assumed to be present on the reader's machine:
-the previous `Inter, system-ui` and `Georgia, "Times New Roman", serif` stacks
-were never loaded, so every user saw whatever their OS supplied.
+Both faces are self-hosted through `next/font/google` in `app/layout.tsx`.
 
-- **Inter** for the interface, as a variable font. The UI uses weights 650, 750,
-  760 and 850 as well as the usual cuts, and a static face rounds those to the
-  nearest available weight, flattening the hierarchy.
-- **Fraunces** for the editorial heading treatment, applied only where the
-  component system already calls for it: the dashboard hero, the globe selection
-  and trip titles, the timeline section heading, and the metric card figures.
-- **Fraunces weights:** page titles of 30px and up (landing headline, sign-in
-  title, legal page title, page heading, globe hero, trip title) are 700;
-  section headings, the wordmark and metric figures are 600. See
-  `docs/decisions/0025-page-titles-at-700.md`.
+- **Inter** for everything that is used.
+- **Fraunces** for names: page titles, sheet titles, the figures in `Stats`.
+  See `docs/decisions/0025-page-titles-at-700.md`.
 
 ```txt
-Caption:       12px
-Secondary UI:  14px
-Body/control:  16px
-Card heading:  20px
-Page heading:  28–32px
-Hero heading:  40–48px
+Tab label             12px
+Badge, map marker     13px
+Second line of a row  14px
+Label, chip, help     14 to 15px
+Body, control, row    16px
+Section title         18px
+Sheet title           22 to 24px
+Page title            28 to 32px
+A time on the Pass    40px and up
 ```
 
-Do not scale font size with viewport width. Letter spacing stays at `0`.
+Do not scale text with the width of the screen inside the app.
 
 ## Motion
 
-Four tokens, defined on `.root` in `components/trippy/ui.module.css` and
-mirrored on `:root` in `app/globals.css`:
-
 ```txt
 --trippy-ease:        cubic-bezier(0.2, 0.7, 0.3, 1)
---trippy-motion-fast: 140ms   hover and press colour changes
---trippy-motion-base: 220ms   popovers, tab indicator, segmented controls
---trippy-motion-slow: 320ms   drawer, modals, scrims
+--trippy-motion-fast: 140ms   hover and press
+--trippy-motion-base: 220ms   menus, chosen states
+--trippy-motion-slow: 280ms   sheets
 ```
 
-- One curve. It is the one the landing page load sequence already used, so the
-  product moves a single way rather than several.
-- Three durations, not five. Before this the app had 120/140/150/160/180ms —
-  five names for one perceived speed — and no token at all.
-- Do not hardcode a duration or an easing in a `transition`. Longer, staged
-  animations (the landing sequence, the loading line) keep their own timings.
-- Every transition must be covered by `prefers-reduced-motion: reduce`. Anything
-  that moves or fades needs it, not just the obvious ones.
+One curve, three lengths, no hard-coded ones. Everything that moves stops under
+`prefers-reduced-motion: reduce`.
 
 ## Navigation
 
-- Desktop and tablet use the sidebar; below 860px it collapses to a drawer.
-- **Phones (≤640px) use a floating bottom tab bar** and no drawer. It is inset
-  from the edges, clears the home indicator with `env(safe-area-inset-bottom)`,
-  and sits at `z-index: 25` — above the page, below every modal, so full-screen
-  dialogs and the media viewer still cover it.
-- The bar sits inside a full-width dock. A floating bar leaves gaps at its
-  sides and below it, and a tap in one of those gaps would otherwise reach the
-  page underneath; the dock catches them.
-- Pages clear it with `--trippy-tabbar-space`, which is `0` above the phone
-  breakpoint so a layout can add it unconditionally. A page that paints its own
-  background must apply the clearance to *that* element, not to the content
-  wrapper, or its background stops above the bar and leaves a visible seam.
-- The active tab is filled, using the same soft fill and text colour the sidebar
-  uses for its active item, so both navigations mark "you are here" the same
-  way. It slides between tabs. Colour is never the only signal: `aria-current`
-  carries it too.
-- The bar is the one component that uses a 20px radius rather than the standard
-  8px. This is the "specific functional reason" the radius rule allows: at 8px a
-  detached bar reads as a card that slipped down the page. The bar itself stays
-  opaque.
-- The dock is the one place outside a map or globe that uses a blur. It is on
-  the dock, never the bar, and exists to separate chrome from content: page
-  elements passing behind are blurred and faded, and the effect is masked at the
-  top so it dissolves rather than drawing an edge of its own.
+- **Now, Trips, Add, Memories, Find.** Four places and one action, in that
+  order on every screen.
+- **Phones (≤640px)**: a bar along the bottom, over the home indicator, with
+  Add raised in the middle. There is no bar at the top: a page has its own
+  heading, and the account is a face in its corner.
+- **Above 640px**: a rail with an icon and a word for each place, Add first,
+  the account at its foot.
+- **Above 1080px**: a trip and the list of trips are a column of 480px with a
+  map or the globe filling the rest. A sheet lies over the map, not dimmed.
+- A page clears the tabs with `--trippy-tabbar-space`, which is `0` on wide
+  screens, so a layout can add it without asking.
+- The place you are in is filled and carries `aria-current`.
 
-## Components
+## Building a screen
 
-- Use Lucide as the icon set.
-- Use icon buttons for compact commands where the icon is familiar and labeled.
-- Use segmented controls for view modes, toggles for binary settings, and menus/selects for option sets.
-- Keep cards to individual repeated items, modals, and genuinely framed tools.
-- Do not put cards inside cards.
-- Keep form sections to a maximum of two visual levels: major section and field group.
-- A form starts from what kind of thing is being added (type tiles), then asks
-  only for that type's fields. What identifies a booking (times, places,
-  reference, ticket) stays in view; the rest waits under one "More details".
-- A date and time is two parts, date then time. A date can be filled in ahead
-  of the time from where the form was opened; it is never saved without one.
-- Generated timeline item types should not show title override controls; custom/reminder items can have direct titles.
+- Icons are Lucide. An icon alone needs a label.
+- A sheet is for a short job on top of the page. It comes from the bottom on a
+  phone and from the side on a wide screen, closes on a drag, a tap outside or
+  Escape, and gives focus back. `locked` keeps a stray tap from throwing work
+  away. Only `ConfirmDialog` is centred. A longer job is steps inside one sheet
+  (`onBack`), not a sheet on a sheet. What is open is in the address
+  (`lib/sheet-url.ts`), so back closes it.
+- A confirmation says what will be gone, and its button names the act.
+- Adding starts with one line that takes what is typed or pasted. What was
+  understood shows as the thing itself, and one button confirms it. Rules that
+  are not sure take nothing.
+- A form asks for where, when, the reference and the ticket. Everything else is
+  one More, open by itself only when a saved plan has something in it. Words
+  are the kind's own: Departs, Check in, Pick-up.
+- The way on is in the foot of the sheet, in view however far one scrolls.
+- A date fills in from where the form was opened; a time never does, and a date
+  without a time is not saved.
+- A place is one field: type, pick one of the trip's own, or ask Google. What
+  was typed counts as it is.
+- Generated timeline item types should not show title override controls;
+  custom and reminder items can have direct titles.
+- Something that worked says so in a toast. Something that failed says so where
+  it happened, and stays.
 
 ## Timeline Hierarchy
 
@@ -299,10 +260,9 @@ Secondary:
 
 Technical map/provider data belongs in collapsed advanced details.
 
-On an item's own page the primary facts sit together in one "At a glance"
-card, each once: a time is not repeated in a second card, and a flight's
-arrival sits beside its departure. Housekeeping (last updated, generated
-moments, map data) goes in a collapsed "Details" at the bottom.
+In an item's sheet the primary facts sit together at the top, each once: a time
+is not repeated further down, and a flight's arrival sits beside its departure.
+Everything else is one line that opens as a step in the same sheet.
 
 ## Accessibility
 
@@ -310,8 +270,10 @@ moments, map data) goes in a collapsed "Details" at the bottom.
 - Color must not be the only meaning indicator.
 - Buttons must have visible labels or accessible labels.
 - Text must fit within controls across mobile and desktop widths.
+- Focus is an orange ring, or a filled row inside a list. A control that hides
+  the ring draws its own.
 - Empty, error, permission, offline, and provider-unavailable states use the
-  shared system surface: a panel with an icon, a heading, and one action.
+  same `StatePanel`: an icon, a heading, and one action.
 - A page shown from the offline copy is not an error: it keeps its content and
   gets a neutral strip above it ("**Offline.** Showing the copy saved on this
   device on …"), which becomes "**Back online.**" with a Refresh button. The

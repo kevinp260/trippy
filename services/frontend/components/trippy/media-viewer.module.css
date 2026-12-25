@@ -1,0 +1,88 @@
+/* One memory, filling the screen. Always on dark: a photo is the light here. */
+.viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: #071521;
+  color: #fff;
+}
+
+.viewerFrame,
+.viewerDialog {
+  height: 100%;
+  outline: none;
+}
+
+.viewerDialog {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.viewerDialog header,
+.viewerDialog footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+}
+
+.viewerDialog footer {
+  padding-bottom: calc(10px + env(safe-area-inset-bottom));
+}
+
+.viewerDialog p {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+  text-align: center;
+}
+
+.viewerDialog footer p {
+  display: block;
+}
+
+.viewerDialog p strong {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.viewerDialog p span,
+.viewerDialog footer p {
+  color: #b9cbda;
+  font-size: 14px;
+}
+
+.viewerDialog header a {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: inherit;
+}
+
+.viewerDialog header button:hover,
+.viewerDialog header a:hover,
+.viewerDialog footer button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14) !important;
+}
+
+.stage {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  touch-action: pan-y pinch-zoom;
+}
+
+.stage img,
+.stage video {
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}

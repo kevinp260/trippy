@@ -1,0 +1,54 @@
+.badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 2px 11px;
+  border-radius: var(--trippy-pill);
+  background: var(--trippy-fill);
+  color: var(--trippy-muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.badge svg {
+  flex: none;
+}
+
+.neutral {
+  color: var(--trippy-muted);
+}
+
+.info {
+  background: var(--trippy-primary-soft);
+  color: var(--trippy-primary-strong);
+}
+
+.now {
+  background: var(--trippy-way-soft);
+  color: var(--trippy-way-text);
+}
+
+.success {
+  background: var(--trippy-success-soft);
+  color: var(--trippy-success);
+}
+
+.danger {
+  background: var(--trippy-danger-soft);
+  color: var(--trippy-danger);
+}
+
+.hint {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--trippy-line);
+}
+
+.count {
+  color: var(--trippy-muted);
+  font-size: 14px;
+  font-weight: 500;
+}

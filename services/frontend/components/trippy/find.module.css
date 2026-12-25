@@ -1,0 +1,91 @@
+/* A field to type in, and what it finds under it. */
+.field {
+  margin-bottom: 14px;
+}
+
+.results {
+  display: grid;
+  gap: 2px;
+  margin: 0 -8px;
+}
+
+.group {
+  display: grid;
+}
+
+.group + .group {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--trippy-line);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--trippy-radius-s);
+  background: transparent;
+  color: var(--trippy-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The option and, beside it, its one quick button. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 8px;
+}
+
+.row .option {
+  flex: 1;
+  min-width: 0;
+}
+
+.option:hover {
+  background: var(--trippy-fill);
+}
+
+.option[aria-selected="true"],
+.option:focus-visible {
+  outline: none;
+  background: var(--trippy-primary-soft);
+}
+
+.text {
+  display: grid;
+  min-width: 0;
+}
+
+.text strong,
+.text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.text strong {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.text small,
+.state {
+  color: var(--trippy-muted);
+  font-size: 14px;
+}
+
+.match {
+  font-weight: 600;
+}
+
+.state {
+  margin: 0;
+  padding: 12px;
+}

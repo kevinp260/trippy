@@ -4,10 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useState } from "react";
 
-import { Field, TextInput } from "../../../../components/forms/field-controls";
 import { useAuth } from "../../../../components/layout/auth-provider";
-import { FormMessage } from "../../../../components/ui/form-message";
-import { PublicFooter, PublicHeader, proseLinks } from "../../../../components/public/public-chrome";
+import { EntryScreen } from "../../../../components/public/entry-screen";
+import { Button, Field, FormMessage, FormStack, TextInput } from "../../../../components/kit";
 
 export default function ResetPasswordPage({
   params,
@@ -49,49 +48,33 @@ export default function ResetPasswordPage({
   }
 
   return (
-    <main className="auth-screen">
-      <PublicHeader />
-      <div className="auth-screen-body">
-      <section className={`auth-screen-card ${proseLinks}`}>
-        <h1>Choose a new password</h1>
-        <p>
-          Setting a new password signs you out everywhere else.
-        </p>
-
+    <EntryScreen
+      footer={<>Link expired? <Link href="/auth/forgot-password">Request a new one</Link>.</>}
+      intro="Setting a new password signs you out everywhere else."
+      title="Choose a new password"
+    >
+      <FormStack onSubmit={handleSubmit}>
+        <Field label="New password">
+          <TextInput
+            autoComplete="new-password"
+            onChange={(event) => setPassword(event.target.value)}
+            required
+            type="password"
+            value={password}
+          />
+        </Field>
+        <Field label="Confirm new password">
+          <TextInput
+            autoComplete="new-password"
+            onChange={(event) => setConfirmation(event.target.value)}
+            required
+            type="password"
+            value={confirmation}
+          />
+        </Field>
         {error ? <FormMessage>{error}</FormMessage> : null}
-
-        <form className="auth-form" onSubmit={handleSubmit}>
-          <Field label="New password">
-            <TextInput
-              autoComplete="new-password"
-              onChange={(event) => setPassword(event.target.value)}
-              required
-              type="password"
-              value={password}
-            />
-          </Field>
-          <Field label="Confirm new password">
-            <TextInput
-              autoComplete="new-password"
-              onChange={(event) => setConfirmation(event.target.value)}
-              required
-              type="password"
-              value={confirmation}
-            />
-          </Field>
-          <div className="auth-screen-actions">
-            <button className="auth-screen-button" disabled={submitting} type="submit">
-              {submitting ? "Saving..." : "Save password"}
-            </button>
-          </div>
-        </form>
-
-        <p className="auth-screen-footer">
-          Link expired? <Link href="/auth/forgot-password">Request a new one</Link>.
-        </p>
-      </section>
-      </div>
-      <PublicFooter />
-    </main>
+        <Button disabled={submitting} type="submit" wide>{submitting ? "Saving" : "Save password"}</Button>
+      </FormStack>
+    </EntryScreen>
   );
 }

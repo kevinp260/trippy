@@ -1,6 +1,6 @@
 # 0003 — Globe is home; one route tree
 
-- **Status:** Accepted
+- **Status:** Accepted; the home moved to Now, see 0031
 - **Date:** 2026-07-21
 
 ## Context

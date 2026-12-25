@@ -1,0 +1,46 @@
+.glance {
+  display: grid;
+  gap: 16px;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.leg {
+  display: grid;
+  gap: 8px;
+}
+
+.leg + .leg {
+  padding-top: 14px;
+  border-top: 1px solid var(--trippy-line);
+}
+
+.leg strong {
+  display: block;
+  color: var(--trippy-text);
+  font-weight: 600;
+}
+
+.where {
+  display: grid;
+  margin: 0;
+}
+
+.where strong {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.where span {
+  color: var(--trippy-muted);
+  font-size: 15px;
+}
+
+.notes {
+  color: var(--trippy-text);
+  white-space: pre-line;
+}
