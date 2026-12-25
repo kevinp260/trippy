@@ -1,7 +1,7 @@
 # Trippy Privacy Policy
 
 **Effective date:** 8 September 2026  
-**Last updated:** 7 November 2026
+**Last updated:** 26 December 2026
 
 ## 1. Who we are
 
@@ -75,6 +75,8 @@ If you upload trip memories, we may process:
 - media-processing status and compression choice.
 
 **Location in photos and videos.** Phones and cameras usually write the place a photo or video was taken into the file. Trippy does not read it, and removes it before storing JPEG, PNG and WebP photos and MP4 and MOV videos (the formats phones save in), including files you keep as "Original", so nobody who can open the trip can read it from the file. Files added before this version of the policy took effect are stored as they were uploaded and may still contain it; delete and re-add one, or write to us, to have it removed. Other details the camera wrote, such as the camera model and the date taken, stay in a file kept as "Original". "Balanced" and "Space saver" copies are re-encoded in your browser and keep none of them.
+
+**Smaller copies.** To show your photos quickly, Trippy makes one or two smaller copies of each and stores them beside the file. A video gets a still picture of its first moment, made in the browser of someone who can edit the trip. They hold no camera details, only people who can open the trip can see them, and they are deleted together with the file. The file you added is not changed by this.
 
 **Suggested places.** When you add photos, Trippy compares the time each one was taken with your trip's timeline and suggests the saved place of what was happening then. This is worked out in your browser from the trip you are already viewing; nothing is assigned until you confirm it, once per day, and you can change any of it.
 

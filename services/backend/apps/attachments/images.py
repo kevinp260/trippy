@@ -110,3 +110,48 @@ def read_image_dimensions(fileobj) -> tuple[int, int] | None:
             return image.size
     except (Image.DecompressionBombError, UnidentifiedImageError, OSError):
         return None
+
+
+# A grid shows a photo at 130 to 210 points, three pixels to the point on a
+# phone. 1600 fills a phone held either way.
+SMALL_DIMENSION = 720
+SCREEN_DIMENSION = 1600
+# Below this a copy to fill the screen would hardly be smaller than the file.
+SCREEN_WORTH_BYTES = 400 * 1024
+
+
+def _webp(image: Image.Image, max_dimension: int, quality: int, icc_profile) -> bytes:
+    copy = image.copy()
+    copy.thumbnail((max_dimension, max_dimension), Image.Resampling.LANCZOS)
+    output = BytesIO()
+    # Only the colours come along: no camera, no date, no place.
+    copy.save(output, format="WEBP", quality=quality, method=4, icc_profile=icc_profile)
+    return output.getvalue()
+
+
+def make_copies(fileobj, size_bytes: int) -> dict[str, bytes]:
+    """`small`, and `screen` when it is worth having, upright and as WebP."""
+    fileobj.seek(0)
+    try:
+        with Image.open(fileobj) as source:
+            icc_profile = source.info.get("icc_profile")
+            largest = max(source.size)
+            # A JPEG can be read at a fraction of its size, which is what keeps
+            # a 50-megapixel photo from needing 150 MB on a small server.
+            # It never goes below what is asked on either side, so ask in the
+            # shape of the photo.
+            scale = min(1, SCREEN_DIMENSION / largest)
+            source.draft("RGB", tuple(max(1, int(side * scale)) for side in source.size))
+            image = ImageOps.exif_transpose(source)
+            image = image.convert("RGBA" if image.has_transparency_data else "RGB")
+            image.thumbnail(
+                (SCREEN_DIMENSION, SCREEN_DIMENSION), Image.Resampling.LANCZOS
+            )
+            copies = {"small": _webp(image, SMALL_DIMENSION, 72, icc_profile)}
+            if largest > SCREEN_DIMENSION or size_bytes > SCREEN_WORTH_BYTES:
+                screen = _webp(image, SCREEN_DIMENSION, 80, icc_profile)
+                if len(screen) < size_bytes * 0.7:
+                    copies["screen"] = screen
+            return copies
+    except (Image.DecompressionBombError, UnidentifiedImageError, OSError) as exc:
+        raise ValueError("Image content is invalid.") from exc

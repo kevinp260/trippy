@@ -123,6 +123,11 @@ Validation errors come back as `{"detail": "Validation failed.", "errors": {...}
   rows queued before that change (records dimensions, marks them ready); it
   no longer re-encodes. Processing states are pending, processing, ready and
   failed.
+- `media_worker` then makes smaller copies of each photo beside the file
+  (`apps/attachments/copies.py`): `small` for grids, `screen` for the viewer.
+  A video's `small` comes from the first browser that draws it
+  (`lib/video-poster.ts`). `lib/media-url.ts` picks the size. See
+  `docs/decisions/0041-small-copies-of-photos.md`.
 - The browser reads when each file was taken (`lib/media-metadata.ts`: EXIF
   date and offset, or the MP4/MOV creation time) and sends it as
   `captured_at`. Location is never read.

@@ -14,10 +14,12 @@ from apps.trips.models import Trip
 
 from apps.accounts.storage import quota_state
 
+from .copies import store_copies
 from .downloads import stored_file_response
 from .models import MediaAsset, TimelineItemAttachment
 from .serializers import (
     MediaAssetSerializer,
+    PosterSerializer,
     StorageQuotaExceeded,
     TimelineItemAttachmentSerializer,
 )
@@ -205,17 +207,25 @@ class MediaAssetDownloadView(generics.GenericAPIView):
         media = self.get_object()
         if media.processing_status != MediaAsset.ProcessingStatus.READY:
             raise MediaNotReady()
+        # `?size=small` or `screen` asks for a smaller copy. The list says which
+        # there are; for one that is not there the answer is the file itself,
+        # which the browser must not keep under that address.
+        size = request.query_params.get("size")
+        copy = getattr(media, f"{size}_file") if size in MediaAsset.COPY_SIZES else None
         # Same toggle the attachment download has used all along: the viewer
         # renders the response inline, the download button asks for it as a
         # file. One endpoint, so permissions are checked in exactly one place.
         response = stored_file_response(
             request,
-            media.file,
-            etag=str(media.id),
-            content_type=media.content_type,
+            copy or media.file,
+            etag=f"{media.id}-{size}" if copy else str(media.id),
+            content_type="image/webp" if copy else media.content_type,
             filename=media.original_filename,
             as_attachment=request.query_params.get("download") == "1",
         )
+        if size and not copy:
+            response["Cache-Control"] = "private, no-cache"
+            return response
         # The bytes behind this URL cannot change — a media file cannot be
         # replaced and the storage key is this asset's UUID — so a browser that
         # has it never needs it again. `no-store` used to forbid keeping it at
@@ -225,3 +235,29 @@ class MediaAssetDownloadView(generics.GenericAPIView):
             f"private, max-age={settings.MEDIA_CACHE_MAX_AGE_SECONDS}, immutable"
         )
         return response
+
+
+class MediaAssetPosterView(generics.GenericAPIView):
+    """The picture that stands for a video.
+
+    The server cannot open a video, so it comes from the browser of somebody
+    who may edit the trip, the first time one draws it. The first one stays.
+    """
+
+    serializer_class = PosterSerializer
+    permission_classes = [IsAuthenticated, TripResourcePermission]
+    lookup_url_kwarg = "media_id"
+
+    def get_queryset(self):
+        return MediaAsset.objects.filter(
+            trip__in=accessible_trips_queryset(self.request.user),
+            media_type=MediaAsset.MediaType.VIDEO,
+        ).select_related("trip")
+
+    def post(self, request, *args, **kwargs):
+        media = self.get_object()
+        if not media.small_file:
+            serializer = self.get_serializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            store_copies(media, {"small": serializer.validated_data["poster"]})
+        return Response(status=status.HTTP_204_NO_CONTENT)

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { DISPLAY_LOCALE } from "../../lib/formatters";
+import { mediaTile, mediaUrl } from "../../lib/media-url";
 import type { MediaAsset, TimelineItem, Trip } from "../../types";
 import { LinkButton, Mosaic, Section, Stat, StatePanel, Stats } from "../kit";
 import { useAuth } from "../layout/auth-provider";
@@ -34,7 +35,7 @@ export function useTripPhotos(trip: Trip | null, finished: boolean) {
     const pictures = (photos ?? []).filter((item) => item.media_type === "photo");
     const wide = pictures.find((item) => (item.width ?? 0) >= (item.height ?? 1));
     const chosen = wide ?? pictures[0];
-    return trip?.cover_image ?? (chosen ? `/api/proxy/media/${chosen.id}/download/` : null);
+    return trip?.cover_image ?? (chosen ? mediaUrl(chosen, "screen") : null);
   }, [photos, trip?.cover_image]);
 
   return { photos, cover };
@@ -96,8 +97,7 @@ export function TripAfter({ trip, items, photos, cities, cityOf, canEdit }: {
               items={day.items.map((item) => ({
                 id: item.id,
                 label: memoryLabel(item),
-                src: `/api/proxy/media/${item.id}/download/`,
-                video: item.media_type === "video",
+                ...mediaTile(item, day.items.length === 1),
                 onOpen: () => setOpenId(item.id),
               }))}
               limit={5}

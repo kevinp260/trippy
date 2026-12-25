@@ -8,7 +8,7 @@ All application runtime services run as Docker containers:
 - `backend`: Django API under Gunicorn, 3 processes of 8 threads
   (`GUNICORN_WORKERS`, `GUNICORN_THREADS`)
 - `frontend`: Next.js
-- `media_worker`: `process_media_queue`, which processes uploaded photos and video
+- `media_worker`: `process_media_queue`, which makes the smaller copies of photos
 - `reminder_worker`: `send_due_reminders`, which turns due item reminders into notifications
 - `notify_worker`: kvn-notify's delivery worker, which sends Web Push
 - `account_worker`: `process_account_jobs`, which handles exports and scheduled deletions
@@ -171,6 +171,16 @@ image. It uses PostgreSQL-backed media states as a durable queue, shares the
 backend media volume in local-storage mode, and uses the same S3 settings as the
 backend in S3 mode. It depends on a healthy backend so migrations finish before
 queue processing begins.
+
+Photos from before there were smaller copies are in the same queue, after the
+new ones, so they get theirs by themselves after a deploy. To see how far it is:
+
+```sh
+docker compose --env-file ./.env.prod -f ./compose.prod.yml exec media_worker python manage.py process_media_queue --status
+```
+
+A photo is tried three times. `--retry` in place of `--status` puts the ones that
+were given up on back in line, for after a storage outage.
 
 ## Networks
 

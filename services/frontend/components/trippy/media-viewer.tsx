@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Download, RotateCw, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Dialog, Modal, ModalOverlay } from "react-aria-components";
 
+import { mediaUrl, type MediaSize } from "../../lib/media-url";
 import type { MediaAsset } from "../../types";
 import { Button, IconButton, LoadingBar, Menu, useDownload, type MenuAction } from "../kit";
 import styles from "./media-viewer.module.css";
@@ -34,23 +35,24 @@ export function MemoryWhen({ item, timeZone, withDay = false }: { item: MediaAss
 const SWIPE = 48;
 
 /** What stands on the stage until the file is in, and when it does not come. */
-function Coming({ what, progress, failed, done, onRetry }: { what: "photo" | "video"; progress?: number | null; failed: string | null; done: boolean; onRetry: () => void }) {
-  if (failed) {
-    return (
-      <div className={styles.coming}>
-        <p role="alert">{failed}</p>
-        <Button icon={RotateCw} onClick={onRetry} variant="secondary">Try again</Button>
-      </div>
-    );
-  }
+function Coming({ what, over, progress, failed, done, onRetry }: { what: "photo" | "video"; /** A small one is showing already, so it stands below. */ over: boolean; progress?: number | null; failed: string | null; done: boolean; onRetry: () => void }) {
   return (
-    <div className={styles.coming} data-done={done || undefined}>
-      <LoadingBar done={done} label={done ? undefined : `Getting the ${what}`} value={progress} />
+    <div className={styles.coming} data-done={(!failed && done) || undefined} data-over={over || undefined}>
+      <div>
+        {failed ? (
+          <>
+            <p role="alert">{failed}</p>
+            <Button icon={RotateCw} onClick={onRetry} variant="secondary">Try again</Button>
+          </>
+        ) : <LoadingBar done={done} label={done ? undefined : `Getting the ${what}`} value={progress} />}
+      </div>
     </div>
   );
 }
 
-function FullVideo({ label, src }: { label: string; src: string }) {
+function FullVideo({ item, label }: { item: MediaAsset; label: string }) {
+  const src = mediaUrl(item);
+  const picture = item.copies.includes("small") ? mediaUrl(item, "small") : undefined;
   const [state, setState] = useState<"loading" | "ready" | "failed" | "unplayable">("loading");
   const [attempt, setAttempt] = useState(0);
   const ref = useRef<HTMLVideoElement>(null);
@@ -69,6 +71,7 @@ function FullVideo({ label, src }: { label: string; src: string }) {
 
   return (
     <>
+      {picture && state !== "ready" ? <img alt="" data-ready src={picture} style={photoSize(item)} /> : null}
       <video
         aria-label={label}
         controls
@@ -80,6 +83,7 @@ function FullVideo({ label, src }: { label: string; src: string }) {
         onLoadedData={settle}
         onSuspend={settle}
         playsInline
+        poster={picture}
         preload="metadata"
         ref={ref}
       />
@@ -87,19 +91,56 @@ function FullVideo({ label, src }: { label: string; src: string }) {
         done={state === "ready"}
         failed={state === "failed" ? "The video did not load." : state === "unplayable" ? "This browser could not play the video. You can download it at the top." : null}
         onRetry={() => { setState("loading"); setAttempt((count) => count + 1); }}
+        over={Boolean(picture)}
         what="video"
       />
     </>
   );
 }
 
-function FullPhoto({ item, label, src }: { item: MediaAsset; label: string; src: string }) {
-  const file = useDownload(src);
+/** As large as the stage, never larger than the photo itself. */
+function photoSize(item: MediaAsset) {
+  return { maxWidth: item.width ?? undefined, maxHeight: item.height ?? undefined };
+}
+
+/** What `screen` has on its longest side. */
+const SCREEN_PIXELS = 1600;
+
+/** Whether this window shows more of a photo than its copy for a phone holds. */
+function outgrowsCopy(item: MediaAsset) {
+  if (!item.width || !item.height) return false;
+  const fit = Math.min(window.innerWidth / item.width, window.innerHeight / item.height, 1);
+  return Math.max(item.width, item.height) * fit * window.devicePixelRatio > SCREEN_PIXELS * 1.3;
+}
+
+/** The file itself, over its copy, once somebody looks closer. The copy stays if it does not come. */
+function Closer({ item }: { item: MediaAsset }) {
+  const file = useDownload(mediaUrl(item));
   const [drawn, setDrawn] = useState(false);
+  return file.src ? <img alt="" data-ready={drawn || undefined} onLoad={() => setDrawn(true)} src={file.src} style={photoSize(item)} /> : null;
+}
+
+function FullPhoto({ item, label }: { item: MediaAsset; label: string }) {
+  const [size] = useState<MediaSize | undefined>(() => (item.copies.includes("screen") && !outgrowsCopy(item) ? "screen" : undefined));
+  const file = useDownload(mediaUrl(item, size));
+  const [drawn, setDrawn] = useState(false);
+  const [closer, setCloser] = useState(false);
+  const small = item.copies.includes("small");
+
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!size || !viewport) return undefined;
+    const look = () => { if (viewport.scale > 1.4) setCloser(true); };
+    viewport.addEventListener("resize", look);
+    return () => viewport.removeEventListener("resize", look);
+  }, [size]);
+
   return (
     <>
-      {file.src ? <img alt={label} data-ready={drawn || undefined} height={item.height ?? undefined} onLoad={() => setDrawn(true)} src={file.src} width={item.width ?? undefined} /> : null}
-      <Coming done={drawn} failed={file.failed ? "The photo did not load." : null} onRetry={file.retry} progress={file.progress} what="photo" />
+      {small && !drawn ? <img alt="" data-ready src={mediaUrl(item, "small")} style={photoSize(item)} /> : null}
+      {file.src ? <img alt={label} data-ready={drawn || undefined} onLoad={() => setDrawn(true)} src={file.src} style={photoSize(item)} /> : null}
+      {closer && drawn ? <Closer item={item} /> : null}
+      <Coming done={drawn} failed={file.failed ? "The photo did not load." : null} onRetry={file.retry} over={small} progress={file.progress} what="photo" />
     </>
   );
 }
@@ -127,7 +168,6 @@ export function MediaViewer({
   timeZone: string;
 }) {
   const from = useRef<{ x: number; y: number } | null>(null);
-  const mediaUrl = `/api/proxy/media/${item.id}/download/`;
   const label = memoryLabel(item);
 
   // Focus, Escape and the page behind are react-aria's; the arrows are ours.
@@ -152,7 +192,7 @@ export function MediaViewer({
             {/* A plain link, so the browser handles saving. The `download=1`
                 flag reaches the API through the proxy and flips the response
                 to an attachment; without it the same URL renders inline. */}
-            <a aria-label={`Download ${label}`} href={`${mediaUrl}?download=1`} title="Download"><Download aria-hidden="true" size={21} /></a>
+            <a aria-label={`Download ${label}`} href={`${mediaUrl(item)}?download=1`} title="Download"><Download aria-hidden="true" size={21} /></a>
             {actions.length ? <Menu actions={actions} label={`Actions for ${label}`} tone="ghost" /> : null}
           </header>
 
@@ -176,9 +216,9 @@ export function MediaViewer({
             {item.processing_status !== "ready" ? (
               <p>{item.processing_error || "This one could not be prepared. Delete it and add it again."}</p>
             ) : item.media_type === "video" ? (
-              <FullVideo key={item.id} label={label} src={mediaUrl} />
+              <FullVideo item={item} key={item.id} label={label} />
             ) : (
-              <FullPhoto item={item} key={item.id} label={label} src={mediaUrl} />
+              <FullPhoto item={item} key={item.id} label={label} />
             )}
           </div>
 

@@ -13,8 +13,8 @@ reads them, records what it finds, and marks them ready without touching the
 file.
 
 The claim, retry and stale-recovery machinery is kept as-is. It is the hard
-part, it is correct, and it is what any future background work on media
-(video thumbnails, EXIF capture) should be built on.
+part, it is correct, and `copies.py`, which makes the smaller copies of photos,
+follows it.
 """
 
 import logging
