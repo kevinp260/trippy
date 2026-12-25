@@ -68,6 +68,9 @@ export function Memories({ tripId }: { tripId: string }) {
   const cameraInput = useRef<HTMLInputElement>(null);
   const chipRow = useRef<HTMLDivElement>(null);
   const loadRequest = useRef(0);
+  // Whether this trip's memories are on the screen, for a refresh that fails.
+  const onScreen = useRef(false);
+  onScreen.current = trip?.id === tripId && mapData !== null;
   const refreshStorageRef = useRef<(() => Promise<void>) | null>(null);
 
   // Uploads that finished while this page was mounted, or before it was. The
@@ -119,7 +122,7 @@ export function Memories({ tripId }: { tripId: string }) {
     } catch (loadError) {
       if (requestId !== loadRequest.current) return;
       const message = formatRequestError(loadError, "Unable to load trip memories.");
-      if (recentMemories(tripId) && recentAnswer(`/trips/${tripId}/`)) setUploadError(`Not refreshed. ${message}`);
+      if (onScreen.current) setUploadError(`Not refreshed. ${message}`);
       else setError(message);
     } finally {
       if (requestId === loadRequest.current) setLoading(false);

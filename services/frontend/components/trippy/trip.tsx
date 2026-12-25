@@ -145,6 +145,10 @@ export function TripPage({ tripId }: { tripId: string }) {
   const [calendarLoading, setCalendarLoading] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const stripRef = useRef<HTMLDivElement>(null);
+  // Whether there is a plan on the screen, for a refresh that fails. One answer
+  // of three may have come, and that shows nothing.
+  const shown = useRef(false);
+  shown.current = Boolean(overview && mapData);
   const wide = useWide();
 
   // The countdown, the present on the line and what is past move with the clock.
@@ -169,7 +173,7 @@ export function TripPage({ tripId }: { tripId: string }) {
     } catch (loadError) {
       const message = formatRequestError(loadError, "Unable to load this trip.");
       // The plan from a moment ago is worth more than a page that says no.
-      if (recentAnswer(`/trips/${tripId}/overview/`) && recentAnswer(`/trips/${tripId}/map-data/`)) setNotRefreshed(true);
+      if (shown.current) setNotRefreshed(true);
       else setError(message);
     } finally {
       setLoading(false);
