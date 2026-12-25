@@ -2,7 +2,6 @@
 
 import { ArrowLeft, CalendarDays, ChevronDown, ChevronUp, Download, Ellipsis, ImageIcon, List, ListChecks, Map as MapIcon, MapPin, Navigation, Pencil, Plus, Printer, Ticket, TriangleAlert, Users } from "lucide-react";
 import { usePathname } from "next/navigation";
-import Link from "next/link";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import type { DestinationCandidate, TripCollaboratorsResponse, TripDashboardResponse, TripMapDataResponse, TripOverviewResponse, TripWeatherResponse, TimelineItem } from "../../types";
@@ -11,6 +10,7 @@ import { onPlanChange } from "../../lib/plan-changed";
 import { backFromSheet, closeSheet, openSheet, sheetHref, type SheetParams as SheetKeys } from "../../lib/sheet-url";
 import { buildTimelineActionRows } from "../../lib/timeline-action-language";
 import { AuthGuard } from "../layout/auth-guard";
+import { TripFormSheet } from "../forms/trip-form";
 import { useAuth } from "../layout/auth-provider";
 import { SheetParams } from "../layout/sheet-params";
 import { Shell } from "../layout/shell";
@@ -33,6 +33,7 @@ import {
 import styles from "./plan-screens.module.css";
 import { thingsToSort } from "./to-sort";
 import { TripAfter, useTripPhotos } from "./trip-after";
+import { TripPeople } from "./trip-people";
 import { TripPlaces } from "./trip-places";
 
 function plural(count: number, one: string, many = `${one}s`) {
@@ -553,7 +554,7 @@ export function TripPage({ tripId }: { tripId: string }) {
             <Band
               actions={(
                 <>
-                  {trip.is_owner ? <Link aria-label={`People on this trip: ${names.join(", ")}`} className={styles.people} href={`/trips/${trip.id}/sharing`}><People names={names} /></Link> : <People names={names} />}
+                  {trip.is_owner ? <button aria-label={`People on this trip: ${names.join(", ")}`} className={styles.people} onClick={() => openSheet({ open: "people" })} type="button"><People names={names} /></button> : <People names={names} />}
                   <IconButton icon={Ellipsis} label="Trip settings" onClick={() => openSheet({ open: "trip" })} tone="ghost" />
                 </>
               )}
@@ -704,13 +705,23 @@ export function TripPage({ tripId }: { tripId: string }) {
               return (
                 <Sheet onClose={closeSheet} title={trip.title}>
                   <Lines>
-                    {canEdit ? <Line icon={Pencil} meta={tripDateRange(trip)} title="Name and dates" to={`/trips/${tripId}/edit`} /> : null}
-                    {trip.is_owner ? <Line icon={Users} meta={people.length ? plural(people.length + 1, "person", "people") : "Only you"} title="People" to={`/trips/${tripId}/sharing`} /> : null}
+                    {canEdit ? <Line deeper icon={Pencil} meta={tripDateRange(trip)} onOpen={() => openSheet({ open: "details" })} title="Name and dates" /> : null}
+                    {trip.is_owner ? <Line deeper icon={Users} meta={people.length ? plural(people.length + 1, "person", "people") : "Only you"} onOpen={() => openSheet({ open: "people" })} title="People" /> : null}
                     <Line deeper icon={MapPin} meta={mapData?.places.length ? `${mapData.places.length} saved` : "None saved yet"} onOpen={() => openSheet({ open: "places" })} title="Places" />
                     <Line icon={ImageIcon} meta={trip.media_count ? plural(trip.media_count, "photo") : "None yet"} title="Memories" to={`/trips/${tripId}/memories`} />
                     <Line icon={Download} meta={calendarLoading ? "Getting it ready" : "A file your calendar can open"} onOpen={calendarLoading ? undefined : () => void downloadCalendar()} title="Add to calendar" />
                     <Line icon={Printer} title="Print the plan" to={`/trips/${tripId}/print`} />
                   </Lines>
+                </Sheet>
+              );
+            }
+            if (open === "details" && trip && canEdit) {
+              return <TripFormSheet onBack={backFromSheet} onClose={closeSheet} onSaved={() => void loadTrip()} trip={trip} />;
+            }
+            if (open === "people" && trip?.is_owner) {
+              return (
+                <Sheet onBack={backFromSheet} onClose={closeSheet} title="On this trip">
+                  <TripPeople onChanged={() => void loadTrip()} trip={trip} />
                 </Sheet>
               );
             }

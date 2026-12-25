@@ -69,8 +69,8 @@ Known gaps:
   `0029-one-plan-screen.md`), items open over it (`0030`) and the navigation is
   Now, Trips, Add, Memories, Find (`0031`). Adding is one sheet (`0032`) and Find lists coming tickets
   (`0033`). A trip has its own look before and after it
-  (`0034`). Memories is photos by day (`0035`); trip settings,
-  people and the account come next.
+  (`0034`). Memories is photos by day (`0035`); trip
+  settings, people and the account are sheets (`0036`). A dark theme comes next.
 - Storage plans have prices in settings, but no billing exists.
 - No Redis is deployed, so the weather cache is per-process memory.
 - Frontend has no lint script and no component tests. `npm test` covers the

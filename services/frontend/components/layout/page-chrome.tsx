@@ -33,7 +33,6 @@ const ROOT_PATHS = new Set(["/trips", "/today", "/memories", "/find", "/design-s
 export function backTarget(pathname: string, currentTrip?: { id: string; title: string } | null) {
   if (ROOT_PATHS.has(pathname)) return null;
   if (pathname === "/profile") return { href: "/today", label: "Now" };
-  if (pathname.startsWith("/profile/")) return { href: "/profile", label: "Account" };
 
   const trip = /^\/trips\/([^/]+)(\/.+)?$/.exec(pathname);
   if (!trip) return null;

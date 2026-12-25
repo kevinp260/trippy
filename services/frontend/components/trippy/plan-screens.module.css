@@ -19,6 +19,10 @@
 }
 
 .people {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
   display: grid;
   place-items: center;
   min-height: 44px;

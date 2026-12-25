@@ -1,5 +1,6 @@
-import { ProfilePassword } from "../../../components/trippy/profile-password";
+import { redirect } from "next/navigation";
 
-export default function ProfilePasswordPage() {
-  return <ProfilePassword />;
+/** Where older links point. It is a sheet over the account now. */
+export default function Page() {
+  redirect("/profile?open=password");
 }

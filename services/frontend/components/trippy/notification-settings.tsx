@@ -197,7 +197,7 @@ export function NotificationSettingsSection() {
       <Lines>
         <Line
           icon={BellRing}
-          meta="Turning this off stops delivery to every device. The reminders on your trips stay as they are, but any that come due while it is off do not arrive later."
+          meta="Off stops them on every device. Any that come due meanwhile do not arrive later."
           title="Send reminders"
           trailing={<Switch checked={settings.reminders_enabled} disabled={busy} label="Send reminders" onChange={(checked) => void toggle(checked)} />}
         />

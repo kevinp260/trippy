@@ -1,10 +1,9 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { useParams } from "next/navigation";
+import { sheetHref } from "../../../../lib/sheet-url";
 
-import { TripFormPage } from "../../../../components/trippy/trip-form-page";
-
-export default function TripEditPage() {
-  const { tripId } = useParams<{ tripId: string }>();
-  return <TripFormPage tripId={tripId} />;
+/** Where older links point. It is a sheet over the trip now. */
+export default async function TripEditPage({ params }: { params: Promise<{ tripId: string }> }) {
+  const { tripId } = await params;
+  redirect(sheetHref(`/trips/${tripId}`, { open: "details" }));
 }

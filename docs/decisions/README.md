@@ -45,6 +45,7 @@ decision was made.
 | 0033 | [Find starts with the coming tickets](0033-find-starts-with-tickets.md) | 2026-12-25 |
 | 0034 | [A trip looks different before and after it](0034-before-and-after-a-trip.md) | 2026-12-25 |
 | 0035 | [Memories shows photos, and uploads without asking](0035-memories-are-photos-first.md) | 2026-12-25 |
+| 0036 | [Trip settings, people and the account open as sheets](0036-settings-are-sheets.md) | 2026-12-25 |
 
 ## Template
 

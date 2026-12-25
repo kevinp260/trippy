@@ -196,7 +196,7 @@ plain React state; there is no form library.
   offline.
 - `/globe` and `/dashboard` only redirect
   (`docs/decisions/0031-now-trips-add-memories-find.md`).
-- `/trips/[tripId]/edit`: trip settings.
+- `/trips/[tripId]/edit`: leads to `?open=details` over the trip.
 - `/trips/[tripId]`: the plan (`docs/decisions/0029-one-plan-screen.md`). A row
   with every day of the trip, the next thing, what is still to sort, then the
   days with their gaps, the present and where you sleep. While the trip is on
@@ -220,11 +220,13 @@ plain React state; there is no form library.
 - `/trips/[tripId]/memories`, `/memories`: trip media, by day, with the trips as
   chips and places as a filter. `/memories` opens the current trip.
 - `/trips/[tripId]/print`: printable itinerary.
-- `/trips/[tripId]/sharing`: invite links and members (owner).
+- `/trips/[tripId]/sharing`: leads to `?open=people`, invite links and members
+  (owner).
 - `/share/[token]`: accept an invite. Signed out, it sends people to log in or
   register with `next` set, and the two forms keep `next` when you switch
   between them.
-- `/profile` and `/profile/{details,password,notifications,data}`: account,
+- `/profile`: account, each part a sheet (`?open=name|password|reminders|photos|data`),
+  which `/profile/{details,password,notifications,data}` lead to:
   reminders, export and deletion.
 - `/privacy`, `/terms`: public, no sign-in.
 - `/design-system`: the component library on one page, development only,

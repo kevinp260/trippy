@@ -29,7 +29,7 @@ export function thingsToSort({ trip, items, nights, destinations, dayOf, placeWo
     found.push({ key: "where", type: "custom", title: "Where you go", text: "Not on the globe yet", sheet: { open: "places" } });
   }
   if (!start) {
-    found.push({ key: "when", type: "event", title: "When you go", text: "No dates yet", sheet: { open: "trip" } });
+    found.push({ key: "when", type: "event", title: "When you go", text: "No dates yet", sheet: { open: "details" } });
     return found;
   }
 
