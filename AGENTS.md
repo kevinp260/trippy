@@ -16,6 +16,7 @@ task needs:
 | Why something is the way it is | `docs/decisions/` |
 | Endpoints and their behaviour | `docs/API.md` |
 | Look, layout, tone, motion | `docs/DESIGN.md` |
+| UI review and the proposed new direction | `docs/ui-review/` |
 | Docker, environments, nginx | `docs/operations/` |
 | Storage, backups, media durability | `docs/operations/security-and-storage.md` |
 | Personal data, legal pages, account deletion | `docs/legal/README.md` |
