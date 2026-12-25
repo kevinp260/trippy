@@ -1,6 +1,6 @@
 /*
- * Trippy's design tokens. The only place they are defined: `:root` holds the
- * light values, `[data-theme="dark"]` the dark ones. See docs/DESIGN.md.
+ * Trippy's design tokens. The only place they are defined: light first,
+ * then dark for a device that is set to it. See docs/DESIGN.md.
  *
  * Use a token by what it means, never by how it looks. The one rule to keep in
  * mind: the waypoint orange says "here" or "next", and nothing else.
@@ -11,6 +11,8 @@
   /* Ground and ink */
   --trippy-bg: #ffffff;
   --trippy-surface: #ffffff;
+  /* A ticket on the band, lifted off the ground. */
+  --trippy-card: #ffffff;
   --trippy-fill: #f0f5f8;
   --trippy-fill-strong: #e2ebf1;
   --trippy-text: #15294b;
@@ -79,44 +81,44 @@
   --public-gutter: clamp(16px, 4vw, 32px);
 }
 
-/* Not switched on in the app yet; /design-system previews it on a panel. */
-[data-theme="dark"] {
-  color-scheme: dark;
+/* As the device is set. Paper stays white. */
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
 
-  --trippy-bg: #0e1a2c;
-  --trippy-surface: #0e1a2c;
-  --trippy-fill: #182840;
-  --trippy-fill-strong: #223653;
-  --trippy-text: #e8eff7;
-  --trippy-muted: #a3b3c8;
-  --trippy-line: #26384f;
-  --trippy-control-line: #667c98;
+    --trippy-bg: #0e1a2c;
+    --trippy-surface: #0e1a2c;
+    --trippy-card: #1a2b45;
+    --trippy-fill: #182840;
+    --trippy-fill-strong: #223653;
+    --trippy-text: #e8eff7;
+    --trippy-muted: #a3b3c8;
+    --trippy-line: #26384f;
+    --trippy-control-line: #667c98;
 
-  --trippy-primary: #5fc2e8;
-  --trippy-primary-strong: #8bd6f3;
-  --trippy-primary-soft: #113a50;
-  --trippy-on-primary: #062130;
+    --trippy-primary: #5fc2e8;
+    --trippy-primary-strong: #8bd6f3;
+    --trippy-primary-soft: #113a50;
+    --trippy-on-primary: #062130;
 
-  --trippy-deep: #0a3650;
+    --trippy-deep: #0a3650;
 
-  --trippy-way: #ff9148;
-  --trippy-way-text: #ffae78;
-  --trippy-way-soft: #3a2616;
+    --trippy-way: #ff9148;
+    --trippy-way-text: #ffae78;
+    --trippy-way-soft: #3a2616;
 
-  --trippy-danger: #ff9d8c;
-  --trippy-danger-soft: #3a2029;
-  --trippy-on-danger: #3a0d06;
-  --trippy-success: #6fd0ab;
-  --trippy-success-soft: #12342b;
+    --trippy-danger: #ff9d8c;
+    --trippy-danger-soft: #3a2029;
+    --trippy-on-danger: #3a0d06;
+    --trippy-success: #6fd0ab;
+    --trippy-success-soft: #12342b;
 
-  --trippy-route: #2b4a66;
+    --trippy-route: #2b4a66;
 
-  --trippy-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
-  --trippy-shadow-float: 0 8px 24px rgba(0, 0, 0, 0.5);
-  --trippy-scrim: rgba(2, 8, 18, 0.62);
-
-  background: var(--trippy-bg);
-  color: var(--trippy-text);
+    --trippy-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+    --trippy-shadow-float: 0 8px 24px rgba(0, 0, 0, 0.5);
+    --trippy-scrim: rgba(2, 8, 18, 0.62);
+  }
 }
 
 @media (max-width: 640px) {

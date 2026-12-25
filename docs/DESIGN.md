@@ -55,7 +55,7 @@ The authenticated home is **Now** at `/today`. The route list lives in
 
 Everything a screen is made of comes from `services/frontend/components/kit/`,
 imported from its `index.ts`. `/design-system` (development only) shows all of
-it, light and dark. A page's own stylesheet places parts; it does not draw new
+it. A page's own stylesheet places parts; it does not draw new
 ones. A state or a part that is missing goes into the kit first. See
 `docs/decisions/0028-one-component-library.md`.
 
@@ -122,10 +122,13 @@ menu, a panel over a map.
 
 ### Dark
 
-The dark values are complete and previewed on `/design-system`, but nothing in
-the app sets `data-theme="dark"` yet. Before it can, these need a look: the
-globe's own sky and ground, the media viewer (dark on both), the Google button
-(white by Google's rules) and the browser's theme colour.
+Dark follows the device, through `@media (prefers-color-scheme: dark)` in
+`tokens.css`. There is no switch in the app. Paper is always white. A colour
+that is not a token needs its own look in the dark: the globe is the same map
+turned down, the Google map is asked to follow the device, the toast swaps its
+ground and its words, and the Google button stays white by Google's rules.
+`--trippy-card` is the Pass, which in the dark is lighter than the page.
+`/design-system` shows the palette the device is set to.
 
 ## Cues
 

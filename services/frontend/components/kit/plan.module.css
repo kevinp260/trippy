@@ -1,10 +1,17 @@
+/* What is soft on a lifted card has to be lighter than the card. */
+@media screen and (prefers-color-scheme: dark) {
+  .pass {
+    --trippy-fill: var(--trippy-fill-strong);
+  }
+}
+
 /* The pass ------------------------------------------------------------- */
 
 .pass {
   position: relative;
   padding: 16px 18px 0;
   border-radius: 20px;
-  background: var(--trippy-surface);
+  background: var(--trippy-card);
   box-shadow: 0 0 0 1px var(--trippy-line), 0 12px 30px rgba(11, 42, 68, 0.14);
 }
 

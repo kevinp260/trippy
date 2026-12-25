@@ -63,6 +63,8 @@ export function GoogleTripMap({ pins, line = false, onSelect }: {
         center: { lat: 42, lng: 12 },
         zoom: 4,
         mapId,
+        // As the device is set, like the page around it.
+        colorScheme: "FOLLOW_SYSTEM",
         disableDefaultUI: true,
         clickableIcons: false,
         gestureHandling: "greedy",
@@ -106,7 +108,7 @@ export function GoogleTripMap({ pins, line = false, onSelect }: {
       return marker;
     });
     const route = line && places.length > 1
-      ? new Polyline({ map, path, strokeColor: "#0c6d97", strokeOpacity: 0.85, strokeWeight: 3, geodesic: true })
+      ? new Polyline({ map, path, strokeColor: window.matchMedia("(prefers-color-scheme: dark)").matches ? "#5fc2e8" : "#0c6d97", strokeOpacity: 0.85, strokeWeight: 3, geodesic: true })
       : null;
     return () => {
       markers.forEach((marker) => { marker.map = null; });

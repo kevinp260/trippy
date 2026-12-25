@@ -69,12 +69,14 @@
   display: none;
 }
 
-:global([data-theme="dark"]) .markLight {
-  display: none;
-}
+@media screen and (prefers-color-scheme: dark) {
+  .markLight {
+    display: none;
+  }
 
-:global([data-theme="dark"]) .markDark {
-  display: block;
+  .markDark {
+    display: block;
+  }
 }
 
 /* A rule and two groups, rather than three links adrift in the middle. */

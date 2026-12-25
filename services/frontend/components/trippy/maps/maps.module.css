@@ -34,6 +34,13 @@
   pointer-events: none;
 }
 
+/* The world at night: the same map, turned down. */
+@media screen and (prefers-color-scheme: dark) {
+  .dashboardGlobeProvider :global(.maplibregl-canvas) {
+    filter: brightness(0.74) saturate(0.7);
+  }
+}
+
 .still .mapLoading,
 .still .dashboardMapControls {
   display: none;

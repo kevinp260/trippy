@@ -225,12 +225,12 @@ plain React state; there is no form library.
 - `/share/[token]`: accept an invite. Signed out, it sends people to log in or
   register with `next` set, and the two forms keep `next` when you switch
   between them.
-- `/profile`: account, each part a sheet (`?open=name|password|reminders|photos|data`),
-  which `/profile/{details,password,notifications,data}` lead to:
-  reminders, export and deletion.
+- `/profile`: account. Each part is a sheet
+  (`?open=name|password|reminders|photos|data`), which
+  `/profile/{details,password,notifications,data}` lead to.
 - `/privacy`, `/terms`: public, no sign-in.
 - `/design-system`: the component library on one page, development only,
-  on the light and the dark palette.
+  on the palette the device is set to.
 
 ### Offline
 

@@ -37,6 +37,18 @@
   cursor: pointer;
 }
 
+/* The other way round, so it still stands off the page. */
+@media screen and (prefers-color-scheme: dark) {
+  .toast {
+    background: var(--trippy-text);
+    color: var(--trippy-bg);
+  }
+
+  .toast button {
+    color: #b14d0c;
+  }
+}
+
 /* Above the button that floats over a trip. */
 @media (max-width: 1080px) {
   .toast {

@@ -17,8 +17,8 @@ const COLOURS = [
 ];
 const TYPES = ["flight", "transport", "hotel", "event", "restaurant", "custom"] as const;
 
-/** Every part of the kit on one ground. Rendered twice: light, then dark. */
-function Panel({ theme }: { theme: "light" | "dark" }) {
+/** Every part of the kit, on the ground the device is set to. */
+function Panel() {
   const toast = useToast();
   const [kind, setKind] = useState("flight");
   const [view, setView] = useState("grid");
@@ -32,8 +32,7 @@ function Panel({ theme }: { theme: "light" | "dark" }) {
   const [open, setOpen] = useState<"sheet" | "confirm" | null>(null);
 
   return (
-    <div className={styles.panel} data-theme={theme === "dark" ? "dark" : undefined}>
-      <h2 className={styles.ground}>{theme === "dark" ? "Dark" : "Light"}</h2>
+    <div className={styles.panel} >
 
       <Section title="Colour">
         <div className={styles.swatches}>
@@ -207,7 +206,7 @@ export function DesignSystemView() {
     <main className={styles.page}>
       <h1>Trippy&apos;s parts</h1>
       <p>Everything a screen is built from. When to use what is in docs/DESIGN.md.</p>
-      <div className={styles.panels}><Panel theme="light" /><Panel theme="dark" /></div>
+      <Panel />
     </main>
   );
 }

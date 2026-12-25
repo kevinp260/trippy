@@ -62,15 +62,13 @@ Known gaps:
 - No "duplicate trip". No reading of booking emails or PDFs beyond a
   pasted line.
 - No in-app list of reminders (UX 11).
-- A dark palette is defined for every token but the app does not switch to it
-  (`docs/DESIGN.md` "Dark" lists what to look at first).
-- The UI is being reworked in batches after the December 2026 review. The parts
-  and the plan screen are done (`docs/decisions/0028-one-component-library.md`,
-  `0029-one-plan-screen.md`), items open over it (`0030`) and the navigation is
-  Now, Trips, Add, Memories, Find (`0031`). Adding is one sheet (`0032`) and Find lists coming tickets
-  (`0033`). A trip has its own look before and after it
-  (`0034`). Memories is photos by day (`0035`); trip
-  settings, people and the account are sheets (`0036`). A dark theme comes next.
+- The UI was reworked in batches after the December 2026 review: one component
+  library (`docs/decisions/0028-one-component-library.md`), one plan screen
+  (`0029`) with items open over it (`0030`), Now, Trips, Add, Memories, Find
+  (`0031`), adding from one sheet (`0032`), Find with the coming tickets
+  (`0033`), a trip's own look before and after it (`0034`), Memories as photos
+  by day (`0035`), settings, people and the account as sheets (`0036`) and a
+  dark theme that follows the device (`0037`).
 - Storage plans have prices in settings, but no billing exists.
 - No Redis is deployed, so the weather cache is per-process memory.
 - Frontend has no lint script and no component tests. `npm test` covers the

@@ -46,6 +46,7 @@ decision was made.
 | 0034 | [A trip looks different before and after it](0034-before-and-after-a-trip.md) | 2026-12-25 |
 | 0035 | [Memories shows photos, and uploads without asking](0035-memories-are-photos-first.md) | 2026-12-25 |
 | 0036 | [Trip settings, people and the account open as sheets](0036-settings-are-sheets.md) | 2026-12-25 |
+| 0037 | [The dark theme follows the device](0037-dark-follows-the-device.md) | 2026-12-25 |
 
 ## Template
 
