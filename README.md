@@ -69,7 +69,12 @@ cp .env.example .env.dev   # then fill in the values
 make dev-up                # web app http://localhost:3000, API http://localhost:8000/api/v1/health/
 make dev-migrate
 make dev-test              # backend tests
+make dev-seed              # optional: demo@example.com with a current and an upcoming trip
 ```
+
+`make dev-seed` needs `DEMO_USER_PASSWORD` in `.env.dev`. The trip dates count
+from the day it runs; `make dev-seed ARGS=--reset` deletes the demo user's trips
+and places and creates them again from today.
 
 Development also starts Mailpit at http://localhost:8025, which catches the
 emails the app sends. `make help` lists every command for dev, staging and prod.

@@ -53,6 +53,8 @@ suggested from the timeline and confirmed once per day, a grid by trip day, and
 location removed from photos and videos as they are uploaded.
 Also working: Terms acceptance, account data export, account deletion with
 shared-trip transfer, and opt-in sign-out of other devices on password change.
+For development, `make dev-seed` creates a demo user with a trip in progress and
+one coming up.
 
 Known gaps:
 
