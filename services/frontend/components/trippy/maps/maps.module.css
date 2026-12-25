@@ -29,6 +29,16 @@
   bottom: 10px;
 }
 
+/* A picture, except for the credit its maker is owed. */
+.still .maplibreCanvas {
+  pointer-events: none;
+}
+
+.still .mapLoading,
+.still .dashboardMapControls {
+  display: none;
+}
+
 .mapLoading {
   position: absolute;
   inset: 0;

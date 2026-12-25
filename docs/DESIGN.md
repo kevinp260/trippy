@@ -68,6 +68,8 @@ ones. A state or a part that is missing goes into the kit first. See
 | `Section`, `Lines`, `Line` | A titled part of a page and its rows. `to` goes deeper, `href` leaves Trippy, `onOpen` acts here |
 | `Facts`, `CopyReference`, `Stats`, `Meter`, `Legs` | Values: labels, a booking reference, counts, storage, a journey's two ends |
 | `Band`, `BandDays`, `BandTail` | The deep head of a trip, the days that stay on screen, and the card that overlaps it. Inside it the tokens change meaning, so its parts read light on dark by themselves |
+| `Countdown` | Days to go, on the band |
+| `Mosaic` | A day's pictures edge to edge. `limit` ends it in how many more there are |
 | `PictureLine` | A trip in a list: picture, name, where, and the one thing to know |
 | `Pass` | The next thing, as a ticket. One per page |
 | `PlanDay`, `PlanList`, `PlanRow`, `PlanGap`, `PlanNow`, `PlanNight`, `PlanAdd`, `DayStrip` | A plan by day, joined by the route line |

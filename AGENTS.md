@@ -68,7 +68,8 @@ Known gaps:
   and the plan screen are done (`docs/decisions/0028-one-component-library.md`,
   `0029-one-plan-screen.md`), items open over it (`0030`) and the navigation is
   Now, Trips, Add, Memories, Find (`0031`). Adding is one sheet (`0032`) and Find lists coming tickets
-  (`0033`); before and after a trip come next.
+  (`0033`). A trip has its own look before and after it
+  (`0034`); Memories comes next.
 - Storage plans have prices in settings, but no billing exists.
 - No Redis is deployed, so the weather cache is per-process memory.
 - Frontend has no lint script and no component tests. `npm test` covers the

@@ -201,7 +201,9 @@ plain React state; there is no form library.
   beside it and shows the day being read; below that `?open=map` lays it over
   the plan. `?open=trip` holds everything else about the trip. `trip.tsx` is the
   screen, `plan-data.ts` turns items into
-  days, nights and gaps, `trip-places.tsx` holds destinations and places.
+  days, nights and gaps, `trip-places.tsx` holds destinations and places, `to-sort.ts`
+  works out what a coming trip still needs, and `trip-after.tsx` shows a
+  finished one in pictures.
 - `?open=add` on any page: Add, a sheet of the shell (`add-sheet.tsx`,
   `docs/decisions/0032-add-in-one-line.md`). `kind` opens a form, or `trip` a
   new trip; `date` is the day it was opened on; `after` and `before` are the

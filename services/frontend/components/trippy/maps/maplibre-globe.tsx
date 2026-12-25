@@ -118,6 +118,7 @@ export function MapLibreGlobe({
   forceFallback = false,
   fallbackReason = "provider",
   dashboardMode = false,
+  still = false,
   onSelectDestination,
 }: {
   selectedTripId: string;
@@ -126,6 +127,8 @@ export function MapLibreGlobe({
   forceFallback?: boolean;
   fallbackReason?: "provider" | "unlocated";
   dashboardMode?: boolean;
+  /** A picture behind a trip's name: it cannot be turned, and it says nothing when it fails. */
+  still?: boolean;
   onSelectDestination: (destination: MapDestination) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -615,6 +618,7 @@ export function MapLibreGlobe({
     });
   };
 
+  if (still && (forceFallback || status === "error")) return null;
   if (forceFallback || status === "error") {
     return (
       <GlobeFallback
@@ -629,7 +633,7 @@ export function MapLibreGlobe({
 
   return (
     <div
-      className={cx(styles.providerFrame, dashboardMode && styles.dashboardGlobeProvider)}
+      className={cx(styles.providerFrame, dashboardMode && styles.dashboardGlobeProvider, still && styles.still)}
       data-dashboard-mode={dashboardMode ? "true" : "false"}
       data-dashboard-latitude-range={dashboardMode ? `${DASHBOARD_MIN_LATITUDE}:${DASHBOARD_MAX_LATITUDE}` : ""}
       data-map-max-zoom={dashboardMode ? DASHBOARD_MAX_ZOOM : 8}

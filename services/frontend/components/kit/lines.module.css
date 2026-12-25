@@ -467,13 +467,12 @@ label.lineMain {
 
 .stats {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px 28px;
+  justify-content: space-between;
+  gap: 8px 18px;
 }
 
 .stat {
   display: grid;
-  flex: 1 1 72px;
   gap: 2px;
   color: var(--trippy-muted);
   font-size: 14px;

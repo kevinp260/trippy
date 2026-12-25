@@ -16,19 +16,23 @@ import { SheetParams } from "../layout/sheet-params";
 import { Shell } from "../layout/shell";
 import { Split, useWide } from "../layout/split";
 import {
-  Band, BandDays, BandTail, Button, DayStrip, IconButton, IconLink, Line, Lines, MissingHint, missingWords, Note, Notice, People, PlanAdd, PlanDay, PlanGap, PlanList,
+  Band, BandDays, BandTail, Button, Countdown, DayStrip, IconButton, IconLink, Line, Lines, MissingHint, missingWords, Note, Notice, People, PlanAdd, PlanDay, PlanGap, PlanList,
   PlanNight, PlanNow, PlanRow, Sheet, StatePanel, TypeTile, useToast,
 } from "../kit";
 import { formatRequestError, RequestSurface } from "./common";
-import { daysUntil, timelineLocation, timelineTime, timeStateFor, todayDashboardPath, tripDateRange, tripMapDataToPlaces, tripStatus } from "./data";
+import { daysUntil, timelineAnchor, timelineLocation, timelineTime, timeStateFor, todayDashboardPath, tripDateRange, tripMapDataToPlaces, tripStatus } from "./data";
 import { ItemSheet } from "./item-sheet";
 import { GoogleTripMap, type MapPin as Pin } from "./maps/google-trip-map";
+import type { MapTrip } from "./maps/map-data";
+import { MapLibreGlobe } from "./maps/maplibre-globe";
 import { clock, NextUpCard } from "./next-up";
 import {
   buildTimelineSegments, calendarDay, dayCities, entriesBegun, gapSheet, gapDurationLabel, gapEndsAt, gapWorthShowing, missingDetailsForEntry, nextOnPlan, planDays, planNights,
   planStretches, stretchLabel, timelineItemTitle, timelineSubtitle, timesText, travelDuration, zonedTimeFormatter, type PlanDayGroup, type TimelineDisplayEntry,
 } from "./plan-data";
 import styles from "./plan-screens.module.css";
+import { thingsToSort } from "./to-sort";
+import { TripAfter, useTripPhotos } from "./trip-after";
 import { TripPlaces } from "./trip-places";
 
 function plural(count: number, one: string, many = `${one}s`) {
@@ -43,12 +47,6 @@ function weatherWords(code: number | null | undefined) {
   if (code >= 71 && code <= 77) return "snow";
   if (code >= 95) return "thunderstorms";
   return null;
-}
-
-/** "In 12 days", "Tomorrow": how far off a trip's first day is. */
-function countdown(startDate: string, today: string) {
-  const days = daysUntil(startDate, today);
-  return days === 1 ? "Tomorrow" : `In ${days} days`;
 }
 
 /** The part of a trip's plan that holds a day: `day-2026-12-25`. */
@@ -287,12 +285,13 @@ export function TripPage({ tripId }: { tripId: string }) {
       const to = byId.get(warning.next_item_id);
       return from && to && !isPast(to.id) ? [{ from, to, minutes: warning.minutes }] : [];
     });
-    const missing = [...days.flatMap((day) => day.entries), ...undated].flatMap((entry) => {
+    // Something without a day is an idea, and nothing is missing from an idea.
+    const missing = days.flatMap((day) => day.entries).flatMap((entry) => {
       const what = missingDetailsForEntry(entry);
       return what.length && !isPast(entry.gapSource.id) ? [{ entry, what }] : [];
     });
     return { tight, missing, count: tight.length + missing.length };
-  }, [days, isCurrent, items, now, overview?.summary.tight_gap_warnings, undated]);
+  }, [days, isCurrent, items, now, overview?.summary.tight_gap_warnings]);
 
   async function downloadCalendar() {
     setCalendarLoading(true);
@@ -351,7 +350,7 @@ export function TripPage({ tripId }: { tripId: string }) {
   const openAdd = (from: Start) => openSheet({ open: "add", ...from });
 
   /** One row of the plan, the gap after it, and the present moment where it falls. */
-  function renderEntry(entry: TimelineDisplayEntry, nowFallsAfter: boolean) {
+  function renderEntry(entry: TimelineDisplayEntry, nowFallsAfter: boolean, idea = false) {
     const item = entry.kind === "travel_leg" && entry.primary.status === "completed" && entry.secondary?.status !== "completed"
       ? entry.secondary ?? entry.primary
       : entry.primary;
@@ -370,7 +369,7 @@ export function TripPage({ tripId }: { tripId: string }) {
     const duration = entry.kind === "travel_leg" ? travelDuration(entry.primary, entry.secondary) : null;
     const meta = [subtitle?.text, ...timesText(consumedFirst ? segments : segments.slice(1), consumedFirst), duration].filter(Boolean).join(" · ");
     const state = isCurrent ? timeStateFor(item, now, nextId) : "later";
-    const missing = state === "past" ? [] : missingDetailsForEntry(entry);
+    const missing = state === "past" || idea ? [] : missingDetailsForEntry(entry);
     const ticketHref = item.primary_ticket_url
       ?? (item.primary_ticket_attachment ? `/api/proxy/attachments/${item.primary_ticket_attachment.id}/download/` : null);
 
@@ -391,8 +390,8 @@ export function TripPage({ tripId }: { tripId: string }) {
           meta={meta || undefined}
           onOpen={() => openItem(item.id)}
           state={state}
-          tile={<TypeTile state={state === "past" ? "past" : state === "now" || state === "next" ? "now" : undefined} type={item.type} />}
-          time={first?.value || timelineTime(item)}
+          tile={<TypeTile state={idea ? "idea" : state === "past" ? "past" : state === "now" || state === "next" ? "now" : undefined} type={item.type} />}
+          time={idea ? "" : first?.value || timelineTime(item)}
           // Said only when the time is not simply when it starts.
           timeNote={first && first.tone === "warning" ? first.label : undefined}
           title={timelineItemTitle(entry.kind === "travel_leg" ? entry.primary : item)}
@@ -482,7 +481,6 @@ export function TripPage({ tripId }: { tripId: string }) {
       return [dayNumber && length && length > 1 ? `Day ${dayNumber} of ${length}` : null, city || trip.main_location || places, degrees].filter(Boolean).join(" · ");
     }
     return [
-      status === "Upcoming" && trip.start_date ? countdown(trip.start_date, todayKey) : null,
       trip.start_date || trip.end_date ? tripDateRange(trip) : null,
       places,
     ].filter(Boolean).join(" · ");
@@ -490,7 +488,41 @@ export function TripPage({ tripId }: { tripId: string }) {
 
   const map = <GoogleTripMap line={pinsAreDay} onSelect={pinsAreDay ? openItem : undefined} pins={pins} />;
   const names = trip ? [trip.owner_username, ...people] : [];
-  const strip = days.length > 1 && items.length ? (
+  const finished = status === "Completed";
+  const { photos, cover } = useTripPhotos(trip, finished);
+  // A finished trip is its pictures first. Its plan waits under them.
+  const [planOpen, setPlanOpen] = useState(false);
+  const planShown = !finished || planOpen || Boolean(photos && !photos.length);
+  const ahead = status === "Upcoming" || status === "Draft";
+  const suggestions = trip && mapData && ahead && canEdit ? thingsToSort({
+    trip,
+    items,
+    nights,
+    destinations: mapData.destinations,
+    dayOf: (item) => {
+      const at = item.start_at || item.be_there_at || item.end_at;
+      return at ? calendarDay(at, item.timezone) : null;
+    },
+    placeWords: (item) => [item.destination_name, placeName(item.destination_place), localityOf(item.destination_place)].filter(Boolean).join(" "),
+  }) : [];
+  const globeTrip = useMemo<MapTrip[]>(() => (trip && mapData ? [{
+    id: trip.id,
+    title: trip.title,
+    destinations: mapData.destinations.flatMap((entry) => (entry.effective_longitude === null || entry.effective_latitude === null ? [] : [{
+      id: entry.id, tripId: trip.id, name: entry.label, country: entry.country_code, address: entry.label, kind: "city" as const,
+      coordinates: [Number(entry.effective_longitude), Number(entry.effective_latitude)] as [number, number],
+    }])),
+  }] : []), [mapData, trip]);
+  const ideas = (
+    <PlanDay note="Give them a day when you know" title={ahead ? "Ideas" : "No day yet"}>
+      <PlanList apart>{undated.map((entry) => renderEntry(entry, false, true))}</PlanList>
+    </PlanDay>
+  );
+  const daysToGo = status === "Upcoming" && trip?.start_date ? daysUntil(trip.start_date, todayKey) : null;
+  const scene = !wide && ahead && globeTrip[0]?.destinations.length ? (
+    <MapLibreGlobe dashboardMode onSelectDestination={() => undefined} selectedDestinationId={globeTrip[0].destinations[0].id} selectedTripId={globeTrip[0].id} still trips={globeTrip} />
+  ) : undefined;
+  const strip = planShown && days.length > 1 && items.length ? (
     <DayStrip
       days={days.map((day) => {
         const date = new Date(`${day.key}T12:00:00`);
@@ -526,9 +558,13 @@ export function TripPage({ tripId }: { tripId: string }) {
                 </>
               )}
               leading={pathname.startsWith("/trips/") ? <IconLink href="/trips" icon={ArrowLeft} label="Back to your trips" tone="ghost" /> : undefined}
+              backdrop={scene}
+              image={cover}
               note={note}
               title={trip.title}
-            />
+            >
+              {daysToGo ? <Countdown value={daysToGo}>{daysToGo === 1 ? "day to go" : "days to go"}</Countdown> : null}
+            </Band>
           ) : null}
           {strip ? <BandDays ref={stripRef}>{strip}</BandDays> : null}
 
@@ -538,19 +574,56 @@ export function TripPage({ tripId }: { tripId: string }) {
 
           {!error && trip && overview && mapData ? (
             <div className={styles.plan}>
-              {nextItem && status !== "Completed" ? (
+              {finished ? (
+                <TripAfter
+                  canEdit={canEdit}
+                  cities={new Set([...mapData.destinations.map((entry) => entry.label), ...(mapData.destinations.length ? [] : cities.values())]).size}
+                  cityOf={(day) => cities.get(day) ?? null}
+                  items={items}
+                  photos={photos}
+                  trip={trip}
+                />
+              ) : null}
+
+              {nextItem && isCurrent ? (
                 <BandTail>
                   <div className={styles.next}>
-                    <NextUpCard eyebrow={isCurrent ? "Next" : "First"} item={nextItem} now={now} onOpen={() => openItem(nextItem.id)} />
+                    <NextUpCard eyebrow="Next" item={nextItem} now={now} onOpen={() => openItem(nextItem.id)} />
                   </div>
                 </BandTail>
               ) : null}
 
-              {toSort.count && status !== "Completed" ? (
+              {suggestions.length ? (
+                <PlanDay note="Before you go" title={`${plural(suggestions.length, "thing")} to sort`}>
+                  <PlanList>
+                    {suggestions.map(({ key, type, title, text, sheet }) => (
+                      <PlanRow
+                        href={sheetHref(`/trips/${tripId}`, sheet)}
+                        key={key}
+                        meta={text}
+                        onOpen={() => openSheet(sheet)}
+                        tile={<TypeTile type={type} />}
+                        time=""
+                        title={title}
+                        trailing={<IconButton icon={Plus} label={`Add: ${title.toLowerCase()}`} onClick={() => openSheet(sheet)} />}
+                      />
+                    ))}
+                  </PlanList>
+                </PlanDay>
+              ) : null}
+
+              {ahead && undated.length ? ideas : null}
+
+              {toSort.count && !finished ? (
                 <Notice action={<Button compact onClick={() => openSheet({ open: "sort" })} variant="quiet">Show</Button>} icon={ListChecks}>{sortSummary}</Notice>
               ) : null}
 
-              {items.length ? (
+              {finished && photos?.length && items.length ? (
+                <Button aria-expanded={planOpen} className={styles.earlier} icon={planOpen ? ChevronUp : ChevronDown} onClick={() => setPlanOpen((value) => !value)} variant="quiet">
+                  {planOpen ? "Hide the plan" : "Show the plan"}
+                </Button>
+              ) : null}
+              {!planShown ? null : days.length && items.some((item) => timelineAnchor(item)) ? (
                 <div>
                   {earlierDays.length ? (
                     <Button
@@ -575,13 +648,9 @@ export function TripPage({ tripId }: { tripId: string }) {
                       ) : <Note>Nothing planned.</Note>}
                     </PlanDay>
                   ))}
-                  {undated.length ? (
-                    <PlanDay note="Ideas and loose ends" title="No day yet">
-                      <PlanList>{undated.map((entry) => renderEntry(entry, false))}</PlanList>
-                    </PlanDay>
-                  ) : null}
+                  {undated.length && !ahead ? ideas : null}
                 </div>
-              ) : (
+              ) : finished || suggestions.length || undated.length ? null : (
                 <StatePanel
                   action={canEdit ? <Button icon={Plus} onClick={() => openAdd({})}>Add the first thing</Button> : null}
                   icon={CalendarDays}

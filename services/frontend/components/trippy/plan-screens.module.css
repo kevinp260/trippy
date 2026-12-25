@@ -67,3 +67,8 @@
     left: 0;
   }
 }
+
+/* Pictures go to the edges of the screen, past the page's own margin. */
+.edge {
+  margin-inline: -15px;
+}

@@ -8,7 +8,7 @@ import { cx } from "./cx";
  * who and what belongs to it at the end. Parts inside it read light on dark by
  * themselves, because the band changes what the tokens mean.
  */
-export function Band({ title, note, leading, actions, children, image }: {
+export function Band({ title, note, leading, actions, children, image, backdrop }: {
   title: string;
   note?: ReactNode;
   /** Before the title: the way back. */
@@ -18,9 +18,12 @@ export function Band({ title, note, leading, actions, children, image }: {
   children?: ReactNode;
   /** A picture behind it all, darkened so the words stay readable. */
   image?: string | null;
+  /** Something drawn behind it all instead: the globe a trip is on. */
+  backdrop?: ReactNode;
 }) {
   return (
-    <header className={cx(styles.deep, styles.band, image && styles.cover)} style={image ? { backgroundImage: `linear-gradient(#0b3a5533, #0b2a44d9), url("${image}")` } : undefined}>
+    <header className={cx(styles.deep, styles.band, image ? styles.cover : null, backdrop ? styles.scene : null)} style={image ? { backgroundImage: `linear-gradient(#0b3a5533, #0b2a44d9), url("${image}")` } : undefined}>
+      {backdrop ? <div aria-hidden="true" className={styles.backdrop}>{backdrop}</div> : null}
       <div className={styles.top}>
         {leading}
         {image ? <span className={styles.space} /> : <h1>{title}</h1>}
@@ -31,6 +34,11 @@ export function Band({ title, note, leading, actions, children, image }: {
       {children}
     </header>
   );
+}
+
+/** How long until it starts, as the one big thing on the band. */
+export function Countdown({ value, children }: { value: number; children: ReactNode }) {
+  return <p className={styles.countdown}><b>{value}</b> {children}</p>;
 }
 
 /** The band's second half, which stays on screen: the days of the trip. */

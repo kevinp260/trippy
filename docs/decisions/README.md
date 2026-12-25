@@ -43,6 +43,7 @@ decision was made.
 | 0031 | [Now, Trips, Add, Memories, Find](0031-now-trips-add-memories-find.md) | 2026-12-25 |
 | 0032 | [Adding is one sheet, and starts with a line](0032-add-in-one-line.md) | 2026-12-25 |
 | 0033 | [Find starts with the coming tickets](0033-find-starts-with-tickets.md) | 2026-12-25 |
+| 0034 | [A trip looks different before and after it](0034-before-and-after-a-trip.md) | 2026-12-25 |
 
 ## Template
 

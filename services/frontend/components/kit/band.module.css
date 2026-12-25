@@ -55,6 +55,40 @@
   font-size: 38px;
 }
 
+.scene {
+  min-height: 330px;
+  overflow: hidden;
+}
+
+.scene > * {
+  position: relative;
+  z-index: 6;
+}
+
+.scene > .backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.scene > p {
+  text-shadow: 0 1px 12px var(--trippy-deep), 0 0 2px var(--trippy-deep);
+}
+
+.countdown {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 6px 0 0;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.countdown b {
+  font: 700 68px/1 var(--font-fraunces), Georgia, serif;
+  letter-spacing: -0.02em;
+}
+
 .days {
   position: sticky;
   top: 0;

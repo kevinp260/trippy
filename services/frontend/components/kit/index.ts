@@ -3,10 +3,11 @@
  * for a button, a badge, a row, a field or a sheet. `/design-system` shows all
  * of it; docs/DESIGN.md says when to use what.
  */
-export { Band, BandDays, BandTail } from "./band";
+export { Band, BandDays, BandTail, Countdown } from "./band";
 export { Badge, Count, type BadgeTone } from "./badge";
 export { Button, ButtonRow, FileButton, IconButton, IconLink, LinkButton, type ButtonVariant } from "./button";
 export { Answers, Chips, KindGrid, Segmented, Switch, type Choice } from "./choice";
+export { Mosaic, type MosaicItem } from "./mosaic";
 export { CopyIcon, CopyReference } from "./copy-reference";
 export { BookingStatus, countdownText, MissingHint, missingWords, PaymentStatus, type MissingDetail } from "./cues";
 export { cx } from "./cx";
