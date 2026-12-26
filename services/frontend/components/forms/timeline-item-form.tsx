@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { formatDateTimeInput, parseDateTimeInput } from "../../lib/formatters";
+import { formatRequestError } from "../../lib/request-error";
 import type { TimelineItem, TimelineItemType, TripPlace, TripPlaceCategory } from "../../types";
 import {
   orderedTimelineTypes,
@@ -162,9 +163,7 @@ export function TimelineItemForm({
 
       await onSubmit(payload);
     } catch (submitError) {
-      setError(
-        submitError instanceof Error ? submitError.message : "Unable to save this timeline item.",
-      );
+      setError(formatRequestError(submitError, "Unable to save this."));
     } finally {
       setSubmitting(false);
     }

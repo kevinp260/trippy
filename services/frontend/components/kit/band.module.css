@@ -93,7 +93,22 @@
   position: sticky;
   top: 0;
   z-index: 10;
+  display: flex;
+  align-items: flex-end;
   padding: 8px 12px;
+}
+
+.days > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The days scroll under its edge, so it is clear that they go on. */
+.daysAction {
+  flex: none;
+  margin: 0 -4px 4px 8px;
+  padding-left: 8px;
+  border-left: 1px solid var(--trippy-line);
 }
 
 /* On the plain band the days are part of it. Under a picture they start anew. */

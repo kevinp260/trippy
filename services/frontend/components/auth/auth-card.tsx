@@ -8,7 +8,9 @@ import { EntryDivider, EntryScreen } from "../public/entry-screen";
 import { GoogleSignInButton, googleSignInConfigured } from "./google-sign-in-button";
 import { useAuth } from "../layout/auth-provider";
 import { ApiError } from "../../lib/api/client";
-import { Button, CheckField, Field, FormMessage, FormStack, TextInput } from "../kit";
+import { PASSWORD_RULE } from "../../lib/password-rule";
+import { formatRequestError } from "../../lib/request-error";
+import { Button, CheckField, Field, FormMessage, FormStack, PasswordInput, TextInput } from "../kit";
 
 export type AuthMode = "login" | "register";
 
@@ -68,7 +70,7 @@ export function AuthCard({
           setNotice("Email verification is required before you can log in.");
         }
       } else {
-        setError(submitError instanceof Error ? submitError.message : "Unable to log in.");
+        setError(formatRequestError(submitError, "Unable to log in."));
       }
     } finally {
       setSubmitting(false);
@@ -92,7 +94,7 @@ export function AuthCard({
       if (nextPath !== "/today") params.set("next", nextPath);
       router.replace(`/login?${params.toString()}`);
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Unable to create your account.");
+      setError(formatRequestError(submitError, "Unable to create your account."));
     } finally {
       setSubmitting(false);
     }
@@ -136,14 +138,15 @@ export function AuthCard({
               autoCapitalize="none"
               autoComplete="username"
               onChange={(event) => setLoginValue(event.target.value)}
+              required
               value={loginValue}
             />
           </Field>
           <Field label="Password">
-            <TextInput
+            <PasswordInput
               autoComplete="current-password"
               onChange={(event) => setPassword(event.target.value)}
-              type="password"
+              required
               value={password}
             />
           </Field>
@@ -162,6 +165,7 @@ export function AuthCard({
               autoCapitalize="none"
               autoComplete="username"
               onChange={(event) => setRegisterForm((c) => ({ ...c, username: event.target.value }))}
+              required
               value={registerForm.username}
             />
           </Field>
@@ -169,29 +173,33 @@ export function AuthCard({
             <TextInput
               autoComplete="email"
               onChange={(event) => setRegisterForm((c) => ({ ...c, email: event.target.value }))}
+              required
               type="email"
               value={registerForm.email}
             />
           </Field>
-          <Field label="Password">
-            <TextInput
+          <Field helpText={PASSWORD_RULE} label="Password">
+            <PasswordInput
               autoComplete="new-password"
+              minLength={8}
               onChange={(event) => setRegisterForm((c) => ({ ...c, password: event.target.value }))}
-              type="password"
+              required
               value={registerForm.password}
             />
           </Field>
           {/* A tick, recorded against the version of the documents in force
-              at the moment it is made. The button waits for it rather than
-              the sentence claiming agreement on the reader's behalf. */}
+              at the moment it is made. Without it the browser says at the box
+              what is missing, rather than the button being grey for no reason
+              anybody can see. */}
           <CheckField
             checked={acceptTerms}
             label={<>I agree to the <Link href="/terms">Terms of Service</Link> and have read the <Link href="/privacy">Privacy Policy</Link>.</>}
             onChange={(event) => setAcceptTerms(event.target.checked)}
+            required
           />
           {notice ? <FormMessage tone="success">{notice}</FormMessage> : null}
           {error ? <FormMessage>{error}</FormMessage> : null}
-          <Button disabled={submitting || !acceptTerms} type="submit" wide>{submitting ? "Creating account" : "Create account"}</Button>
+          <Button disabled={submitting} type="submit" wide>{submitting ? "Creating account" : "Create account"}</Button>
         </FormStack>
       )}
     </EntryScreen>

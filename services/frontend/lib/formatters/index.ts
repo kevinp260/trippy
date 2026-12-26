@@ -9,6 +9,16 @@
  */
 export const DISPLAY_LOCALE: string | undefined = undefined;
 
+/** "Spain" for "ES", in the reader's own language; the code when it is not one. */
+export function countryName(code: string | null | undefined) {
+  if (!code) return null;
+  try {
+    return new Intl.DisplayNames(DISPLAY_LOCALE ?? [], { type: "region" }).of(code.toUpperCase()) ?? code;
+  } catch {
+    return code;
+  }
+}
+
 const dateTimeFormatter = new Intl.DateTimeFormat(DISPLAY_LOCALE, {
   month: "short",
   day: "numeric",

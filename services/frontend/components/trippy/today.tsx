@@ -9,6 +9,7 @@ import { openSheet } from "../../lib/sheet-url";
 import { Button } from "../kit";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
+import { PageHeading } from "../layout/page-heading";
 import { Shell } from "../layout/shell";
 import { formatRequestError, RequestSurface } from "./common";
 import { chooseCurrentTrip } from "./data";
@@ -49,10 +50,11 @@ export function Today() {
   return (
     <AuthGuard>
       <Shell>
+        <PageHeading title="Now" />
         {error ? <RequestSurface error={error} noun="trips" onRetry={() => void load()} state="error" /> : null}
         {!error && tripId === null ? (
           <RequestSurface
-            action={<Button icon={Plus} onClick={() => openSheet({ open: "add", kind: "trip" })}>Create a trip</Button>}
+            action={<Button icon={Plus} onClick={() => openSheet({ open: "add", kind: "trip" })}>New trip</Button>}
             copy="Add where you are going and when. During the trip, this shows what is next."
             noun="trips"
             state="empty"

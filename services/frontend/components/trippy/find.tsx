@@ -2,18 +2,19 @@
 
 import { Luggage, Ticket } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ComponentProps } from "react";
 
 import { DISPLAY_LOCALE } from "../../lib/formatters";
 import { sheetHref } from "../../lib/sheet-url";
-import type { TripSearchResponse, TripSearchResult } from "../../types";
+import type { GlobeTrip, TripSearchResponse, TripSearchResult } from "../../types";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
 import { PageHeading } from "../layout/page-heading";
 import { Shell } from "../layout/shell";
 import styles from "./find.module.css";
-import { CopyIcon, IconLink, Narrow, Note, SearchInput, Thumb, TypeTile } from "../kit";
+import { CopyIcon, IconLink, Narrow, MapThumb, Note, SearchInput, TypeTile } from "../kit";
 import { ComingTickets, matches, useComingTickets } from "./coming-tickets";
+import { globeTripsToMapTrips, tripDateRange, tripStatus } from "./data";
 
 const MATCH_LABELS: Record<TripSearchResult["matched_field"], string | null> = {
   reference: "Reference",
@@ -28,12 +29,10 @@ function when(value: string | null) {
   return new Intl.DateTimeFormat(DISPLAY_LOCALE, { weekday: "short", day: "numeric", month: "short" }).format(new Date(value));
 }
 
-function tripDates(start: string | null, end: string | null) {
-  const format = (value: string) => new Intl.DateTimeFormat(DISPLAY_LOCALE, { day: "numeric", month: "short", year: "numeric" })
-    .format(new Date(`${value}T12:00:00`));
-  if (start && end) return `${format(start)} – ${format(end)}`;
-  if (start || end) return format((start ?? end) as string);
-  return "Open dates";
+const NOWHERE: [] = [];
+
+function TripPicture({ trip, places }: { trip?: GlobeTrip; places: ComponentProps<typeof MapThumb>["places"] }) {
+  return <MapThumb here={Boolean(trip && tripStatus(trip) === "Current")} icon={Luggage} image={trip?.cover_image} places={places} />;
 }
 
 type Option = { key: string; href: string; kind: "trip" | "booking"; group: number };
@@ -51,7 +50,11 @@ export function Find() {
   const [loading, setLoading] = useState(false);
   // The search needs the server. Without it, what is on this device still counts.
   const [unreachable, setUnreachable] = useState(false);
-  const { groups: coming, ticketOf, ready } = useComingTickets();
+  const { groups: coming, ticketOf, ready, error, retry, trips } = useComingTickets();
+  // The same small map a trip has in the list of trips.
+  const pictures = useMemo(() => new Map(globeTripsToMapTrips(trips).map((trip) => [trip.id, trip.destinations.flatMap(({ coordinates }) => (
+    coordinates ? [{ longitude: coordinates[0], latitude: coordinates[1] }] : []
+  ))])), [trips]);
   // -1 until the arrow keys move it: then the highlight sits on the best
   // match, which is what Enter opens.
   const [active, setActive] = useState(-1);
@@ -163,7 +166,7 @@ export function Find() {
           />
         </div>
 
-      {showResults ? null : <ComingTickets groups={coming} ready={ready} />}
+      {showResults ? null : <ComingTickets error={error} groups={coming} onRetry={retry} ready={ready} />}
       {showResults && unreachable && !data ? (
         <>
           <Note>Only the trips kept on this device can be searched without a connection.</Note>
@@ -190,10 +193,10 @@ export function Find() {
                   role="option"
                   type="button"
                 >
-                  <Thumb icon={Luggage} />
+                  <TripPicture places={pictures.get(group.trip.id) ?? NOWHERE} trip={trips.find((trip) => trip.id === group.trip.id)} />
                   <span className={styles.text}>
                     <strong>{group.trip.title}</strong>
-                    <small>{[group.trip.main_location, tripDates(group.trip.start_date, group.trip.end_date)].filter(Boolean).join(" · ")}</small>
+                    <small>{[group.trip.main_location, tripDateRange(group.trip)].filter(Boolean).join(" · ")}</small>
                   </span>
                 </button>
                 {group.results.map((result) => {

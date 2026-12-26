@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useAuth } from "../../../components/layout/auth-provider";
 import { EntryScreen } from "../../../components/public/entry-screen";
 import { Button, Field, FormMessage, FormStack, TextInput } from "../../../components/kit";
+import { formatRequestError } from "../../../lib/request-error";
 
 export default function ForgotPasswordPage() {
   const { requestPasswordReset } = useAuth();
@@ -22,11 +23,7 @@ export default function ForgotPasswordPage() {
     try {
       setNotice(await requestPasswordReset(email));
     } catch (submitError) {
-      setError(
-        submitError instanceof Error
-          ? submitError.message
-          : "Unable to send a reset link right now.",
-      );
+      setError(formatRequestError(submitError, "Unable to send a reset link right now."));
     } finally {
       setSubmitting(false);
     }

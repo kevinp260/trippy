@@ -1,13 +1,15 @@
 "use client";
 
-import { Ticket as TicketIcon } from "lucide-react";
+import { CloudOff, Ticket as TicketIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { DISPLAY_LOCALE } from "../../lib/formatters";
+import { formatRequestError } from "../../lib/request-error";
 import { sheetHref } from "../../lib/sheet-url";
-import type { GlobeResponse, TimelineItem, TripOverviewResponse } from "../../types";
-import { CopyIcon, IconLink, Note, PlanList, PlanRow, Section, TypeTile, SkeletonList } from "../kit";
+import type { GlobeResponse, GlobeTrip, TimelineItem, TripOverviewResponse } from "../../types";
+import { Button, CopyIcon, IconLink, Note, Notice, PlanList, PlanRow, Section, SkeletonList, TypeTile } from "../kit";
 import { useAuth } from "../layout/auth-provider";
+import { RequestSurface } from "./common";
 import { offlineTrips, timelineAnchor } from "./data";
 import { timelineItemTitle } from "./plan-data";
 
@@ -55,27 +57,45 @@ export function matches(ticket: Coming, query: string) {
 export function useComingTickets() {
   const { authorizedRequest, isAuthenticated } = useAuth();
   const [groups, setGroups] = useState<TicketGroup[]>([]);
+  const [trips, setTrips] = useState<GlobeTrip[]>([]);
   const [ready, setReady] = useState(false);
+  // "You have no tickets" and "we could not look" are different answers, and
+  // the first is the wrong one to give at a gate.
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!isAuthenticated) return undefined;
     let cancelled = false;
+    setReady(false);
+    setError(null);
     void (async () => {
-      const { trips } = await authorizedRequest<GlobeResponse>("/trips/globe/");
-      const found = await Promise.all(offlineTrips(trips).map(async (trip) => {
-        const overview = await authorizedRequest<TripOverviewResponse>(`/trips/${trip.id}/overview/`).catch(() => null);
+      const globe = await authorizedRequest<GlobeResponse>("/trips/globe/");
+      let missed: unknown = null;
+      const found = await Promise.all(offlineTrips(globe.trips).map(async (trip) => {
+        const overview = await authorizedRequest<TripOverviewResponse>(`/trips/${trip.id}/overview/`).catch((loadError: unknown) => {
+          missed = loadError ?? new Error();
+          return null;
+        });
         return { tripId: trip.id, title: trip.title, tickets: overview ? ticketsOf(overview, Date.now()) : [] };
       }));
-      if (!cancelled) setGroups(found);
-    })().catch(() => undefined).finally(() => { if (!cancelled) setReady(true); });
+      if (cancelled) return;
+      setTrips(globe.trips);
+      setGroups(found);
+      if (missed) setError(formatRequestError(missed, "Unable to load your tickets."));
+    })()
+      .catch((loadError) => { if (!cancelled) setError(formatRequestError(loadError, "Unable to load your tickets.")); })
+      .finally(() => { if (!cancelled) setReady(true); });
     return () => { cancelled = true; };
-  }, [authorizedRequest, isAuthenticated]);
+  }, [attempt, authorizedRequest, isAuthenticated]);
+
+  const retry = useCallback(() => setAttempt((value) => value + 1), []);
 
   const ticketOf = useCallback(
     (planId: string | null) => (planId ? groups.flatMap((group) => group.tickets).find((ticket) => ticket.planId === planId)?.ticket ?? null : null),
     [groups],
   );
-  return { groups, ticketOf, ready };
+  return { groups, ticketOf, ready, error, retry, trips };
 }
 
 function dayOf({ at, zone }: Coming) {
@@ -84,11 +104,21 @@ function dayOf({ at, zone }: Coming) {
 }
 
 /** What somebody looks for in a hurry, before a letter is typed. */
-export function ComingTickets({ groups, ready }: { groups: TicketGroup[]; ready: boolean }) {
+export function ComingTickets({ groups, ready, error, onRetry }: {
+  groups: TicketGroup[];
+  ready: boolean;
+  /** Why some or all of them are not here. */
+  error?: string | null;
+  onRetry?: () => void;
+}) {
   const shown = groups.filter((group) => group.tickets.length);
+  if (!shown.length && ready && error) return <RequestSurface error={error} noun="your tickets" onRetry={onRetry} state="error" />;
   if (!shown.length) return ready ? <Note>Tickets and references of coming plans show here, ready to open or copy.</Note> : <SkeletonList groups={1} rows={3} />;
   return (
     <>
+      {error ? (
+        <Notice action={<Button compact onClick={onRetry} variant="quiet">Try again</Button>} icon={CloudOff} role="status">Some tickets did not load.</Notice>
+      ) : null}
       {shown.map((group, index) => (
         <Section key={group.tripId} note={index ? undefined : group.title} title={index ? group.title : "Tickets and references"}>
           <PlanList apart>

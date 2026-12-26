@@ -8,6 +8,7 @@ import type { DestinationCandidate, MapsUrlVerification, TripDestination, TripMa
 import { PlaceDialog } from "../forms/place-dialog";
 import { placeCategories as categories } from "../../lib/place-categories";
 import { useAuth } from "../layout/auth-provider";
+import { countryName } from "../../lib/formatters";
 import { normalizeCoordinate, normalizeCoordinatePair } from "../../lib/coordinates";
 import { GoogleSearch } from "../forms/google-search";
 import type { GooglePlaceSelection } from "./maps/google-places";
@@ -368,7 +369,7 @@ export function TripPlaces({ tripId, canEdit, mapData, setMapData, destinationCa
             <Line
               key={destination.id}
               leading={<PlaceTile category="city" />}
-              meta={destination.country_code || destination.place?.effective_locality_name || undefined}
+              meta={countryName(destination.country_code) || destination.place?.effective_locality_name || undefined}
               title={destination.label}
               trailing={canEdit ? <IconButton icon={Trash2} label={`Remove ${destination.label}`} onClick={() => setPendingDestinationDelete(destination)} /> : null}
             />

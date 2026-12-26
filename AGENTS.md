@@ -84,7 +84,7 @@ Known gaps:
   non-commercial use (`0038`).
 - No Redis is deployed, so the weather cache is per-process memory.
 - Frontend has no lint script and no component tests. `npm test` covers the
-  plain functions in `lib/`; `npm run build` checks the rest.
+  plain functions in `lib/` and `components/`; `npm run build` checks the rest.
 - Offline: edits are not queued, Memories are not kept, and Today read offline
   on a later day is the day it was synced. Offline pages cannot be tried on
   localhost (`docs/decisions/0024-offline-current-and-next-trip.md`).

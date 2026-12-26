@@ -1,9 +1,10 @@
 "use client";
 
-import { Search } from "lucide-react";
-import { createContext, useContext, useId, useMemo } from "react";
+import { Eye, EyeOff, Search } from "lucide-react";
+import { createContext, useContext, useId, useMemo, useState } from "react";
 import type { FormEvent, InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from "react";
 
+import { IconButton } from "./button";
 import { cx } from "./cx";
 import styles from "./fields.module.css";
 
@@ -64,6 +65,26 @@ export function Control({
 
 export function TextInput({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <Control><input className={cx(styles.input, className)} {...props} /></Control>;
+}
+
+/** A password, which can be looked at while it is typed. */
+export function PasswordInput({ className, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {
+  const [shown, setShown] = useState(false);
+  // By name, or the label around it would read the button out as well.
+  const label = useFieldLabel();
+  return (
+    <Control className={styles.password}>
+      <input
+        aria-labelledby={label}
+        autoCapitalize="none"
+        className={cx(styles.input, className)}
+        spellCheck={false}
+        {...props}
+        type={shown ? "text" : "password"}
+      />
+      <IconButton icon={shown ? EyeOff : Eye} label={shown ? "Hide the password" : "Show the password"} onClick={() => setShown((value) => !value)} tone="ghost" />
+    </Control>
+  );
 }
 
 export function SearchInput({

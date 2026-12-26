@@ -144,21 +144,26 @@
   min-height: 48px;
 }
 
+/* The note stands beside the name, or under it whole where that has no room. */
+.day > header > div {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  min-width: 0;
+}
+
 .day h3 {
   margin: 0;
   font-size: 18px;
   font-weight: 700;
 }
 
-.day > header > span {
-  flex: 1;
+.day > header span {
   color: var(--trippy-muted);
   font-size: 14px;
   font-weight: 500;
-}
-
-.day > header > :last-child:not(h3):not(span) {
-  margin-left: auto;
 }
 
 .list {
@@ -406,6 +411,13 @@
   white-space: nowrap;
 }
 
+/* In view for as long as one of its days is. */
+.city > span > i {
+  position: sticky;
+  left: 3px;
+  font-style: normal;
+}
+
 .city:has([aria-pressed="true"]) > span {
   border-color: currentColor;
   color: var(--trippy-text);
@@ -461,7 +473,7 @@
 
 .legs {
   display: grid;
-  grid-template-columns: auto minmax(28px, 1fr) auto;
+  grid-template-columns: auto minmax(56px, 1fr) auto;
   gap: 14px;
   align-items: start;
 }

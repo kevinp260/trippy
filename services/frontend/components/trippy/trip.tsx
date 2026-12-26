@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, CalendarDays, ChevronDown, ChevronUp, CloudOff, Download, Ellipsis, ImageIcon, List, ListChecks, Map as MapIcon, MapPin, Navigation, Pencil, Plus, Printer, Ticket, TriangleAlert, Users } from "lucide-react";
+import { ArrowLeft, CalendarDays, ChevronDown, ChevronUp, CircleUserRound, CloudOff, Download, Ellipsis, ImageIcon, List, ListChecks, Map as MapIcon, MapPin, Navigation, Pencil, Plus, Printer, Ticket, TriangleAlert, Users } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
@@ -33,10 +33,12 @@ import {
   planStretches, stretchLabel, timelineItemTitle, timelineSubtitle, timesText, travelDuration, zonedTimeFormatter, type PlanDayGroup, type TimelineDisplayEntry,
 } from "./plan-data";
 import styles from "./plan-screens.module.css";
+import { isTight } from "./tight-gap";
 import { thingsToSort } from "./to-sort";
 import { TripAfter, useTripPhotos } from "./trip-after";
 import { TripPeople } from "./trip-people";
 import { TripPlaces } from "./trip-places";
+import { hasBeen } from "./undated";
 
 function plural(count: number, one: string, many = `${one}s`) {
   return `${count} ${count === 1 ? one : many}`;
@@ -186,7 +188,9 @@ export function TripPage({ tripId }: { tripId: string }) {
   }, [isAuthenticated, loadTrip, ready, reloadKey]);
 
   const trip = overview?.trip ?? null;
-  const status = trip ? tripStatus(trip) : null;
+  // Photos and no dates: it has been, only nobody wrote down when.
+  const undatedPast = Boolean(trip && overview && hasBeen(trip, overview.items, now));
+  const status = !trip ? null : undatedPast ? "Completed" : tripStatus(trip);
   const isCurrent = status === "Current";
   const todayPath = trip && isCurrent ? todayDashboardPath(trip) : null;
 
@@ -296,7 +300,7 @@ export function TripPage({ tripId }: { tripId: string }) {
     const tight = (overview?.summary.tight_gap_warnings ?? []).flatMap((warning) => {
       const from = byId.get(warning.item_id);
       const to = byId.get(warning.next_item_id);
-      return from && to && !isPast(to.id) ? [{ from, to, minutes: warning.minutes }] : [];
+      return from && to && !isPast(to.id) && (warning.minutes < 0 || isTight(from, to)) ? [{ from, to, minutes: warning.minutes }] : [];
     });
     // Something without a day is an idea, and nothing is missing from an idea.
     const missing = days.flatMap((day) => day.entries).flatMap((entry) => {
@@ -340,7 +344,10 @@ export function TripPage({ tripId }: { tripId: string }) {
     const dayPins = (days.find((day) => day.key === markedDay)?.entries ?? [])
       .flatMap((entry) => [entry.primary, entry.secondary])
       .flatMap((item) => {
-        const pin = item ? at(item) : null;
+        const moment = item ? timelineAnchor(item) : null;
+        const place = item ? at(item) : null;
+        // The time it has in the plan, so the two can be read side by side.
+        const pin = place && item && moment ? { ...place, label: clock(moment, item.timezone) } : place;
         const spot = pin?.coordinates.join() ?? "";
         if (!pin || seen.has(spot)) return [];
         seen.add(spot);
@@ -350,7 +357,7 @@ export function TripPage({ tripId }: { tripId: string }) {
     const cityPins = (mapData?.destinations ?? []).flatMap<Pin>((entry) => (
       entry.effective_longitude === null || entry.effective_latitude === null
         ? []
-        : [{ id: entry.id, name: entry.label, coordinates: [Number(entry.effective_longitude), Number(entry.effective_latitude)] }]
+        : [{ id: entry.id, name: entry.label, label: entry.label, coordinates: [Number(entry.effective_longitude), Number(entry.effective_latitude)] }]
     ));
     const placePins = mapPlaces.flatMap<Pin>((place) => (place.coordinates ? [{ id: place.id, name: place.name, coordinates: place.coordinates }] : []));
     return { pins: cityPins.length ? cityPins : placePins, pinsAreDay: false };
@@ -388,7 +395,7 @@ export function TripPage({ tripId }: { tripId: string }) {
 
     const wayThere = item.directions_url || item.maps_url;
 
-    const shownGap = gapWorthShowing(entry);
+    const shownGap = gapWorthShowing(entry, items);
     const gapEnd = shownGap ? gapEndsAt(entry) : null;
     // Nothing can be done with time that has gone, and once inside a free
     // stretch only what is left of it counts.
@@ -452,6 +459,13 @@ export function TripPage({ tripId }: { tripId: string }) {
     return <PlanNight href={addHref({ kind: "hotel", date: day.key })} onOpen={() => openAdd({ kind: "hotel", date: day.key })}>No stay for this night. Add one</PlanNight>;
   }
 
+  /** "Barcelona", or "Madrid to Barcelona" on the day you go from one to the other. */
+  function cityWords(key: string) {
+    const city = cities.get(key);
+    const before = cities.get(days[days.findIndex((day) => day.key === key) - 1]?.key ?? "");
+    return city && before && before !== city ? `${before} to ${city}` : city;
+  }
+
   function renderDay(day: PlanDayGroup) {
     const isToday = isCurrent && day.key === todayKey;
     const begun = isToday ? entriesBegun(day.entries, now) : -1;
@@ -463,7 +477,7 @@ export function TripPage({ tripId }: { tripId: string }) {
         ) : null}
         id={dayId(day.key)}
         key={day.key}
-        note={[isToday ? "Today" : null, manyCities ? cities.get(day.key) : null].filter(Boolean).join(", ") || undefined}
+        note={[isToday ? "Today" : null, manyCities ? cityWords(day.key) : null].filter(Boolean).join(", ") || undefined}
         title={day.label}
       >
         {day.entries.length ? (
@@ -553,6 +567,11 @@ export function TripPage({ tripId }: { tripId: string }) {
     />
   ) : null;
 
+  // The map is one tap from the days, which stay on screen, or from the band
+  // when a trip shows none. It used to float over the plan and cover its buttons.
+  const canMap = !wide && pins.length > 0;
+  const openMap = () => openSheet({ open: "map" });
+
   const sortSummary = [
     toSort.tight.length ? plural(toSort.tight.length, "tight connection") : null,
     toSort.missing.length ? `${plural(toSort.missing.length, "plan")} missing something` : null,
@@ -567,6 +586,7 @@ export function TripPage({ tripId }: { tripId: string }) {
             <Band
               actions={(
                 <>
+                  {canMap && !strip ? <IconButton icon={MapIcon} label="Map" onClick={openMap} tone="ghost" /> : null}
                   {trip.is_owner ? <button aria-label={`People on this trip: ${names.join(", ")}`} className={styles.people} onClick={() => openSheet({ open: "people" })} type="button"><People names={names} /></button> : <People names={names} />}
                   <IconButton icon={Ellipsis} label="Trip settings" onClick={() => openSheet({ open: "trip" })} tone="ghost" />
                 </>
@@ -580,7 +600,7 @@ export function TripPage({ tripId }: { tripId: string }) {
               {daysToGo ? <Countdown value={daysToGo}>{daysToGo === 1 ? "day to go" : "days to go"}</Countdown> : null}
             </Band>
           ) : null}
-          {strip ? <BandDays ref={stripRef}>{strip}</BandDays> : null}
+          {strip ? <BandDays action={canMap ? <IconButton icon={MapIcon} label="Map" onClick={openMap} tone="ghost" /> : null} ref={stripRef}>{strip}</BandDays> : null}
 
           {!loading && error ? (
             <RequestSurface error={error} noun="trip" onRetry={() => setReloadKey((value) => value + 1)} state="error" />
@@ -588,6 +608,10 @@ export function TripPage({ tripId }: { tripId: string }) {
 
           {!error && trip && overview && mapData ? (
             <div className={styles.plan}>
+              {undatedPast && canEdit ? (
+                <Notice action={<Button compact onClick={() => openSheet({ open: "details" })} variant="quiet">Add dates</Button>} icon={CalendarDays}>This trip has no dates yet.</Notice>
+              ) : null}
+
               {finished ? (
                 <TripAfter
                   canEdit={canEdit}
@@ -714,9 +738,9 @@ export function TripPage({ tripId }: { tripId: string }) {
             if (open === "map" && !wide && trip) {
               return (
                 <MapLayer>
-                  {strip ? <BandDays>{strip}</BandDays> : null}
+                  {strip ? <BandDays action={<IconButton icon={List} label="Plan" onClick={closeSheet} tone="ghost" />}>{strip}</BandDays> : null}
                   <div className={styles.map}>{map}</div>
-                  <Button className={styles.mapButton} icon={List} onClick={closeSheet} variant="float">Plan</Button>
+                  {strip ? null : <Button className={styles.mapButton} icon={List} onClick={closeSheet} variant="float">Plan</Button>}
                 </MapLayer>
               );
             }
@@ -731,6 +755,8 @@ export function TripPage({ tripId }: { tripId: string }) {
                     <Line icon={Download} meta={calendarLoading ? "Getting it ready" : "A file your calendar can open"} onOpen={calendarLoading ? undefined : () => void downloadCalendar()} title="Add to calendar" />
                     <Line icon={Printer} title="Print the plan" to={`/trips/${tripId}/print`} />
                   </Lines>
+                  {/* A trip's band has its people in the corner where the other pages have you. */}
+                  <div className={styles.phoneOnly}><Lines><Line icon={CircleUserRound} title="Your account" to="/profile" /></Lines></div>
                 </Sheet>
               );
             }
@@ -787,9 +813,7 @@ export function TripPage({ tripId }: { tripId: string }) {
                 </Sheet>
               );
             }
-            return !wide && trip && pins.length && !itemId && !open ? (
-              <Button className={styles.mapButton} icon={MapIcon} onClick={() => openSheet({ open: "map" })} variant="float">Map</Button>
-            ) : null;
+            return null;
           }}
         </SheetParams>
       </Shell>

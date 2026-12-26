@@ -11,14 +11,12 @@ import { calendarDay } from "./plan-data";
 import styles from "./plan-screens.module.css";
 import { Button, CopyReference, countdownText, LinkButton, MissingHint, Pass } from "../kit";
 
-/** What the big time on the card means, in the traveller's words. */
+/** What the big time on the card means, in the traveller's words. Nothing where the title says it. */
 function anchorLabel(item: TimelineItem) {
   if (item.be_there_at) return "Be there by";
   if (item.occurrence_kind === "departure") return "Departs";
   if (item.occurrence_kind === "arrival") return "Arrives";
-  if (item.occurrence_kind === "check_in") return "Check in from";
-  if (item.occurrence_kind === "check_out") return "Check out by";
-  return "Starts";
+  return null;
 }
 
 /** "Today", "Tomorrow", or "Sat 8 Nov" for anything further out. */
@@ -70,19 +68,21 @@ export function NextUpCard({
     ?? (item.primary_ticket_attachment ? `/api/proxy/attachments/${item.primary_ticket_attachment.id}/download/?inline=true` : null);
 
   const wayThere = directionsUrl ?? mapSource?.directions_url ?? mapSource?.maps_url ?? null;
-  const starts = anchorLabel(item);
+  // "Check out · Hostal Plaza Mayor" has named the place, so its street is the news.
+  const location = missing.includes("place") ? null : timelineLocation(item);
+  const place = location && item.display_title.includes(location) ? item.address : location;
 
   return (
     <Pass
       label={`${eyebrow}: ${item.display_title}`}
       onOpen={onOpen}
-      place={missing.includes("place") ? undefined : timelineLocation(item)}
+      place={place || undefined}
       time={anchor ? clock(anchor, item.timezone) : null}
       title={item.display_title}
       when={(
         <>
           <span>{eyebrow}{countdown ? <>, <time dateTime={anchor ?? undefined}>{countdown}</time></> : null}</span>
-          {anchor ? <small>{[starts === "Starts" ? null : starts, dayLabel(anchor, now, item.timezone)].filter(Boolean).join(" · ")}</small> : null}
+          {anchor ? <small>{[anchorLabel(item), dayLabel(anchor, now, item.timezone)].filter(Boolean).join(" · ")}</small> : null}
         </>
       )}
     >

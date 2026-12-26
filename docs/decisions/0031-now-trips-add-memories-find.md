@@ -27,7 +27,8 @@ actions sat in a bar at the top of a phone, away from the thumb.
   dates, people, places, memories, calendar, print.
 - Above 1080 px the map stands beside the plan and shows the day you are
   reading, joined in order. A pin opens its item. Below that a Map button lays
-  the same map over the plan, under the days.
+  the same map over the plan, under the days. (It stands at the end of the days
+  since 0042.)
 - The account is a face in the corner on a phone, and at the foot of the rail.
 
 This replaces the home in 0003 and the navigation in 0020 and 0028.

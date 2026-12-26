@@ -12,7 +12,7 @@ export { CopyIcon, CopyReference } from "./copy-reference";
 export { BookingStatus, countdownText, MissingHint, missingWords, PaymentStatus, type MissingDetail } from "./cues";
 export { cx } from "./cx";
 export { DateInput, DateTimeInput } from "./dates";
-export { CheckField, Composer, Control, Field, FieldGrid, FormMessage, FormPart, FormStack, QuickFill, SearchInput, TextareaInput, TextInput, ValueSuggestions } from "./fields";
+export { CheckField, Composer, Control, Field, FieldGrid, FormMessage, FormPart, FormStack, PasswordInput, QuickFill, SearchInput, TextareaInput, TextInput, ValueSuggestions } from "./fields";
 export {
   ActionGrid, ActionTile, CheckLine, Columns, Disclosure, Fact, Facts, Line, Lines, Meter, Narrow, Note, Notice, PictureLine, Section, StatePanel, Stat, Stats,
 } from "./lines";

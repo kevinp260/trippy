@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../../components/layout/auth-provider";
 import { EntryScreen } from "../../components/public/entry-screen";
 import { Button, FormMessage } from "../../components/kit";
+import { formatRequestError } from "../../lib/request-error";
 
 const RESEND_STORAGE_PREFIX = "tripline-verification-sent";
 
@@ -69,7 +70,7 @@ export default function VerifyEmailRequiredPage() {
       const detail = await resendVerificationEmail(verificationEmail ?? undefined);
       setNotice(detail);
     } catch (resendError) {
-      setError(resendError instanceof Error ? resendError.message : "Unable to resend the verification email.");
+      setError(formatRequestError(resendError, "Unable to resend the verification email."));
     } finally {
       setSubmitting(false);
     }
