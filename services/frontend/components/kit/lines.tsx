@@ -39,7 +39,7 @@ export function Section({
 
 /** Rows that belong together, one line apart. */
 export function Lines({ children }: { children: ReactNode }) {
-  return <div className={styles.lines}>{children}</div>;
+  return <div className={styles.lines} data-lines>{children}</div>;
 }
 
 /**

@@ -105,6 +105,11 @@
   line-height: 1.5;
 }
 
+/* A row brings its own space, so the last one ends the sheet like the others. */
+.body:has(> [data-lines]:last-child) {
+  padding-bottom: calc(6px + env(safe-area-inset-bottom));
+}
+
 .body p {
   margin: 0;
 }
