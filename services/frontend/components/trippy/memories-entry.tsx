@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { GlobeResponse } from "../../types";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
+import { PageHeading } from "../layout/page-heading";
 import { chooseCurrentTrip } from "./data";
 import { formatRequestError, RequestSurface } from "./common";
 import { MemoriesLoading } from "./loading";
@@ -41,7 +42,7 @@ export function MemoriesEntry() {
       }
       router.replace(`/trips/${trip.id}/memories`);
     } catch (requestError) {
-      setError(formatRequestError(requestError, "your trips"));
+      setError(formatRequestError(requestError, "Unable to load your trips."));
       setLoading(false);
     }
   }, [authorizedRequest, router]);
@@ -54,13 +55,14 @@ export function MemoriesEntry() {
 
   return (
     <AuthGuard waiting={<MemoriesLoading />}>
-      <Shell busy={loading}>
+      <Shell>
+        <PageHeading title="Memories" />
         {!loading && error ? (
           <RequestSurface error={error} noun="memories" onRetry={() => void resolveTrip()} state="error" />
         ) : null}
         {!loading && !error && !hasTrips ? (
           <StatePanel
-            action={<Button icon={Plus} onClick={() => openSheet({ open: "add", kind: "trip" })}>Create a trip</Button>}
+            action={<Button icon={Plus} onClick={() => openSheet({ open: "add", kind: "trip" })}>New trip</Button>}
             icon={ImageIcon}
             title="No memories yet"
           >

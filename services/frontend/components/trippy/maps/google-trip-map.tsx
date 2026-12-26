@@ -18,6 +18,8 @@ export type MapPin = {
   id: string;
   name: string;
   coordinates: MapCoordinate;
+  /** On the pin: its time in the plan, or the city. A dot without. */
+  label?: string;
   /** The next thing: the one orange pin. */
   next?: boolean;
 };
@@ -101,8 +103,8 @@ export function GoogleTripMap({ pins, line = false, onSelect }: {
 
     const markers = places.map((place, index) => {
       const content = document.createElement("div");
-      content.className = cx(styles.pin, place.next && styles.pinNext);
-      content.textContent = String(index + 1);
+      content.className = cx(styles.pin, !place.label && styles.pinDot, place.next && styles.pinNext);
+      content.textContent = place.label ?? "";
       const marker = new AdvancedMarkerElement({ map, position: path[index], title: place.name, content, gmpClickable: Boolean(selectRef.current) });
       if (selectRef.current) marker.addListener("click", () => selectRef.current?.(place.id));
       return marker;
@@ -142,7 +144,7 @@ function MapFallback({ pins, located }: { pins: readonly MapPin[]; located: bool
     <div className={styles.providerFrame} data-map-provider="fallback">
       <div aria-label={located ? "The map could not load" : "Nothing on the map yet"} className={styles.fallbackMapCanvas} role="img">
         {pins.slice(0, 12).map((pin, index) => (
-          <span className={cx(styles.pin, styles.fallbackPin, pin.next && styles.pinNext)} key={pin.id} style={{ left: `${20 + (index * 19) % 62}%`, top: `${64 - (index * 13) % 43}%` }}>{index + 1}</span>
+          <span className={cx(styles.pin, !pin.label && styles.pinDot, styles.fallbackPin, pin.next && styles.pinNext)} key={pin.id} style={{ left: `${20 + (index * 19) % 62}%`, top: `${64 - (index * 13) % 43}%` }}>{pin.label}</span>
         ))}
         <div className={styles.fallbackNotice}>
           {located ? <CloudOff aria-hidden="true" size={18} /> : <LocateFixed aria-hidden="true" size={18} />}

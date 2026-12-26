@@ -71,6 +71,8 @@ Validation errors come back as `{"detail": "Validation failed.", "errors": {...}
     order a stay with no exact time but never count as committed moments.
   - `gap_calculator.py` labels each gap as `tight` (under 1 h), `manageable`
     (1 to 3 h), `free_time` (over 3 h) or `overnight`.
+    It only knows the clock. The plan page drops a tight gap with no way to go
+    in it (`components/trippy/tight-gap.ts`), such as a taxi from the hotel.
   - `warnings.py` produces missing-detail suggestions and tight-gap warnings,
     each tied to its item so a reader can narrow them to a window. These are
     hints, never validation errors.

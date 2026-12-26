@@ -67,7 +67,7 @@ ones. A state or a part that is missing goes into the kit first. See
 | `TypeTile`, `PlaceTile`, `Thumb`, `Avatar`, `People` | What or who a row is about |
 | `Section`, `Lines`, `Line` | A titled part of a page and its rows. `to` goes deeper, `href` leaves Trippy, `onOpen` acts here |
 | `Facts`, `CopyReference`, `Stats`, `Meter`, `Legs` | Values: labels, a booking reference, counts, storage, a journey's two ends |
-| `Band`, `BandDays`, `BandTail` | The deep head of a trip, the days that stay on screen, and the card that overlaps it. Inside it the tokens change meaning, so its parts read light on dark by themselves |
+| `Band`, `BandDays`, `BandTail` | The deep head of a trip, the days that stay on screen with one button at their end (the map), and the card that overlaps it. Inside it the tokens change meaning, so its parts read light on dark by themselves |
 | `Countdown` | Days to go, on the band |
 | `Mosaic` | A day's pictures edge to edge. `limit` ends it in how many more there are. Each has a bar until it is in, and "Try again" when it does not come |
 | `SkeletonBand`, `SkeletonChips`, `SkeletonList`, `SkeletonMosaic`, `Skeleton` | The shape of a page before its data is in |
@@ -78,7 +78,7 @@ ones. A state or a part that is missing goes into the kit first. See
 | `PlanDay`, `PlanList`, `PlanRow`, `PlanGap`, `PlanNow`, `PlanNight`, `PlanAdd`, `DayStrip` | A plan by day, joined by the route line |
 | `ActionGrid`, `ActionTile` | Two or three things to do with what is open |
 | `Segmented`, `Chips`, `Switch`, `KindGrid`, `Answers` | Two to four views; a filter; on or off; what kind of thing; a question with its answers |
-| `Field`, `TextInput`, `SelectInput`, `SearchSelect`, `DateInput`, `DateTimeInput`, `CheckField`, … | Forms, with `FormStack`, `FieldGrid` and `FormPart` to lay them out |
+| `Field`, `TextInput`, `PasswordInput`, `SelectInput`, `SearchSelect`, `DateInput`, `DateTimeInput`, `CheckField`, … | Forms, with `FormStack`, `FieldGrid` and `FormPart` to lay them out |
 | `Sheet`, `ConfirmDialog` | Anything over the page |
 | `Menu` | What does not deserve a button |
 | `StatePanel`, `Notice`, `Note`, toast | Nothing here; something true right now; a quiet sentence; it worked |
@@ -165,8 +165,10 @@ violet, meal red, event and activity pink, reminder and other slate.
   not know.
 
 **Gaps**, on the line between two rows: free time inside a day is quiet;
-tight (under 1 h) and overlapping are a dotted red line with an icon and
-words. A gap is one line, not drawn to scale. Between days there is no gap:
+overlapping, and tight (under 1 h with a way to go in it), are a dotted red
+line with an icon and words. A taxi from the hotel you leave, or one that
+reaches a train before its "be there by", is not tight
+(`docs/decisions/0042-a-warning-is-worth-reading.md`). A gap is one line, not drawn to scale. Between days there is no gap:
 the day ends with where you sleep.
 
 **Booking and payment.** Booked and paid are green, cancelled, unpaid and part
@@ -251,6 +253,12 @@ One curve, three lengths, no hard-coded ones. Everything that moves stops under
   was typed counts as it is.
 - Generated timeline item types should not show title override controls;
   custom and reminder items can have direct titles.
+- A button is never grey without a reason next to it. Where something is
+  missing, let it be pressed and say what at the field.
+- What failed is said in our words, through `formatRequestError`
+  (`lib/request-error.ts`). An empty list and one that did not load are never
+  the same sentence.
+- Nothing floats over a list: whatever it covers is a button to somebody.
 - Something that worked says so in a toast. Something that failed says so where
   it happened, and stays.
 

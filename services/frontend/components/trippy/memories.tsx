@@ -226,7 +226,7 @@ export function Memories({ tripId }: { tripId: string }) {
   // Trips that have begun, or that already hold something, newest first.
   const chips = useMemo(
     () => trips
-      .filter((entry) => entry.id === tripId || entry.media_count || ["Active", "Completed"].includes(tripStatus(entry)))
+      .filter((entry) => entry.id === tripId || entry.media_count || ["Current", "Completed"].includes(tripStatus(entry)))
       .sort((a, b) => (b.start_date ?? "").localeCompare(a.start_date ?? "")),
     [tripId, trips],
   );

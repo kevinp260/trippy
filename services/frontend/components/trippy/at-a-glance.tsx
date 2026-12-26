@@ -12,7 +12,7 @@ import styles from "./item-sheet.module.css";
 import { ActionGrid, ActionTile, BookingStatus, CopyReference, Legs, MissingHint, Note, PaymentStatus } from "../kit";
 
 /** One time on the card, read in the zone where it happens. */
-type Moment = { label: string; value: string; timeZone: string | null; place?: string | null };
+type Moment = { label: string; value: string; timeZone: string | null; place?: string | null; /** Its day and place stand right under it, at the departure. */ brief?: boolean };
 
 /** A row of the card: one moment, or two joined by an arrow (a leg, a stay). */
 type MomentRow = { from: Moment; to?: Moment; note?: string | null };
@@ -54,7 +54,7 @@ function buildRows(item: TimelineItem, plan: TimelinePlan | null, placeName: (id
       const fromPlace = placeName(leg.origin_place) || leg.depart_location_name || leg.origin_name;
       const toPlace = placeName(leg.destination_place) || leg.arrive_location_name || leg.destination_name;
       const rows: MomentRow[] = [];
-      if (leg.be_there_at) rows.push({ from: { label: "Be there by", value: leg.be_there_at, timeZone: fromZone, place: fromPlace } });
+      if (leg.be_there_at) rows.push({ from: { label: "Be there by", value: leg.be_there_at, timeZone: fromZone, place: fromPlace, brief: Boolean(leg.depart_at && day(leg.depart_at, fromZone) === day(leg.be_there_at, fromZone)) } });
       if (leg.depart_at || leg.arrive_at) {
         rows.push({
           from: { label: "Departs", value: leg.depart_at ?? "", timeZone: fromZone, place: fromPlace },
@@ -94,7 +94,7 @@ function buildRows(item: TimelineItem, plan: TimelinePlan | null, placeName: (id
   const source = plan ?? item;
   const zone = item.timezone ?? plan?.timezone ?? item.trip_timezone ?? null;
   const rows: MomentRow[] = [];
-  if (source.be_there_at) rows.push({ from: { label: "Be there by", value: source.be_there_at, timeZone: zone } });
+  if (source.be_there_at) rows.push({ from: { label: "Be there by", value: source.be_there_at, timeZone: zone, brief: Boolean(source.start_at && day(source.start_at, zone) === day(source.be_there_at, zone)) } });
   if (source.start_at && source.end_at) {
     rows.push({
       from: { label: item.type === "transport" ? "Pickup" : "Starts", value: source.start_at, timeZone: zone },
@@ -114,7 +114,7 @@ function legEnd(moment: Moment) {
   return {
     label: moment.label,
     time: moment.value ? clock(moment.value, moment.timeZone) : "Open",
-    detail: (
+    detail: moment.brief ? null : (
       <>
         {moment.value ? <>{day(moment.value, moment.timeZone)}{zone ? ` · ${zone}` : ""}</> : null}
         {moment.place ? <strong>{moment.place}</strong> : null}

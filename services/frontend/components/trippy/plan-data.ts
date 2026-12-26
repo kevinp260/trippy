@@ -7,6 +7,7 @@ import type { TimelineItem } from "../../types";
 import { DISPLAY_LOCALE, zoneAbbreviation } from "../../lib/formatters";
 import type { TimelineActionRow } from "../../lib/timeline-action-language";
 import { formatDayHeading, localDateKey, missingDetailKeys, timelineAnchor, timelineLocation } from "./data";
+import { isTight } from "./tight-gap";
 
 export type TimelineDisplayEntry = {
   key: string;
@@ -400,12 +401,18 @@ export function planNights(items: TimelineItem[]) {
 /**
  * The gap after an entry, when it is worth a line.
  *
- * Tight and overlapping ones always are. Free time is only drawn inside a day:
- * from one day to the next there is a night, and the days themselves show it.
+ * An overlap always is, and a short one when there is a way to go in it. Free
+ * time is only drawn inside a day: from one day to the next there is a night,
+ * and the days themselves show it. `items` is the list the server measured the
+ * gap over, so the next one in it is the gap's end.
  */
-export function gapWorthShowing(entry: TimelineDisplayEntry) {
+export function gapWorthShowing(entry: TimelineDisplayEntry, items: readonly TimelineItem[]) {
   const gap = entry.gapSource.gap_after;
   if (!gap) return null;
+  if (gap.label === "tight") {
+    const next = items[items.findIndex((item) => item.id === entry.gapSource.id) + 1];
+    return next && !isTight(entry.gapSource, next) ? null : gap;
+  }
   if (gap.label !== "free_time") return gap;
   const end = entry.gapSource.end_at || entry.gapSource.start_at || entry.gapSource.be_there_at;
   if (!end) return null;

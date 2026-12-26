@@ -6,7 +6,9 @@ import { use, useState } from "react";
 
 import { useAuth } from "../../../../components/layout/auth-provider";
 import { EntryScreen } from "../../../../components/public/entry-screen";
-import { Button, Field, FormMessage, FormStack, TextInput } from "../../../../components/kit";
+import { Button, Field, FormMessage, FormStack, PasswordInput } from "../../../../components/kit";
+import { PASSWORD_RULE } from "../../../../lib/password-rule";
+import { formatRequestError } from "../../../../lib/request-error";
 
 export default function ResetPasswordPage({
   params,
@@ -38,11 +40,7 @@ export default function ResetPasswordPage({
       await confirmPasswordReset({ key, new_password: password });
       router.replace("/login?reset=success");
     } catch (submitError) {
-      setError(
-        submitError instanceof Error
-          ? submitError.message
-          : "Unable to set that password. Request a new link.",
-      );
+      setError(formatRequestError(submitError, "Unable to set that password. Request a new link."));
       setSubmitting(false);
     }
   }
@@ -54,21 +52,19 @@ export default function ResetPasswordPage({
       title="Choose a new password"
     >
       <FormStack onSubmit={handleSubmit}>
-        <Field label="New password">
-          <TextInput
+        <Field helpText={PASSWORD_RULE} label="New password">
+          <PasswordInput
             autoComplete="new-password"
             onChange={(event) => setPassword(event.target.value)}
             required
-            type="password"
             value={password}
           />
         </Field>
         <Field label="Confirm new password">
-          <TextInput
+          <PasswordInput
             autoComplete="new-password"
             onChange={(event) => setConfirmation(event.target.value)}
             required
-            type="password"
             value={confirmation}
           />
         </Field>

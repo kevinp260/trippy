@@ -7,7 +7,7 @@ import {
   ActionGrid, ActionTile, Answers, Avatar, Badge, Band, BandDays, BandTail, BookingStatus, Button, ButtonRow, CheckField, CheckLine, Chips, ConfirmDialog, CopyReference, Count,
   DateInput, DateTimeInput, DayStrip, Disclosure, Fact, Facts, Field, FieldGrid, FormMessage, IconButton, KindGrid, Legs, Line, Lines, LoadingBar, Menu, Meter, Mosaic,
   MissingHint, Note, Notice, Pass, PaymentStatus, People, PictureLine, PlaceTile, PlanAdd, PlanDay, PlanGap, PlanList, PlanNight, PlanNow, PlanRow, QuickFill,
-  SearchInput, Section, Segmented, SelectInput, Sheet, Skeleton, SkeletonBand, SkeletonChips, SkeletonList, SkeletonMosaic, StatePanel, Stat, Stats, Switch, TextareaInput, TextInput, Thumb, MapThumb, TypeTile, useToast,
+  PasswordInput, SearchInput, Section, Segmented, SelectInput, Sheet, Skeleton, SkeletonBand, SkeletonChips, SkeletonList, SkeletonMosaic, StatePanel, Stat, Stats, Switch, TextareaInput, TextInput, Thumb, MapThumb, TypeTile, useToast,
 } from "./index";
 import styles from "./catalog.module.css";
 
@@ -157,6 +157,7 @@ function Panel() {
       <Section title="Fields">
         <FieldGrid>
           <Field label="Name"><TextInput defaultValue="Lunch at Casa Lucio" /></Field>
+          <Field helpText="At least 8 characters, and not only numbers." label="Password"><PasswordInput defaultValue="hello there" /></Field>
           <Field helpText="They can change it later." label="They can">
             <SelectInput
               onValueChange={setRole}

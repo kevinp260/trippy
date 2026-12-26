@@ -37,7 +37,7 @@ export function PageHeading({ title, eyebrow, copy, pageActions, children }: {
   eyebrow?: string;
   copy?: ReactNode;
   pageActions?: PageAction[];
-  /** Buttons of the page's own, in place of `pageActions`. On a phone they take the account's spot. */
+  /** Buttons of the page's own, in place of `pageActions`, before the account. */
   children?: ReactNode;
 }) {
   const back = useBackTarget();
@@ -50,7 +50,7 @@ export function PageHeading({ title, eyebrow, copy, pageActions, children }: {
       </div>
       {pageActions?.length ? <PageActions actions={pageActions} /> : null}
       {children ? <div className={cx(styles.actions, styles.own)}>{children}</div> : null}
-      {back || children ? null : <AccountLink />}
+      {back ? null : <AccountLink />}
       {copy ? <p className={styles.about}>{copy}</p> : null}
     </header>
   );

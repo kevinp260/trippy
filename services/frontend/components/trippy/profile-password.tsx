@@ -4,9 +4,10 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 
 import { currentEndpoint } from "../../lib/push";
+import { PASSWORD_RULE } from "../../lib/password-rule";
 import { useAuth } from "../layout/auth-provider";
 import { formatRequestError } from "./common";
-import { Button, CheckField, Field, FormMessage, Sheet, TextInput, useToast } from "../kit";
+import { Button, CheckField, Field, FormMessage, PasswordInput, Sheet, useToast } from "../kit";
 
 export function ProfilePassword({ onClose }: { onClose: () => void }) {
   const { changePassword } = useAuth();
@@ -41,18 +42,16 @@ export function ProfilePassword({ onClose }: { onClose: () => void }) {
   return (
     <Sheet footer={<Button disabled={saving || !currentPassword || !newPassword} type="submit" wide>{saving ? "Changing" : "Change password"}</Button>} locked onClose={onClose} onSubmit={save} title="Password">
       <Field label="Current password">
-        <TextInput
+        <PasswordInput
           autoComplete="current-password"
           onChange={(event) => setCurrentPassword(event.target.value)}
-          type="password"
           value={currentPassword}
         />
       </Field>
-      <Field helpText="At least 8 characters." label="New password">
-        <TextInput
+      <Field helpText={PASSWORD_RULE} label="New password">
+        <PasswordInput
           autoComplete="new-password"
           onChange={(event) => setNewPassword(event.target.value)}
-          type="password"
           value={newPassword}
         />
       </Field>

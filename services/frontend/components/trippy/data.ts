@@ -112,7 +112,7 @@ export function todayDashboardPath(trip: Trip) {
   return `/trips/${trip.id}/dashboard/?${query.toString()}`;
 }
 
-export function tripDateRange(trip: Trip) {
+export function tripDateRange(trip: Pick<Trip, "start_date" | "end_date">) {
   if (!trip.start_date && !trip.end_date) return "Open dates";
   if (trip.start_date && trip.end_date) {
     const start = new Date(`${trip.start_date}T12:00:00`);

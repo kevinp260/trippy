@@ -3,6 +3,7 @@
 import { ArrowDown, ArrowUp, Check, Paperclip, Plus, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 
+import { formatRequestError } from "../../lib/request-error";
 import type { TimelineItem, TimelineItemType, TimelinePlacementMode, TimelinePlan, TimelineResponse, TimelineStatus, TripPlace } from "../../types";
 import { useAuth } from "../layout/auth-provider";
 import {
@@ -83,7 +84,7 @@ function BeThereField({ value, before, options, defaultDate, onChange }: {
   const custom = other || Boolean(value && !known);
   const words = (option: number) => (option < 60 ? `${option} min` : option % 60 ? `${Math.floor(option / 60)}h ${option % 60}m` : `${option / 60}h`);
   return (
-    <Field fullWidth group helpText={known && !other ? `Be there at ${value.slice(11)}` : undefined} label="Be there before">
+    <Field fullWidth group helpText={known && !other ? `Be there at ${value.slice(11)}` : before ? undefined : "Set the time above first. Then this counts back from it."} label="Be there before">
       <QuickFill
         options={[
           ...options.map((option) => ({
@@ -305,7 +306,7 @@ export function PlanForm({ id, plan, start, tripId, tripPlaces, tripTimezone, de
       await onSubmit(planPayload(draft, { plan, tripTimezone, zoneOf, hasTicket: Boolean(ticket.file || ticket.url.trim()) }), { ticket });
       onDirtyChange?.(false);
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Unable to save this.");
+      setError(formatRequestError(submitError, "Unable to save this."));
     } finally {
       onBusyChange?.(false);
     }

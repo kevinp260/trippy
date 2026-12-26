@@ -17,6 +17,7 @@ import { chooseCurrentTrip, daysUntil, globeTripFallback, globeTripsToMapTrips, 
 import { MapLibreGlobe } from "./maps/maplibre-globe";
 import { TripsGlobe } from "./trips-globe";
 import styles from "./trips.module.css";
+import { yearInTitle } from "./undated";
 
 const NOWHERE: [] = [];
 const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
@@ -38,9 +39,9 @@ function standing(trip: GlobeTrip) {
     : null;
 }
 
-/** "Summer 2022" without dates still says when it was. Only for a year gone by: a coming one is a plan. */
-function yearInTitle(title: string) {
-  const year = title.match(/\b(?:19|20)\d\d\b/)?.[0];
+/** The year an undated trip was in. Only for one gone by: a coming one is a plan. */
+function yearGoneBy(title: string) {
+  const year = yearInTitle(title);
   return year && year < localDateKey().slice(0, 4) ? year : null;
 }
 
@@ -51,7 +52,7 @@ function grouped(trips: GlobeTrip[]) {
   const years = new Map<string, GlobeTrip[]>();
   for (const trip of trips) {
     const status = tripStatus(trip);
-    const named = status === "Draft" ? yearInTitle(trip.title) : null;
+    const named = status === "Draft" ? yearGoneBy(trip.title) : null;
     if (named) years.set(named, [...(years.get(named) ?? []), trip]);
     else if (status === "Draft") undated.push(trip);
     else if (status !== "Completed") ahead.push(trip);

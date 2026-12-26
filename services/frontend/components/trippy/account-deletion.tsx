@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../layout/auth-provider";
 import type { AccountDeletionState, AccountExportState } from "../../types";
 import { formatRequestError } from "./common";
-import { Button, ButtonRow, ConfirmDialog, Disclosure, Field, FormMessage, Note, Section, TextInput } from "../kit";
+import { Button, ButtonRow, ConfirmDialog, Disclosure, Field, FormMessage, Note, PasswordInput, Section } from "../kit";
 
 function formatBytes(value: number) {
   if (value < 1024) return `${value} B`;
@@ -207,10 +207,9 @@ export function AccountDeletionSection() {
                 on sight, which leaves a field that looks answered next to a
                 button that is still disabled, and turns a re-authentication
                 gate into one more thing to click past. */}
-            <TextInput
+            <PasswordInput
               autoComplete="off"
               onChange={(event) => setPassword(event.target.value)}
-              type="password"
               value={password}
             />
           </Field>

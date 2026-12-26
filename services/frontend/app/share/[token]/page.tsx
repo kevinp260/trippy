@@ -7,6 +7,7 @@ import { useAuth } from "../../../components/layout/auth-provider";
 import { EntryScreen } from "../../../components/public/entry-screen";
 import type { Trip, TripMembership } from "../../../types";
 import { FormMessage, LinkButton } from "../../../components/kit";
+import { formatRequestError } from "../../../lib/request-error";
 
 type JoinResponse = {
   detail: string;
@@ -37,7 +38,7 @@ export default function ShareJoinPage() {
         }
       } catch (joinError) {
         if (!cancelled) {
-          setError(joinError instanceof Error ? joinError.message : "Unable to join this trip.");
+          setError(formatRequestError(joinError, "Unable to join this trip."));
         }
       }
     }

@@ -66,6 +66,17 @@
   flex: 1;
 }
 
+/* The rail of a wider screen has it. */
+.phoneOnly {
+  border-top: 1px solid var(--trippy-line);
+}
+
+@media (min-width: 641px) {
+  .phoneOnly {
+    display: none;
+  }
+}
+
 @media (max-width: 640px) {
   .mapLayer {
     left: 0;

@@ -70,6 +70,11 @@
   font: 400 16px/1.4 var(--font-inter), system-ui, sans-serif;
 }
 
+/* The eye fills the end of the box, so its edge is the box's. */
+.password {
+  padding-right: 0;
+}
+
 .input::placeholder {
   color: var(--trippy-muted);
   opacity: 0.85;

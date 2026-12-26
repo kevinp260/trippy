@@ -340,7 +340,10 @@ label.lineMain {
   font-size: 12px;
 }
 
+/* Whole on one line, or on a row of its own: it is read out at a desk. */
 .referenceCompact b {
+  overflow-wrap: normal;
+  white-space: nowrap;
   font-size: 16px;
   letter-spacing: 0.01em;
 }

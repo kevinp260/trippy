@@ -66,8 +66,7 @@ export function PlanDay({ title, note, action, children, id }: {
   return (
     <section className={styles.day} id={id}>
       <header>
-        <h3>{title}</h3>
-        {note ? <span>{note}</span> : null}
+        <div><h3>{title}</h3>{note ? <span>{note}</span> : null}</div>
         {action}
       </header>
       {children}
@@ -201,7 +200,7 @@ export function DayStrip({ days, value, onChange }: {
     <div aria-label="Days" className={styles.strip} ref={strip} role="group">
       {groups.map((group) => (
         <div className={styles.city} key={group.days[0].key} style={{ flexGrow: group.days.length }}>
-          {cities ? <span>{group.city}</span> : null}
+          {cities ? <span><i>{group.city}</i></span> : null}
           <div>
             {group.days.map((day) => (
               <button

@@ -41,9 +41,17 @@ export function Countdown({ value, children }: { value: number; children: ReactN
   return <p className={styles.countdown}><b>{value}</b> {children}</p>;
 }
 
-/** The band's second half, which stays on screen: the days of the trip. */
-export function BandDays({ children, ref }: { children: ReactNode; ref?: Ref<HTMLDivElement> }) {
-  return <div className={cx(styles.deep, styles.days)} ref={ref}>{children}</div>;
+/**
+ * The band's second half, which stays on screen: the days of the trip, and at
+ * most one button at their end, which is then never far and covers nothing.
+ */
+export function BandDays({ children, action, ref }: { children: ReactNode; action?: ReactNode; ref?: Ref<HTMLDivElement> }) {
+  return (
+    <div className={cx(styles.deep, styles.days)} ref={ref}>
+      {children}
+      {action ? <div className={styles.daysAction}>{action}</div> : null}
+    </div>
+  );
 }
 
 /** Lets the first card of the page overlap the band. */
