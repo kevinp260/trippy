@@ -754,9 +754,9 @@ export function TripPage({ tripId }: { tripId: string }) {
                     <Line icon={ImageIcon} meta={trip.media_count ? plural(trip.media_count, "photo") : "None yet"} title="Memories" to={`/trips/${tripId}/memories`} />
                     <Line icon={Download} meta={calendarLoading ? "Getting it ready" : "A file your calendar can open"} onOpen={calendarLoading ? undefined : () => void downloadCalendar()} title="Add to calendar" />
                     <Line icon={Printer} title="Print the plan" to={`/trips/${tripId}/print`} />
+                    {/* A trip's band has its people in the corner where the other pages have you. */}
+                    <div className={styles.phoneOnly}><Line icon={CircleUserRound} title="Your account" to="/profile" /></div>
                   </Lines>
-                  {/* A trip's band has its people in the corner where the other pages have you. */}
-                  <div className={styles.phoneOnly}><Lines><Line icon={CircleUserRound} title="Your account" to="/profile" /></Lines></div>
                 </Sheet>
               );
             }
