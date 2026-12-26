@@ -45,7 +45,10 @@ export function isTight(from: Stop, to: Stop) {
   const waitingCounted = Boolean(to.be_there_at && to.start_at && to.be_there_at < to.start_at);
   if (connection && !waitingCounted) return true;
   if (to.origin_item === from.id || from.destination_item === to.id) return false;
-  // A ride is taken to get to what comes next.
-  if (from.type === "transport" && waitingCounted) return false;
-  return !sameSpot(endOf(from), startOf(to));
+  const [end, start] = [endOf(from), startOf(to)];
+  // A ride is taken to get to what comes next, whatever its end was called.
+  // Two saved places say it goes somewhere else.
+  const elsewhere = Boolean(end.place && start.place && end.place !== start.place);
+  if (from.type === "transport" && waitingCounted && !elsewhere) return false;
+  return !sameSpot(end, start);
 }

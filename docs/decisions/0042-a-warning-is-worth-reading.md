@@ -20,7 +20,7 @@ fixed.
   labelling by the clock. The plan leaves out a tight gap when the next thing
   starts where the last one ended (same saved place, else the same name), when a
   transfer was added between the two, and when a ride reaches something that has
-  its own "be there by". From one timetable to the next (flight, train, bus) is
+  its own "be there by", unless both ends are saved places and differ. From one timetable to the next (flight, train, bus) is
   tight anywhere, unless a "be there by" says it was thought of. When nothing is
   known about where, it still warns.
 - **A trip without dates has been** when it has photos or a year gone by in its

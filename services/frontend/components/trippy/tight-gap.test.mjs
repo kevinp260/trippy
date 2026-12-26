@@ -26,6 +26,12 @@ test("a ride to a train with its waiting counted is not tight, whatever it was c
   assert.equal(isTight(item("transport", { destination_name: "Atocha" }), { ...train, be_there_at: null }), true);
 });
 
+test("a ride that ends at another saved place still warns", () => {
+  const flight = item("flight", { place: "airport", be_there_at: "2026-12-26T10:00:00Z" });
+  assert.equal(isTight(item("transport", { destination_place: "city-hotel" }), flight), true);
+  assert.equal(isTight(item("transport", { destination_place: "airport" }), flight), false);
+});
+
 test("changing from one timetable to another is tight in the same station", () => {
   const flight = item("flight", { place: "airport" });
   assert.equal(isTight(flight, item("train", { place: "airport" })), true);
