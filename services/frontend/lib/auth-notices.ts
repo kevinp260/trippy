@@ -28,8 +28,8 @@ export function getInitialNotice(params: Record<string, string | string[] | unde
 
 /** Where to land afterwards. Re-validated server-side on the OAuth route too. */
 export function getNextPath(params: Record<string, string | string[] | undefined>) {
-  const next = getSingleParam(params.next, "/globe");
-  if (!next.startsWith("/") || next.startsWith("//")) return "/globe";
+  const next = getSingleParam(params.next, "/today");
+  if (!next.startsWith("/") || next.startsWith("//")) return "/today";
   return next;
 }
 

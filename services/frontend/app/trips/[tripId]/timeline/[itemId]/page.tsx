@@ -1,10 +1,13 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { useParams } from "next/navigation";
+import { sheetHref } from "../../../../../lib/sheet-url";
 
-import { TimelineEdit } from "../../../../../components/trippy/timeline-edit";
-
-export default function TimelineItemPage() {
-  const { itemId, tripId } = useParams<{ itemId: string; tripId: string }>();
-  return <TimelineEdit itemId={itemId} tripId={tripId} />;
+/** Where reminders and older links point: the item, open over its trip. */
+export default async function TimelineItemPage({ params, searchParams }: {
+  params: Promise<{ itemId: string; tripId: string }>;
+  searchParams: Promise<{ notice?: string }>;
+}) {
+  const { itemId, tripId } = await params;
+  const { notice } = await searchParams;
+  redirect(sheetHref(`/trips/${tripId}`, { item: itemId, notice }));
 }

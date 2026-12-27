@@ -85,6 +85,25 @@ if REMINDER_POLL_SECONDS <= 0:
 if REMINDER_MAX_LATENESS_SECONDS <= 0:
     raise ValueError("REMINDER_MAX_LATENESS_SECONDS must be greater than zero.")
 
+# Counts for the owner's Appville town: how much happens in Trippy, never who
+# does it (docs/decisions/0043-counts-for-the-owners-town.md). Off while the URL
+# or the key is empty. What is counted is described in the Privacy Policy, so a
+# new event here means reading docs/legal/README.md first.
+APPVILLE = {
+    "URL": os.getenv("APPVILLE_URL", ""),
+    "KEY": os.getenv("APPVILLE_KEY", ""),
+    "TRACK_MODELS": {
+        "trips.Trip": "trip_created",
+        # The plan, not its timeline items: one stay is a check-in and a
+        # check-out, and editing a plan can add more.
+        "timeline.TimelinePlan": "plan_added",
+        "attachments.MediaAsset": "memory_added",
+        "sharing.TripMembership": "trip_joined",
+    },
+    # A thread in the backend sends, so there is no extra container.
+    "SENDER": "thread",
+}
+
 KVN_NOTIFY = {
     "VAPID_PUBLIC_KEY": VAPID_PUBLIC_KEY,
     "VAPID_PRIVATE_KEY": VAPID_PRIVATE_KEY,
@@ -153,7 +172,7 @@ LEGAL_DOCUMENTS = {
     },
     "privacy": {
         "label": "Privacy Policy",
-        "version": "2026-11-07",
+        "version": "2026-12-27",
         "path": "/privacy",
         "blocking": False,
     },
@@ -239,9 +258,12 @@ INSTALLED_APPS = [
     "apps.notifications",
     "apps.sharing",
     "kvn_notify",
+    "appville",
 ]
 
 MIDDLEWARE = [
+    # First, so that it times the whole request.
+    "appville.middleware.AppvilleMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",

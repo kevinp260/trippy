@@ -1,0 +1,12 @@
+.decide {
+  display: grid;
+  gap: 12px;
+  width: min(100%, 420px);
+  text-align: left;
+}
+
+.decide a {
+  color: var(--trippy-primary);
+  font-weight: 600;
+  text-decoration: underline;
+}

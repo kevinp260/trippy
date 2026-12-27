@@ -4,6 +4,7 @@ import { useEffect } from "react";
 
 import {
   ACCOUNT_CACHE,
+  OFFLINE_MAX_AGE_MS,
   OFFLINE_PREFIX,
   SYNCED_HEADER,
   clearOfflineData,
@@ -28,8 +29,12 @@ import { offlineTrips, todayDashboardPath } from "../trippy/data";
  */
 
 const SYNC_INTERVAL_MS = 30 * 60 * 1000;
+/** The worker's cache of pages and static files (`public/sw.js`). */
+const SHELL_PREFIX = "trippy-shell-";
 const START_DELAY_MS = 4000;
-const CONCURRENCY = 4;
+// Two at a time, behind whatever the page itself is asking for: a trip is
+// about a hundred requests, and nobody is waiting for them.
+const CONCURRENCY = 2;
 // Attachment types that count as "the ticket". Passport copies, maps and other
 // files stay online only.
 const TICKET_TYPES = new Set<TimelineAttachment["attachment_type"]>(["ticket", "booking"]);
@@ -39,7 +44,7 @@ class SignedOut extends Error {}
 /** The network went away mid-sync: stop, keep what is already there. */
 class Unreachable extends Error {}
 
-const ACCOUNT_PAGES = ["/globe", "/today", "/trips"];
+const ACCOUNT_PAGES = ["/today", "/trips", "/find"];
 
 const absolute = (path: string) => new URL(path, window.location.origin).href;
 const api = (path: string) => `/api/proxy${path}`;
@@ -47,7 +52,7 @@ const api = (path: string) => `/api/proxy${path}`;
 async function fetchForDevice(path: string, accept = "application/json") {
   let response: Response;
   try {
-    response = await fetch(path, { headers: { Accept: accept }, credentials: "same-origin" });
+    response = await fetch(path, { headers: { Accept: accept }, credentials: "same-origin", priority: "low" });
   } catch {
     throw new Unreachable();
   }
@@ -134,9 +139,7 @@ async function syncTrip(trip: GlobeTrip, pages: Set<string>) {
   for (const item of items) {
     tasks.push(() => keep(cache, kept, api(`/timeline-items/${item.id}/`)));
     tasks.push(() => keep(cache, kept, api(`/timeline-items/${item.id}/reminder/`)));
-    tasks.push(() => keep(cache, kept, `/trips/${trip.id}/timeline/${item.id}`, "text/html"));
   }
-  if (items[0]) pages.add(`/trips/${trip.id}/timeline/${items[0].id}`);
   for (const planId of planIds) {
     tasks.push(() => keep(cache, kept, api(`/timeline-plans/${planId}/`)));
   }
@@ -168,7 +171,24 @@ async function warmStaticAssets(pages: Set<string>) {
   }
   // Fetched rather than stored here: the worker caches /_next/static/ files
   // itself as they pass through, in the shell cache where they belong.
-  await inPool([...assets].map((asset) => () => fetch(asset).catch(() => undefined)));
+  await inPool([...assets].map((asset) => () => fetch(asset, { priority: "low" }).catch(() => undefined)));
+  await dropOldAssets(assets);
+}
+
+/**
+ * Old builds' JavaScript, which nothing asks for any more. The worker keeps
+ * every file it passes on, so each deploy left the last one's behind.
+ */
+async function dropOldAssets(inUse: Set<string>) {
+  const wanted = new Set([...inUse].map(absolute));
+  for (const key of (await caches.keys()).filter((name) => name.startsWith(SHELL_PREFIX))) {
+    const cache = await caches.open(key);
+    for (const request of await cache.keys()) {
+      if (!new URL(request.url).pathname.startsWith("/_next/static/") || wanted.has(request.url)) continue;
+      const saved = Date.parse((await cache.match(request))?.headers.get("date") ?? "");
+      if (Date.now() - saved > OFFLINE_MAX_AGE_MS) await cache.delete(request);
+    }
+  }
 }
 
 let running: Promise<void> | null = null;
@@ -192,7 +212,7 @@ async function runSync(userId: number) {
     if (!globeResponse) return;
     const { trips } = (await globeResponse.json()) as GlobeResponse;
     await keep(account, accountKept, api("/notifications/settings/"));
-    // The installed app opens on /globe, and Today is what you want at the
+    // The installed app opens on /today, which is what you want at the
     // airport. Their own data is in the trip caches below.
     for (const page of ACCOUNT_PAGES) {
       await keep(account, accountKept, page, "text/html");

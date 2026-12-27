@@ -93,6 +93,12 @@ page costing its photos once and costing them on every visit.
 `GET /media/{id}/download/` answers `private, max-age=<MEDIA_CACHE_MAX_AGE_SECONDS>,
 immutable` — safe because a media file cannot be replaced and its storage key is
 the asset's own UUID, so the URL and the bytes are the same thing.
+It also takes `Range` (`206`, or `416` past the end) and `If-None-Match`
+(`304`), like `GET /attachments/{id}/download/`.
+`?size=small` or `?size=screen` asks for a smaller WebP copy. The media record
+lists the ones there are in `copies`, and `copies_pending` says that a photo is
+still in line for them. For a size that is not there the answer is the file
+itself, with `private, no-cache`.
 `GET /trips/{id}/media/` answers `private, no-cache` with an `ETag` over the
 newest `updated_at`, the row count and the query string; send it back as
 `If-None-Match` and an unchanged list returns `304` with no body.
@@ -325,6 +331,7 @@ GET    /media/{media_id}/
 PATCH  /media/{media_id}/
 DELETE /media/{media_id}/
 GET    /media/{media_id}/download/
+POST   /media/{media_id}/poster/
 ```
 
 `POST /trips/{trip_id}/media/` is multipart: `file`, `compression`, and
@@ -333,7 +340,11 @@ optionally `source_filename`, `title`, `place` (a place saved to the trip) and
 compressed, since a compressed copy has lost its metadata. Before the file is
 stored, the server blanks any location in it (`apps/attachments/location.py`):
 EXIF and XMP GPS in JPEG, PNG and WebP, `©xyz`, `loci` and location metadata
-keys in MP4 and MOV. Nothing else in the file changes, its length included.
+keys in MP4 and MOV, also in the video inside a motion photo. Nothing else in the file changes, its length included.
+
+`POST /media/{media_id}/poster/` takes a picture of a video (`poster`, multipart,
+5 MB at most) from whoever may edit the trip, and answers `204`. It becomes the
+video's `small` copy. The first one stays; later ones are ignored.
 
 ## Reminders and push
 

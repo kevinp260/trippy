@@ -1,15 +1,19 @@
 "use client";
 
+import { ImageIcon, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import type { GlobeResponse } from "../../types";
 import { AuthGuard } from "../layout/auth-guard";
 import { useAuth } from "../layout/auth-provider";
-import styles from "./styles.module.css";
+import { PageHeading } from "../layout/page-heading";
 import { chooseCurrentTrip } from "./data";
-import { formatRequestError, PageHeading, RequestSurface } from "./common";
-import { LinkButton, Shell } from "./ui";
+import { formatRequestError, RequestSurface } from "./common";
+import { MemoriesLoading } from "./loading";
+import { openSheet } from "../../lib/sheet-url";
+import { Button, StatePanel } from "../kit";
+import { Shell } from "../layout/shell";
 
 /**
  * Memories is a trip-scoped route, but it is offered as a global nav item.
@@ -38,7 +42,7 @@ export function MemoriesEntry() {
       }
       router.replace(`/trips/${trip.id}/memories`);
     } catch (requestError) {
-      setError(formatRequestError(requestError, "your trips"));
+      setError(formatRequestError(requestError, "Unable to load your trips."));
       setLoading(false);
     }
   }, [authorizedRequest, router]);
@@ -47,27 +51,23 @@ export function MemoriesEntry() {
     void resolveTrip();
   }, [resolveTrip]);
 
+  if (loading) return <AuthGuard waiting={<MemoriesLoading />}><MemoriesLoading /></AuthGuard>;
+
   return (
-    <AuthGuard>
-      <Shell busy={loading}>
+    <AuthGuard waiting={<MemoriesLoading />}>
+      <Shell>
+        <PageHeading title="Memories" />
         {!loading && error ? (
           <RequestSurface error={error} noun="memories" onRetry={() => void resolveTrip()} state="error" />
         ) : null}
         {!loading && !error && !hasTrips ? (
-          <>
-            <PageHeading
-              copy="Memories are saved against a trip, so there is nowhere to put them yet."
-              eyebrow="Memories"
-              title="No trips yet"
-            />
-            <div className={styles.fallbackPanel}>
-              <div>
-                <span className={styles.eyebrow}>Start here</span>
-                <h3>Add a trip first</h3>
-              </div>
-              <LinkButton href="/trips/new">New trip</LinkButton>
-            </div>
-          </>
+          <StatePanel
+            action={<Button icon={Plus} onClick={() => openSheet({ open: "add", kind: "trip" })}>New trip</Button>}
+            icon={ImageIcon}
+            title="No memories yet"
+          >
+            Photos and videos live with a trip, so start with one.
+          </StatePanel>
         ) : null}
       </Shell>
     </AuthGuard>

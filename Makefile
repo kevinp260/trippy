@@ -1,5 +1,5 @@
 .PHONY: help \
-	dev-up dev-down dev-build dev-rebuild dev-logs dev-ps dev-restart dev-migrate dev-makemigrations dev-test dev-backend-shell dev-frontend-shell dev-db-shell dev-collectstatic \
+	dev-up dev-down dev-build dev-rebuild dev-logs dev-ps dev-restart dev-migrate dev-makemigrations dev-test dev-backend-shell dev-frontend-shell dev-db-shell dev-collectstatic dev-seed \
 	staging-up staging-down staging-build staging-rebuild staging-logs staging-ps staging-restart staging-migrate staging-test staging-backend-shell staging-frontend-shell staging-db-shell staging-collectstatic \
 	prod-up prod-down prod-build prod-rebuild prod-logs prod-ps prod-restart prod-migrate prod-test prod-backend-shell prod-frontend-shell prod-db-shell prod-collectstatic
 
@@ -52,6 +52,9 @@ dev-db-shell: ## Open a psql shell in the development database container
 
 dev-collectstatic: ## Collect backend static files in development
 	$(COMPOSE_DEV) exec backend python manage.py collectstatic --noinput
+
+dev-seed: ## Create the demo user and trips (ARGS=--reset to recreate them)
+	$(COMPOSE_DEV) run --rm --no-deps -e SKIP_DJANGO_STARTUP_TASKS=true backend python manage.py seed_demo $(ARGS)
 
 # Staging
 staging-up: ## Start the staging stack

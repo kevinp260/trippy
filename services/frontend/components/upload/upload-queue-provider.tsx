@@ -12,6 +12,7 @@ import {
 
 import { useAuth } from "../layout/auth-provider";
 import type { CompressionId } from "../../lib/media-images";
+import { tooLarge, uploadProblem } from "../../lib/upload-problem";
 import type { MediaAsset } from "../../types";
 
 /**
@@ -45,9 +46,11 @@ export type QueuedUpload = {
   bytes: number;
   status: "waiting" | "uploading" | "failed";
   error: string | null;
+  /** False when sending it again would end the same way. */
+  canRetry: boolean;
 };
 
-export type UploadRequest = Omit<QueuedUpload, "id" | "status" | "error">;
+export type UploadRequest = Omit<QueuedUpload, "id" | "status" | "error" | "canRetry">;
 
 type UploadQueueValue = {
   /** Everything still in flight or failed, across every trip. */
@@ -123,9 +126,7 @@ export function UploadQueueProvider({ children }: { children: React.ReactNode })
         } catch (uploadError) {
           // The File is still held, so retrying costs nothing and the person
           // does not have to find the photo again.
-          const message = uploadError instanceof Error
-            ? uploadError.message
-            : "Upload failed.";
+          const message = uploadProblem(uploadError, next.bytes);
           setItems((current) => current.map((item) =>
             item.id === next.id ? { ...item, status: "failed", error: message } : item
           ));
@@ -138,12 +139,10 @@ export function UploadQueueProvider({ children }: { children: React.ReactNode })
 
   const enqueue = useCallback((requests: UploadRequest[]) => {
     if (requests.length === 0) return;
-    const queued: QueuedUpload[] = requests.map((request) => ({
-      ...request,
-      id: `upload-${nextId++}`,
-      status: "waiting",
-      error: null,
-    }));
+    const queued: QueuedUpload[] = requests.map((request) => {
+      const error = tooLarge(request.bytes);
+      return { ...request, id: `upload-${nextId++}`, status: error ? "failed" : "waiting", error, canRetry: !error };
+    });
     setItems((current) => [...current, ...queued]);
   }, []);
 

@@ -58,7 +58,9 @@ Because users upload ticket PDFs/images and private trip media, set:
 client_max_body_size 100M;
 ```
 
-Match this with Django upload limits.
+Match this with `MAX_MEDIA_UPLOAD_SIZE_MB` in the environment and
+`MAX_UPLOAD_MB` in `services/frontend/lib/upload-problem.ts`, which tells people
+before they send a file that is too large. Change all three together.
 
 ## Media access
 

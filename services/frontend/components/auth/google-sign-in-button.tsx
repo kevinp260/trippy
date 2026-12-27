@@ -1,3 +1,5 @@
+import styles from "./google-sign-in-button.module.css";
+
 /**
  * Whether Google sign-in is set up for this build. NEXT_PUBLIC_* values are
  * inlined at build time, so callers can use this to drop the surrounding
@@ -47,7 +49,7 @@ export function GoogleSignInButton({
     : "/api/auth/google/start";
 
   return (
-    <a className="google-button" href={href}>
+    <a className={styles.button} href={href}>
       <GoogleMark />
       <span>{label}</span>
     </a>

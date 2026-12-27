@@ -6,8 +6,9 @@ import { useState } from "react";
 import { useAuth } from "../layout/auth-provider";
 import { formatDateTime } from "../../lib/formatters";
 import { formatRequestError } from "./common";
-import { Button, Shell } from "./ui";
-import styles from "./styles.module.css";
+import styles from "./account.module.css";
+import { Button, FormMessage, StatePanel } from "../kit";
+import { Shell } from "../layout/shell";
 
 /**
  * The only screen an account inside its deletion window can reach.
@@ -38,24 +39,24 @@ export function AccountScheduled({ scheduledFor }: { scheduledFor: string }) {
 
   return (
     <Shell>
-      <section className={styles.stateSurface}>
-        <span className={styles.stateIcon}><CalendarClock aria-hidden="true" size={24} /></span>
-        <h2>Scheduled for deletion</h2>
-        <p>
-          Your account, the trips only you can edit, and everything on them will be deleted on{" "}
-          {formatDateTime(scheduledFor)}. Trips you share with another editor will pass to them
-          instead. Nothing has been deleted yet.
-        </p>
-        {error ? <p className={styles.formError}>{error}</p> : null}
-        <div className={styles.headingActions}>
-          <Button disabled={restoring} icon={RotateCcw} onClick={() => void restore()}>
-            {restoring ? "Restoring" : "Restore my account"}
-          </Button>
-          <Button disabled={restoring} onClick={() => void logout()} variant="secondary">
-            Sign out
-          </Button>
-        </div>
-      </section>
+      <StatePanel
+        action={(
+          <div className={styles.decide}>
+            {error ? <FormMessage>{error}</FormMessage> : null}
+            <Button disabled={restoring} icon={RotateCcw} onClick={() => void restore()} wide>
+              {restoring ? "Restoring" : "Restore my account"}
+            </Button>
+            <Button disabled={restoring} onClick={() => void logout()} variant="secondary" wide>Sign out</Button>
+          </div>
+        )}
+        icon={CalendarClock}
+        title="Scheduled for deletion"
+        tone="danger"
+      >
+        Your account, the trips only you can edit, and everything on them will be deleted on{" "}
+        {formatDateTime(scheduledFor)}. Trips you share with another editor will pass to them
+        instead. Nothing has been deleted yet.
+      </StatePanel>
     </Shell>
   );
 }

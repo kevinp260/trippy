@@ -141,6 +141,19 @@ def test_video_location_is_blanked_and_other_metadata_kept():
     assert b"com.apple.quicktime.location.ISO6709" in stripped  # the key stays, its value does not
 
 
+def test_the_video_in_a_motion_photo_loses_its_location():
+    picture = photo("JPEG")
+    original = picture + bytes(8) + b"MotionPhoto_Data" + video_with_location()
+    buffer = BytesIO(original)
+    assert strip_location(buffer) is True
+    stripped = buffer.getvalue()
+    assert len(stripped) == len(original)
+    assert b"+41.9020" not in stripped
+    assert b"41,54.125N" not in stripped
+    assert b"iPhone 15" in stripped
+    assert ImageChops.difference(Image.open(BytesIO(stripped)), Image.open(BytesIO(original))).getbbox() is None
+
+
 @pytest.mark.django_db
 def test_an_uploaded_original_is_stored_without_its_location(tmp_path):
     owner = User.objects.create_user(username="gps-owner", password="Password123!")

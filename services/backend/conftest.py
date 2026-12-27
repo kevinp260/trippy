@@ -1,6 +1,6 @@
 """Fixtures every app's tests share.
 
-There is one, and it exists because of a decision in `apps/accounts/legal.py`:
+There is one fixture, and it exists because of a decision in `apps/accounts/legal.py`:
 an account that has not accepted the current Terms is refused everywhere except
 a short allowlist. That is right for the product and wrong for a test suite,
 where a hundred tests build a user through `create_user` and go on to test
@@ -12,6 +12,11 @@ import pytest
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db.models.signals import post_save
+
+
+# Tests never count towards a town, whatever the environment file says. Set here
+# and not in a fixture, so that it holds before the first fixture makes a user.
+settings.APPVILLE["URL"] = ""
 
 
 @pytest.fixture(autouse=True)

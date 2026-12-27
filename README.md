@@ -19,10 +19,10 @@ offline.
   the booking reference, the ticket, a map link and a reminder.
 - **Places:** saved from Google Places, map links or by hand, and reused across
   the trip.
-- **Maps:** a MapLibre globe of all your trips as the home page, and a Google map
-  per trip.
-- **Trip mode:** Next up, Tonight, Today and Tomorrow, and a countdown before
-  the trip starts.
+- **Maps:** a MapLibre globe of all your trips, and a Google map that follows
+  the day you are reading.
+- **Now:** the app opens on the trip that matters, at today, with the next
+  thing on top.
 - **Sharing:** invite companions by link as editors or readers.
 - **Reminders:** Web Push notifications for items.
 - **Memories:** a trip's photos and videos, uploaded in the background,
@@ -69,7 +69,12 @@ cp .env.example .env.dev   # then fill in the values
 make dev-up                # web app http://localhost:3000, API http://localhost:8000/api/v1/health/
 make dev-migrate
 make dev-test              # backend tests
+make dev-seed              # optional: demo@example.com with a current and an upcoming trip
 ```
+
+`make dev-seed` needs `DEMO_USER_PASSWORD` in `.env.dev`. The trip dates count
+from the day it runs; `make dev-seed ARGS=--reset` deletes the demo user's trips
+and places and creates them again from today.
 
 Development also starts Mailpit at http://localhost:8025, which catches the
 emails the app sends. `make help` lists every command for dev, staging and prod.
@@ -89,7 +94,7 @@ keys to your own domains in Google Cloud.
 ## Checks
 
 - Backend: `make dev-test`, or `pytest` in `services/backend`.
-- Web app: `npm run build` in `services/frontend`.
+- Web app: `npm test` and `npm run build` in `services/frontend`.
 
 ## Documentation
 

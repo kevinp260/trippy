@@ -87,24 +87,18 @@ keeps generated object URLs signed. The application does not return those URLs
 to clients: existing authenticated API endpoints perform the permission check
 and stream the private object. Do not grant public bucket or object access.
 
-The browser pre-resizes trip media photos using
-`NEXT_PUBLIC_MEDIA_PREPROCESS_MAX_DIMENSION` (default `2560`) and a high-quality
-WebP pass controlled by `NEXT_PUBLIC_MEDIA_PREPROCESS_QUALITY` (default `92`).
-Unsupported browsers fall back to the original upload.
+A photo is stored as the browser sends it: the original, or the smaller file
+somebody chose there. The server blanks its location and changes nothing
+else. Video and document uploads are not transcoded.
 
-The backend stores validated photos privately as pending, then the Docker
-`media_worker` corrects EXIF orientation, downsizes images whose longest edge
-exceeds `MEDIA_IMAGE_MAX_DIMENSION` (default `2560`), and encodes them as WebP at
-`MEDIA_IMAGE_WEBP_QUALITY` (default `85`). `MEDIA_IMAGE_WEBP_METHOD` defaults to
-`4`, avoiding the previous maximum-effort encoder delay. Queue polling, stale
-job recovery, and retries are configured through
-`MEDIA_PROCESSING_POLL_SECONDS`, `MEDIA_PROCESSING_STALE_SECONDS`, and
-`MEDIA_PROCESSING_MAX_ATTEMPTS`. Video and document uploads are not transcoded.
-
-Pending or failed media cannot be downloaded. Successful processing removes the
-temporary upload; permanent failures also remove it so uncompressed files do not
-accumulate. The media database row remains visible with a safe error message so
-the user can delete it or upload the image again.
+The `media_worker` then makes up to two smaller WebP copies beside it,
+`{media_id}-small-….webp` and `{media_id}-screen-….webp`, for showing
+(`docs/decisions/0041-small-copies-of-photos.md`). They
+are private like the file, deleted with it, can be made again from it, and do
+not count towards an allowance: plan for about 15% more than the photos
+themselves. The queue is in the database. Polling, recovery of a job that
+stopped halfway and the number of attempts are `MEDIA_PROCESSING_POLL_SECONDS`,
+`MEDIA_PROCESSING_STALE_SECONDS` and `MEDIA_PROCESSING_MAX_ATTEMPTS`.
 
 With `AWS_STORAGE_BUCKET_NAME=your-trippy-bucket` and `AWS_LOCATION=media`, an
 object whose Django file name is `trips/{trip_id}/media/{media_id}.webp` is stored

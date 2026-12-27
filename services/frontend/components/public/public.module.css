@@ -69,9 +69,14 @@
   display: none;
 }
 
-@media (prefers-color-scheme: dark) {
-  .markLight { display: none; }
-  .markDark { display: block; }
+@media screen and (prefers-color-scheme: dark) {
+  .markLight {
+    display: none;
+  }
+
+  .markDark {
+    display: block;
+  }
 }
 
 /* A rule and two groups, rather than three links adrift in the middle. */
@@ -80,9 +85,9 @@
   flex-wrap: wrap;
   gap: 12px 28px;
   padding: 22px 0 32px;
-  border-top: 1px solid var(--trippy-border);
+  border-top: 1px solid var(--trippy-line);
   margin-top: 40px;
-  font-size: 0.82rem;
+  font-size: 14px;
 }
 
 .footerBrand {
@@ -130,21 +135,21 @@
    a contents box in bold blue is a hedge, not a list. */
 .nav a,
 .footer a {
-  color: var(--trippy-muted-strong);
-  font-weight: 650;
+  color: var(--trippy-muted);
+  font-weight: 600;
   text-decoration: none;
 }
 
 .nav a:hover,
 .footer a:hover {
-  color: var(--trippy-primary-active);
+  color: var(--trippy-primary);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 /* Except in the header, which holds exactly one link and it is the way in. */
 .header .nav a {
-  color: var(--trippy-primary-active);
+  color: var(--trippy-primary);
   font-weight: 700;
 }
 
@@ -157,25 +162,15 @@
 /* In a sentence: underlined, because that is what marks a link in running text.
    Not bold — weight belongs to the paragraph, and a bold word in the middle of
    one reads as emphasis rather than as somewhere to go. */
-.prose a {
-  color: var(--trippy-primary-active);
+.prose :is(p, li, td, label) a {
+  color: var(--trippy-primary);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 2px;
 }
 
-.prose a:hover {
+.prose :is(p, li, td, label) a:hover {
   text-decoration-thickness: 2px;
-}
-
-/* One ring, everywhere. There were three: a blue-indigo in the app, a wider
-   teal on the legal pages, and an inset shadow on the auth screens. */
-.header a:focus-visible,
-.footer a:focus-visible,
-.prose a:focus-visible {
-  outline: 3px solid rgba(8, 111, 156, 0.4);
-  outline-offset: 2px;
-  border-radius: 2px;
 }
 
 @media print {

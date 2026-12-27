@@ -1,0 +1,149 @@
+/* One memory, filling the screen. Always on dark: a photo is the light here. */
+.viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: #071521;
+  color: #fff;
+}
+
+.viewerFrame,
+.viewerDialog {
+  height: 100%;
+  outline: none;
+}
+
+.viewerDialog {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.viewerDialog header,
+.viewerDialog footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+}
+
+.viewerDialog footer {
+  padding-bottom: calc(10px + env(safe-area-inset-bottom));
+}
+
+.viewerDialog p {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+  text-align: center;
+}
+
+.viewerDialog footer p {
+  display: block;
+}
+
+.viewerDialog p strong {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.viewerDialog p span,
+.viewerDialog footer p {
+  color: #b9cbda;
+  font-size: 14px;
+}
+
+.viewerDialog header a {
+  display: grid;
+  place-items: center;
+  width: var(--trippy-control);
+  height: var(--trippy-control);
+  border-radius: 50%;
+  color: inherit;
+}
+
+.viewerDialog header button:hover,
+.viewerDialog header a:hover,
+.viewerDialog footer button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14) !important;
+}
+
+.stage {
+  position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  min-height: 0;
+  touch-action: pan-y pinch-zoom;
+}
+
+.stage img,
+.stage video {
+  grid-area: 1 / 1;
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity var(--trippy-motion-base) var(--trippy-ease);
+}
+
+.stage img {
+  width: 100%;
+  height: 100%;
+}
+
+.stage video {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.stage img[data-ready],
+.stage video[data-ready] {
+  opacity: 1;
+}
+
+.coming {
+  --trippy-fill: rgba(255, 255, 255, 0.16);
+  --trippy-fill-strong: rgba(255, 255, 255, 0.22);
+  --trippy-primary: #ffffff;
+  --trippy-text: #ffffff;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: 24px;
+  color: #ffffff;
+  transition: opacity var(--trippy-motion-base) var(--trippy-ease) var(--trippy-motion-fast);
+}
+
+.coming > div {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  min-width: 180px;
+}
+
+/* A small one is on the stage, so this stands below it and not on it. */
+.coming[data-over] {
+  align-content: end;
+}
+
+.coming[data-over] > div {
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(7, 21, 33, 0.78);
+}
+
+.coming[data-done] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage img,
+  .stage video,
+  .coming {
+    transition: none;
+  }
+}

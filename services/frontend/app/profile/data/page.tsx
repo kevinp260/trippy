@@ -1,5 +1,6 @@
-import { ProfileData } from "../../../components/trippy/profile-data";
+import { redirect } from "next/navigation";
 
-export default function ProfileDataPage() {
-  return <ProfileData />;
+/** Where older links point. It is a sheet over the account now. */
+export default function Page() {
+  redirect("/profile?open=data");
 }

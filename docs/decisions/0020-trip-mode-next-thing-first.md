@@ -1,6 +1,6 @@
 # 0020 — Trip mode: the next thing you need, first
 
-- **Status:** Accepted
+- **Status:** Accepted; the page layout is superseded by 0029
 - **Date:** 2026-11-06
 
 ## Context

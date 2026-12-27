@@ -6,11 +6,14 @@ from django.db.models import (
     F,
     IntegerField,
     Max,
+    OuterRef,
     Prefetch,
     Q,
+    Subquery,
     Value,
     When,
 )
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
@@ -18,6 +21,7 @@ from rest_framework.generics import get_object_or_404
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from apps.attachments.models import MediaAsset
 from apps.common.permissions import TripResourcePermission
 from apps.sharing.models import TripMembership
 from apps.accounts.storage import quota_state
@@ -53,6 +57,20 @@ from .services.search import search_trips
 from .services.weather import build_trip_weather
 
 
+def count_on_trip(model):
+    """How many rows of `model` a trip has, counted by themselves.
+
+    Counting several relations in one join multiplies them first: 50 plans and
+    500 photos are 25,000 rows to sort through, on every request about a trip.
+    """
+    rows = model.objects.filter(trip=OuterRef("pk")).order_by().values("trip")
+    return Coalesce(
+        Subquery(rows.annotate(total=Count("pk")).values("total")),
+        0,
+        output_field=IntegerField(),
+    )
+
+
 class TripViewSet(viewsets.ModelViewSet):
     serializer_class = TripSerializer
     permission_classes = [IsAuthenticated, TripResourcePermission]
@@ -71,11 +89,11 @@ class TripViewSet(viewsets.ModelViewSet):
         queryset = (
             accessible_trips_queryset(self.request.user)
             .annotate(
-                items_count=Count("timeline_items", distinct=True),
-                media_count=Count("media_assets", distinct=True),
+                items_count=count_on_trip(TimelineItem),
+                media_count=count_on_trip(MediaAsset),
                 # People other than the owner. Annotated beside the others so
                 # the trips list does not gain a query per row for it.
-                collaborator_count=Count("memberships", distinct=True),
+                collaborator_count=count_on_trip(TripMembership),
                 trip_order_priority=Case(
                     When(start_date__isnull=True, end_date__isnull=True, then=Value(3)),
                     When(start_date__gt=today, then=Value(1)),

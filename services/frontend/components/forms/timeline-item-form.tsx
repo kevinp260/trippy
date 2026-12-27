@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { formatDateTimeInput, parseDateTimeInput } from "../../lib/formatters";
+import { formatRequestError } from "../../lib/request-error";
 import type { TimelineItem, TimelineItemType, TripPlace, TripPlaceCategory } from "../../types";
 import {
   orderedTimelineTypes,
@@ -13,16 +14,12 @@ import {
   timelineTypeIcons,
   timelineTypeLabels,
 } from "../timeline/timeline-meta";
-import { FormMessage } from "../ui/form-message";
-import {
-  DateTimeInput,
-  Field,
-  SelectInput,
-  TextInput,
-  TextareaInput,
-} from "./field-controls";
 import { TimezoneField } from "./timezone-field";
-import { emptyEndpointDraft, endpointReference, PlaceEndpointField, type EndpointPlaceDraft } from "./place-endpoint-field";
+import { emptyEndpointDraft, endpointReference, type EndpointPlaceDraft } from "./place-draft";
+import { PlaceField } from "./place-field";
+import {
+  Button, DateTimeInput, Field, FieldGrid, FormMessage, FormPart, FormStack, SelectInput, TextareaInput, TextInput,
+} from "../kit";
 
 const ROUTE_LIKE_TYPES: TimelineItemType[] = ["flight", "train", "bus", "transport"];
 
@@ -166,17 +163,15 @@ export function TimelineItemForm({
 
       await onSubmit(payload);
     } catch (submitError) {
-      setError(
-        submitError instanceof Error ? submitError.message : "Unable to save this timeline item.",
-      );
+      setError(formatRequestError(submitError, "Unable to save this."));
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <form className={embedded ? "trippy-embedded-form" : "surface-card form-card"} onSubmit={handleSubmit}>
-      <div className="form-grid">
+    <FormStack onSubmit={handleSubmit}>
+      <FieldGrid>
         <Field label="Type">
           <SelectInput
             ariaLabel="Type"
@@ -195,22 +190,22 @@ export function TimelineItemForm({
         <Field label="Title">
           <TextInput required value={values.title} onChange={(event) => updateField("title", event.target.value)} />
         </Field>
-        <Field label="Be there at">
+        <Field group label="Be there at">
           <DateTimeInput value={values.be_there_at} onChange={(value) => updateField("be_there_at", value)} />
         </Field>
-        <Field label="Start at">
+        <Field group label="Start at">
           <DateTimeInput value={values.start_at} onChange={(value) => updateField("start_at", value)} />
         </Field>
-        <Field label="End at">
+        <Field group label="End at">
           <DateTimeInput value={values.end_at} onChange={(value) => updateField("end_at", value)} />
         </Field>
         {isRouteLike ? (
           <>
-            {item?.trip ? <PlaceEndpointField label="From" onChange={(value) => { setOriginPlace(value); updateField("origin_name", value.localityName || value.name); }} tripId={item.trip} tripPlaces={tripPlaces} value={originPlace} /> : null}
-            {item?.trip ? <PlaceEndpointField label="To" onChange={(value) => { setDestinationPlace(value); updateField("destination_name", value.localityName || value.name); }} tripId={item.trip} tripPlaces={tripPlaces} value={destinationPlace} /> : null}
+            {item?.trip ? <PlaceField label="From" onChange={(value) => { setOriginPlace(value); updateField("origin_name", value.localityName || value.name); }} tripId={item.trip} tripPlaces={tripPlaces} value={originPlace} /> : null}
+            {item?.trip ? <PlaceField label="To" onChange={(value) => { setDestinationPlace(value); updateField("destination_name", value.localityName || value.name); }} tripId={item.trip} tripPlaces={tripPlaces} value={destinationPlace} /> : null}
           </>
         ) : null}
-        {!isRouteLike && item?.trip ? <PlaceEndpointField label="Location" onChange={(value) => {
+        {!isRouteLike && item?.trip ? <PlaceField label="Location" onChange={(value) => {
           setLocationPlace(value);
           setValues((current) => ({ ...current, location_name: value.name, address: value.address, maps_url: value.mapsUrl }));
         }} tripId={item.trip} tripPlaces={tripPlaces} value={locationPlace} /> : null}
@@ -220,14 +215,12 @@ export function TimelineItemForm({
         <Field label="Reference code">
           <TextInput value={values.reference_code} onChange={(event) => updateField("reference_code", event.target.value)} />
         </Field>
-        <div className="field-pair-row field-full">
-          <Field label="Cost amount">
-            <TextInput value={values.cost_amount} onChange={(event) => updateField("cost_amount", event.target.value)} />
-          </Field>
-          <Field label="Cost currency">
-            <TextInput value={values.cost_currency} onChange={(event) => updateField("cost_currency", event.target.value.toUpperCase())} />
-          </Field>
-        </div>
+        <Field label="Cost amount">
+          <TextInput value={values.cost_amount} onChange={(event) => updateField("cost_amount", event.target.value)} />
+        </Field>
+        <Field label="Cost currency">
+          <TextInput value={values.cost_currency} onChange={(event) => updateField("cost_currency", event.target.value.toUpperCase())} />
+        </Field>
         <Field label="Payment status">
           <SelectInput
             ariaLabel="Payment status"
@@ -258,9 +251,7 @@ export function TimelineItemForm({
             onValueChange={(value) => updateField("status", value)}
           />
         </Field>
-        <details className="field-full plan-advanced-details">
-          <summary>Advanced timing and details</summary>
-          <div className="plan-advanced-grid">
+        <FormPart minor title="Time zone and order">
             <TimezoneField
               value={values.timezone}
               onChange={(value) => {
@@ -281,18 +272,13 @@ export function TimelineItemForm({
                 placeholder="Auto"
               />
             </Field>
-          </div>
-        </details>
+        </FormPart>
         <Field fullWidth label="Description">
           <TextareaInput rows={4} value={values.description} onChange={(event) => updateField("description", event.target.value)} />
         </Field>
-      </div>
+      </FieldGrid>
       {error ? <FormMessage>{error}</FormMessage> : null}
-      <div className="form-actions">
-        <button className="button button-primary" disabled={submitting} type="submit">
-          {submitting ? "Saving..." : submitLabel}
-        </button>
-      </div>
-    </form>
+      <Button disabled={submitting} type="submit" wide>{submitting ? "Saving" : submitLabel}</Button>
+    </FormStack>
   );
 }

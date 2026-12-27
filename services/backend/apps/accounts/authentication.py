@@ -94,7 +94,7 @@ class EmailOrUsernameTokenSerializer(serializers.Serializer):
     password = serializers.CharField(write_only=True, trim_whitespace=False)
 
     default_error_messages = {
-        "invalid_credentials": "Unable to log in with the provided credentials.",
+        "invalid_credentials": "That username or email and that password do not match.",
         "missing_login": "Provide a username or email address.",
     }
 

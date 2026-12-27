@@ -33,7 +33,7 @@ export type OAuthHandoff = {
  * "//evil.com" and "https://evil.com" are both absolute, and a browser follows
  * the first as readily as the second.
  */
-export function safeNextPath(value: string | null, fallback = "/globe") {
+export function safeNextPath(value: string | null, fallback = "/today") {
   if (!value || !value.startsWith("/") || value.startsWith("//")) return fallback;
   return value;
 }

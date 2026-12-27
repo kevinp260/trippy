@@ -1,0 +1,31 @@
+.column {
+  min-width: 0;
+}
+
+.side {
+  position: relative;
+}
+
+@media (min-width: 1081px) {
+  .split[data-side] {
+    display: grid;
+    grid-template-columns: 480px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .side {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  .split[data-side] > .column {
+    min-height: 100vh;
+    border-right: 1px solid var(--trippy-line);
+  }
+
+  .split:not([data-side]) > .column {
+    max-width: 900px;
+  }
+}

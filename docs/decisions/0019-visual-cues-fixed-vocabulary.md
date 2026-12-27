@@ -1,6 +1,6 @@
 # 0019 — More visual cues, within a fixed vocabulary
 
-- **Status:** Accepted
+- **Status:** Accepted; how the cues look is superseded by 0028
 - **Date:** 2026-11-06
 
 ## Context

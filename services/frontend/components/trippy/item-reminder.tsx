@@ -1,17 +1,14 @@
 "use client";
 
-import { BellOff, BellRing, Check, Trash2 } from "lucide-react";
+import { BellRing, Check, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { formatDateTime, utcToZonedInput, zonedInputToUtc, zoneAbbreviation } from "../../lib/formatters";
 import { pushPermission, registerThisBrowser, type PushPermission } from "../../lib/push";
-import { DateTimeInput, Field } from "../forms/field-controls";
 import { useAuth } from "../layout/auth-provider";
 import type { ItemReminder, NotificationSettings, TimelineItem } from "../../types";
 import { formatRequestError } from "./common";
-import { DetailSection } from "./detail-components";
-import { Badge, Button } from "./ui";
-import styles from "./styles.module.css";
+import { Answers, Button, DateTimeInput, Field, FormMessage, IconButton, Line, Lines, Note, Section } from "../kit";
 
 type Preset = { label: string; minutesBefore: number };
 
@@ -163,79 +160,66 @@ export function ItemReminderSection({ item }: { item: TimelineItem }) {
   const zoneLabel = reminder && zone ? zoneAbbreviation(reminder.send_at, zone) : null;
 
   return (
-    <DetailSection
-      actions={reminder ? <Badge tone={reminder.status === "failed" ? "danger" : "info"}>{reminder.status}</Badge> : null}
-      eyebrow="Reminder"
-      title="Remind me"
-    >
+    <Section>
       {reminder ? (
-        <p className={styles.reminderCurrent}>
-          <BellRing aria-hidden="true" size={16} />
-          <span>
-            <strong>{formatDateTime(reminder.send_at)}{zoneLabel ? ` ${zoneLabel}` : ""}</strong>
-            {reminder.status === "sent" ? <small>Sent.</small> : null}
-            {reminder.status === "failed" ? <small>{reminder.error || "Could not be delivered."}</small> : null}
-          </span>
-          <Button disabled={saving} icon={Trash2} onClick={() => void clear()} variant="secondary">Remove</Button>
-        </p>
-      ) : (
-        <p className={styles.mutedCopy}>No reminder set for this item.</p>
-      )}
+        <Lines>
+          <Line
+            icon={BellRing}
+            meta={reminder.status === "sent" ? "Sent" : reminder.status === "failed" ? reminder.error || "Could not be delivered" : undefined}
+            title={`${formatDateTime(reminder.send_at)}${zoneLabel ? ` ${zoneLabel}` : ""}`}
+            trailing={<IconButton disabled={saving} icon={Trash2} label="Remove reminder" onClick={() => void clear()} />}
+          />
+        </Lines>
+      ) : <Note>No reminder set for this item.</Note>}
 
       {stale === "after" ? (
-        <p className={styles.formError}>
-          This reminder is later than the item itself. The item was probably moved after it was set — pick a new time.
-        </p>
+        <FormMessage>
+          This reminder is later than the item itself. The item was probably moved after it was set, so pick a new time.
+        </FormMessage>
       ) : null}
       {stale === "passed" ? (
-        <p className={styles.formError}>
+        <FormMessage>
           This reminder&apos;s time has already gone by. Pick a new one.
-        </p>
+        </FormMessage>
       ) : null}
 
       {permission === "unsupported" ? (
-        <p className={styles.mutedCopy}>
-          <BellOff aria-hidden="true" size={15} /> This browser cannot receive notifications. A reminder saved here
+        <Note>
+          This browser cannot receive notifications. A reminder saved here
           will still be waiting on a device that can.
-        </p>
+        </Note>
       ) : null}
       {permission === "needs-install" ? (
-        <p className={styles.mutedCopy}>
-          <BellOff aria-hidden="true" size={15} /> iPhone and iPad only deliver reminders to apps on the Home Screen.
+        <Note>
+          iPhone and iPad only deliver reminders to apps on the Home Screen.
           In Safari, tap Share, then Add to Home Screen, and open Trippy from there.
-        </p>
+        </Note>
       ) : null}
       {permission === "denied" ? (
-        <p className={styles.formError}>
+        <FormMessage>
           Notifications are blocked for this site, so nothing can be delivered here. Allow them in your browser&apos;s
-          site settings — the browser will not ask again on its own.
-        </p>
+          site settings, because the browser will not ask again on its own.
+        </FormMessage>
       ) : null}
       {!pushConfigured ? (
-        <p className={styles.formError}>Push is not configured on this server, so reminders will not be delivered.</p>
+        <FormMessage>Push is not configured on this server, so reminders will not be delivered.</FormMessage>
       ) : null}
 
       {presetTimes.length ? (
-        <div className={styles.reminderPresets}>
-          {presetTimes.map((preset) => (
-            <button
-              disabled={saving}
-              key={preset.label}
-              onClick={() => void save(preset.at)}
-              type="button"
-            >
-              <strong>{preset.label}</strong>
-              {/* The resolved time is shown because it is what gets stored: a
-                  preset is a shortcut to an instant, not a rule that follows
-                  the item if it is rescheduled. */}
-              <small>{formatDateTime(preset.at)}</small>
-            </button>
-          ))}
-        </div>
+        /* The resolved time is shown because it is what gets stored: a preset
+           is a shortcut to an instant, not a rule that follows the item. */
+        <Answers
+          options={presetTimes.map((preset) => ({
+            key: preset.label,
+            label: preset.label,
+            note: formatDateTime(preset.at),
+            disabled: saving,
+            onPress: () => void save(preset.at),
+          }))}
+        />
       ) : null}
 
-      <div className={styles.reminderCustom}>
-        <Field label={anchor ? "Or pick a time" : "Pick a time"}>
+        <Field group label={anchor ? "Or pick a time" : "Pick a time"}>
           <DateTimeInput onChange={setDraft} value={draft} />
         </Field>
         <Button
@@ -251,9 +235,8 @@ export function ItemReminderSection({ item }: { item: TimelineItem }) {
         >
           {saving ? "Saving" : reminder ? "Move reminder" : "Set reminder"}
         </Button>
-      </div>
 
-      {error ? <p className={styles.formError}>{error}</p> : null}
-    </DetailSection>
+      {error ? <FormMessage>{error}</FormMessage> : null}
+    </Section>
   );
 }
