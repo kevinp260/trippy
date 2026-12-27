@@ -7,7 +7,7 @@ from apps.accounts.jobs import process_next_account_job
 
 
 class Command(BaseCommand):
-    help = "Run due account deletions, exports, and storage cleanup."
+    help = "Run due account deletions, exports, storage cleanup, and forgetting who was active."
 
     def add_arguments(self, parser):
         parser.add_argument(

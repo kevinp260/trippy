@@ -12,6 +12,7 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt /app/requirements.txt
+COPY vendor /app/vendor
 RUN --mount=type=cache,id=trippy-backend-pip,target=/root/.cache/pip,sharing=locked \
     pip install -r requirements.txt
 

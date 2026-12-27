@@ -1,7 +1,7 @@
 # Trippy Privacy Policy
 
 **Effective date:** 8 September 2026  
-**Last updated:** 26 December 2026
+**Last updated:** 27 December 2026
 
 ## 1. Who we are
 
@@ -130,6 +130,10 @@ Trippy uses essential authentication cookies named `trippy_access` and `trippy_r
 
 Our servers, reverse proxy and infrastructure providers may also process ordinary technical records such as IP address, request time, requested route, response status, browser/user-agent information and error/security logs.
 
+**Usage counts.** To see how much Trippy is used and whether it is working, our server counts what happens in it: requests per minute, by type of request, with how long they took and how many failed; new accounts; accounts in total; people active in the last five minutes; and how many trips, plans, and photos or videos were added and how many times someone joined a shared trip. The counts are sent to a separate dashboard that we run ourselves. Only numbers are sent: no names, email addresses, account identifiers, IP addresses, trip details or files, and nothing that says who did what.
+
+To count active people without counting anyone twice, our database keeps a scrambled form of your account identifier (a keyed hash) with the time you were last active. It is deleted after about an hour and is not sent to the dashboard. Nothing is stored on or read from your device for this.
+
 Trippy does not currently include third-party advertising or behavioural-advertising analytics in the reviewed application code.
 
 ## 4. Where the data comes from
@@ -157,6 +161,7 @@ Where the GDPR applies, we rely on the following legal bases as appropriate:
 | Send account verification, password-reset and service messages | Performance of the contract and/or legitimate interests in account security |
 | Deliver reminders and browser push notifications you enable | Performance of the requested service and, where required, your consent/browser permission |
 | Prevent abuse, secure accounts, diagnose failures and maintain service reliability | Legitimate interests in protecting Trippy, its users and infrastructure |
+| Count how much Trippy is used, without recording who did what (section 3.8) | Legitimate interests in knowing whether Trippy is used and working |
 | Comply with binding legal obligations or lawful authority requests | Compliance with a legal obligation |
 | Establish, exercise or defend legal claims | Legitimate interests and applicable legal provisions |
 
@@ -238,6 +243,7 @@ We keep personal data only for as long as reasonably necessary for the purposes 
 - Offline copies on your device: until you sign out, the trip is no longer your current or next trip, or your access to it ends, and in any case no more than **30 days** after the last time your device synced it. See section 13.
 - Share links: a newly created link is normally valid for 24 hours; membership created by joining is separate and can persist beyond the link expiry.
 - Security, application and reverse-proxy logs: **30 days**, after which they are rotated away automatically. These logs can contain IP addresses and request paths. We keep a specific log longer only where it is necessary to investigate a particular security incident or legal claim.
+- The scrambled identifier used to count active people (section 3.8): about **an hour** after you were last active, then deleted automatically. The usage counts themselves contain no personal data and are kept.
 - Backups: the database is backed up daily and each backup is deleted **14 days** after it is made. Data removed from active systems can therefore remain in a backup for up to 14 days after removal. In the case of a deleted account, that is at most 14 days after the 30-day deletion window closes. Backups are never used to serve the product; if one is ever restored, deletions are reapplied.
 - Deleted files: when you delete a photo, video or document, it stops being available immediately, and the storage service keeps a recoverable copy for a further **14 days** before erasing it. This exists so that a mistake on our side — a compromised key, an accidental mass deletion — can be undone rather than losing your trips permanently. It is not used to restore anything you deleted yourself, and after 14 days the file is gone.
 

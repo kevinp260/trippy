@@ -52,6 +52,7 @@ decision was made.
 | 0040 | [Waiting has the shape of what is coming](0040-waiting-has-the-shape-of-the-page.md) | 2026-12-26 |
 | 0041 | [A grid shows small copies, and the file stays as it was](0041-small-copies-of-photos.md) | 2026-12-26 |
 | 0042 | [A warning is worth reading](0042-a-warning-is-worth-reading.md) | 2026-12-26 |
+| 0043 | [Trippy sends counts to the owner's Appville town](0043-counts-for-the-owners-town.md) | 2026-12-27 |
 
 ## Template
 
