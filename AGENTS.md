@@ -57,6 +57,8 @@ what it showed then (`0040`). Grids and the viewer show smaller copies that
 `media_worker` makes beside each photo, whose file never changes (`0041`).
 Also working: Terms acceptance, account data export, account deletion with
 shared-trip transfer, and opt-in sign-out of other devices on password change.
+Usage counts go to the owner's Appville town when it is configured: numbers
+only, off by default (`0043`).
 For development, `make dev-seed` creates a demo user with a trip in progress and
 one coming up.
 

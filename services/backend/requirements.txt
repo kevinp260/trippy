@@ -18,6 +18,9 @@ timezonefinder>=6.5,<7.0
 # Push notifications (subscriptions, delivery, retries); brings pywebpush for
 # the signing and encryption.
 kvn-notify>=1.0,<2.0
+# Counts for the owner's Appville town (docs/decisions/0043). Not on PyPI: see
+# vendor/README.md. The path is read from the folder pip runs in.
+./vendor/django_appville-0.1.0-py3-none-any.whl
 pytest>=8.3,<9.0
 pytest-django>=4.9,<5.0
 ruff>=0.8,<0.13

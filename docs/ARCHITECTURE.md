@@ -168,7 +168,19 @@ Validation errors come back as `{"detail": "Validation failed.", "errors": {...}
   are versioned in `settings.LEGAL_DOCUMENTS`.
 - Account deletion is scheduled, runs in `account_worker`, and can be
   cancelled until it runs. Exports run in the same worker.
+- `account_worker` also deletes the hour-old hashes that Usage counts keeps, so
+  they go even when it is switched off.
 - The full rules are in `docs/legal/README.md`.
+
+### Usage counts
+
+- `appville` (a wheel in `services/backend/vendor`) counts requests by route
+  pattern, sign-ups, active and total users, and new trips, plans, memories and
+  joins (`APPVILLE` in settings). A thread in the backend sends only those
+  numbers to the owner's Appville hub.
+- Off unless `APPVILLE_URL` and `APPVILLE_KEY` are set, and always off in tests.
+- Why, and what each event means:
+  `docs/decisions/0043-counts-for-the-owners-town.md`.
 
 ### Weather
 

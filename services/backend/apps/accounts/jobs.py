@@ -1,4 +1,4 @@
-"""The account worker: one queue-runner for four kinds of overdue chore.
+"""The account worker: one queue-runner for five kinds of overdue chore.
 
 `process_next_account_job()` returns True when it did something and False when
 every queue is empty, the same contract `process_next_media()` and
@@ -16,6 +16,8 @@ milliseconds and wrong for this.
 import logging
 from datetime import timedelta
 
+from appville.models import Seen
+from appville.sending import FORGET_USERS_AFTER
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
@@ -201,6 +203,19 @@ def sweep_expired_exports() -> bool:
     return True
 
 
+def forget_active_users() -> bool:
+    """Drop Appville's keyed hashes of who was active, an hour after the fact.
+
+    Appville does this itself, but only while it is switched on. Turning it off
+    would leave the last hour's rows behind, and the Privacy Policy (section 9)
+    says that they go.
+    """
+    deleted, _ = Seen.objects.filter(
+        at__lt=timezone.now() - FORGET_USERS_AFTER
+    ).delete()
+    return deleted > 0
+
+
 def process_next_account_job() -> bool:
     """One unit of work from the highest-priority queue that has any."""
     return (
@@ -208,4 +223,5 @@ def process_next_account_job() -> bool:
         or run_pending_export()
         or sweep_storage()
         or sweep_expired_exports()
+        or forget_active_users()
     )
