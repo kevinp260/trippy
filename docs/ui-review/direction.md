@@ -1,5 +1,9 @@
 # The new direction
 
+> **History.** This is the plan as it was on 25 December 2026. Its batches have
+> since been built; what was decided in each is in `docs/decisions/0028` to
+> `0037`.
+
 - **Status:** Now first, chosen by Kevin on 2026-12-25 (`docs/decisions/0027-now-first.md`)
 - **Mock-up to press:** [Trippy new direction](https://claude.ai/artifact/Nq8GKRMhmoGkNteNpCcdN6)
   (private to Kevin). It has both directions and pictures of the current app, for before, during and

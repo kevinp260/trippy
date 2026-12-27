@@ -1,5 +1,10 @@
 # UI review: the whole app
 
+> **History.** This describes the app as it was on 25 December 2026. The redesign
+> it led to has since been built (`docs/decisions/0028` to `0037`). The findings
+> are kept as written and were not checked again one by one. For how the app
+> works now, read `docs/ARCHITECTURE.md` and `docs/DESIGN.md`.
+
 _Reviewed 2026-12-25 on `main` (dfcbe85). No code was changed._
 
 Kevin asked for a full review of Trippy's UI: easier, simpler, quicker to act on, right on a phone

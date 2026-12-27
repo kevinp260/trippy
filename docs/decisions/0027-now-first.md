@@ -1,6 +1,6 @@
 # 0027 — Now first: Trippy opens on the trip that matters
 
-- **Status:** Accepted, built in batches (`docs/ui-review/direction.md`)
+- **Status:** Accepted; built, see 0028 to 0037
 - **Date:** 2026-12-25
 
 ## Context
@@ -41,8 +41,8 @@ first on 25 December 2026.
 
 ## Consequences
 
-- When the navigation batch lands, this replaces the "globe is home" part of
-  0003 and the page order in 0020. Until then the app works as they describe.
+- This replaces the "globe is home" part of 0003 (see 0031) and the page order in
+  0020 (see 0029).
 - The smaller choices in `direction.md` (reading typed text in Add, the dark
-  theme, invite rights, the photo size question) are not decided here. Each is
-  settled with Kevin before its batch.
+  theme, invite rights, the photo size question) are not decided here. The
+  records of their batches settle them.
