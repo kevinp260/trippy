@@ -1,10 +1,10 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
   <title>Trippy</title>
-  <desc>A route shaped like the letter T with a destination waypoint.</desc>
-  <rect x="32" y="32" width="448" height="448" rx="112" fill="#102A43"/>
-  <path d="M138 156H374" stroke="#63D4F2" stroke-width="44" stroke-linecap="round"/>
-  <path d="M256 156V316C256 351.346 284.654 380 320 380H340" stroke="#63D4F2" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="340" cy="380" r="24" fill="#FFB261"/>
-  <circle cx="340" cy="380" r="9" fill="#102A43"/>
+  <desc>A route shaped like the letter T, ending at an orange destination pin.</desc>
+  <rect width="512" height="512" rx="116" fill="#113A50"/>
+  <path d="M116 124h280" stroke="#8BD6F3" stroke-width="72" stroke-linecap="round"/>
+  <path d="M256 124v150" stroke="#8BD6F3" stroke-width="72"/>
+  <path d="M256 466C207 409 178 372 178 330a78 78 0 0 1 156 0c0 42-29 79-78 136z" fill="#113A50" stroke="#113A50" stroke-width="44" stroke-linejoin="round"/>
+  <path d="M256 466C207 409 178 372 178 330a78 78 0 0 1 156 0c0 42-29 79-78 136z" fill="#FF9148"/>
+  <circle cx="256" cy="330" r="30" fill="#113A50"/>
 </svg>

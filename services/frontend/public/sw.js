@@ -1,6 +1,7 @@
+// v7: the new Trippy icon; the files under /pwa/ are kept until this name changes.
 // v6: a plan item opens over its trip, so its own address leads there offline
 // too, and only the trip's page is kept on the device.
-const CACHE_NAME = "trippy-shell-v6";
+const CACHE_NAME = "trippy-shell-v7";
 const APP_SHELL = [
   "/",
   "/today",
