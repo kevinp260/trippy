@@ -1,6 +1,6 @@
 "use client";
 
-import { ImageIcon, Play, RotateCw } from "lucide-react";
+import { Check, ImageIcon, Play, RotateCw } from "lucide-react";
 import type { ReactNode, Ref } from "react";
 
 import { cx } from "./cx";
@@ -22,6 +22,8 @@ export type MosaicItem = {
   /** In place of the picture while there is none: it is on its way, or failed. */
   children?: ReactNode;
   onOpen?: () => void;
+  /** Where one of them is picked: whether it is this one. */
+  chosen?: boolean;
 };
 
 function Tile({ item, half, more }: { item: MosaicItem; half: boolean; more?: { count: number; onMore?: () => void } }) {
@@ -49,6 +51,7 @@ function Tile({ item, half, more }: { item: MosaicItem; half: boolean; more?: { 
         </span>
       ) : null}
       {item.video && state === "ready" && !more ? <span className={styles.play}><Play aria-hidden="true" size={16} /></span> : null}
+      {item.chosen ? <span className={styles.chosen}><Check aria-hidden="true" size={18} strokeWidth={3} /></span> : null}
       {more ? <span className={styles.more}>+{more.count}</span> : null}
     </>
   );
@@ -56,7 +59,7 @@ function Tile({ item, half, more }: { item: MosaicItem; half: boolean; more?: { 
   const press = more ? more.onMore : failed ? retry : item.onOpen;
   const label = more ? `${more.count} more` : failed ? `${item.label} did not load. Try again` : item.label;
   return press
-    ? <button aria-label={label} className={classes} onClick={press} type="button">{inside}</button>
+    ? <button aria-label={label} aria-pressed={item.chosen} className={classes} onClick={press} type="button">{inside}</button>
     : <div className={classes}>{inside}</div>;
 }
 
@@ -64,14 +67,16 @@ function Tile({ item, half, more }: { item: MosaicItem; half: boolean; more?: { 
  * A day's pictures edge to edge: two large, then rows of three. With `limit`,
  * the last one shown says how many more there are and leads to them. Each has a
  * place and a bar until it is in, and says when it does not come.
+ *
+ * `even` is for picking one of them: all the same size, whatever holds them.
  */
-export function Mosaic({ items, limit, onMore }: { items: readonly MosaicItem[]; limit?: number; onMore?: () => void }) {
+export function Mosaic({ items, limit, onMore, even = false }: { items: readonly MosaicItem[]; limit?: number; onMore?: () => void; even?: boolean }) {
   const shown = limit ? items.slice(0, limit) : items;
   const hidden = items.length - shown.length;
   // One is wide, two or four are pairs. Otherwise a pair opens rows of three.
-  const pairs = shown.length === 1 ? 0 : shown.length === 2 || shown.length === 4 ? shown.length : (shown.length - 2) % 3 === 0 ? 2 : (shown.length - 4) % 3 === 0 ? 4 : 0;
+  const pairs = even || shown.length === 1 ? 0 : shown.length === 2 || shown.length === 4 ? shown.length : (shown.length - 2) % 3 === 0 ? 2 : (shown.length - 4) % 3 === 0 ? 4 : 0;
   return (
-    <div className={cx(styles.mosaic, shown.length === 1 && styles.single, !limit && styles.all)}>
+    <div className={cx(styles.mosaic, !even && shown.length === 1 && styles.single, !even && !limit && styles.all)}>
       {shown.map((item, index) => (
         <Tile half={index < pairs} item={item} key={item.id} more={hidden > 0 && index === shown.length - 1 ? { count: hidden + 1, onMore } : undefined} />
       ))}

@@ -8,7 +8,7 @@ import { cx } from "./cx";
  * who and what belongs to it at the end. Parts inside it read light on dark by
  * themselves, because the band changes what the tokens mean.
  */
-export function Band({ title, note, leading, actions, children, image, backdrop }: {
+export function Band({ title, note, leading, actions, children, image, low = false, backdrop }: {
   title: string;
   note?: ReactNode;
   /** Before the title: the way back. */
@@ -18,18 +18,25 @@ export function Band({ title, note, leading, actions, children, image, backdrop 
   children?: ReactNode;
   /** A picture behind it all, darkened so the words stay readable. */
   image?: string | null;
+  /** The picture stays behind the title and takes no room of its own. */
+  low?: boolean;
   /** Something drawn behind it all instead: the globe a trip is on. */
   backdrop?: ReactNode;
 }) {
+  const cover = Boolean(image) && !low;
+  const shade = low ? "#0b2a448c, #0b2a44cc" : "#0b3a5533, #0b2a44d9";
   return (
-    <header className={cx(styles.deep, styles.band, image ? styles.cover : null, backdrop ? styles.scene : null)} style={image ? { backgroundImage: `linear-gradient(#0b3a5533, #0b2a44d9), url("${image}")` } : undefined}>
+    <header
+      className={cx(styles.deep, styles.band, cover && styles.cover, image && low ? styles.low : null, backdrop ? styles.scene : null)}
+      style={image ? { backgroundImage: `linear-gradient(${shade}), url("${image}")` } : undefined}
+    >
       {backdrop ? <div aria-hidden="true" className={styles.backdrop}>{backdrop}</div> : null}
       <div className={styles.top}>
         {leading}
-        {image ? <span className={styles.space} /> : <h1>{title}</h1>}
+        {cover ? <span className={styles.space} /> : <h1>{title}</h1>}
         {actions}
       </div>
-      {image ? <h1>{title}</h1> : null}
+      {cover ? <h1>{title}</h1> : null}
       {note ? <p className={styles.note}>{note}</p> : null}
       {children}
     </header>

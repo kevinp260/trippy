@@ -51,7 +51,8 @@ def build_document(user) -> dict:
         "trips": _rows(
             owned_trips,
             ("id", "title", "description", "start_date", "end_date",
-             "main_location", "timezone", "currency", "visibility", "created_at"),
+             "main_location", "timezone", "currency", "visibility", "cover_media_id",
+             "created_at"),
         ),
         "places": _rows(
             Place.objects.filter(owner=user),

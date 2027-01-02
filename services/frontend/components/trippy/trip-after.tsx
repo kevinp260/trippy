@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { DISPLAY_LOCALE } from "../../lib/formatters";
-import { mediaTile, mediaUrl } from "../../lib/media-url";
+import { mediaTile, mediaUrl, tripCover } from "../../lib/media-url";
 import type { MediaAsset, TimelineItem, Trip } from "../../types";
 import { LinkButton, Mosaic, Section, Stat, StatePanel, Stats } from "../kit";
 import { useAuth } from "../layout/auth-provider";
@@ -13,8 +13,13 @@ import { daysUntil } from "./data";
 import { MediaViewer, memoryLabel } from "./media-viewer";
 import { groupByDay, loadMemories, memoryCount, memoryDayId, memoryDayLabel } from "./memory-days";
 import styles from "./plan-screens.module.css";
+import { useCoverAction } from "./trip-cover";
 
-/** The pictures of a finished trip. Null until they are known, or while it is not finished. */
+/**
+ * The pictures of a finished trip, null until they are known or while it is not
+ * finished, and its cover: the one somebody picked, at any time. A finished
+ * trip without one takes its first wide photo.
+ */
 export function useTripPhotos(trip: Trip | null, finished: boolean) {
   const { authorizedRequest } = useAuth();
   const [photos, setPhotos] = useState<MediaAsset[] | null>(null);
@@ -31,12 +36,14 @@ export function useTripPhotos(trip: Trip | null, finished: boolean) {
     return () => { cancelled = true; };
   }, [authorizedRequest, finished, id]);
 
+  const picked = trip ? tripCover(trip, "screen") : null;
   const cover = useMemo(() => {
+    if (picked) return picked;
     const pictures = (photos ?? []).filter((item) => item.media_type === "photo");
     const wide = pictures.find((item) => (item.width ?? 0) >= (item.height ?? 1));
     const chosen = wide ?? pictures[0];
-    return trip?.cover_image ?? (chosen ? mediaUrl(chosen, "screen") : null);
-  }, [photos, trip?.cover_image]);
+    return chosen ? mediaUrl(chosen, "screen") : null;
+  }, [photos, picked]);
 
   return { photos, cover };
 }
@@ -56,15 +63,17 @@ function spent(items: readonly TimelineItem[], currency: string) {
 }
 
 /** A finished trip: what it came to, then its days in pictures. */
-export function TripAfter({ trip, items, photos, cities, cityOf, canEdit }: {
+export function TripAfter({ trip, items, photos, cities, cityOf, canEdit, onTripChange }: {
   trip: Trip;
   items: readonly TimelineItem[];
   photos: MediaAsset[] | null;
   cities: number;
   cityOf: (day: string) => string | null;
   canEdit: boolean;
+  onTripChange: (trip: Trip) => void;
 }) {
   const router = useRouter();
+  const coverAction = useCoverAction(trip, onTripChange);
   const [openId, setOpenId] = useState<string | null>(null);
   const days = useMemo(() => groupByDay(photos ?? [], (item) => item.captured_at, trip.timezone), [photos, trip.timezone]);
   const ordered = useMemo(() => days.flatMap((day) => day.items), [days]);
@@ -108,6 +117,7 @@ export function TripAfter({ trip, items, photos, cities, cityOf, canEdit }: {
       ))}
       {index >= 0 ? (
         <MediaViewer
+          actions={coverAction(ordered[index])}
           item={ordered[index]}
           itemCount={ordered.length}
           itemIndex={index}

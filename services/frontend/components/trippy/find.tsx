@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type ComponentProps } from "react";
 
 import { DISPLAY_LOCALE } from "../../lib/formatters";
+import { tripCover } from "../../lib/media-url";
 import { sheetHref } from "../../lib/sheet-url";
 import type { GlobeTrip, TripSearchResponse, TripSearchResult } from "../../types";
 import { AuthGuard } from "../layout/auth-guard";
@@ -32,7 +33,7 @@ function when(value: string | null) {
 const NOWHERE: [] = [];
 
 function TripPicture({ trip, places }: { trip?: GlobeTrip; places: ComponentProps<typeof MapThumb>["places"] }) {
-  return <MapThumb here={Boolean(trip && tripStatus(trip) === "Current")} icon={Luggage} image={trip?.cover_image} places={places} />;
+  return <MapThumb here={Boolean(trip && tripStatus(trip) === "Current")} icon={Luggage} image={trip ? tripCover(trip, "small") : null} places={places} />;
 }
 
 type Option = { key: string; href: string; kind: "trip" | "booking"; group: number };

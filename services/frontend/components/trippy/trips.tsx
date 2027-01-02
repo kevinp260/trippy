@@ -4,6 +4,7 @@ import { ImageIcon, Luggage, Plus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import type { GlobeResponse, GlobeTrip } from "../../types";
+import { tripCover } from "../../lib/media-url";
 import { recentAnswer } from "../../lib/recent-answers";
 import { openSheet } from "../../lib/sheet-url";
 import { Button, MapThumb, PictureLine, Section, SkeletonList, StatePanel } from "../kit";
@@ -146,7 +147,7 @@ export function Trips() {
       meta={[trip.start_date || trip.end_date ? tripDateRange(trip) : null, tripLocationSummary(trip)].filter(Boolean).join(", ")}
       note={standing(trip)}
       onPoint={id ? () => point(trip) : undefined}
-      picture={<MapThumb here={tripStatus(trip) === "Current"} icon={Luggage} image={trip.cover_image} places={places.get(trip.id) ?? NOWHERE} />}
+      picture={<MapThumb here={tripStatus(trip) === "Current"} icon={Luggage} image={tripCover(trip, "small")} places={places.get(trip.id) ?? NOWHERE} />}
       selected={wide && trip.id === selectedId}
       title={trip.title}
     />
