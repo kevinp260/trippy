@@ -1,10 +1,10 @@
 "use client";
 
-import { ArrowLeft, CalendarDays, ChevronDown, ChevronUp, CircleUserRound, CloudOff, Download, Ellipsis, ImageIcon, List, ListChecks, Map as MapIcon, MapPin, Navigation, Pencil, Plus, Printer, Ticket, TriangleAlert, Users } from "lucide-react";
+import { ArrowLeft, CalendarDays, ChevronDown, ChevronUp, CircleUserRound, CloudOff, Download, Ellipsis, ImageIcon, List, ListChecks, Map as MapIcon, MapPin, Navigation, Pencil, Plus, Printer, Ticket, TriangleAlert, Users, Wallpaper } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import type { DestinationCandidate, TripCollaboratorsResponse, TripDashboardResponse, TripMapDataResponse, TripOverviewResponse, TripWeatherResponse, TimelineItem } from "../../types";
+import type { DestinationCandidate, TripCollaboratorsResponse, TripDashboardResponse, TripMapDataResponse, TripOverviewResponse, TripWeatherResponse, TimelineItem, Trip } from "../../types";
 import { DISPLAY_LOCALE } from "../../lib/formatters";
 import { onPlanChange } from "../../lib/plan-changed";
 import { recentAnswer } from "../../lib/recent-answers";
@@ -36,6 +36,7 @@ import styles from "./plan-screens.module.css";
 import { isTight } from "./tight-gap";
 import { thingsToSort } from "./to-sort";
 import { TripAfter, useTripPhotos } from "./trip-after";
+import { CoverSheet } from "./trip-cover";
 import { TripPeople } from "./trip-people";
 import { TripPlaces } from "./trip-places";
 import { hasBeen } from "./undated";
@@ -188,6 +189,7 @@ export function TripPage({ tripId }: { tripId: string }) {
   }, [isAuthenticated, loadTrip, ready, reloadKey]);
 
   const trip = overview?.trip ?? null;
+  const showTrip = useCallback((changed: Trip) => setOverview((current) => current && { ...current, trip: changed }), []);
   // Photos and no dates: it has been, only nobody wrote down when.
   const undatedPast = Boolean(trip && overview && hasBeen(trip, overview.items, now));
   const status = !trip ? null : undatedPast ? "Completed" : tripStatus(trip);
@@ -546,7 +548,7 @@ export function TripPage({ tripId }: { tripId: string }) {
     </PlanDay>
   );
   const daysToGo = status === "Upcoming" && trip?.start_date ? daysUntil(trip.start_date, todayKey) : null;
-  const scene = !wide && ahead && globeTrip[0]?.destinations.length ? (
+  const scene = !cover && !wide && ahead && globeTrip[0]?.destinations.length ? (
     <MapLibreGlobe dashboardMode onSelectDestination={() => undefined} selectedDestinationId={globeTrip[0].destinations[0].id} selectedTripId={globeTrip[0].id} still trips={globeTrip} />
   ) : undefined;
   const strip = planShown && days.length > 1 && items.length ? (
@@ -594,6 +596,8 @@ export function TripPage({ tripId }: { tripId: string }) {
               leading={pathname.startsWith("/trips/") ? <IconLink href="/trips" icon={ArrowLeft} label="Back to your trips" tone="ghost" /> : undefined}
               backdrop={scene}
               image={cover}
+              // While the trip is on, what is next comes before its picture.
+              low={isCurrent}
               note={note}
               title={trip.title}
             >
@@ -618,6 +622,7 @@ export function TripPage({ tripId }: { tripId: string }) {
                   cities={new Set([...mapData.destinations.map((entry) => entry.label), ...(mapData.destinations.length ? [] : cities.values())]).size}
                   cityOf={(day) => cities.get(day) ?? null}
                   items={items}
+                  onTripChange={showTrip}
                   photos={photos}
                   trip={trip}
                 />
@@ -749,6 +754,7 @@ export function TripPage({ tripId }: { tripId: string }) {
                 <Sheet onClose={closeSheet} title={trip.title}>
                   <Lines>
                     {canEdit ? <Line deeper icon={Pencil} meta={tripDateRange(trip)} onOpen={() => openSheet({ open: "details" })} title="Name and dates" /> : null}
+                    {canEdit ? <Line deeper icon={Wallpaper} meta={trip.cover_media ? "Picked from your photos" : trip.media_count ? "Chosen by Trippy" : "No photos yet"} onOpen={() => openSheet({ open: "cover" })} title="Cover photo" /> : null}
                     {trip.is_owner ? <Line deeper icon={Users} meta={people.length ? plural(people.length + 1, "person", "people") : "Only you"} onOpen={() => openSheet({ open: "people" })} title="People" /> : null}
                     <Line deeper icon={MapPin} meta={mapData?.places.length ? `${mapData.places.length} saved` : "None saved yet"} onOpen={() => openSheet({ open: "places" })} title="Places" />
                     <Line icon={ImageIcon} meta={trip.media_count ? plural(trip.media_count, "photo") : "None yet"} title="Memories" to={`/trips/${tripId}/memories`} />
@@ -762,6 +768,9 @@ export function TripPage({ tripId }: { tripId: string }) {
             }
             if (open === "details" && trip && canEdit) {
               return <TripFormSheet onBack={backFromSheet} onClose={closeSheet} onSaved={() => void loadTrip()} trip={trip} />;
+            }
+            if (open === "cover" && trip && canEdit) {
+              return <CoverSheet onBack={backFromSheet} onClose={closeSheet} onSaved={showTrip} trip={trip} />;
             }
             if (open === "people" && trip?.is_owner) {
               return (

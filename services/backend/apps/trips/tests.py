@@ -243,6 +243,105 @@ def test_trip_cover_upload_is_resized_and_compressed(tmp_path):
                 assert image.size == (500, 333)
 
 
+def cover_photo(trip, **fields):
+    values = {
+        "owner": trip.owner,
+        "trip": trip,
+        "file": "media/cover.webp",
+        "original_filename": "cover.webp",
+        "content_type": "image/webp",
+        "media_type": MediaAsset.MediaType.PHOTO,
+        "size_bytes": 128,
+        "processing_status": MediaAsset.ProcessingStatus.READY,
+    }
+    return MediaAsset.objects.create(**{**values, **fields})
+
+
+@pytest.mark.django_db
+def test_a_photo_of_the_trip_can_be_its_cover_until_it_is_taken_back():
+    owner = User.objects.create_user(username="cover-picker", password="Password123!")
+    trip = Trip.objects.create(owner=owner, title="Rome")
+    photo = cover_photo(trip)
+    client = auth_client(owner)
+    address = f"/api/v1/trips/{trip.id}/"
+
+    assert client.get(address).json()["cover_media"] is None
+
+    picked = client.patch(address, {"cover_media": str(photo.id)}, format="json")
+    assert picked.status_code == 200
+    assert picked.json()["cover_media"] == str(photo.id)
+    assert client.get("/api/v1/trips/globe/").json()["trips"][0]["cover_media"] == str(photo.id)
+
+    # Saving the name leaves the cover alone.
+    client.patch(address, {"title": "Rome 2026"}, format="json")
+    assert client.get(address).json()["cover_media"] == str(photo.id)
+
+    assert client.patch(address, {"cover_media": None}, format="json").status_code == 200
+    assert client.get(address).json()["cover_media"] is None
+    assert MediaAsset.objects.filter(id=photo.id).exists()
+
+
+@pytest.mark.django_db
+def test_an_editor_picks_the_cover_and_a_reader_only_sees_it():
+    owner = User.objects.create_user(username="cover-host", password="Password123!")
+    editor = User.objects.create_user(username="cover-editor", password="Password123!")
+    reader = User.objects.create_user(username="cover-reader", password="Password123!")
+    trip = Trip.objects.create(owner=owner, title="Rome")
+    TripMembership.objects.create(trip=trip, user=editor, role=TripMembership.Role.EDITOR)
+    TripMembership.objects.create(trip=trip, user=reader, role=TripMembership.Role.READER)
+    photo = cover_photo(trip)
+    address = f"/api/v1/trips/{trip.id}/"
+    body = {"cover_media": str(photo.id)}
+
+    assert auth_client(reader).patch(address, body, format="json").status_code == 403
+    assert auth_client(editor).patch(address, body, format="json").status_code == 200
+    assert auth_client(reader).get(address).json()["cover_media"] == str(photo.id)
+
+
+@pytest.mark.django_db
+def test_a_cover_is_a_ready_photo_of_the_same_trip():
+    owner = User.objects.create_user(username="cover-rules", password="Password123!")
+    trip = Trip.objects.create(owner=owner, title="Rome")
+    other = Trip.objects.create(owner=owner, title="Lisbon")
+    client = auth_client(owner)
+    refused = [
+        cover_photo(other),
+        cover_photo(trip, media_type=MediaAsset.MediaType.VIDEO, content_type="video/mp4"),
+        cover_photo(trip, processing_status=MediaAsset.ProcessingStatus.FAILED),
+    ]
+
+    for media in refused:
+        response = client.patch(
+            f"/api/v1/trips/{trip.id}/", {"cover_media": str(media.id)}, format="json"
+        )
+        assert response.status_code == 400
+        assert "cover_media" in response.json()["errors"]
+
+    created = client.post(
+        "/api/v1/trips/", {"title": "New", "cover_media": str(refused[0].id)}, format="json"
+    )
+    assert created.status_code == 400
+
+
+@pytest.mark.django_db
+def test_deleting_the_cover_photo_leaves_the_trip_without_a_picked_cover():
+    owner = User.objects.create_user(username="cover-deleter", password="Password123!")
+    trip = Trip.objects.create(owner=owner, title="Rome")
+    trip.cover_media = cover_photo(trip)
+    trip.save()
+    client = auth_client(owner)
+
+    assert client.delete(f"/api/v1/media/{trip.cover_media_id}/").status_code == 204
+    assert client.get(f"/api/v1/trips/{trip.id}/").json()["cover_media"] is None
+
+    # A trip and the photo on its cover point at each other; both still go.
+    trip.refresh_from_db()
+    trip.cover_media = cover_photo(trip)
+    trip.save()
+    assert client.delete(f"/api/v1/trips/{trip.id}/").status_code == 204
+    assert not MediaAsset.objects.filter(trip_id=trip.id).exists()
+
+
 @pytest.mark.django_db
 def test_owner_can_reorder_trip_timeline():
     user = User.objects.create_user(username="planner", password="Password123!")

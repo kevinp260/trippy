@@ -34,6 +34,15 @@ class Trip(UUIDTimeStampedModel):
         default=settings.DEFAULT_CURRENCY,
     )
     cover_image = models.ImageField(upload_to="trip-covers/", blank=True, null=True)
+    # One of the trip's own memories, picked by somebody who may edit it. Empty
+    # means nobody has, and deleting the photo makes it empty again.
+    cover_media = models.ForeignKey(
+        "attachments.MediaAsset",
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name="+",
+    )
     visibility = models.CharField(
         max_length=16,
         choices=Visibility.choices,

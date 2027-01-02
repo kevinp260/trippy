@@ -28,6 +28,7 @@ import { MediaViewer, memoryLabel } from "./media-viewer";
 import styles from "./memories.module.css";
 import { groupByDay, loadMemories as loadTripMemories, recentMemories, memoryCount, memoryDayId, memoryDayLabel, placeSummary, suggestPlace } from "./memory-days";
 import { PhotoSizeSheet, readPhotoSize } from "./photo-size";
+import { useCoverAction } from "./trip-cover";
 import { dayCities, planDays, planNights } from "./plan-data";
 
 /** Ready, or never going to be: either way it can be opened. */
@@ -248,6 +249,7 @@ export function Memories({ tripId }: { tripId: string }) {
     if (viewerMediaId && viewerIndex < 0) setViewerMediaId(null);
   }, [viewerIndex, viewerMediaId]);
 
+  const coverAction = useCoverAction(trip, setTrip);
   const closeViewer = useCallback(() => setViewerMediaId(null), []);
   const moveViewer = useCallback((offset: -1 | 1) => {
     setViewerMediaId((currentId) => {
@@ -571,6 +573,7 @@ export function Memories({ tripId }: { tripId: string }) {
         {viewerMedia && !editingMedia && !pendingDelete ? (
           <MediaViewer
             actions={canEdit ? [
+              ...coverAction(viewerMedia),
               { id: "edit", label: "Edit details", icon: Pencil, onClick: () => openEdit(viewerMedia) },
               { id: "delete", label: "Delete", icon: Trash2, danger: true, onClick: () => { setUploadError(null); setPendingDelete(viewerMedia); } },
             ] : []}

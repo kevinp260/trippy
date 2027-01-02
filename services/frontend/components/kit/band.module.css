@@ -55,6 +55,11 @@
   font-size: 38px;
 }
 
+.low {
+  background-position: center;
+  background-size: cover;
+}
+
 .scene {
   min-height: 330px;
   overflow: hidden;

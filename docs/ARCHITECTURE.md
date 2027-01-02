@@ -119,6 +119,9 @@ Validation errors come back as `{"detail": "Validation failed.", "errors": {...}
 - A `MediaAsset` belongs to a trip.
   - It can be tagged with one of the trip's places.
   - It records who uploaded it.
+  - A photo can be picked as the trip's cover (`Trip.cover_media`,
+    `components/trippy/trip-cover.tsx`). See
+    `docs/decisions/0044-people-pick-the-cover.md`.
 - The browser decides what is stored (`lib/media-images.ts`): the original,
   or a Balanced or Space saver WebP encoded through a canvas. The server stores
   those bytes and marks photos ready on arrival. `media_worker` only finishes
@@ -231,7 +234,8 @@ plain React state; there is no form library.
   days with their gaps, the present and where you sleep. While the trip is on
   it opens at today with earlier days folded. Above 1080 px the map stands
   beside it and shows the day being read; below that `?open=map` lays it over
-  the plan. `?open=trip` holds everything else about the trip. `trip.tsx` is the
+  the plan. `?open=trip` holds everything else about the trip, and `?open=cover`
+  its photos to pick the cover from. `trip.tsx` is the
   screen, `plan-data.ts` turns items into
   days, nights and gaps, `trip-places.tsx` holds destinations and places, `to-sort.ts`
   works out what a coming trip still needs, and `trip-after.tsx` shows a

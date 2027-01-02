@@ -87,7 +87,10 @@ export interface Trip {
   timezone: string;
   currency: string;
   visibility: TripVisibility;
+  /** An uploaded picture. No screen sets it; `lib/media-url.ts` prefers the one below. */
   cover_image: string | null;
+  /** The memory somebody picked as the cover, by id. Null leaves it to Trippy. */
+  cover_media: string | null;
   owner_username: string;
   access_role: TripAccessRole;
   is_owner: boolean;

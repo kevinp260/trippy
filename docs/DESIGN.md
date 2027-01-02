@@ -67,9 +67,9 @@ ones. A state or a part that is missing goes into the kit first. See
 | `TypeTile`, `PlaceTile`, `Thumb`, `Avatar`, `People` | What or who a row is about |
 | `Section`, `Lines`, `Line` | A titled part of a page and its rows. `to` goes deeper, `href` leaves Trippy, `onOpen` acts here |
 | `Facts`, `CopyReference`, `Stats`, `Meter`, `Legs` | Values: labels, a booking reference, counts, storage, a journey's two ends |
-| `Band`, `BandDays`, `BandTail` | The deep head of a trip, the days that stay on screen with one button at their end (the map), and the card that overlaps it. Inside it the tokens change meaning, so its parts read light on dark by themselves |
+| `Band`, `BandDays`, `BandTail` | The deep head of a trip, the days that stay on screen with one button at their end (the map), and the card that overlaps it. Inside it the tokens change meaning, so its parts read light on dark by themselves. `image` is a cover; `low` keeps it behind the title |
 | `Countdown` | Days to go, on the band |
-| `Mosaic` | A day's pictures edge to edge. `limit` ends it in how many more there are. Each has a bar until it is in, and "Try again" when it does not come |
+| `Mosaic` | A day's pictures edge to edge. `limit` ends it in how many more there are. Each has a bar until it is in, and "Try again" when it does not come. `even` with `chosen` is for picking one |
 | `SkeletonBand`, `SkeletonChips`, `SkeletonList`, `SkeletonMosaic`, `Skeleton` | The shape of a page before its data is in |
 | `LoadingBar` | How far along a file is. Without a `value` it is a guess that never arrives by itself |
 | `PictureLine` | A trip in a list: picture, name, where, and the one thing to know |

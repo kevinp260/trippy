@@ -185,6 +185,14 @@ function Panel() {
             { id: "processing", label: "A photo being prepared", children: "Getting ready" },
           ]}
         />
+        <Mosaic
+          even
+          items={[
+            { id: "picked", label: "The one picked", chosen: true, onOpen: () => toast("Picked") },
+            { id: "other", label: "Another one", chosen: false, onOpen: () => toast("Picked") },
+            { id: "third", label: "A third", chosen: false, onOpen: () => toast("Picked") },
+          ]}
+        />
         <SkeletonBand />
         <SkeletonChips />
         <SkeletonList groups={1} rows={2} />

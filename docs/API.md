@@ -134,6 +134,11 @@ Trip list filters:
 Without an explicit `ordering`, trip collections use travel priority: current trips,
 nearest upcoming trips, most recently completed trips, then undated trips.
 
+`cover_media` is the id of the photo somebody picked as the trip's cover, or
+`null` when nobody has. Owners and editors set it with `PATCH`; it has to be a
+ready photo of the same trip, and `null` takes it back. Deleting the photo also
+makes it `null`. Its file comes from `GET /media/{id}/download/`.
+
 ## Timeline
 
 ```txt

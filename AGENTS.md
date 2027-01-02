@@ -51,7 +51,9 @@ kept on the device, with a notice saying when the copy was saved, cleared on
 sign-out), and Memories with background upload, a photo size asked once
 and kept on the device, per-plan storage quotas, capture dates read from the files, places
 suggested from the timeline and confirmed once per day, a grid by trip day, and
-location removed from photos and videos as they are uploaded. Downloads run on
+location removed from photos and videos as they are uploaded. Any photo of a trip
+can be picked as its cover; without one Trippy takes the first wide photo of a
+finished trip (`0044`). Downloads run on
 their own threads, take `Range`, and stop when the page is left (`0039`). A page
 waits in the shape of its content, and one that was open a moment ago opens on
 what it showed then (`0040`). Grids and the viewer show smaller copies that

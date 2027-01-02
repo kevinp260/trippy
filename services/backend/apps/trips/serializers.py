@@ -8,6 +8,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from apps.attachments.images import optimize_uploaded_image
+from apps.attachments.models import MediaAsset
 from apps.common.fields import CoordinateDecimalField
 from apps.timeline.models import TimelineItem
 from apps.timeline.serializers import TimelineItemReadSerializer
@@ -351,6 +352,11 @@ class TripSerializer(serializers.ModelSerializer):
     # The client uses it to decide whether naming who added a memory tells
     # anybody anything.
     collaborator_count = serializers.IntegerField(read_only=True, default=0)
+    cover_media = serializers.PrimaryKeyRelatedField(
+        queryset=MediaAsset.objects.all(),
+        allow_null=True,
+        required=False,
+    )
     owner_username = serializers.CharField(source="owner.username", read_only=True)
     access_role = serializers.SerializerMethodField()
     is_owner = serializers.SerializerMethodField()
@@ -368,6 +374,7 @@ class TripSerializer(serializers.ModelSerializer):
             "currency",
             "visibility",
             "cover_image",
+            "cover_media",
             "owner_username",
             "access_role",
             "is_owner",
@@ -425,6 +432,18 @@ class TripSerializer(serializers.ModelSerializer):
             ).file
         except ValueError as exc:
             raise serializers.ValidationError(str(exc)) from exc
+
+    def validate_cover_media(self, value):
+        if value is None:
+            return value
+        if (
+            self.instance is None
+            or value.trip_id != self.instance.pk
+            or value.media_type != MediaAsset.MediaType.PHOTO
+            or value.processing_status != MediaAsset.ProcessingStatus.READY
+        ):
+            raise serializers.ValidationError("Choose a photo from this trip.")
+        return value
 
     def get_access_role(self, obj):
         request = self.context.get("request")
